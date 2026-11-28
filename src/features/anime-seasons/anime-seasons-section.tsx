@@ -47,6 +47,7 @@ function watchedKeys(progress: number): ReadonlySet<string> {
   return keys;
 }
 
+/** Suspends on the episode list so a failed load surfaces through its boundary's toast. */
 function AnimeSeasonsHeading({ mediaId }: { mediaId: number }) {
   useSuspenseAniListEpisodesQuery({ mediaId });
   return (
