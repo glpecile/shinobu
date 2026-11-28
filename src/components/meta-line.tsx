@@ -7,11 +7,11 @@ export function MetaLine({
   align = 'left',
   className,
 }: {
-  parts: (string | null | undefined | false)[];
+  parts: (string | undefined | false)[];
   align?: 'left' | 'center';
   className?: string;
 }) {
-  const shown = parts.filter((part) => part != null && part !== false && part !== '');
+  const shown = parts.filter(Boolean);
   if (shown.length === 0) return null;
   return (
     <Text

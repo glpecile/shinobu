@@ -19,11 +19,6 @@ function SectionCount({ children }: { children: ReactNode }) {
   return <Text className="text-muted font-sans text-xs">{children}</Text>;
 }
 
-function SectionSubtitle({ children }: { children: ReactNode }) {
-  return <Text className="text-muted font-sans text-sm mt-1 basis-full">{children}</Text>;
-}
-
 Section.Header = SectionHeader;
 Section.Title = SectionTitle;
 Section.Count = SectionCount;
-Section.Subtitle = SectionSubtitle;

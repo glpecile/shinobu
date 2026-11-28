@@ -778,9 +778,7 @@ function DetailsScreen() {
               parts={[
                 shown.year != null && String(shown.year),
                 shown.runtime != null && `${shown.runtime} min`,
-                shown.genres != null &&
-                  shown.genres.length > 0 &&
-                  shown.genres.slice(0, 3).join(', '),
+                shown.genres?.slice(0, 3).join(', '),
                 !showProgress &&
                   shown.progressUnit === 'page' &&
                   shown.totalEpisodes != null &&
