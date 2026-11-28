@@ -602,7 +602,7 @@ function DetailsScreen() {
       );
     }
     const externalUrl = mediaLinkUrl(id, mediaType);
-    const notFoundTitle = isError ? 'Couldn’t load' : 'Not found';
+    const notFoundTitle = isError ? 'Couldn’t load this item' : 'Item not found';
     const needsHardcover =
       provider === Provider.Hardcover && !connected.includes(Provider.Hardcover);
     return (

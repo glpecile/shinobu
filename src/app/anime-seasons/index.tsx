@@ -282,7 +282,6 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
     <View className="flex-1 bg-background">
       <CenteredNotice>
         <CenteredNotice.Title>Couldn’t display this season</CenteredNotice.Title>
-        <CenteredNotice.Body>Try again, or go home.</CenteredNotice.Body>
         <CenteredNotice.Action
           icon={<Button.Icon name="refresh" />}
           label="Try again"
