@@ -61,7 +61,7 @@ export function NativePickerMenu<T extends string | number | null>({
               {option.value === value && (
                 <DropdownMenuItem.TrailingIcon>
                   <RNHostView matchContents>
-                    <View>
+                    <View accessible accessibilityLabel="Selected">
                       <Ionicons color={foreground} name="checkmark" size={20} />
                     </View>
                   </RNHostView>
