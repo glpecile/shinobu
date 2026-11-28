@@ -100,10 +100,16 @@ const SCOPES = [
 
 type SearchScope = (typeof SCOPES)[number]['value'];
 
-function scopeWelcome(scope: Exclude<SearchScope, 'titles'>, readingLabel: string): string {
+function scopeWelcome(
+  scope: Exclude<SearchScope, 'titles'>,
+  readingLabel: string,
+  tmdbAvailable: boolean,
+): string {
   switch (scope) {
     case 'people':
-      return 'Find an actor, director, or voice actor and open their credits.';
+      return tmdbAvailable
+        ? 'Find an actor, director, or voice actor and open their credits.'
+        : 'Find anime staff or a voice actor and open their credits.';
     case 'studios':
       return 'Find a studio and open everything it made.';
     case 'reading':
@@ -603,7 +609,7 @@ function SearchScreen() {
                       <Text className="text-5xl text-muted mb-4">忍</Text>
                       <Text className="text-2xl font-display text-foreground">{scope.label}</Text>
                       <Text className="text-base font-sans text-muted mt-3 max-w-sm leading-relaxed">
-                        {scopeWelcome(scope.value, readingLabel)}
+                        {scopeWelcome(scope.value, readingLabel, tmdbAvailable)}
                       </Text>
                     </View>
                   </View>
