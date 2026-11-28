@@ -70,7 +70,7 @@ export function EpisodeRow({
         >
           E{episode.number} · {episode.title}
         </Text>
-        <Text className="text-muted font-sans text-xs mt-0.5">{meta}</Text>
+        {meta !== '' && <Text className="text-muted font-sans text-xs mt-0.5">{meta}</Text>}
       </View>
     </>
   );
