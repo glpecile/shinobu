@@ -325,18 +325,9 @@ export function DiaryMonth({
                   const units = loading ? null : dayUnits(key, props);
                   const shade = units == null ? null : level(units);
                   const pending = units == null && !loading;
-                  const cell = (
-                    <AnimatedView
-                      style={cellTransition(Number(key.slice(8)), reduceMotion)}
-                      className={cn(
-                        'flex-1 rounded-md items-center justify-center',
-                        !tight && 'm-0.5',
-                        shade != null && LEVELS[shade],
-                        key === props.today && 'border border-accent',
-                        pending && 'opacity-40',
-                        pending && !future && !reduceMotion && 'scale-90',
-                      )}
-                    >
+                  const label = dayTooltip(key, units, props);
+                  const content = (
+                    <>
                       {loading && !future && <Skeleton className="absolute inset-0 rounded-md" />}
                       <Text
                         className={cn(
@@ -352,6 +343,41 @@ export function DiaryMonth({
                       >
                         {Number(key.slice(8))}
                       </Text>
+                    </>
+                  );
+                  const cell = (
+                    <AnimatedView
+                      style={[
+                        cellTransition(Number(key.slice(8)), reduceMotion),
+                        { transform: [{ scale: pending && !future && !reduceMotion ? 0.9 : 1 }] },
+                      ]}
+                      className={cn(
+                        'flex-1 rounded-md',
+                        !tight && 'm-0.5',
+                        shade != null && LEVELS[shade],
+                        key === props.today && 'border border-accent',
+                        pending && 'opacity-40',
+                      )}
+                    >
+                      {units != null && units > 0 && onSelectDay != null ? (
+                        <PresstableOpacity
+                          accessibilityLabel={label}
+                          accessibilityRole="button"
+                          className="flex-1 items-center justify-center"
+                          hitSlop={tight ? 0 : 2}
+                          onPress={() => onSelectDay(key)}
+                        >
+                          {content}
+                        </PresstableOpacity>
+                      ) : (
+                        <View
+                          accessible
+                          accessibilityLabel={label}
+                          className="flex-1 items-center justify-center"
+                        >
+                          {content}
+                        </View>
+                      )}
                     </AnimatedView>
                   );
                   if (future || loading)
@@ -360,24 +386,10 @@ export function DiaryMonth({
                         {cell}
                       </View>
                     );
-                  const label = dayTooltip(key, units, props);
                   return (
                     <View className={CELL} key={key}>
                       <Tooltip fill label={label}>
-                        {units != null && units > 0 && onSelectDay != null ? (
-                          <PresstableOpacity
-                            accessibilityLabel={label}
-                            accessibilityRole="button"
-                            className="flex-1"
-                            onPress={() => onSelectDay(key)}
-                          >
-                            {cell}
-                          </PresstableOpacity>
-                        ) : (
-                          <View accessible accessibilityLabel={label} className="flex-1">
-                            {cell}
-                          </View>
-                        )}
+                        {cell}
                       </Tooltip>
                     </View>
                   );
