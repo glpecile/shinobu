@@ -53,7 +53,12 @@ export function OverlayActionsButton({
       onFocus={(event) => {
         // A mouse click focuses it too; only keyboard focus keeps it shown.
         const target: unknown = event.target;
-        if (target instanceof HTMLElement && !target.matches(':focus-visible')) return;
+        if (
+          process.env.EXPO_OS === 'web' &&
+          target instanceof HTMLElement &&
+          !target.matches(':focus-visible')
+        )
+          return;
         setFocused(true);
         onFocusChange?.(true);
       }}

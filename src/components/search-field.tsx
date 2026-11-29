@@ -39,7 +39,6 @@ export function SearchField({
   const ownRef = useRef<TextInputInstance>(null);
   const inputRef = ref ?? ownRef;
   const [focused, setFocused] = useState(false);
-  // A fast search would otherwise blink the spinner on every query.
   const busy = useDelayedBusy(loading);
   const muted = useThemeColor('--color-muted');
   const accent = useThemeColor('--color-accent');

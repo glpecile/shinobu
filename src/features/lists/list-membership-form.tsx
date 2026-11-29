@@ -276,7 +276,6 @@ export function ListSearch({
   const query = useDeferredValue(typed);
   const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Searches 300ms after the last key, like the Search tab; clearing is immediate.
   function changeText(next: string) {
     setText(next);
     clearTimeout(pending.current);
