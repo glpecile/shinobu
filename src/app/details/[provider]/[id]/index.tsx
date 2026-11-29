@@ -729,7 +729,13 @@ function DetailsScreen() {
         <View style={{ height: backButtonClearance }} />
       ) : (
         <View className="h-80 relative">
-          <Image source={{ uri: backdrop }} className="w-full h-full" contentFit="cover" />
+          <Image
+            source={{ uri: backdrop }}
+            className="w-full h-full"
+            contentFit="cover"
+            loading="eager"
+            priority="high"
+          />
           {/* Same-hue transparent start (`#rrggbb00`), not 'transparent':
               fading from transparent-black to white passes through gray. */}
           <LinearGradient
@@ -794,6 +800,8 @@ function DetailsScreen() {
                 type="image"
                 className="w-32 h-48 md:w-48 md:h-72 rounded-lg border border-hairline bg-surface"
                 contentFit="cover"
+                loading="eager"
+                priority="high"
                 {...(zoomPoster != null ? { transition: 0 } : {})}
               />
             </View>

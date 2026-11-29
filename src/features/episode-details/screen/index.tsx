@@ -179,7 +179,13 @@ function EpisodePage({
           {hero === '' ? (
             <PosterPlaceholder className="w-full h-full" />
           ) : (
-            <Image className="w-full h-full" contentFit="cover" source={{ uri: hero }} />
+            <Image
+              className="w-full h-full"
+              contentFit="cover"
+              loading="eager"
+              priority="high"
+              source={{ uri: hero }}
+            />
           )}
           <LinearGradient
             colors={[`${background}00`, background]}
