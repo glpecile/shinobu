@@ -14,6 +14,8 @@ import {
   type SerializdListKind,
 } from '@/lib/providers/serializd/lists';
 import { serializdBaseUrl, serializdFetch } from '@/lib/providers/serializd/transport';
+import { getSerializdDiary } from '@/lib/providers/serializd/diary';
+import { resolveSeasonId } from '@/lib/providers/serializd/season-id';
 import { loginToSerializd, validateAuthToken } from '@/lib/providers/serializd/auth';
 import type { SerializdDeps, SerializdSession } from '@/lib/providers/serializd/deps';
 import { Provider } from '@/lib/providers/types';
@@ -85,7 +87,39 @@ export const serializdQueryKeys = {
   list: (username: string | null, id: string) =>
     [...serializdQueryKeys.listRoot(), username, id] as const,
   upcoming: (username: string) => [...serializdQueryKeys.all, 'upcoming', username] as const,
+  diaryHead: (username: string) => [...serializdQueryKeys.all, 'diary-head', username] as const,
+  seasonId: (tmdbId: number, season: number) =>
+    [...serializdQueryKeys.all, 'season-id', tmdbId, season] as const,
 };
+
+/** The diary's first page, which the log sheet reads to check for the episode before a write. */
+export function serializdDiaryHeadQuery(username: string) {
+  return queryOptions({
+    queryKey: serializdQueryKeys.diaryHead(username),
+    queryFn: ({ signal }) =>
+      Effect.runPromise(getSerializdDiary(serializdDeps(username), { page: 1 }), { signal }),
+    networkMode: 'always',
+    retry: false,
+  });
+}
+
+/**
+ * The Serializd id a season's writes key on. A found id stays cached. A miss
+ * (a season Serializd has not ingested yet) is read again.
+ */
+export function serializdSeasonIdQuery(tmdbId: number, season: number) {
+  return queryOptions({
+    queryKey: serializdQueryKeys.seasonId(tmdbId, season),
+    queryFn: ({ signal }) =>
+      Effect.runPromise(resolveSeasonId(serializdDeps(), { tmdbId, seasonNumber: season }), {
+        signal,
+      }),
+    staleTime: ({ state }) => (state.data == null ? 0 : Infinity),
+    gcTime: Infinity,
+    networkMode: 'always',
+    retry: false,
+  });
+}
 
 function watchedShowsQuery(username: string | null) {
   return queryOptions({

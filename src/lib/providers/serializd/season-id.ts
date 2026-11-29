@@ -24,8 +24,7 @@ interface RawSeasonResponse {
  * `GET /show/{tmdbId}/season/{n}` → the Serializd `seasonId` a write keys on,
  * or `null` when the season is unavailable (a `seasonId: null` body or a 404).
  * A `null` is often transient catalogue lag for a currently-airing season, so
- * the caller re-resolves rather than caching the miss forever (KTD6); a real
- * write self-heals because it re-resolves on every log.
+ * the caller re-resolves rather than caching the miss forever (KTD6).
  */
 export function resolveSeasonId(
   deps: SerializdDeps,

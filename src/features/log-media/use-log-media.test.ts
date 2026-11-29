@@ -91,6 +91,7 @@ const { fanOutLog } = await import('./fan-out');
 const { manualLinkForOutcome, splitSkippedOutcomes } = await import('./manual-write-links');
 const { traktQueryKeys } = await import('@/state/queries/trakt');
 const { anilistQueryKeys } = await import('@/state/queries/anilist');
+const { serializdQueryKeys } = await import('@/state/queries/serializd');
 
 test('a whole-series Letterboxd confirmation reaches only its diary adapter, with no episode payload', async () => {
   const item: NormalizedMediaItem = {
@@ -886,6 +887,36 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
     expect(retry.unconfirmed).toEqual([]);
     expect(retry.writeTargets).toEqual(writeTargets);
     expect(retry.skipped).toEqual(skipped);
+  });
+
+  test('a Serializd diary read that another log cancels reads the page again', async () => {
+    const { setProviderSession } = await import('@/state/session/tokens');
+    setProviderSession('serializd', { accessToken: 'tok', username: 'glp' });
+    let reads = 0;
+    serializdHandler = async (input) => {
+      if (!String(input).includes('/diary')) return new Response('', { status: 404 });
+      reads += 1;
+      return reads === 1
+        ? new Promise<Response>(() => {})
+        : Response.json({ reviews: [diaryEntry], totalPages: 1 });
+    };
+
+    const queryClient = client();
+    const head = serializdQueryKeys.diaryHead('glp');
+    queryClient.setQueryData(head, { entries: [], totalPages: 1 });
+    await queryClient.invalidateQueries({ queryKey: head, refetchType: 'none' });
+    const planned = planLogWrite(
+      queryClient,
+      { item: tmdbShow, episodes: [{ season: 1, number: 1 }], providers: ['serializd'] },
+      ['serializd'],
+    );
+    while (reads === 0) await new Promise((resolve) => setTimeout(resolve, 1));
+    await invalidateAfterLog(queryClient, tmdbShow, ['serializd']);
+    const plan = await planned;
+    serializdHandler = emptyResponse;
+
+    expect(reads).toBe(2);
+    expect(plan.rewatch).toBe(true);
   });
 
   test('a rewatch retry stays a rewatch when no target can be read', async () => {

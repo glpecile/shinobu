@@ -20,6 +20,8 @@ export interface SerializdLogOptions {
   liked?: boolean;
   /** Parity rewatch from the fan-out's reconcile step (R10). */
   rewatch?: boolean;
+  /** Season ids already read, by season number. A season missing here is read before its write. */
+  seasonIds?: ReadonlyMap<number, number | null>;
 }
 
 function tagList(options: SerializdLogOptions): string[] {
@@ -118,7 +120,9 @@ export function logToSerializd(
         firstSkipReason ??= `season ${seasonNumber} looks year-based (≥2000) — no Serializd equivalent`;
         continue;
       }
-      const seasonId = yield* resolveSeasonId(deps, { tmdbId, seasonNumber });
+      const known = options.seasonIds?.get(seasonNumber);
+      const seasonId =
+        known !== undefined ? known : yield* resolveSeasonId(deps, { tmdbId, seasonNumber });
       if (seasonId == null) {
         firstSkipReason ??= `Serializd has no season ${seasonNumber} for this show yet (will retry)`;
         continue;
