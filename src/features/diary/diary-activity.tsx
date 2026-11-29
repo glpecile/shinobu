@@ -2,14 +2,14 @@ import Ionicons from '@react-native-vector-icons/ionicons/static';
 import type { ComponentProps } from 'react';
 import { Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
-import type { CSSTransitionProperties } from 'react-native-reanimated';
+import { type CSSTransitionProperties, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { Collapse } from '@/components/collapse';
 import { Eyebrow } from '@/components/eyebrow';
 import { MorphText } from '@/components/morph-text';
-import { PresstableOpacity } from '@/components/presstable';
+import { PresstableOpacity, PresstableScale } from '@/components/presstable';
 import { Skeleton } from '@/components/skeleton';
 import { Tooltip } from '@/components/tooltip';
 import { cn } from '@/lib/cn';
@@ -17,18 +17,23 @@ import { formatCount } from '@/lib/format-count';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
-import type { DaySummary } from './merge';
+import type { DaySummary, DiaryFormat } from './merge';
 
 export interface DiaryMonthProps {
   /** `YYYY-MM`. */
   month: string;
   activity: ReadonlyMap<string, DaySummary>;
+  /** Every day's logs before the format filter, so the mix bar keeps the whole month. Defaults to `activity`. */
+  mix?: ReadonlyMap<string, DaySummary>;
   /** Empty once the feed has no older page, so every day is known. */
   oldest: string;
   today: string;
+  format: DiaryFormat;
+  /** Which reading counts the connected providers can fill. */
   reading?: { chapters: boolean; books: boolean };
-  stacked?: boolean;
   onSelectDay?: (dayKey: string) => void;
+  /** A legend row sets the diary's format filter, and clears it when pressed again. */
+  onSelectFormat?: (format: DiaryFormat) => void;
   onLoadMore?: () => void;
   loadingMore?: boolean;
 }
@@ -87,30 +92,64 @@ function dayUnits(key: string, props: DiaryMonthProps): number | null {
   return props.activity.get(key)?.units ?? 0;
 }
 
+const COUNTED = ['films', 'episodes', 'chapters'] as const;
+
 function monthStats(keys: readonly string[], props: DiaryMonthProps) {
-  let units = 0;
-  let chapters = 0;
-  let chapterDays = 0;
+  const mix = props.mix ?? props.activity;
+  const totals = { films: 0, episodes: 0, chapters: 0, books: 0 };
+  const days = { films: 0, episodes: 0, chapters: 0, books: 0 };
   const books = new Set<string>();
-  let bookDays = 0;
-  let days = 0;
   let longest = { length: 0, from: '', to: '' };
   let run = 0;
   for (const [index, key] of keys.entries()) {
     const known = dayUnits(key, props);
-    const value = known ?? 0;
-    run = value > 0 ? run + 1 : 0;
+    run = (known ?? 0) > 0 ? run + 1 : 0;
     if (run > longest.length) longest = { length: run, from: keys[index - run + 1], to: key };
-    if (value > 0) days++;
-    units += value;
-    const day = known == null ? undefined : props.activity.get(key);
-    chapters += day?.chapters ?? 0;
-    if ((day?.chapters ?? 0) > 0) chapterDays++;
-    for (const id of day?.bookIds ?? []) books.add(id);
-    if ((day?.bookIds.length ?? 0) > 0) bookDays++;
+    const day = known == null ? undefined : mix.get(key);
+    if (day == null) continue;
+    for (const kind of COUNTED) {
+      totals[kind] += day[kind];
+      if (day[kind] > 0) days[kind]++;
+    }
+    for (const id of day.bookIds) books.add(id);
+    if (day.bookIds.length > 0) days.books++;
   }
-  return { units, chapters, chapterDays, books: books.size, bookDays, days, longest };
+  totals.books = books.size;
+  return { totals, days, longest };
 }
+
+type SplitKind = keyof ReturnType<typeof monthStats>['totals'];
+
+/** Bar and legend order, matching the `series` tokens. */
+const SPLITS: ReadonlyArray<{
+  kind: SplitKind;
+  format: DiaryFormat;
+  shade: string;
+  one: string;
+  many: string;
+}> = [
+  { kind: 'films', format: 'MOVIE', shade: 'bg-series-1', one: 'movie', many: 'movies' },
+  { kind: 'episodes', format: 'TV', shade: 'bg-series-2', one: 'episode', many: 'episodes' },
+  { kind: 'chapters', format: 'READING', shade: 'bg-series-3', one: 'chapter', many: 'chapters' },
+  { kind: 'books', format: 'READING', shade: 'bg-series-4', one: 'book', many: 'books' },
+];
+
+function showsSplit(kind: SplitKind, props: DiaryMonthProps): boolean {
+  switch (kind) {
+    case 'films':
+    case 'episodes':
+      return true;
+    case 'chapters':
+    case 'books':
+      return props.reading?.[kind] === true;
+  }
+}
+
+const SEGMENT_TRANSITION: CSSTransitionProperties = {
+  transitionProperty: 'opacity',
+  transitionDuration: DURATION.swap,
+  transitionTimingFunction: EASE_OUT,
+};
 
 function currentStreak(props: DiaryMonthProps) {
   let key =
@@ -132,7 +171,8 @@ function Stat({
   atLeast = false,
   label,
   tooltip,
-  stacked,
+  hint,
+  onPress,
 }: {
   icon: ComponentProps<typeof Ionicons>['name'];
   accent?: boolean;
@@ -140,34 +180,50 @@ function Stat({
   value: number | null;
   label: string;
   tooltip: string;
-  stacked: boolean;
+  /** What a press does, for screen readers. */
+  hint?: string;
+  onPress?: () => void;
 }) {
   const color = useThemeColor(
     accent && value != null && value > 0 ? '--color-accent' : '--color-muted',
   );
-  const stat = (
+  const accessibilityLabel =
+    value == null ? label : `${atLeast ? 'at least ' : ''}${value} ${label}, ${tooltip}`;
+  const body = (
     <View
-      accessible
-      accessibilityLabel={value == null ? label : `${atLeast ? 'at least ' : ''}${value} ${label}`}
-      className={cn(
-        'gap-1',
-        stacked ? 'flex-row items-center gap-2' : 'sm:flex-row sm:items-center sm:gap-2',
-      )}
+      accessible={onPress == null}
+      accessibilityLabel={accessibilityLabel}
+      className="flex-row items-center gap-2 min-h-11"
     >
       <View className="flex-row items-center gap-2">
         <Ionicons color={color} name={icon} size={22} />
         {value == null ? (
-          <Skeleton className="h-6 w-10 rounded my-0.5" />
+          <Skeleton className="h-6 w-6 rounded my-0.5" />
         ) : (
           <MorphText className="text-foreground font-sans-semibold text-xl tabular-nums">{`${formatCount(value)}${atLeast ? '+' : ''}`}</MorphText>
         )}
       </View>
-      <Text className="shrink text-muted font-sans text-xs" numberOfLines={2}>
-        {label}
-      </Text>
+      <Text className="text-muted font-sans text-sm">{label}</Text>
     </View>
   );
-  return value == null ? stat : <Tooltip label={tooltip}>{stat}</Tooltip>;
+  if (value == null) return body;
+  return (
+    <Tooltip label={tooltip}>
+      {onPress == null ? (
+        body
+      ) : (
+        <PresstableScale
+          accessibilityHint={hint}
+          accessibilityLabel={accessibilityLabel}
+          accessibilityRole="button"
+          minScale={0.97}
+          onPress={onPress}
+        >
+          {body}
+        </PresstableScale>
+      )}
+    </Tooltip>
+  );
 }
 
 const MONTH_NAMES = [
@@ -204,19 +260,31 @@ function monthGrid(month: string) {
 }
 
 const CELL = 'flex-1 min-h-11 aspect-square';
-const SHADE_TRANSITION: CSSTransitionProperties = {
-  transitionProperty: 'backgroundColor',
-  transitionDuration: DURATION.swap,
-  transitionTimingFunction: EASE_OUT,
-};
+/** ms between one day's reveal and the next, so a Load more fills the month in reading order. */
+const REVEAL_STEP = 10;
+
+/**
+ * Shade changes from the format filter swap at once. Only opacity and scale wait their turn, and
+ * only a day that just loaded changes them, so the stagger never delays a filter change.
+ */
+function cellTransition(day: number, reduceMotion: boolean): CSSTransitionProperties {
+  const delay = reduceMotion ? 0 : (day - 1) * REVEAL_STEP;
+  return {
+    transitionProperty: ['backgroundColor', 'opacity', 'transform'],
+    transitionDuration: [DURATION.swap, DURATION.toggle, DURATION.toggle],
+    transitionDelay: [0, delay, delay],
+    transitionTimingFunction: EASE_OUT,
+  };
+}
 
 export function DiaryMonth({
   className,
   loading = false,
   ...props
 }: DiaryMonthProps & { className?: string; loading?: boolean }) {
-  const stacked = props.stacked === true;
-  const tight = useWindowDimensions().width < 380;
+  const reduceMotion = useReducedMotion();
+  const { width } = useWindowDimensions();
+  const tight = width < 380;
   const first = keyDate(props.month);
   const year = first.getUTCFullYear();
   const { keys, weeks } = monthGrid(props.month);
@@ -224,6 +292,9 @@ export function DiaryMonth({
   const streak = currentStreak(props);
   const date = (key: string) => formatDayDate(key, props.today);
   const { longest } = stats;
+  const onSelectDay = props.onSelectDay;
+  const onSelectFormat = props.onSelectFormat;
+  const splits = SPLITS.filter((split) => showsSplit(split.kind, props));
   const partial = !loading && keys[0] < props.oldest;
   const isCurrent = props.today.startsWith(props.month);
   const incomplete = partial || (isCurrent && !loading && streak.partial);
@@ -233,7 +304,7 @@ export function DiaryMonth({
   return (
     <View className={cn('pt-1 pb-2', tight ? 'px-0' : 'px-6', className)}>
       <Eyebrow className={cn('mb-3', tight && 'mx-6')}>{title}</Eyebrow>
-      <View className={cn('gap-5', !stacked && 'sm:flex-row sm:gap-10')}>
+      <View className="gap-5">
         <View className="w-full max-w-96">
           <View className={cn('flex-row', !tight && 'gap-1 mb-0.5')}>
             {WEEKDAY_INITIALS.map((initial, index) => (
@@ -253,16 +324,10 @@ export function DiaryMonth({
                   const future = key > props.today;
                   const units = loading ? null : dayUnits(key, props);
                   const shade = units == null ? null : level(units);
-                  const cell = (
-                    <AnimatedView
-                      style={SHADE_TRANSITION}
-                      className={cn(
-                        'flex-1 rounded-md items-center justify-center',
-                        !tight && 'm-0.5',
-                        shade != null && LEVELS[shade],
-                        key === props.today && 'border border-accent',
-                      )}
-                    >
+                  const pending = units == null && !loading;
+                  const label = dayTooltip(key, units, props);
+                  const content = (
+                    <>
                       {loading && !future && <Skeleton className="absolute inset-0 rounded-md" />}
                       <Text
                         className={cn(
@@ -274,11 +339,45 @@ export function DiaryMonth({
                               : shade != null && shade > 0
                                 ? 'text-foreground'
                                 : 'text-muted',
-                          units == null && !loading && 'opacity-40',
                         )}
                       >
                         {Number(key.slice(8))}
                       </Text>
+                    </>
+                  );
+                  const cell = (
+                    <AnimatedView
+                      style={[
+                        cellTransition(Number(key.slice(8)), reduceMotion),
+                        { transform: [{ scale: pending && !future && !reduceMotion ? 0.9 : 1 }] },
+                      ]}
+                      className={cn(
+                        'flex-1 rounded-md',
+                        !tight && 'm-0.5',
+                        shade != null && LEVELS[shade],
+                        key === props.today && 'border border-accent',
+                        pending && 'opacity-40',
+                      )}
+                    >
+                      {units != null && units > 0 && onSelectDay != null ? (
+                        <PresstableOpacity
+                          accessibilityLabel={label}
+                          accessibilityRole="button"
+                          className="flex-1 items-center justify-center"
+                          hitSlop={tight ? 0 : 2}
+                          onPress={() => onSelectDay(key)}
+                        >
+                          {content}
+                        </PresstableOpacity>
+                      ) : (
+                        <View
+                          accessible
+                          accessibilityLabel={label}
+                          className="flex-1 items-center justify-center"
+                        >
+                          {content}
+                        </View>
+                      )}
                     </AnimatedView>
                   );
                   if (future || loading)
@@ -287,25 +386,10 @@ export function DiaryMonth({
                         {cell}
                       </View>
                     );
-                  const label = dayTooltip(key, units, props);
-                  const onSelectDay = props.onSelectDay;
                   return (
                     <View className={CELL} key={key}>
                       <Tooltip fill label={label}>
-                        {units != null && units > 0 && onSelectDay != null ? (
-                          <PresstableOpacity
-                            accessibilityLabel={label}
-                            accessibilityRole="button"
-                            className="flex-1"
-                            onPress={() => onSelectDay(key)}
-                          >
-                            {cell}
-                          </PresstableOpacity>
-                        ) : (
-                          <View accessible accessibilityLabel={label} className="flex-1">
-                            {cell}
-                          </View>
-                        )}
+                        {cell}
                       </Tooltip>
                     </View>
                   );
@@ -314,15 +398,20 @@ export function DiaryMonth({
             ))}
           </View>
         </View>
-        <View className={cn(!stacked && 'sm:shrink sm:pt-4', tight && 'px-6')}>
-          <View className={cn(stacked ? 'gap-3' : 'flex-row flex-wrap gap-6 sm:flex-col sm:gap-3')}>
+        <View className={cn('w-full max-w-96', tight && 'px-6')}>
+          <View className="flex-row flex-wrap gap-x-6">
             {isCurrent && (
               <Stat
-                stacked={stacked}
                 accent
                 atLeast={!loading && streak.partial}
+                hint="Shows the day it started"
                 icon="flame"
                 label="day streak"
+                onPress={
+                  streak.streak > 0 && onSelectDay != null
+                    ? () => onSelectDay(streak.since)
+                    : undefined
+                }
                 tooltip={
                   streak.streak > 0
                     ? `Since ${date(streak.since)}`
@@ -332,10 +421,15 @@ export function DiaryMonth({
               />
             )}
             <Stat
-              stacked={stacked}
               atLeast={partial}
+              hint="Shows the day it started"
               icon="trophy"
               label="longest streak"
+              onPress={
+                longest.length > 0 && onSelectDay != null
+                  ? () => onSelectDay(longest.from)
+                  : undefined
+              }
               tooltip={
                 longest.length === 0
                   ? `Nothing logged in ${name}`
@@ -345,43 +439,64 @@ export function DiaryMonth({
               }
               value={loading ? null : longest.length}
             />
-            {props.reading != null ? (
-              <>
-                {props.reading.chapters && (
-                  <Stat
-                    stacked={stacked}
-                    atLeast={partial}
-                    icon="book"
-                    label={stats.chapters === 1 ? 'chapter' : 'chapters'}
-                    tooltip={`Across ${stats.chapterDays} ${stats.chapterDays === 1 ? 'day' : 'days'}`}
-                    value={loading ? null : stats.chapters}
+          </View>
+          {loading ? (
+            <Skeleton className="h-2.5 rounded-full my-3" />
+          ) : (
+            <View
+              accessibilityElementsHidden
+              className="flex-row h-2.5 my-3 gap-0.5 rounded-full overflow-hidden bg-border/50"
+              importantForAccessibility="no-hide-descendants"
+              style={{ pointerEvents: 'none' }}
+            >
+              {splits.map((split) =>
+                stats.totals[split.kind] > 0 ? (
+                  <AnimatedView
+                    className={cn('min-w-2', split.shade)}
+                    key={split.kind}
+                    style={[
+                      SEGMENT_TRANSITION,
+                      {
+                        flexGrow: stats.totals[split.kind],
+                        opacity: props.format === 'ALL' || props.format === split.format ? 1 : 0.3,
+                      },
+                    ]}
                   />
-                )}
-                {props.reading.books && (
-                  <Stat
-                    stacked={stacked}
-                    atLeast={partial}
-                    icon="library"
-                    label={stats.books === 1 ? 'book' : 'books'}
-                    tooltip={`Across ${stats.bookDays} ${stats.bookDays === 1 ? 'day' : 'days'}`}
-                    value={loading ? null : stats.books}
-                  />
-                )}
-              </>
-            ) : (
-              <Stat
-                stacked={stacked}
-                atLeast={partial}
-                icon="play-circle"
-                label={`logged in ${name}`}
-                tooltip={`Across ${stats.days} ${stats.days === 1 ? 'day' : 'days'}`}
-                value={loading ? null : stats.units}
-              />
-            )}
+                ) : null,
+              )}
+            </View>
+          )}
+          <View className="flex-row flex-wrap">
+            {splits.map((split) => {
+              const value = stats.totals[split.kind];
+              const days = stats.days[split.kind];
+              const selected = props.format === split.format;
+              return (
+                <MixRow
+                  atLeast={partial}
+                  key={split.kind}
+                  label={value === 1 ? split.one : split.many}
+                  onPress={
+                    onSelectFormat == null
+                      ? undefined
+                      : () => onSelectFormat(selected ? 'ALL' : split.format)
+                  }
+                  selected={selected}
+                  shade={split.shade}
+                  tooltip={`Across ${days} ${days === 1 ? 'day' : 'days'}`}
+                  value={loading ? null : value}
+                  hint={
+                    selected
+                      ? 'Shows every format again'
+                      : `Shows only ${split.format === 'READING' ? 'reading' : split.many}`
+                  }
+                />
+              );
+            })}
           </View>
           {props.onLoadMore != null && (
             <Collapse open={incomplete}>
-              <View className="items-start pt-5">
+              <View className="items-start pt-3">
                 <Button
                   icon={<Button.Icon name="chevron-down" />}
                   label="Load more"
@@ -399,9 +514,70 @@ export function DiaryMonth({
   );
 }
 
+/** One legend row: the bar's colour, the month's count, and the format filter it toggles. */
+function MixRow({
+  shade,
+  value,
+  atLeast,
+  label,
+  tooltip,
+  selected,
+  hint,
+  onPress,
+}: {
+  shade: string;
+  value: number | null;
+  atLeast: boolean;
+  label: string;
+  tooltip: string;
+  selected: boolean;
+  hint: string;
+  onPress?: () => void;
+}) {
+  const accessibilityLabel =
+    value == null ? label : `${atLeast ? 'at least ' : ''}${value} ${label}, ${tooltip}`;
+  const body = (
+    <View
+      accessible={onPress == null}
+      accessibilityLabel={accessibilityLabel}
+      className={cn('flex-row items-center gap-2 min-h-11', value === 0 && 'opacity-50')}
+    >
+      <View className={cn('size-2 rounded-full', value == null ? 'bg-border' : shade)} />
+      {value == null ? (
+        <Skeleton className="h-5 w-8 rounded" />
+      ) : (
+        <MorphText className="text-foreground font-sans-semibold text-base tabular-nums">{`${formatCount(value)}${atLeast ? '+' : ''}`}</MorphText>
+      )}
+      <Text className={cn('font-sans text-sm', selected ? 'text-foreground' : 'text-muted')}>
+        {label}
+      </Text>
+    </View>
+  );
+  return (
+    <View className="w-1/2">
+      {value == null || onPress == null ? (
+        body
+      ) : (
+        <Tooltip label={tooltip}>
+          <PresstableScale
+            accessibilityHint={hint}
+            accessibilityLabel={accessibilityLabel}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            minScale={0.97}
+            onPress={onPress}
+          >
+            {body}
+          </PresstableScale>
+        </Tooltip>
+      )}
+    </View>
+  );
+}
+
 const NO_ACTIVITY: ReadonlyMap<string, DaySummary> = new Map();
 
-export function DiaryMonthSkeleton({ stacked = false }: { stacked?: boolean }) {
+export function DiaryMonthSkeleton({ reading }: Pick<DiaryMonthProps, 'reading'>) {
   const now = new Date();
   const today = [
     now.getFullYear(),
@@ -411,10 +587,11 @@ export function DiaryMonthSkeleton({ stacked = false }: { stacked?: boolean }) {
   return (
     <DiaryMonth
       activity={NO_ACTIVITY}
+      format="ALL"
       loading
+      reading={reading}
       month={today.slice(0, 7)}
       oldest={today}
-      stacked={stacked}
       today={today}
     />
   );

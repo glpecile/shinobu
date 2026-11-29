@@ -526,6 +526,8 @@ describe('summarizeDay', () => {
     ).toEqual({
       label: '2 films · 2 episodes of 1 show · 3 chapters of 1 manga · 1 book',
       units: 8,
+      films: 2,
+      episodes: 2,
       chapters: 3,
       bookIds: ['hardcover-61'],
     });
@@ -620,8 +622,16 @@ describe('summarizeDay', () => {
     expect(summarizeDay([mergedEntry({ id: 'unknown' })])).toMatchObject({
       label: '1 show',
       units: 1,
+      episodes: 1,
     });
-    expect(summarizeDay([])).toEqual({ label: '', units: 0, chapters: 0, bookIds: [] });
+    expect(summarizeDay([])).toEqual({
+      label: '',
+      units: 0,
+      films: 0,
+      episodes: 0,
+      chapters: 0,
+      bookIds: [],
+    });
   });
 });
 
