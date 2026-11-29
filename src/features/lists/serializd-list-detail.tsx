@@ -26,6 +26,8 @@ import { type SerializdListEntry } from '@/lib/providers/serializd/lists';
 import { routes } from '@/lib/routes';
 import { useSuspenseSerializdListQuery } from '@/state/queries/serializd';
 import { useMediaProgress } from '@/state/queries/media-progress';
+import type { MediaProgress } from '@/lib/media-progress';
+import type { NormalizedMediaItem } from '@/types/media';
 import { AddToList } from './list-membership-form';
 import { RenameList } from './rename-list';
 import { ListsHeader, ProviderListLink, ToolbarIcon } from './list-header';
@@ -63,14 +65,22 @@ export function SerializdListItems({
   const byId = new Map(
     progress.items.map((item, index) => [item.id, { item, state: progress.progress[index] }]),
   );
-  const entries = list.entries.map((entry) => ({
-    ...entry,
-    item: applyPrimaryMetadata(entry.item, byId.get(entry.item.id)?.item),
-    progress: byId.get(entry.item.id)?.state,
-  }));
+  const rows = sortMediaEntries(
+    list.entries.map((entry) => ({
+      id: entry.id,
+      entry,
+      item: byId.get(entry.item.id)?.item ?? entry.item,
+      progress: byId.get(entry.item.id)?.state,
+    })),
+    sort,
+  );
   const pushRoute = usePushRoute();
   const { openActions, sheetProps } = useCardActions();
   const paddingBottom = useListEndPadding(target != null);
+  const onEntryActions = (entry: SerializdListEntry, item: NormalizedMediaItem) => {
+    setActionEntry(entry);
+    openActions(item);
+  };
   return (
     <>
       <Head>
@@ -100,7 +110,7 @@ export function SerializdListItems({
       </MediaToolbar>
       <List
         className="flex-1"
-        data={sortMediaEntries(entries, sort)}
+        data={rows}
         // Four rows ahead and recycled, as `WatchlistRows`: mounting fresh rows
         // mid-fling is what blanks the list (docs/solutions/diary-scroll-jank-is-row-mount-cost.md).
         drawDistance={92 * 4}
@@ -110,41 +120,14 @@ export function SerializdListItems({
         contentContainerStyle={{ paddingBottom }}
         keyExtractor={(entry) => entry.id}
         refreshControl={<RefreshControl onRefresh={query.refetch} />}
-        renderItem={({ item: entry }) => (
-          <ActionableRow
-            accessibility={{
-              accessibilityLabel: `${entry.item.title}. ${entry.subtitle}`,
-              accessibilityRole: 'button',
-            }}
-            className="px-6 py-2.5"
-            href={entryRoute(entry)}
-            item={entry.item}
+        renderItem={({ item: row }) => (
+          <SerializdListRow
+            entry={row.entry}
+            item={row.item}
+            onActions={onEntryActions}
+            onPress={pushRoute}
+            progress={row.progress}
             showActions={target != null}
-            leading={
-              <>
-                <SmallPoster recyclingKey={entry.id} size="md" uri={entry.item.coverImage} />
-                <View className="shrink ml-4">
-                  <Text className="font-sans-semibold text-foreground text-base" numberOfLines={2}>
-                    {entry.item.title}
-                  </Text>
-                  <Text className="font-sans text-muted text-xs mt-1" numberOfLines={2}>
-                    {entry.subtitle}
-                  </Text>
-                </View>
-              </>
-            }
-            onActions={(item) => {
-              setActionEntry(entry);
-              openActions(item);
-            }}
-            onPress={() => pushRoute(entryRoute(entry))}
-            trailing={
-              <View className="flex-row items-center gap-2">
-                {entry.progress != null && (
-                  <WatchedMark item={entry.item} showProgress state={entry.progress} />
-                )}
-              </View>
-            }
           />
         )}
         ListFooterComponent={
@@ -182,13 +165,64 @@ export function SerializdListItems({
       />
       {target != null && (
         <AddToList
-          items={entries
-            .filter((entry) => entry.season == null && entry.episode == null)
-            .map((entry) => entry.item)}
+          items={rows
+            .filter((row) => row.entry.season == null && row.entry.episode == null)
+            .map((row) => row.item)}
           target={target}
         />
       )}
     </>
+  );
+}
+
+/** `item` is the list-wide merged item; a season or episode entry keeps its own poster over it. */
+function SerializdListRow({
+  entry,
+  item: merged,
+  progress,
+  showActions,
+  onActions,
+  onPress,
+}: {
+  entry: SerializdListEntry;
+  item: NormalizedMediaItem;
+  progress: MediaProgress | undefined;
+  showActions: boolean;
+  onActions: (entry: SerializdListEntry, item: NormalizedMediaItem) => void;
+  onPress: (href: string) => void;
+}) {
+  const item = applyPrimaryMetadata(entry.item, merged);
+  return (
+    <ActionableRow
+      accessibility={{
+        accessibilityLabel: `${item.title}. ${entry.subtitle}`,
+        accessibilityRole: 'button',
+      }}
+      className="px-6 py-2.5"
+      href={entryRoute(entry)}
+      item={item}
+      showActions={showActions}
+      leading={
+        <>
+          <SmallPoster recyclingKey={entry.id} size="md" uri={item.coverImage} />
+          <View className="shrink ml-4">
+            <Text className="font-sans-semibold text-foreground text-base" numberOfLines={2}>
+              {item.title}
+            </Text>
+            <Text className="font-sans text-muted text-xs mt-1" numberOfLines={2}>
+              {entry.subtitle}
+            </Text>
+          </View>
+        </>
+      }
+      onActions={(actionItem) => onActions(entry, actionItem)}
+      onPress={() => onPress(entryRoute(entry))}
+      trailing={
+        <View className="flex-row items-center gap-2">
+          {progress != null && <WatchedMark item={item} showProgress state={progress} />}
+        </View>
+      }
+    />
   );
 }
 

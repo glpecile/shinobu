@@ -75,7 +75,7 @@ import { localDayKey } from '@/features/diary/merge';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { Provider } from '@/lib/providers/types';
-import { parseLocalInstant } from '@/lib/time/has-aired';
+import { formatCalendarDate } from '@/lib/time/calendar-date';
 import { formatRelativeDay } from '@/lib/time/relative-day';
 import { applyPrimaryMetadata } from '@/lib/providers/merge-metadata';
 import { PROVIDERS } from '@/lib/providers/registry';
@@ -203,13 +203,7 @@ function WatchedLine({ item }: { item: NormalizedMediaItem }) {
       watched?.plays ?? 0,
       entry?.status === 'COMPLETED' ? entry.repeat + 1 : 0,
     );
-    const dates = days.map((day) =>
-      parseLocalInstant(day)?.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-    );
+    const dates = days.map((day) => formatCalendarDate(day));
     label = `Watched${count > 1 ? ` (${count})` : ''} · ${dates.join(' · ')}`;
   } else if (item.type === 'ANIME' && anilistEntry.data?.entry != null) {
     label = anilistWatchedLabel(anilistEntry.data.entry, item);
@@ -735,7 +729,13 @@ function DetailsScreen() {
         <View style={{ height: backButtonClearance }} />
       ) : (
         <View className="h-80 relative">
-          <Image source={{ uri: backdrop }} className="w-full h-full" contentFit="cover" />
+          <Image
+            source={{ uri: backdrop }}
+            className="w-full h-full"
+            contentFit="cover"
+            loading="eager"
+            priority="high"
+          />
           {/* Same-hue transparent start (`#rrggbb00`), not 'transparent':
               fading from transparent-black to white passes through gray. */}
           <LinearGradient
@@ -800,6 +800,8 @@ function DetailsScreen() {
                 type="image"
                 className="w-32 h-48 md:w-48 md:h-72 rounded-lg border border-hairline bg-surface"
                 contentFit="cover"
+                loading="eager"
+                priority="high"
                 {...(zoomPoster != null ? { transition: 0 } : {})}
               />
             </View>

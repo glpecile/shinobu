@@ -29,6 +29,8 @@ export function ProgressScrubber({
 }) {
   const track = useRef({ x: 0, width: 0 });
   const snapped = useRef<number | null>(null);
+  // The page this gesture last sent.
+  const sent = useRef<number | null>(null);
   const share = (page / total) * 100;
   const percent = percentRead(page, total);
 
@@ -38,7 +40,10 @@ export function ProgressScrubber({
     const mark = [0, ...MARKS, 100].find((m) => Math.abs(at - m) < SNAP) ?? null;
     if (mark != null && mark !== snapped.current) haptics.selection();
     snapped.current = mark;
-    onChange(pageAt(mark ?? at, total));
+    const next = pageAt(mark ?? at, total);
+    if (next === sent.current) return;
+    sent.current = next;
+    onChange(next);
   }
 
   function jump(by: number) {
@@ -48,7 +53,10 @@ export function ProgressScrubber({
   const tap = useTapGesture({
     runOnJS: true,
     enabled: !disabled,
-    onActivate: (event) => seek(event.x),
+    onActivate: (event) => {
+      seek(event.x);
+      sent.current = null;
+    },
   });
   const pan = usePanGesture({
     runOnJS: true,
@@ -58,6 +66,7 @@ export function ProgressScrubber({
     onUpdate: (event) => seek(event.x),
     onFinalize: () => {
       snapped.current = null;
+      sent.current = null;
     },
   });
   const gesture = useCompetingGestures(pan, tap);

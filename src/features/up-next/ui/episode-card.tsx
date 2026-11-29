@@ -119,7 +119,7 @@ export function EpisodeCard({
                 transitionTimingFunction: EASE_OUT,
               }}
             >
-              <Text className="text-on-scrim font-sans-semibold text-xs">
+              <Text className="text-on-scrim font-sans-semibold text-xs tabular-nums">
                 {entries.length}
               </Text>
             </AnimatedView>

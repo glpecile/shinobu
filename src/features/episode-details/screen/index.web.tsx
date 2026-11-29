@@ -114,6 +114,8 @@ export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenPro
                   wide ? 'w-80' : 'w-full',
                 )}
                 contentFit="cover"
+                loading="eager"
+                priority="high"
                 type="image"
                 uri={view.still}
               />

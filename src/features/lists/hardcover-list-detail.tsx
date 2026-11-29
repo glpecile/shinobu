@@ -89,11 +89,56 @@ export function HardcoverListItems({ id }: { id: number }) {
       query.data.pages.flatMap((page) => page.entries).map((entry) => [entry.id, entry]),
     ).values(),
   ];
+  const sorted = sortMediaEntries(entries, sort);
   const url = hardcoverListUrl(list.owner, list.slug) ?? hardcoverListsUrl(list.owner);
   const target = mine
     ? { provider: Provider.Hardcover, username: list.owner, id: list.id, title: list.title, url }
     : null;
   const paddingBottom = useListEndPadding(target != null);
+  const fetchNextPage = query.fetchNextPage;
+  const canLoadMore = query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError;
+  const onEndReached = canLoadMore ? () => void fetchNextPage() : undefined;
+  const renderItem = ({ item: entry }: { item: HardcoverListEntry }) => {
+    const read = entry.statusId === HardcoverStatus.Read;
+    const rank = list.ranked && entry.position != null ? `${entry.position}. ` : '';
+    return (
+      <ActionableRow
+        accessibility={{
+          accessibilityLabel: `${rank}${entry.item.title}. ${subtitle(entry)}${read ? '. Read' : ''}`,
+          accessibilityRole: 'button',
+        }}
+        className="px-6 py-2.5"
+        href={routes.details(entry.item.id, entry.item.type)}
+        item={entry.item}
+        leading={
+          <>
+            {list.ranked && (
+              <Text className="text-muted font-display text-base w-8 mr-3 text-right tabular-nums">
+                {entry.position}
+              </Text>
+            )}
+            <SmallPoster recyclingKey={entry.id} size="md" uri={entry.item.coverImage} />
+            <View className="shrink ml-4">
+              <Text className="font-sans-semibold text-foreground text-base" numberOfLines={2}>
+                {entry.item.title}
+              </Text>
+              <Text className="font-sans text-muted text-xs mt-1" numberOfLines={2}>
+                {subtitle(entry)}
+              </Text>
+            </View>
+          </>
+        }
+        onActions={(item) => {
+          setActionEntry(entry);
+          openActions(item);
+        }}
+        onPress={() => pushRoute(routes.details(entry.item.id, entry.item.type))}
+        trailing={
+          read ? <Ionicons color={accent} name="checkmark-circle" size={16} /> : undefined
+        }
+      />
+    );
+  };
   return (
     <>
       <Head>
@@ -138,62 +183,15 @@ export function HardcoverListItems({ id }: { id: number }) {
       ) : (
         <List
           className="flex-1"
-          data={sortMediaEntries(entries, sort)}
+          data={sorted}
           drawDistance={92 * 4}
           estimatedItemSize={92}
           recycleItems
           contentContainerStyle={{ paddingBottom }}
           keyExtractor={(entry) => entry.id}
-          onEndReached={
-            query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError
-              ? () => void query.fetchNextPage()
-              : undefined
-          }
+          onEndReached={onEndReached}
           refreshControl={<RefreshControl onRefresh={query.refetch} />}
-          renderItem={({ item: entry }) => {
-            const read = entry.statusId === HardcoverStatus.Read;
-            const rank = list.ranked && entry.position != null ? `${entry.position}. ` : '';
-            return (
-              <ActionableRow
-                accessibility={{
-                  accessibilityLabel: `${rank}${entry.item.title}. ${subtitle(entry)}${read ? '. Read' : ''}`,
-                  accessibilityRole: 'button',
-                }}
-                className="px-6 py-2.5"
-                href={routes.details(entry.item.id, entry.item.type)}
-                item={entry.item}
-                leading={
-                  <>
-                    {list.ranked && (
-                      <Text className="text-muted font-display text-base w-8 mr-3 text-right tabular-nums">
-                        {entry.position}
-                      </Text>
-                    )}
-                    <SmallPoster recyclingKey={entry.id} size="md" uri={entry.item.coverImage} />
-                    <View className="shrink ml-4">
-                      <Text
-                        className="font-sans-semibold text-foreground text-base"
-                        numberOfLines={2}
-                      >
-                        {entry.item.title}
-                      </Text>
-                      <Text className="font-sans text-muted text-xs mt-1" numberOfLines={2}>
-                        {subtitle(entry)}
-                      </Text>
-                    </View>
-                  </>
-                }
-                onActions={(item) => {
-                  setActionEntry(entry);
-                  openActions(item);
-                }}
-                onPress={() => pushRoute(routes.details(entry.item.id, entry.item.type))}
-                trailing={
-                  read ? <Ionicons color={accent} name="checkmark-circle" size={16} /> : undefined
-                }
-              />
-            );
-          }}
+          renderItem={renderItem}
           ListFooterComponent={
             <LoadMoreFooter
               failed={query.isFetchNextPageError}
