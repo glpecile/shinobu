@@ -329,6 +329,7 @@ export function Button({
                 className={cn(
                   'font-sans-semibold',
                   morphLabel ? 'self-center' : align === 'start' ? undefined : 'text-center',
+                  morphLabel && 'tabular-nums',
                   SIZE[size].label,
                   tonalSelected
                     ? 'text-accent-on-tonal'
