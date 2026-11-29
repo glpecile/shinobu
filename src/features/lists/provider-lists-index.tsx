@@ -28,6 +28,8 @@ export function LetterboxdListsIndex({
         url={url}
       />
     );
+  // Outside the JSX below, which depends on `pages`, so the list keeps its identity.
+  const lists = pages.data.pages.flatMap((page) => page.lists).map(letterboxdListSummary);
   return (
     <ListsIndex
       emptyBody={
@@ -40,7 +42,7 @@ export function LetterboxdListsIndex({
       isFetchNextPageError={pages.isFetchNextPageError}
       isFetchingNextPage={pages.isFetchingNextPage}
       kind={kind}
-      lists={pages.data.pages.flatMap((page) => page.lists).map(letterboxdListSummary)}
+      lists={lists}
       provider={Provider.Letterboxd}
       refetch={() => pages.refetch()}
     />
@@ -55,6 +57,7 @@ export function SerializdListsIndex({
   kind: SerializdListKind;
 }) {
   const pages = useSuspenseSerializdListsQuery(username, kind);
+  const lists = pages.data.pages.flatMap((page) => page.lists).map(serializdListSummary);
   return (
     <ListsIndex
       emptyBody={
@@ -67,7 +70,7 @@ export function SerializdListsIndex({
       isFetchNextPageError={pages.isFetchNextPageError}
       isFetchingNextPage={pages.isFetchingNextPage}
       kind={kind}
-      lists={pages.data.pages.flatMap((page) => page.lists).map(serializdListSummary)}
+      lists={lists}
       provider={Provider.Serializd}
       refetch={() => pages.refetch()}
     />
