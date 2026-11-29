@@ -145,7 +145,12 @@ export function queuePendingLog(
   firstSend?: FirstSend,
 ): boolean {
   const taken = takePendingLegs(variables, providers);
-  const { maybeLanded } = taken;
+  const { retryOf } = variables;
+  const retried = providers.filter((provider) => retryOf?.unanswered?.includes(provider) === true);
+  const maybeLanded = [...taken.maybeLanded, ...retried];
+  const sendUnknown =
+    (taken.maybeLanded.length > 0 && taken.firstSend == null) ||
+    (retried.length > 0 && retryOf?.firstSend == null);
   const records = read();
   if (records.length >= MAX_PENDING_LOGS) return false;
   const {
@@ -158,9 +163,9 @@ export function queuePendingLog(
   records.push({
     id: `${now}-${Math.random().toString(36).slice(2)}`,
     queuedAt: now,
-    firstSend: maybeLanded.length > 0 && taken.firstSend == null
+    firstSend: sendUnknown
       ? undefined
-      : earliestSend(firstSend, taken.firstSend),
+      : earliestSend(firstSend, earliestSend(taken.firstSend, retryOf?.firstSend)),
     // Capture the original watch time. An unset timestamp would become the replay time.
     variables: { ...intent, watchedAt: variables.watchedAt ?? new Date(now).toISOString() },
     legs: Object.fromEntries(

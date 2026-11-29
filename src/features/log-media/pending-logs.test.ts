@@ -60,6 +60,24 @@ describe('queuePendingLog', () => {
     ).toEqual([[['simkl', 'uncertain']], [['trakt', 'uncertain']]]);
     expect(pendingLogs()[1]?.firstSend).toEqual(firstSend);
   });
+
+  test('an offline retry queues a leg its last try sent with no answer as uncertain, keeping the first send', () => {
+    const firstSend = { at: NOW - 1, backdate: NOW - DAY };
+    queuePendingLog(
+      { ...episode5, retryOf: { rewatch: false, unanswered: ['serializd'], firstSend } },
+      ['serializd', 'trakt'],
+      'unsent',
+      NOW,
+    );
+
+    expect(
+      Object.entries(pendingLogs()[0]?.legs ?? {}).map(([id, leg]) => [id, leg.state]),
+    ).toEqual([
+      ['serializd', 'uncertain'],
+      ['trakt', 'unsent'],
+    ]);
+    expect(pendingLogs()[0]?.firstSend).toEqual(firstSend);
+  });
 });
 
 describe('beginReplay', () => {
