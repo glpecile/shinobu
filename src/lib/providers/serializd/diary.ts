@@ -14,7 +14,7 @@ const provider = Provider.Serializd;
 export interface SerializdDiaryPage {
   entries: NormalizedDiaryEntry[];
   totalPages: number;
-  /** The page's oldest `dateAdded`. */
+  /** The page's oldest `backdate`. */
   readTo?: string;
 }
 
@@ -48,7 +48,7 @@ export function getSerializdDiary(
     Effect.map((raw) => {
       const fetchedAt = new Date().toISOString();
       const reviews = raw.reviews ?? [];
-      const oldest = Math.min(...reviews.map((review) => Date.parse(review.dateAdded)));
+      const oldest = oldestBackdate(reviews);
       return {
         entries: reviews.map((review) => normalizeDiaryReview(review, fetchedAt)),
         totalPages: raw.totalPages ?? params.page,
@@ -56,6 +56,11 @@ export function getSerializdDiary(
       };
     }),
   );
+}
+
+/** `Infinity` for an empty page. */
+function oldestBackdate(reviews: readonly SerializdDiaryReview[]): number {
+  return Math.min(...reviews.map((review) => Date.parse(review.backdate ?? review.dateAdded)));
 }
 
 function diaryPage(
@@ -116,10 +121,7 @@ export const serializdLogLanded = Effect.fn('serializd.logLanded')(function* (
     }
     if (found.size === expected.size) return true;
 
-    const oldest = Math.min(
-      ...reviews.map((review) => Date.parse(review.backdate ?? review.dateAdded)),
-    );
-    if (page >= (raw.totalPages ?? page) || oldest < stopBelow) {
+    if (page >= (raw.totalPages ?? page) || oldestBackdate(reviews) < stopBelow) {
       return found.size === 0 ? false : null;
     }
   }

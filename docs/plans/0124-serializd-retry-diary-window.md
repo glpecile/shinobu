@@ -208,4 +208,5 @@ The user chose the default for each (2026-11-29).
 3. `MARGIN = 5 min`.
 4. A multi-season batch that landed in part is unknown and refused with the
    link.
-5. The diary `readTo` watermark stays. It is a follow-up.
+5. The diary `readTo` watermark stays. It is a follow-up. Done in a
+   follow-up PR: `readTo` is now the page's oldest `backdate`.

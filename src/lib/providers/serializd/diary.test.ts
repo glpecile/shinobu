@@ -55,7 +55,7 @@ describe('getSerializdDiary', () => {
         ),
       );
       expect(page.totalPages).toBe(3);
-      expect(page.readTo).toBe('2026-07-15T20:00:00.000Z');
+      expect(page.readTo).toBe('2026-07-14T20:00:00.000Z');
       expect(page.entries).toHaveLength(1);
       const [entry] = page.entries;
       expect(entry.id).toBe('serializd-1');

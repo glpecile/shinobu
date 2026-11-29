@@ -5,8 +5,8 @@ import type { NormalizedDiaryEntry } from '@/types/media';
  * One raw diary review off `GET /user/{username}/diary` (Appendix). Fields are
  * optional/tolerant — the API is unofficial and shapes drift. `showId` is the
  * TMDB id (Serializd's join key, KTD2); `backdate` is the user-set watch instant
- * and `dateAdded` is when the log was created (the field the server pages by,
- * KTD8). `episodeNumber` is absent on season-level entries.
+ * (the field the server pages by) and `dateAdded` is when the log was created.
+ * `episodeNumber` is absent on season-level entries.
  */
 export interface SerializdDiaryReview {
   /** Some clients name the review id `reviewId`, some `id` (Appendix note). */
@@ -16,9 +16,9 @@ export interface SerializdDiaryReview {
   seasonId?: number;
   seasonName?: string;
   episodeNumber?: number;
-  /** ISO instant the log was created — the diary's page-order key (KTD8). */
+  /** ISO instant the log was created. */
   dateAdded: string;
-  /** ISO instant the user watched (may be backdated) — the display instant. */
+  /** ISO instant the user watched (may be backdated) — the display instant and page-order key. */
   backdate?: string;
   rating?: number;
   like?: boolean;
@@ -57,9 +57,7 @@ export function parseSeasonNumber(seasonName?: string): number | undefined {
  * id when present, else a synthesized `serializd:{showId}:{seasonId}:{episode}:
  * {dateAdded}` (Appendix / U2) — stable and unique enough that two same-day logs
  * don't collide. `watchedAt` is the user's `backdate`, so a backdated log sits
- * on the day picked. The server pages by `dateAdded`, so `getSerializdDiary`
- * reports that as the page's `readTo` for the watermark (KTD8). Season-level
- * entries carry no `episodes`.
+ * on the day picked. Season-level entries carry no `episodes`.
  */
 export function normalizeDiaryReview(
   raw: SerializdDiaryReview,

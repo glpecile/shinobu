@@ -28,10 +28,13 @@ pages had `dateAdded` out of order: an entry with `dateAdded`
 on 2026-11-14. So the server does not page by `dateAdded`, and the cause above
 is wrong on that point.
 
-The watermark is still gapless. `readTo` is the page's oldest `dateAdded`,
-which is no earlier than its oldest `backdate` while each entry's `backdate`
-is no later than its `dateAdded`. Every later page holds older backdates. The
-cut is only higher than it must be.
+`readTo` is now the page's oldest `backdate`, or its `dateAdded` when an
+entry has no `backdate`. That is the exact cut: every later page holds
+entries no newer than it, so the watermark has no gap. Entries merge by id,
+so a review that shifts to the next page between two reads shows once. A log
+edited to another day moves to that day's place in the page order, so it no
+longer pops in above the cut. The old cut, the oldest `dateAdded`, was also
+gapless but higher than it had to be.
 
 A read that looks for one log must page by its `backdate`, not by when it was
 sent (`docs/plans/0124-serializd-retry-diary-window.md`).

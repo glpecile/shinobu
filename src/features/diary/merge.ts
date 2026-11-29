@@ -75,7 +75,6 @@ export function mergeDiaryEntries(states: readonly DiaryProviderState[]): Normal
     .map((index) => entries[index]);
 }
 
-/** Uses `readTo` when present (AniList filters out entries mid-page; Serializd pages by log time while entries carry backdates), else the oldest entry. */
 function readFrontiers(
   states: readonly DiaryProviderState[],
 ): Array<{ provider: ProviderId; min: number }> {
