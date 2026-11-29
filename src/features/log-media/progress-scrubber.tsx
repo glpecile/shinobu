@@ -41,7 +41,7 @@ export function ProgressScrubber({
     if (mark != null && mark !== snapped.current) haptics.selection();
     snapped.current = mark;
     const next = pageAt(mark ?? at, total);
-    if (next === (sent.current ?? page)) return;
+    if (next === sent.current) return;
     sent.current = next;
     onChange(next);
   }
