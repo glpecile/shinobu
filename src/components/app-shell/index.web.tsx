@@ -3,6 +3,7 @@ import { usePathname, useRouter } from 'expo-router';
 import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import type { TextStyle } from 'react-native';
 import { Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -10,20 +11,23 @@ import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { cn } from '@/lib/cn';
 import { emitSearchFocusRequest } from '@/features/search/focus-signal';
-import { DURATION, EASE_IN_OUT } from '@/lib/motion';
+import { CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { routes } from '@/lib/routes';
 import { toggleSidebarCollapsed, useSidebarCollapsed } from '@/state/prefs/sidebar';
 
 const RAIL_WIDTH = 64;
 const ICON_COL = RAIL_WIDTH - 16;
-/** `h-11` item plus the `gap-1` between items. */
-const ITEM_STRIDE = 48;
 const opacityTransition = {
   transitionDuration: '160ms',
   transitionProperty: 'opacity',
   transitionTimingFunction: 'ease',
 } as const;
+const iconColorTransition = {
+  transitionDuration: `${DURATION.color}ms`,
+  transitionProperty: 'color',
+  transitionTimingFunction: CSS_EASE_OUT,
+} as TextStyle;
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -184,7 +188,7 @@ function SidebarItem({
       onPress={onPress}
     >
       <View className="items-center justify-center" style={{ width: ICON_COL }}>
-        <Ionicons color={color} name={item.icon} size={22} />
+        <Ionicons color={color} name={item.icon} size={22} style={iconColorTransition} />
       </View>
       <RevealLabel
         className="font-sans-semibold text-base text-foreground"
@@ -203,10 +207,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pushRoute = usePushRoute();
   const collapsed = useSidebarCollapsed();
   const reduceMotion = useReducedMotion();
+  const [navAnimated, setNavAnimated] = useState(true);
   const activeIndex = NAV_ITEMS.findIndex((item) => isActive(pathname, item.href));
-  // A screen outside the nav fades the pill out in place, so the next nav screen slides from there.
-  const [pillIndex, setPillIndex] = useState(Math.max(activeIndex, 0));
-  if (activeIndex >= 0 && activeIndex !== pillIndex) setPillIndex(activeIndex);
+  const [lastNavIndex, setLastNavIndex] = useState(activeIndex);
+  if (activeIndex >= 0 && activeIndex !== lastNavIndex) setLastNavIndex(activeIndex);
+  const pillStyle = {
+    opacity: activeIndex < 0 ? 0 : 1,
+    pointerEvents: 'none',
+    transitionDuration: reduceMotion || !navAnimated ? 0 : DURATION.toggle,
+    transitionProperty: ['transform', 'opacity'],
+    transitionTimingFunction: EASE_IN_OUT,
+  } as const;
 
   // Transitions arm only on user toggle so the post-hydration sync to a stored collapsed pref snaps instead of sliding.
   const [animated, setAnimated] = useState(false);
@@ -218,6 +229,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Enter' || event.key === ' ') setNavAnimated(false);
       if (event.key === 'b' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         // A held ⌘B would toggle the sidebar on every key repeat.
@@ -236,6 +248,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== 'k' || !(event.metaKey || event.ctrlKey)) return;
       event.preventDefault();
+      setNavAnimated(false);
       // push-guard-exempt: a ⌘K keypress, not a press.
       if (!onSearch) flushSync(() => router.push(routes.search));
       emitSearchFocusRequest();
@@ -258,6 +271,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           animated && 'md:transition-[width] md:duration-220 md:motion-reduce:transition-none',
           collapsed && 'md:w-16',
         )}
+        onPointerDown={() => setNavAnimated(true)}
       >
         <PresstableOpacity
           accessibilityLabel="Home"
@@ -278,20 +292,18 @@ export function AppShell({ children }: { children: ReactNode }) {
           </RevealLabel>
         </PresstableOpacity>
         <View className="flex-row md:hidden">
-          <AnimatedView
-            className="absolute top-0 left-0 h-8 items-center"
-            style={{
-              opacity: activeIndex < 0 ? 0 : 1,
-              pointerEvents: 'none',
-              transform: [{ translateX: `${pillIndex * 100}%` }],
-              transitionDuration: reduceMotion ? 0 : DURATION.toggle,
-              transitionProperty: ['transform', 'opacity'],
-              transitionTimingFunction: EASE_IN_OUT,
-              width: `${100 / NAV_ITEMS.length}%`,
-            }}
-          >
-            <View className="h-8 w-16 rounded-full bg-accent-tonal" />
-          </AnimatedView>
+          {lastNavIndex >= 0 && (
+            <AnimatedView
+              className="absolute top-0 left-0 items-center"
+              style={{
+                ...pillStyle,
+                transform: [{ translateX: `${lastNavIndex * 100}%` }],
+                width: `${100 / NAV_ITEMS.length}%`,
+              }}
+            >
+              <View className="h-8 w-16 rounded-full bg-accent-tonal" />
+            </AnimatedView>
+          )}
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (
@@ -309,6 +321,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     color={active ? COLOR.accentOnTonal : COLOR.foreground}
                     name={item.icon}
                     size={23}
+                    style={iconColorTransition}
                   />
                 </View>
                 <Text className="text-xs font-sans text-foreground">{item.label}</Text>
@@ -317,17 +330,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </View>
         <View className="hidden md:flex md:flex-col md:gap-1">
-          <AnimatedView
-            className="absolute top-0 left-0 right-0 h-11 rounded-xl bg-accent-tonal"
-            style={{
-              opacity: activeIndex < 0 ? 0 : 1,
-              pointerEvents: 'none',
-              transform: [{ translateY: pillIndex * ITEM_STRIDE }],
-              transitionDuration: reduceMotion ? 0 : DURATION.toggle,
-              transitionProperty: ['transform', 'opacity'],
-              transitionTimingFunction: EASE_IN_OUT,
-            }}
-          />
+          {lastNavIndex >= 0 && (
+            <AnimatedView
+              className="absolute top-0 left-0 right-0 h-12"
+              style={{
+                ...pillStyle,
+                transform: [{ translateY: `${lastNavIndex * 100}%` }],
+              }}
+            >
+              <View className="h-11 rounded-xl bg-accent-tonal" />
+            </AnimatedView>
+          )}
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (
