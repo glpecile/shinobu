@@ -75,7 +75,7 @@ import { localDayKey } from '@/features/diary/merge';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { Provider } from '@/lib/providers/types';
-import { parseLocalInstant } from '@/lib/time/has-aired';
+import { formatCalendarDate } from '@/lib/time/calendar-date';
 import { formatRelativeDay } from '@/lib/time/relative-day';
 import { applyPrimaryMetadata } from '@/lib/providers/merge-metadata';
 import { PROVIDERS } from '@/lib/providers/registry';
@@ -203,13 +203,7 @@ function WatchedLine({ item }: { item: NormalizedMediaItem }) {
       watched?.plays ?? 0,
       entry?.status === 'COMPLETED' ? entry.repeat + 1 : 0,
     );
-    const dates = days.map((day) =>
-      parseLocalInstant(day)?.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      }),
-    );
+    const dates = days.map((day) => formatCalendarDate(day));
     label = `Watched${count > 1 ? ` (${count})` : ''} · ${dates.join(' · ')}`;
   } else if (item.type === 'ANIME' && anilistEntry.data?.entry != null) {
     label = anilistWatchedLabel(anilistEntry.data.entry, item);
