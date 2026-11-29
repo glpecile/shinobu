@@ -46,10 +46,3 @@ export function getWatchedEpisodeKeys(
     return keys;
   });
 }
-
-export function serializdHasEpisodes(
-  keys: ReadonlySet<string>,
-  episodes: readonly { season: number; number: number }[],
-): boolean {
-  return episodes.every((episode) => keys.has(`${episode.season}-${episode.number}`));
-}
