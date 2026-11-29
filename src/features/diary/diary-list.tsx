@@ -131,15 +131,23 @@ function flattenDays(
   hidden: readonly HiddenItem[],
   format: DiaryFormat,
   inlineMonths: boolean,
-): { items: DiaryListItem[]; activity: Map<string, DaySummary> } {
+): {
+  items: DiaryListItem[];
+  activity: Map<string, DaySummary>;
+  mix: Map<string, DaySummary>;
+} {
   const hiddenIds = new Set(hidden.map((item) => item.id));
-  const keep = (entry: MergedDiaryEntry) =>
-    !entry.sourceIds.some((id) => hiddenIds.has(id)) && matchesDiaryFormat(entry.item, format);
+  const visible = (entry: MergedDiaryEntry) => !entry.sourceIds.some((id) => hiddenIds.has(id));
   const items: DiaryListItem[] = [];
   const activity = new Map<string, DaySummary>();
+  // The month's mix ignores the format filter; with `ALL` it is `activity` itself.
+  const mix = format === 'ALL' ? activity : new Map<string, DaySummary>();
   let month = '';
   for (const day of days) {
-    const entries = day.entries.filter(keep);
+    const shown = day.entries.filter(visible);
+    const entries =
+      format === 'ALL' ? shown : shown.filter((entry) => matchesDiaryFormat(entry.item, format));
+    if (format !== 'ALL' && shown.length > 0) mix.set(day.key, summarizeDay(shown));
     if (entries.length === 0) continue;
     const collapsed = collapsedDays.has(day.key);
     const summary = summarizeDay(entries);
@@ -185,7 +193,7 @@ function flattenDays(
       }
     }
   }
-  return { items, activity };
+  return { items, activity, mix };
 }
 
 function RailLine({ stop = false }: { stop?: boolean }) {
@@ -519,14 +527,15 @@ const SKELETON_DAYS = [3, 4, 3];
 const SIDE_CALENDAR_MIN_WIDTH = 1024;
 const SIDE_CALENDAR = 'w-104 border-l border-border';
 
-export function DiaryListSkeleton() {
+/** `reading` matches the loaded card, so its chapter and book rows hold their place. */
+export function DiaryListSkeleton({ reading }: { reading?: { chapters: boolean; books: boolean } }) {
   const wide = useWindowDimensions().width >= SIDE_CALENDAR_MIN_WIDTH;
   return (
     <View className="flex-1 flex-row">
       <View className="flex-1">
         {SKELETON_DAYS.map((rows, day) => (
           <View key={day}>
-            {day === 0 && !wide && <DiaryMonthSkeleton />}
+            {day === 0 && !wide && <DiaryMonthSkeleton reading={reading} />}
             <RailHead.Skeleton lead="date" />
             {Array.from({ length: rows }).map((_, row) => (
               <SkeletonRow index={day + row} key={row} last={row === rows - 1} />
@@ -536,7 +545,7 @@ export function DiaryListSkeleton() {
       </View>
       {wide && (
         <View className={SIDE_CALENDAR}>
-          <DiaryMonthSkeleton stacked />
+          <DiaryMonthSkeleton reading={reading} />
         </View>
       )}
     </View>
@@ -622,7 +631,7 @@ export function DiaryList({
   // closure, and then the rows and both calendars rebuild on every
   // sticky-header change while scrolling.
   const today = dayKeyForInstant(now, timeZone);
-  const { items, activity } = flattenDays(
+  const { items, activity, mix } = flattenDays(
     days,
     today,
     expanded,
@@ -634,6 +643,7 @@ export function DiaryList({
 
   const activityProps = {
     activity,
+    mix,
     oldest: hasNextPage ? (days.at(-1)?.key ?? '') : '',
     today,
     loadingMore: isFetchingNextPage,
@@ -826,7 +836,7 @@ export function DiaryList({
             />
           )}
           <SectionEnter key={sideMonth}>
-            <DiaryMonth month={sideMonth} stacked {...activityProps} />
+            <DiaryMonth month={sideMonth} {...activityProps} />
           </SectionEnter>
         </View>
       )}

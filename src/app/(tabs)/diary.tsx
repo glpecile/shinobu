@@ -98,7 +98,7 @@ function DiaryScreen() {
   } else if (diary.isLoading) {
     // Wait for all providers before revealing so staggered arrivals don't reshuffle rows (docs/solutions/diary-reshuffles-while-providers-land.md).
     filter = formatControl;
-    content = <DiaryListSkeleton />;
+    content = <DiaryListSkeleton reading={reading} />;
   } else if (diary.allFailed && diary.entryCount === 0) {
     content = (
       <CenteredNotice className="mb-16">
