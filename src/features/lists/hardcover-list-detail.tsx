@@ -33,7 +33,6 @@ import { routes } from '@/lib/routes';
 import { useThemeColor } from '@/lib/theme-color';
 import { useMediaSort } from '@/state/prefs/media-sort';
 import { useSuspenseHardcoverListQuery } from '@/state/queries/hardcover';
-import type { NormalizedMediaItem } from '@/types/media';
 import { DeleteList } from './delete-list';
 import { ListsHeader, ProviderListLink, ToolbarIcon } from './list-header';
 import { AddToList } from './list-membership-form';
@@ -90,19 +89,15 @@ export function HardcoverListItems({ id }: { id: number }) {
       query.data.pages.flatMap((page) => page.entries).map((entry) => [entry.id, entry]),
     ).values(),
   ];
+  const sorted = sortMediaEntries(entries, sort);
   const url = hardcoverListUrl(list.owner, list.slug) ?? hardcoverListsUrl(list.owner);
   const target = mine
     ? { provider: Provider.Hardcover, username: list.owner, id: list.id, title: list.title, url }
     : null;
   const paddingBottom = useListEndPadding(target != null);
-  const sorted = sortMediaEntries(entries, sort);
   const fetchNextPage = query.fetchNextPage;
   const canLoadMore = query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError;
   const onEndReached = canLoadMore ? () => void fetchNextPage() : undefined;
-  const onEntryActions = (entry: HardcoverListEntry, item: NormalizedMediaItem) => {
-    setActionEntry(entry);
-    openActions(item);
-  };
   const renderItem = ({ item: entry }: { item: HardcoverListEntry }) => {
     const read = entry.statusId === HardcoverStatus.Read;
     const rank = list.ranked && entry.position != null ? `${entry.position}. ` : '';
@@ -133,7 +128,10 @@ export function HardcoverListItems({ id }: { id: number }) {
             </View>
           </>
         }
-        onActions={(item) => onEntryActions(entry, item)}
+        onActions={(item) => {
+          setActionEntry(entry);
+          openActions(item);
+        }}
         onPress={() => pushRoute(routes.details(entry.item.id, entry.item.type))}
         trailing={
           read ? <Ionicons color={accent} name="checkmark-circle" size={16} /> : undefined

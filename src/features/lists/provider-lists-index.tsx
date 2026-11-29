@@ -28,7 +28,6 @@ export function LetterboxdListsIndex({
         url={url}
       />
     );
-  const lists = pages.data.pages.flatMap((page) => page.lists).map(letterboxdListSummary);
   return (
     <ListsIndex
       emptyBody={
@@ -41,7 +40,7 @@ export function LetterboxdListsIndex({
       isFetchNextPageError={pages.isFetchNextPageError}
       isFetchingNextPage={pages.isFetchingNextPage}
       kind={kind}
-      lists={lists}
+      lists={pages.data.pages.flatMap((page) => page.lists).map(letterboxdListSummary)}
       provider={Provider.Letterboxd}
       refetch={() => pages.refetch()}
     />
@@ -56,7 +55,6 @@ export function SerializdListsIndex({
   kind: SerializdListKind;
 }) {
   const pages = useSuspenseSerializdListsQuery(username, kind);
-  const lists = pages.data.pages.flatMap((page) => page.lists).map(serializdListSummary);
   return (
     <ListsIndex
       emptyBody={
@@ -69,7 +67,7 @@ export function SerializdListsIndex({
       isFetchNextPageError={pages.isFetchNextPageError}
       isFetchingNextPage={pages.isFetchingNextPage}
       kind={kind}
-      lists={lists}
+      lists={pages.data.pages.flatMap((page) => page.lists).map(serializdListSummary)}
       provider={Provider.Serializd}
       refetch={() => pages.refetch()}
     />
