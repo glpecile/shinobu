@@ -28,7 +28,6 @@ export function LetterboxdListsIndex({
         url={url}
       />
     );
-  // Outside the JSX below, which depends on `pages`, so the list keeps its identity.
   const lists = pages.data.pages.flatMap((page) => page.lists).map(letterboxdListSummary);
   return (
     <ListsIndex

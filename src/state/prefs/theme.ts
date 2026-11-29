@@ -25,8 +25,6 @@ export function setThemePreference(theme: ThemePreference): void {
     Uniwind.setTheme(theme);
     return;
   }
-  // `.theme-swap` in global.css drops every colour transition so the swap
-  // paints in one frame; it comes off once the new theme has painted.
   const root = document.documentElement;
   root.classList.add('theme-swap');
   Uniwind.setTheme(theme);

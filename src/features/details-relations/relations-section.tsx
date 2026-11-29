@@ -158,7 +158,7 @@ function CarouselSkeleton({ header }: { header: CarouselHeader }) {
 
 const TAG_SKELETON_WIDTHS = ['w-16', 'w-24', 'w-20', 'w-14', 'w-20'];
 
-/** A pill is `py-1.5` around an `text-xs` line plus its border: 30 px. */
+/** `h-7.5` is a tag pill's 30 px height. */
 function TagsSkeleton() {
   return (
     <Section>

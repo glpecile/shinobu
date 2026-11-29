@@ -29,7 +29,7 @@ export function ProgressScrubber({
 }) {
   const track = useRef({ x: 0, width: 0 });
   const snapped = useRef<number | null>(null);
-  // The page this gesture last sent; `page` can lag behind it until the parent re-renders.
+  // The page this gesture last sent.
   const sent = useRef<number | null>(null);
   const share = (page / total) * 100;
   const percent = percentRead(page, total);

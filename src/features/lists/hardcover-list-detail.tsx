@@ -95,8 +95,6 @@ export function HardcoverListItems({ id }: { id: number }) {
     ? { provider: Provider.Hardcover, username: list.owner, id: list.id, title: list.title, url }
     : null;
   const paddingBottom = useListEndPadding(target != null);
-  // Outside the JSX below, which depends on `query` (a new tracked result every
-  // render): here React Compiler keeps them stable, so cells skip re-rendering.
   const sorted = sortMediaEntries(entries, sort);
   const fetchNextPage = query.fetchNextPage;
   const canLoadMore = query.hasNextPage && !query.isFetchingNextPage && !query.isFetchNextPageError;

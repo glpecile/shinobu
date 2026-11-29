@@ -14,7 +14,7 @@
   --radius-xl: 16px;
 }
 
-/* Added by setThemePreference on web so a theme swap doesn't tween every colour transition. */
+/* Set by setThemePreference on web during a theme swap. */
 .theme-swap,
 .theme-swap * {
   transition: none !important;

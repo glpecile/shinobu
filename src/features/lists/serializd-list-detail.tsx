@@ -65,8 +65,6 @@ export function SerializdListItems({
   const byId = new Map(
     progress.items.map((item, index) => [item.id, { item, state: progress.progress[index] }]),
   );
-  // Each row keeps its entry and the shared merged item, so a read that settles
-  // redraws only the rows whose item or progress changed.
   const rows = sortMediaEntries(
     list.entries.map((entry) => ({
       id: entry.id,
