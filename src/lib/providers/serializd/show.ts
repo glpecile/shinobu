@@ -6,7 +6,7 @@ import { serializdHttp } from './http';
 
 /** The watchlist joins season numbers to Serializd ids. Rows without either cannot be used. */
 export interface RawShowResponse {
-  seasons?: Array<{ id?: number; seasonNumber?: number; episodeCount?: number }>;
+  seasons?: Array<{ id?: number; seasonNumber?: number }>;
 }
 
 /** Read the show's season identities for the season-scoped watchlist writes. */

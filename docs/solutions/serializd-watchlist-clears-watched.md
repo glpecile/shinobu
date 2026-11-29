@@ -48,8 +48,6 @@ enforces exclusivity. Thirteen do. So a `watchlist_v2` POST naming a watched
 season does not clear that season's watched state — there is nothing left for
 KTD-10's filter to prevent.
 
-The exclusivity is a UI convention, not an API one.
-
 **Stop-condition (c) does not fire.** It requires the write to _destroy_ watched
 state; 13 live counterexamples say it does not. `watchlistWrite` flips to
 `'write'` in `src/lib/providers/registry.ts`. Reverting that one token is the
@@ -86,7 +84,7 @@ app, the web proxy allowlist, and the tests do not use it.
 - **The watchlist write** (`watchlistSeasonIds`, `serializd/writes.ts`) reads
   the show's seasons and sends every regular season, watched or not. This is
   safe _because of the coexistence finding above_: a watchlist write does not
-  clear watched state. It loses only the "S1 is already watched" copy.
+  clear watched state.
 - **Letterboxd completion** (`use-letterboxd-completion.ts`) counts watched
   episodes from Trakt, Simkl, and AniList. Serializd adds none, because it has
   no per-show episode read.

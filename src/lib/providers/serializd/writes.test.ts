@@ -216,9 +216,8 @@ describe('logToSerializd', () => {
   });
 });
 
-type ShowSeason = { id?: number; seasonNumber?: number; episodeCount?: number };
+type ShowSeason = { id?: number; seasonNumber?: number };
 
-/** A show read that can fail, so a test can assert no POST follows it. */
 function watchlistDeps(opts: {
   seasons?: ShowSeason[];
   showStatus?: number;
@@ -246,9 +245,9 @@ function watchlistDeps(opts: {
 }
 
 const THREE_SEASONS: ShowSeason[] = [
-  { id: 11, seasonNumber: 1, episodeCount: 7 },
-  { id: 12, seasonNumber: 2, episodeCount: 13 },
-  { id: 13, seasonNumber: 3, episodeCount: 13 },
+  { id: 11, seasonNumber: 1 },
+  { id: 12, seasonNumber: 2 },
+  { id: 13, seasonNumber: 3 },
 ];
 
 function requestLines(requests: Recorded[]): string[] {
@@ -259,7 +258,7 @@ describe('addToSerializdWatchlist', () => {
   test('specials (season 0) are never sent — Serializd itself says "Specials not affected"', async () => {
     const requests: Recorded[] = [];
     const deps = watchlistDeps({
-      seasons: [{ id: 10, seasonNumber: 0, episodeCount: 4 }, ...THREE_SEASONS],
+      seasons: [{ id: 10, seasonNumber: 0 }, ...THREE_SEASONS],
       onRequest: (r) => requests.push(r),
     });
 
@@ -272,8 +271,8 @@ describe('addToSerializdWatchlist', () => {
     const requests: Recorded[] = [];
     const deps = watchlistDeps({
       seasons: [
-        { id: 11, seasonNumber: 1, episodeCount: 7 },
-        { id: 90, seasonNumber: 2019, episodeCount: 20 },
+        { id: 11, seasonNumber: 1 },
+        { id: 90, seasonNumber: 2019 },
       ],
       onRequest: (r) => requests.push(r),
     });
@@ -286,9 +285,9 @@ describe('addToSerializdWatchlist', () => {
     const requests: Recorded[] = [];
     const deps = watchlistDeps({
       seasons: [
-        { seasonNumber: 1, episodeCount: 7 },
-        { id: 12, episodeCount: 13 },
-        { id: 13, seasonNumber: 3, episodeCount: 13 },
+        { seasonNumber: 1 },
+        { id: 12 },
+        { id: 13, seasonNumber: 3 },
       ],
       onRequest: (r) => requests.push(r),
     });
@@ -298,7 +297,7 @@ describe('addToSerializdWatchlist', () => {
   });
 
   test('a catalogue with nothing watchlistable is a reasoned skip', async () => {
-    const deps = watchlistDeps({ seasons: [{ id: 10, seasonNumber: 0, episodeCount: 4 }] });
+    const deps = watchlistDeps({ seasons: [{ id: 10, seasonNumber: 0 }] });
     const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
     expect(result).toEqual({
       status: 'skipped',

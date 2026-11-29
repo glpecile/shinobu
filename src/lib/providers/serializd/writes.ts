@@ -163,11 +163,6 @@ export function logToSerializd(
 
 const NO_ELIGIBLE_SEASON = 'Serializd lists no watchlistable season for this show yet';
 
-/**
- * The show's regular season ids. Serializd has no per-show watched read, so watched seasons
- * are sent too. Watched and watchlisted seasons coexist
- * (docs/solutions/serializd-watchlist-clears-watched.md).
- */
 function watchlistSeasonIds(
   deps: SerializdDeps,
   tmdbId: number,
