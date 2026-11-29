@@ -217,7 +217,7 @@ describe('serializdLogLanded (plan 0124)', () => {
             return Response.json({ reviews: pages[page - 1] ?? [], totalPages: pages.length });
           },
         },
-        { tmdbId: 1396, episodes, sentAt: SENT },
+        { tmdbId: 1396, episodes, firstSend: { at: SENT, backdate: SENT } },
       ),
     );
     expect(result).toBe(landed);

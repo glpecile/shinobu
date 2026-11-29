@@ -73,42 +73,35 @@ function diaryPage(
 }
 
 /** Allowance for a device clock ahead of Serializd's. */
-export const SERIALIZD_LANDED_MARGIN_MS = 5 * 60_000;
+const MARGIN_MS = 5 * 60_000;
 /** Pages read before the outcome counts as unknown. */
 export const SERIALIZD_LANDED_PAGE_CAP = 5;
 
 /**
- * Whether a log sent at `sentAt` reached the diary: `true` when every season's entry was added
- * since, `false` when none was, and `null` when only some were or the page cap ran out first.
- * The diary pages by `backdate`, so the read stops below the log's own `backdate`.
+ * Whether a log first sent at `firstSend.at` reached the diary: `true` when every season's
+ * entry was added since, `false` when none was, and `null` when only some were or the page cap
+ * ran out first. The diary pages by `backdate`, so the read stops below the earliest backdate.
  */
 export const serializdLogLanded = Effect.fn('serializd.logLanded')(function* (
   deps: SerializdDeps,
   params: {
     tmdbId: number;
     episodes: readonly { season: number; number: number }[];
-    sentAt: number;
-    backdate?: string;
+    firstSend: { at: number; backdate: number };
   },
 ) {
-  // One diary entry per season, as `logToSerializd` writes it: episode-level for a single
-  // episode, season-level for more.
+  // One diary entry per season, as `logToSerializd` writes it: the episode number for a single
+  // episode, season-level (`undefined`) for more.
   const expected = new Map<number, number | undefined>();
-  const counts = new Map<number, Set<number>>();
   for (const { season, number } of params.episodes) {
     if (isYearBasedSeason(season)) continue;
-    counts.set(season, (counts.get(season) ?? new Set()).add(number));
-  }
-  for (const [season, numbers] of counts) {
-    expected.set(season, numbers.size === 1 ? [...numbers][0] : undefined);
+    const single = !expected.has(season) || expected.get(season) === number;
+    expected.set(season, single ? number : undefined);
   }
   if (expected.size === 0) return false;
 
-  const addedSince = params.sentAt - SERIALIZD_LANDED_MARGIN_MS;
-  const backdate = params.backdate == null ? Number.NaN : Date.parse(params.backdate);
-  const stopBelow =
-    (Number.isFinite(backdate) ? Math.min(backdate, params.sentAt) : params.sentAt) -
-    SERIALIZD_LANDED_MARGIN_MS;
+  const addedSince = params.firstSend.at - MARGIN_MS;
+  const stopBelow = Math.min(params.firstSend.at, params.firstSend.backdate) - MARGIN_MS;
   const found = new Set<number>();
 
   for (let page = 1; page <= SERIALIZD_LANDED_PAGE_CAP; page++) {

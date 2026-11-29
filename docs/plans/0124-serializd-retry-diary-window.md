@@ -34,6 +34,16 @@ time. The entry it looks for sits at its `backdate`, which is the log's
 `watchedAt` when the user picked a day, or the send time when not. So the read
 stops at the older of the two.
 
+## As built
+
+- The value is `firstSend: { at, backdate }`, not a bare `sentAt`. A log
+  taken over by hand, or retried in the sheet with another date, can carry an
+  older backdate than the new try. `backdate` keeps the earliest one, so the
+  read does not stop above the entry it looks for.
+- A try over a leg that may have landed, with no recorded `firstSend`, keeps
+  `firstSend` unknown. Stamping it then would hide the earlier send and let a
+  later retry resend a log that landed.
+
 ## Decisions
 
 ### Record the first send time

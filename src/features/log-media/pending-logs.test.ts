@@ -49,7 +49,8 @@ describe('queuePendingLog', () => {
   });
 
   test('the same watch queued twice is one record, and a leg that may have landed stays uncertain', () => {
-    queuePendingLog(episode5, ['trakt', 'simkl'], 'uncertain', NOW, NOW - 1);
+    const firstSend = { at: NOW - 1, backdate: NOW - DAY };
+    queuePendingLog(episode5, ['trakt', 'simkl'], 'uncertain', NOW, firstSend);
     queuePendingLog(episode5, ['trakt'], 'unsent', NOW + 1);
 
     expect(
@@ -57,7 +58,7 @@ describe('queuePendingLog', () => {
         Object.entries(record.legs).map(([id, leg]) => [id, leg.state]),
       ),
     ).toEqual([[['simkl', 'uncertain']], [['trakt', 'uncertain']]]);
-    expect(pendingLogs()[1]?.sentAt).toBe(NOW - 1);
+    expect(pendingLogs()[1]?.firstSend).toEqual(firstSend);
   });
 });
 
@@ -68,7 +69,14 @@ describe('beginReplay', () => {
     beginReplay(id, ['trakt'], NOW + 1);
     beginReplay(id, ['trakt'], NOW + 2);
 
-    expect(pendingLogs()[0]?.sentAt).toBe(NOW + 1);
+    expect(pendingLogs()[0]?.firstSend).toEqual({ at: NOW + 1, backdate: NOW });
+  });
+
+  test('never stamps a log an earlier, unrecorded send may have landed', () => {
+    queuePendingLog(episode5, ['trakt'], 'uncertain', NOW);
+    beginReplay(pendingLogs()[0]?.id ?? '', ['trakt'], NOW + 1);
+
+    expect(pendingLogs()[0]?.firstSend).toBeUndefined();
   });
 });
 

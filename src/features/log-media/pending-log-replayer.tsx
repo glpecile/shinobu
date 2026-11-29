@@ -38,12 +38,7 @@ async function drain(
     const write = log({
       ...record.variables,
       providers: [...unsent, ...uncertain],
-      retryOf: {
-        rewatch: false,
-        unsent,
-        unanswered: uncertain,
-        ...(record.sentAt != null ? { sentAt: record.sentAt } : {}),
-      },
+      retryOf: { rewatch: false, unsent, unanswered: uncertain, firstSend: record.firstSend },
       replay: id,
     });
     trackBusy(record.variables.item.id, write);

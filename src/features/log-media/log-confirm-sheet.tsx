@@ -41,6 +41,7 @@ import { hardcoverQueryKeys } from '@/state/queries/hardcover';
 import { useLogReconcileQuery } from '@/state/queries/log-reconcile';
 import type { NormalizedMediaItem } from '@/types/media';
 import { TagPicker } from './tag-picker';
+import type { LogMediaVariables } from './fan-out';
 import type { LogRequest } from './log-request';
 import { parseTags } from './parse-tags';
 import { ReadingProgressField, readingSpan, readingTitle } from './reading-progress-field';
@@ -296,11 +297,7 @@ export function LogConfirmForm({
   );
   const [tags, setTags] = useState(request.tags?.join(', ') ?? DEFAULT_LOG_TAGS);
   const [liked, setLiked] = useState(request.liked ?? false);
-  const [retryOf, setRetryOf] = useState<{
-    rewatch: boolean;
-    unanswered: ProviderId[];
-    sentAt?: number;
-  } | null>(null);
+  const [retryOf, setRetryOf] = useState<NonNullable<LogMediaVariables['retryOf']> | null>(null);
   useLogReconcileQuery(
     {
       item,
@@ -422,7 +419,7 @@ export function LogConfirmForm({
             outcome.status === 'error' && outcome.transient === 'network' ? [outcome.provider] : [],
           ),
         ],
-        ...(result.sentAt != null ? { sentAt: result.sentAt } : {}),
+        firstSend: result.firstSend,
       });
     }
     logMedia.reset();

@@ -26,13 +26,12 @@ export interface LogMediaVariables {
   /**
    * Retry context from the prior round: `unsent` targets never left the device;
    * `unanswered` targets got no response and retry only where a read proves absence.
-   * `sentAt` is the epoch ms of the earliest try that may have landed.
    */
   retryOf?: {
     rewatch: boolean;
     unsent?: readonly ProviderId[];
     unanswered?: readonly ProviderId[];
-    sentAt?: number;
+    firstSend?: FirstSend;
   };
   /** Pending-log record id; skips targets whose watch-state read gets no answer. */
   replay?: string;
@@ -41,6 +40,20 @@ export interface LogMediaVariables {
    * Next card moves to it while the log runs or waits offline.
    */
   next?: Pick<UpNextEpisode, 'season' | 'number' | 'title'>;
+}
+
+/** The earliest send time and the earliest backdate (epoch ms) of the tries of one log. */
+export interface FirstSend {
+  at: number;
+  backdate: number;
+}
+
+export function earliestSend(
+  a: FirstSend | undefined,
+  b: FirstSend | undefined,
+): FirstSend | undefined {
+  if (a == null || b == null) return a ?? b;
+  return { at: Math.min(a.at, b.at), backdate: Math.min(a.backdate, b.backdate) };
 }
 
 export type ProviderWriteResult =
@@ -76,8 +89,8 @@ export type LogMediaResult = ProviderWriteReport & {
   rewatch: boolean;
   queued: ProviderId[];
   unanswered?: readonly ProviderId[];
-  /** Epoch ms of the earliest try of this log that may have landed. */
-  sentAt?: number;
+  /** Absent when an earlier try may have landed at an unknown time. */
+  firstSend?: FirstSend;
   /** Resolves once post-log invalidation refetches finish. */
   settled?: Promise<void>;
 };

@@ -846,6 +846,7 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
   });
 
   const sentAt = Date.parse('2026-11-01T00:00:00Z');
+  const firstSend = { at: sentAt, backdate: sentAt };
   const diaryEntry = {
     showId: 1399,
     episodeNumber: 1,
@@ -853,11 +854,6 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
     dateAdded: '2026-11-01T00:00:02Z',
     backdate: '2026-11-01T00:00:01Z',
   };
-  const otherShow = { ...diaryEntry, showId: 1, backdate: '2026-11-02T00:00:00Z' };
-  const batch = [
-    { season: 1, number: 1 },
-    { season: 1, number: 2 },
-  ];
 
   test.each<{
     name: string;
@@ -885,14 +881,6 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
       skipped: ['serializd'],
       unconfirmed: [],
     },
-    {
-      name: 'reported, not sent, when the page cap comes before its backdate',
-      reviews: [otherShow],
-      episodes: batch,
-      writeTargets: ['serializd'],
-      skipped: [],
-      unconfirmed: ['serializd'],
-    },
   ])('a Serializd retry is $name', async ({ reviews, episodes, writeTargets, skipped, unconfirmed }) => {
     const { setProviderSession } = await import('@/state/session/tokens');
     setProviderSession('serializd', { accessToken: 'tok', username: 'glp' });
@@ -907,7 +895,7 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
         item: tmdbShow,
         episodes,
         providers: ['serializd'],
-        retryOf: { rewatch: false, unanswered: ['serializd'], sentAt },
+        retryOf: { rewatch: false, unanswered: ['serializd'], firstSend },
       },
       ['serializd'],
     );

@@ -5,7 +5,12 @@ import { PROVIDERS } from '@/lib/providers/registry';
 import { logReadProvesAbsence } from '@/lib/providers/routing';
 import type { ProviderId } from '@/lib/providers/types';
 import { providerSessionEpoch } from '@/state/session/tokens';
-import type { LogMediaVariables, ProviderWriteOutcome } from './fan-out';
+import {
+  earliestSend,
+  type FirstSend,
+  type LogMediaVariables,
+  type ProviderWriteOutcome,
+} from './fan-out';
 
 /** An uncertain leg can replay only after a fresh read proves the write missed. */
 export type PendingLeg =
@@ -18,8 +23,8 @@ export interface PendingLog {
   id: string;
   /** Epoch ms when queued or last retried. */
   queuedAt: number;
-  /** Epoch ms of the earliest send that may have landed. Records saved before it lack it. */
-  sentAt?: number;
+  /** Absent before the first send, and on a record saved before this field. */
+  firstSend?: FirstSend;
   variables: Omit<LogMediaVariables, 'providers' | 'retryOf' | 'rewatch' | 'replay'> & {
     watchedAt: string;
   };
@@ -100,16 +105,17 @@ function sameWatch(a: PendingLog['variables'], b: LogMediaVariables): boolean {
 }
 
 /**
- * Returns the removed providers whose writes may have landed, and the earliest time one was
- * sent. Never rewatch those.
+ * Returns the removed providers whose writes may have landed, and when those were first sent.
+ * Never rewatch those.
  */
 export function takePendingLegs(
   variables: LogMediaVariables,
   providers: readonly ProviderId[],
-): { maybeLanded: ProviderId[]; sentAt?: number } {
+): { maybeLanded: ProviderId[]; firstSend?: FirstSend } {
   const records = read();
   const maybeLanded: ProviderId[] = [];
-  let sentAt: number | undefined;
+  let firstSend: FirstSend | undefined;
+  let unknownSend = false;
   let changed = false;
   for (const record of records) {
     if (!sameWatch(record.variables, variables)) continue;
@@ -117,14 +123,15 @@ export function takePendingLegs(
       if (!providers.includes(provider)) continue;
       if (leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent)) {
         maybeLanded.push(provider);
-        if (record.sentAt != null) sentAt = Math.min(sentAt ?? record.sentAt, record.sentAt);
+        firstSend = earliestSend(firstSend, record.firstSend);
+        unknownSend ||= record.firstSend == null;
       }
       delete record.legs[provider];
       changed = true;
     }
   }
   if (changed) save(records);
-  return { maybeLanded, ...(sentAt != null ? { sentAt } : {}) };
+  return { maybeLanded, firstSend: unknownSend ? undefined : firstSend };
 }
 
 export function queuePendingLog(
@@ -132,11 +139,10 @@ export function queuePendingLog(
   providers: readonly ProviderId[],
   state: WaitingLeg['state'],
   now = Date.now(),
-  sentAt?: number,
+  firstSend?: FirstSend,
 ): boolean {
   const taken = takePendingLegs(variables, providers);
   const { maybeLanded } = taken;
-  const firstSent = [sentAt, taken.sentAt].filter((time) => time != null);
   const records = read();
   if (records.length >= MAX_PENDING_LOGS) return false;
   const {
@@ -149,7 +155,9 @@ export function queuePendingLog(
   records.push({
     id: `${now}-${Math.random().toString(36).slice(2)}`,
     queuedAt: now,
-    ...(firstSent.length > 0 ? { sentAt: Math.min(...firstSent) } : {}),
+    firstSend: maybeLanded.length > 0 && taken.firstSend == null
+      ? undefined
+      : earliestSend(firstSend, taken.firstSend),
     // Capture the original watch time. An unset timestamp would become the replay time.
     variables: { ...intent, watchedAt: variables.watchedAt ?? new Date(now).toISOString() },
     legs: Object.fromEntries(
@@ -222,9 +230,17 @@ export function beginReplay(
       prior[provider] = leg;
       legs[provider] = { ...leg, state: 'uncertain' };
     }
-    return Object.keys(prior).length === 0
-      ? { ...record, legs }
-      : { ...record, legs, sentAt: record.sentAt ?? now };
+    const priorLegs = Object.values(prior);
+    if (priorLegs.length === 0) return { ...record, legs };
+    // An uncertain leg with no first send was sent at a time nobody recorded.
+    const firstSend =
+      record.firstSend == null && priorLegs.some((leg) => leg.state === 'uncertain')
+        ? undefined
+        : earliestSend(record.firstSend, {
+            at: now,
+            backdate: Date.parse(record.variables.watchedAt),
+          });
+    return { ...record, legs, firstSend };
   });
   return prior;
 }
