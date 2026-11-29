@@ -188,26 +188,14 @@ Sized like the neighbours. No test sends a write.
   stores for a Shinobu write stay unverified on the live API.
 - Hot reloads: all changes are in `src/`. No native rebuild.
 
-## Open questions
+## Resolved questions
 
-1. **Records saved before this change.** They have no `sentAt`. Default:
-   keep today's check for them (page 1 for one episode, unknown for a batch)
-   until the 7-day limit drops them. Alternative: treat every such Serializd
-   leg as unknown and refuse it with the link. That is stricter, and it makes
-   a single-episode retry worse than today for up to 7 days.
-2. **Page cap.** 5 pages (about 10 s, about a month on the probed account) or
-   10 pages (about 20 s, about two months). A log backdated past the cap is
-   always refused with the link on a retry.
-3. **Margin.** 5 min. Smaller means a device clock ahead of the server can
-   cause a duplicate sooner. Larger means an older entry for the same episode
-   is more likely to count as this log.
-4. **A multi-season batch that landed in part.** Default: unknown, refused
-   with the link, because a resend writes every season again. Sending only
-   the missing seasons needs `logToSerializd` to take a season filter, which
-   this plan does not build. The same case covers a season the first try
-   skipped because Serializd had no season id.
-5. **Diary watermark.** `readTo` is the page's oldest `dateAdded`. With
-   pages ordered by `backdate`, the cut stays gapless while each entry's
-   `backdate` is no later than its `dateAdded`, but it is higher than it must
-   be. The oldest `backdate` is the exact cut. Default: leave it, and list it
-   as a follow-up.
+The user chose the default for each (2026-11-29).
+
+1. A record saved before this change keeps today's check until the 7-day
+   limit drops it. No migration code.
+2. `PAGE_CAP = 5`.
+3. `MARGIN = 5 min`.
+4. A multi-season batch that landed in part is unknown and refused with the
+   link.
+5. The diary `readTo` watermark stays. It is a follow-up.

@@ -296,9 +296,11 @@ export function LogConfirmForm({
   );
   const [tags, setTags] = useState(request.tags?.join(', ') ?? DEFAULT_LOG_TAGS);
   const [liked, setLiked] = useState(request.liked ?? false);
-  const [retryOf, setRetryOf] = useState<{ rewatch: boolean; unanswered: ProviderId[] } | null>(
-    null,
-  );
+  const [retryOf, setRetryOf] = useState<{
+    rewatch: boolean;
+    unanswered: ProviderId[];
+    sentAt?: number;
+  } | null>(null);
   useLogReconcileQuery(
     {
       item,
@@ -420,6 +422,7 @@ export function LogConfirmForm({
             outcome.status === 'error' && outcome.transient === 'network' ? [outcome.provider] : [],
           ),
         ],
+        ...(result.sentAt != null ? { sentAt: result.sentAt } : {}),
       });
     }
     logMedia.reset();

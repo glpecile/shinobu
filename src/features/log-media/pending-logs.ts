@@ -18,6 +18,8 @@ export interface PendingLog {
   id: string;
   /** Epoch ms when queued or last retried. */
   queuedAt: number;
+  /** Epoch ms of the earliest send that may have landed. Records saved before it lack it. */
+  sentAt?: number;
   variables: Omit<LogMediaVariables, 'providers' | 'retryOf' | 'rewatch' | 'replay'> & {
     watchedAt: string;
   };
@@ -97,26 +99,32 @@ function sameWatch(a: PendingLog['variables'], b: LogMediaVariables): boolean {
   return a.item.id === b.item.id && episodesOf(a) === episodesOf(b);
 }
 
-/** Returns the removed providers whose writes may have landed. Never rewatch those. */
+/**
+ * Returns the removed providers whose writes may have landed, and the earliest time one was
+ * sent. Never rewatch those.
+ */
 export function takePendingLegs(
   variables: LogMediaVariables,
   providers: readonly ProviderId[],
-): ProviderId[] {
+): { maybeLanded: ProviderId[]; sentAt?: number } {
   const records = read();
   const maybeLanded: ProviderId[] = [];
+  let sentAt: number | undefined;
   let changed = false;
   for (const record of records) {
     if (!sameWatch(record.variables, variables)) continue;
     for (const [provider, leg] of legEntries(record)) {
       if (!providers.includes(provider)) continue;
-      if (leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent))
+      if (leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent)) {
         maybeLanded.push(provider);
+        if (record.sentAt != null) sentAt = Math.min(sentAt ?? record.sentAt, record.sentAt);
+      }
       delete record.legs[provider];
       changed = true;
     }
   }
   if (changed) save(records);
-  return maybeLanded;
+  return { maybeLanded, ...(sentAt != null ? { sentAt } : {}) };
 }
 
 export function queuePendingLog(
@@ -124,8 +132,11 @@ export function queuePendingLog(
   providers: readonly ProviderId[],
   state: WaitingLeg['state'],
   now = Date.now(),
+  sentAt?: number,
 ): boolean {
-  const maybeLanded = takePendingLegs(variables, providers);
+  const taken = takePendingLegs(variables, providers);
+  const { maybeLanded } = taken;
+  const firstSent = [sentAt, taken.sentAt].filter((time) => time != null);
   const records = read();
   if (records.length >= MAX_PENDING_LOGS) return false;
   const {
@@ -138,6 +149,7 @@ export function queuePendingLog(
   records.push({
     id: `${now}-${Math.random().toString(36).slice(2)}`,
     queuedAt: now,
+    ...(firstSent.length > 0 ? { sentAt: Math.min(...firstSent) } : {}),
     // Capture the original watch time. An unset timestamp would become the replay time.
     variables: { ...intent, watchedAt: variables.watchedAt ?? new Date(now).toISOString() },
     legs: Object.fromEntries(
@@ -199,6 +211,7 @@ export function sendablePendingLog(
 export function beginReplay(
   id: string,
   providers: readonly ProviderId[],
+  now = Date.now(),
 ): Partial<Record<ProviderId, WaitingLeg>> {
   const prior: Partial<Record<ProviderId, WaitingLeg>> = {};
   update(id, (record) => {
@@ -209,7 +222,9 @@ export function beginReplay(
       prior[provider] = leg;
       legs[provider] = { ...leg, state: 'uncertain' };
     }
-    return { ...record, legs };
+    return Object.keys(prior).length === 0
+      ? { ...record, legs }
+      : { ...record, legs, sentAt: record.sentAt ?? now };
   });
   return prior;
 }

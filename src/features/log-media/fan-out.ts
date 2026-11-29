@@ -26,11 +26,13 @@ export interface LogMediaVariables {
   /**
    * Retry context from the prior round: `unsent` targets never left the device;
    * `unanswered` targets got no response and retry only where a read proves absence.
+   * `sentAt` is the epoch ms of the earliest try that may have landed.
    */
   retryOf?: {
     rewatch: boolean;
     unsent?: readonly ProviderId[];
     unanswered?: readonly ProviderId[];
+    sentAt?: number;
   };
   /** Pending-log record id; skips targets whose watch-state read gets no answer. */
   replay?: string;
@@ -74,6 +76,8 @@ export type LogMediaResult = ProviderWriteReport & {
   rewatch: boolean;
   queued: ProviderId[];
   unanswered?: readonly ProviderId[];
+  /** Epoch ms of the earliest try of this log that may have landed. */
+  sentAt?: number;
   /** Resolves once post-log invalidation refetches finish. */
   settled?: Promise<void>;
 };

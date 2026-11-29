@@ -14,7 +14,11 @@ import { logToSerializd } from '@/lib/providers/serializd/writes';
 import { HardcoverStatus } from '@/lib/providers/hardcover/reads';
 import { logToHardcover } from '@/lib/providers/hardcover/writes';
 import { logToSimkl, simklEntryDropReason, type SimklLogEntry } from '@/lib/providers/simkl/writes';
-import { diaryHasEpisode, getSerializdDiary } from '@/lib/providers/serializd/diary';
+import {
+  diaryHasEpisode,
+  getSerializdDiary,
+  serializdLogLanded,
+} from '@/lib/providers/serializd/diary';
 import { recordRecentTags } from '@/state/prefs/recent-tags';
 import { DIARY_QUERY_ROOT, cachedDiaryEntries } from '@/state/queries/diary-pages';
 import {
@@ -549,7 +553,7 @@ async function resolveLogPlan(
 
 /**
  * Check whether the provider records this watch. Replays require a fresh read and preserve
- * unknown results.
+ * unknown results. `sent` asks whether an unanswered write from that time landed.
  */
 async function providerHasWatch(
   queryClient: QueryClient,
@@ -557,6 +561,7 @@ async function providerHasWatch(
   item: NormalizedMediaItem,
   domains: LogDomains,
   read: 'cached' | 'fresh' | 'strict' = 'cached',
+  sent?: { sentAt: number; backdate?: string },
 ): Promise<boolean | null> {
   const episodes = domains.canonical;
   const fresh = read !== 'cached';
@@ -604,6 +609,11 @@ async function providerHasWatch(
       case Provider.Serializd: {
         const tmdbId = item.externalIds.tmdb;
         if (tmdbId == null || getSerializdUsername() == null || episodes == null) return false;
+        if (sent != null) {
+          return await Effect.runPromise(
+            serializdLogLanded(serializdDeps(), { tmdbId, episodes, ...sent }),
+          );
+        }
         if (episodes.length !== 1) return fresh ? null : false;
         return await serializdDiaryHasEpisode(queryClient, tmdbId, episodes[0]);
       }
@@ -850,6 +860,9 @@ export async function planLogWrite(
         item,
         domains,
         variables.replay != null ? 'strict' : retryOf != null ? 'fresh' : 'cached',
+        retryOf?.sentAt != null && retryOf.unanswered?.includes(provider) === true
+          ? { sentAt: retryOf.sentAt, backdate: variables.watchedAt }
+          : undefined,
       ).catch((error: unknown) => {
         unread.set(provider, error);
         return null;
@@ -975,6 +988,7 @@ function queueOffline(
     skipped: [],
     queued,
     unanswered: variables.retryOf?.unanswered,
+    ...(variables.retryOf?.sentAt != null ? { sentAt: variables.retryOf.sentAt } : {}),
     rewatch: false,
   };
 }
@@ -994,7 +1008,7 @@ export function useLogMedia() {
       let variables = intent;
       if (replay == null && intent.retryOf == null) {
         const asked = intent.providers ?? connected;
-        const maybeLanded = takePendingLegs(intent, asked);
+        const { maybeLanded, sentAt } = takePendingLegs(intent, asked);
         if (maybeLanded.length > 0) {
           variables = {
             ...intent,
@@ -1002,6 +1016,7 @@ export function useLogMedia() {
               rewatch: false,
               unsent: asked.filter((provider) => !maybeLanded.includes(provider)),
               unanswered: maybeLanded,
+              ...(sentAt != null ? { sentAt } : {}),
             },
           };
         }
@@ -1025,6 +1040,7 @@ export function useLogMedia() {
       }
       const { item, targets, skipped } = plan;
 
+      const sentAt = variables.retryOf?.sentAt ?? Date.now();
       const result = await fanOutLog(
         withUnread(
           withUnconfirmed(
@@ -1101,7 +1117,10 @@ export function useLogMedia() {
                 (provider) =>
                   canQueueLog(provider, currentPlatform()) && logReadProvesAbsence(provider),
               );
-        if (unanswered.length > 0 && queuePendingLog(intent, unanswered, 'uncertain')) {
+        if (
+          unanswered.length > 0 &&
+          queuePendingLog(intent, unanswered, 'uncertain', Date.now(), sentAt)
+        ) {
           queued = unanswered;
           outcomes = outcomes.map((outcome) =>
             queued.includes(outcome.provider)
@@ -1118,6 +1137,7 @@ export function useLogMedia() {
         skipped,
         queued,
         unanswered: variables.retryOf?.unanswered,
+        sentAt,
         rewatch: plan.rewatch,
         settled,
       };

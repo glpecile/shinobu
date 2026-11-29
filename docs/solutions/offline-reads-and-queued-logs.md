@@ -82,6 +82,11 @@ Rules that are easy to break:
   made by hand over such a leg is refused the same way, and `useLogMedia`
   returns `unanswered` so the sheet's next Try again is refused too. A rewatch
   retry in the log sheet is the exception. It is sent again.
+- **A retry knows when the first try was sent** (`sentAt` on the record, in
+  `retryOf` and in `LogMediaResult`). A later try never moves it. A Serializd
+  retry reads the diary back to it and compares `dateAdded`
+  (`serializdLogLanded`, plan 0124). An entry since then skips the resend. No
+  entry sends it. A partial batch or the 5-page cap is refused with the link.
 - **A replay is never a rewatch.** Nobody confirms it.
 - **A replay reads strictly.** A provider whose watch-state read gets no
   answer is not written (`LogWritePlan.unread`). In that round a provider
