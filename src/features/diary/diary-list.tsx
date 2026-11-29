@@ -696,7 +696,7 @@ export function DiaryList({
           ref={listRef}
           onScroll={handleScroll}
           data={items}
-          extraData={inPages}
+          extraData={[inPages, isFetchingNextPage]}
           keyExtractor={(item) => item.key}
           renderItem={({ item, index }) => {
             switch (item.kind) {
