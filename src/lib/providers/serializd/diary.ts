@@ -64,18 +64,15 @@ export function getSerializdDiary(
   });
 }
 
-/**
- * Whether this loaded diary slice carries the episode's entry. Given a season,
- * only an entry that names the same season matches.
- */
+/** Whether this loaded diary slice carries the entry for this season's episode. */
 export function diaryHasEpisode(
   entries: readonly NormalizedDiaryEntry[],
-  params: { tmdbId: number; episodeNumber: number; season?: number },
+  params: { tmdbId: number; episodeNumber: number; season: number },
 ): boolean {
   return entries.some(
     (entry) =>
       entry.item.externalIds.tmdb === params.tmdbId &&
       (entry.episodes ?? []).includes(params.episodeNumber) &&
-      (params.season == null || entry.season === params.season),
+      entry.season === params.season,
   );
 }

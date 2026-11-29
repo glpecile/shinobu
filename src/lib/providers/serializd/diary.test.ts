@@ -141,9 +141,9 @@ describe('normalizeDiaryReview', () => {
 describe('diaryHasEpisode', () => {
   test('finds a logged episode and rejects an unlogged one (R12)', () => {
     const entries = [normalizeDiaryReview(review({ episodeNumber: 5 }), 'now')];
-    expect(diaryHasEpisode(entries, { tmdbId: 1396, episodeNumber: 5 })).toBe(true);
-    expect(diaryHasEpisode(entries, { tmdbId: 1396, episodeNumber: 6 })).toBe(false);
-    expect(diaryHasEpisode(entries, { tmdbId: 999, episodeNumber: 5 })).toBe(false);
+    expect(diaryHasEpisode(entries, { tmdbId: 1396, episodeNumber: 5, season: 1 })).toBe(true);
+    expect(diaryHasEpisode(entries, { tmdbId: 1396, episodeNumber: 6, season: 1 })).toBe(false);
+    expect(diaryHasEpisode(entries, { tmdbId: 999, episodeNumber: 5, season: 1 })).toBe(false);
   });
 
   test('an entry with no season never matches a lookup by season', () => {
