@@ -85,7 +85,7 @@ function EmptyFeed({ connectFailed }: { connectFailed: boolean }) {
             </HeroEnter>
             <HeroEnter className="mt-3 md:mt-5" delay={COPY_STAGGER * 2}>
               <Text className="font-sans text-muted text-base leading-relaxed md:max-w-md">
-                Log a movie, show, anime, or manga once across your connected trackers.
+                Log a movie, show, anime, manga, or book once across your connected trackers.
               </Text>
             </HeroEnter>
             {connectFailed && (
@@ -252,7 +252,7 @@ export default function App() {
       <Head>
         <title>Shinobu</title>
         <meta
-          content="Log a movie, show, anime, or manga once across your connected trackers with Shinobu."
+          content="Log a movie, show, anime, manga, or book once across your connected trackers with Shinobu."
           name="description"
         />
       </Head>

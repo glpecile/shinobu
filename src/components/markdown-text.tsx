@@ -24,6 +24,8 @@ export function MarkdownText({ text, numberOfLines }: { text: string; numberOfLi
   return (
     <MarkdownLinks>
       <EnrichedMarkdownText
+        // On web a `<button>` ancestor, such as PressableCard, centers the plain `<p>`s it renders.
+        containerStyle={{ textAlign: 'start' }}
         enableLinkPreview={false}
         markdown={text}
         markdownStyle={{
