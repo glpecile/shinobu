@@ -22,6 +22,10 @@ spinner, goes through `useThemeColor` from `@/lib/theme-color` with a
 | `--color-accent-foreground` | Text and glyphs on a solid `accent` fill. |
 | `--color-accent-tonal` | A soft red background, such as an accent badge, a selected labelled toggle, or an error toast. |
 | `--color-accent-on-tonal` | The text on `accent-tonal`. |
+| `--color-series-1` | The first category of a data series, such as movies in the diary month's mix bar and legend. |
+| `--color-series-2` | The second category. One hue with `series-1`; each step moves toward `foreground`. |
+| `--color-series-3` | The third category. |
+| `--color-series-4` | The fourth category. |
 | `--color-log` | The log action and its confirm and retry, nothing else (`shinobu/log-color-only`). |
 | `--color-log-foreground` | Text and glyphs on `log`. |
 | `--color-success` | A confirmed write: its glyph or text. |

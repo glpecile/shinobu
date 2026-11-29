@@ -33,6 +33,10 @@
       --color-accent-foreground: #ffffff;
       --color-accent-tonal: #fee2e2;
       --color-accent-on-tonal: #991b1b;
+      --color-series-1: oklch(0.577 0.215 27.3);
+      --color-series-2: oklch(0.5 0.19 27.3);
+      --color-series-3: oklch(0.42 0.15 27.3);
+      --color-series-4: oklch(0.34 0.11 27.3);
       --color-log: #dc2625;
       --color-log-foreground: #ffffff;
       --color-success: #15803d;
@@ -61,6 +65,10 @@
       --color-accent-foreground: #ffffff;
       --color-accent-tonal: #450a0a;
       --color-accent-on-tonal: #fecaca;
+      --color-series-1: oklch(0.577 0.215 27.3);
+      --color-series-2: oklch(0.68 0.17 27.3);
+      --color-series-3: oklch(0.78 0.11 27.3);
+      --color-series-4: oklch(0.87 0.06 27.3);
       --color-log: #dc2625;
       --color-log-foreground: #ffffff;
       --color-success: #86efac;
