@@ -14,7 +14,7 @@ const provider = Provider.Serializd;
 export interface SerializdDiaryPage {
   entries: NormalizedDiaryEntry[];
   totalPages: number;
-  /** The page's oldest `dateAdded`. The server pages by `backdate`, which is no later. */
+  /** The page's oldest `dateAdded`. */
   readTo?: string;
 }
 
@@ -72,9 +72,9 @@ function diaryPage(
   );
 }
 
-/** Covers a device clock ahead of Serializd's (plan 0124). */
+/** Allowance for a device clock ahead of Serializd's. */
 export const SERIALIZD_LANDED_MARGIN_MS = 5 * 60_000;
-/** 120 entries, about a month of logs on a busy account, about 10 s of reads (plan 0124). */
+/** Pages read before the outcome counts as unknown. */
 export const SERIALIZD_LANDED_PAGE_CAP = 5;
 
 /**

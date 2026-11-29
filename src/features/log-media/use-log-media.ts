@@ -553,7 +553,7 @@ async function resolveLogPlan(
 
 /**
  * Check whether the provider records this watch. Replays require a fresh read and preserve
- * unknown results. `sent` asks whether an unanswered write from that time landed.
+ * unknown results.
  */
 async function providerHasWatch(
   queryClient: QueryClient,
