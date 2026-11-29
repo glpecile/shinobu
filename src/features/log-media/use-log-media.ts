@@ -741,12 +741,6 @@ export function invalidateAfterLog(
       // A log resumes a paused or dropped show, which Coming Soon leaves out.
       invalidate({ queryKey: serializdQueryKeys.trackingLists(username) });
       invalidate({ queryKey: serializdQueryKeys.upcoming(username) });
-      const tmdbId = item.externalIds.tmdb;
-      if (tmdbId != null) {
-        invalidate({
-          queryKey: serializdQueryKeys.progress(username, tmdbId),
-        });
-      }
     }
   }
   if (succeeded.includes(Provider.Letterboxd)) {

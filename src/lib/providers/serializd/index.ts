@@ -17,7 +17,6 @@ export {
   serializdNextPage,
   type SerializdDiaryPage,
 } from './diary';
-export { getWatchedEpisodeKeys } from './progress';
 export { isYearBasedSeason, resolveSeasonId, YEAR_SEASON_THRESHOLD } from './season-id';
 export { logToSerializd, type SerializdLogOptions } from './writes';
 export { normalizeDiaryReview, parseSeasonNumber, type SerializdDiaryReview } from './normalize';

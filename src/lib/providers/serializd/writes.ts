@@ -1,11 +1,10 @@
 import * as Effect from 'effect/Effect';
 
-import { ProviderNetworkError, type ProviderError } from '@/lib/providers/errors';
+import type { ProviderError } from '@/lib/providers/errors';
 import type { ProviderWriteResult } from '@/features/log-media/fan-out';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps } from './deps';
 import { serializdHttp } from './http';
-import { getRawShowProgress } from './progress';
 import { isYearBasedSeason, resolveSeasonId } from './season-id';
 import { getSerializdShow } from './show';
 import { resumeOnSerializd } from './tracking';
@@ -162,114 +161,35 @@ export function logToSerializd(
   });
 }
 
-/**
- * What the Serializd watchlist verbs resolve. Structurally a `ProviderWriteResult`
- * — every member is assignable to one — widened by the single field R16 demands
- * of *this* provider: an `ok` that carries the reason naming what the KTD-10
- * guard left alone. A partial Serializd add reported as a bare `ok` would tell
- * the user "watchlisted" after writing two of five seasons, and with no
- * Serializd read leg (R32) nothing downstream ever corrects the impression.
- *
- * The reason only reaches the UI once `ProviderWriteOutcome`'s `ok` member
- * carries it too (`features/log-media/fan-out.ts` rebuilds outcomes and today
- * drops it) — that widening is outside this adapter's file set, and the value
- * is produced here so the surface change is one line elsewhere rather than a
- * re-derivation of the guard.
- */
-export type SerializdWatchlistResult =
-  { status: 'ok'; reason?: string } | { status: 'skipped'; reason: string };
-
-interface WatchlistSeasons {
-  /** Serializd season ids eligible to be watchlisted — never a watched one. */
-  seasonIds: number[];
-  /** Season numbers filtered out because the user has watched them (R16 copy). */
-  watchedNumbers: number[];
-}
-
-/** "S1", "S1 and S2", "S1, S2 and S3" — the reason line's subject (R16). */
-function seasonList(numbers: readonly number[]): string {
-  const labels = numbers.map((number) => `S${number}`);
-  if (labels.length === 1) return labels[0];
-  return `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
-}
+const NO_ELIGIBLE_SEASON = 'Serializd lists no watchlistable season for this show yet';
 
 /**
- * The reason both verbs attach: an `ok` naming what the guard left alone (R16),
- * or — when nothing at all was eligible — the skip that says why. Shared so the
- * add and the remove cannot drift into two different stories about one guard.
+ * The show's regular season ids. Serializd has no per-show watched read, so watched seasons
+ * are sent too. Watched and watchlisted seasons coexist
+ * (docs/solutions/serializd-watchlist-clears-watched.md).
  */
-function watchedReason(watchedNumbers: readonly number[]): string {
-  return `${seasonList(watchedNumbers)} ${
-    watchedNumbers.length === 1 ? 'is' : 'are'
-  } already watched on Serializd`;
-}
-
-function noEligibleSeasonSkip(watchedNumbers: readonly number[]): ProviderWriteResult {
-  return skip(
-    watchedNumbers.length > 0
-      ? 'already watched on Serializd'
-      : 'Serializd lists no watchlistable season for this show yet',
-  );
-}
-
-/**
- * Serializd's raw progress preserves seasons with no episode rows. Its retired per-show
- * progress route returns 404, so allow that case to proceed. Watched and watchlisted seasons
- * can coexist (docs/solutions/serializd-watchlist-clears-watched.md).
- */
-function watchlistSeasons(
+function watchlistSeasonIds(
   deps: SerializdDeps,
   tmdbId: number,
-): Effect.Effect<WatchlistSeasons, ProviderError> {
+): Effect.Effect<number[], ProviderError> {
   return Effect.gen(function* () {
     const show = yield* getSerializdShow(deps, { tmdbId });
-    const progress = yield* getRawShowProgress(deps, { tmdbId }).pipe(
-      Effect.catchIf(
-        (error): error is ProviderNetworkError =>
-          error._tag === 'ProviderNetworkError' && error.status === 404,
-        () => Effect.succeed({ watchedSeasons: [] }),
-      ),
-    );
-
-    // seasonNumber → how many episodes progress reports watched. Presence in
-    // this map is itself the "watched" signal (see the docblock).
-    const watchedEpisodeCounts = new Map<number, number>();
-    for (const season of progress.watchedSeasons ?? []) {
-      if (season.seasonNumber == null) continue;
-      watchedEpisodeCounts.set(season.seasonNumber, season.watchedEpisodes?.length ?? 0);
-    }
-
     const seasonIds: number[] = [];
-    const watchedNumbers: number[] = [];
     for (const season of show.seasons ?? []) {
       const number = season.seasonNumber;
       if (number == null || season.id == null) continue;
       if (number <= 0 || isYearBasedSeason(number)) continue;
-
-      const watchedCount = watchedEpisodeCounts.get(number);
-      const fullyWatched =
-        season.episodeCount != null &&
-        season.episodeCount > 0 &&
-        (watchedCount ?? 0) >= season.episodeCount;
-      if (watchedCount != null || fullyWatched) {
-        watchedNumbers.push(number);
-        continue;
-      }
       seasonIds.push(season.id);
     }
-
-    return { seasonIds, watchedNumbers };
+    return seasonIds;
   });
 }
 
-/**
- * Serializd watchlists are season-scoped. Read eligible season ids before posting and report
- * the watched seasons left alone.
- */
+/** Serializd watchlists are season-scoped. Read the season ids before posting. */
 export function addToSerializdWatchlist(
   deps: SerializdDeps,
   item: NormalizedMediaItem,
-): Effect.Effect<SerializdWatchlistResult, ProviderError> {
+): Effect.Effect<ProviderWriteResult, ProviderError> {
   const tmdbId = item.externalIds.tmdb;
   if (tmdbId == null) {
     return Effect.succeed(
@@ -278,20 +198,15 @@ export function addToSerializdWatchlist(
   }
 
   return Effect.gen(function* () {
-    const { seasonIds, watchedNumbers } = yield* watchlistSeasons(deps, tmdbId);
-
-    if (seasonIds.length === 0) return noEligibleSeasonSkip(watchedNumbers);
+    const seasonIds = yield* watchlistSeasonIds(deps, tmdbId);
+    if (seasonIds.length === 0) return skip(NO_ELIGIBLE_SEASON);
 
     yield* serializdHttp(deps, '/watchlist_v2', {
       method: 'POST',
       auth: true,
       body: { show_id: tmdbId, season_ids: seasonIds },
     });
-
-    return {
-      status: 'ok',
-      ...(watchedNumbers.length > 0 ? { reason: watchedReason(watchedNumbers) } : {}),
-    } satisfies SerializdWatchlistResult;
+    return { status: 'ok' } satisfies ProviderWriteResult;
   });
 }
 
@@ -302,7 +217,7 @@ export function addToSerializdWatchlist(
 export function removeFromSerializdWatchlist(
   deps: SerializdDeps,
   item: NormalizedMediaItem,
-): Effect.Effect<SerializdWatchlistResult, ProviderError> {
+): Effect.Effect<ProviderWriteResult, ProviderError> {
   const tmdbId = item.externalIds.tmdb;
   if (tmdbId == null) {
     return Effect.succeed(
@@ -311,19 +226,14 @@ export function removeFromSerializdWatchlist(
   }
 
   return Effect.gen(function* () {
-    const { seasonIds, watchedNumbers } = yield* watchlistSeasons(deps, tmdbId);
-
-    if (seasonIds.length === 0) return noEligibleSeasonSkip(watchedNumbers);
+    const seasonIds = yield* watchlistSeasonIds(deps, tmdbId);
+    if (seasonIds.length === 0) return skip(NO_ELIGIBLE_SEASON);
 
     yield* serializdHttp(deps, '/watchlist/remove_v2', {
       method: 'POST',
       auth: true,
       body: { show_id: tmdbId, season_ids: seasonIds, async: true },
     });
-
-    return {
-      status: 'ok',
-      ...(watchedNumbers.length > 0 ? { reason: watchedReason(watchedNumbers) } : {}),
-    } satisfies SerializdWatchlistResult;
+    return { status: 'ok' } satisfies ProviderWriteResult;
   });
 }

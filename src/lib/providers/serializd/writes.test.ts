@@ -217,17 +217,11 @@ describe('logToSerializd', () => {
 });
 
 type ShowSeason = { id?: number; seasonNumber?: number; episodeCount?: number };
-type WatchedSeason = { seasonNumber?: number; watchedEpisodes?: number[] };
 
-/**
- * A show + progress pair for the KTD-10 guard, with either read switchable to a
- * failure so branch 0 (fail-closed, no POST) can be asserted on both legs.
- */
+/** A show read that can fail, so a test can assert no POST follows it. */
 function watchlistDeps(opts: {
   seasons?: ShowSeason[];
-  watchedSeasons?: WatchedSeason[];
   showStatus?: number;
-  progressStatus?: number;
   writeStatus?: number;
   onRequest?: (r: Recorded) => void;
 }): SerializdDeps {
@@ -236,17 +230,11 @@ function watchlistDeps(opts: {
     session: SESSION,
     fetch: async (input, init) => {
       const url = String(input);
-      const path = new URL(url).pathname;
       const method = init?.method ?? 'GET';
       const body =
         init?.body != null ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
       opts.onRequest?.({ url, method, body });
 
-      if (path.endsWith('/progress')) {
-        return opts.progressStatus != null && opts.progressStatus !== 200
-          ? new Response('{}', { status: opts.progressStatus })
-          : Response.json({ watchedSeasons: opts.watchedSeasons ?? [] });
-      }
       if (method === 'GET') {
         return opts.showStatus != null && opts.showStatus !== 200
           ? new Response('{}', { status: opts.showStatus })
@@ -268,49 +256,6 @@ function requestLines(requests: Recorded[]): string[] {
 }
 
 describe('addToSerializdWatchlist', () => {
-  test('a partly-watched show sends only the unwatched season ids, and the ok carries the partial reason', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: THREE_SEASONS,
-      watchedSeasons: [{ seasonNumber: 1, watchedEpisodes: [1, 2, 3] }],
-      onRequest: (r) => requests.push(r),
-    });
-
-    const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-
-    expect(requestLines(requests)).toEqual([
-      'GET /show/1396',
-      'GET /user/gian/show/1396/progress',
-      'POST /watchlist_v2',
-    ]);
-    expect(requests[2].body).toEqual({ show_id: 1396, season_ids: [12, 13] });
-    // Never a bare ok when the guard filtered something out (R16).
-    expect(result).toEqual({
-      status: 'ok',
-      reason: 'S1 is already watched on Serializd',
-    });
-  });
-
-  test('a season in watchedSeasons with an EMPTY watchedEpisodes array is watched and is never sent', async () => {
-    // The season-level-watched case `getWatchedEpisodeKeys` cannot see: a season
-    // marked watched wholesale (POST /watched_v2) writes no episode rows, so the
-    // flattened key set drops it and the guard would fail OPEN (R21/KTD-10).
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: THREE_SEASONS,
-      watchedSeasons: [{ seasonNumber: 1, watchedEpisodes: [] }, { seasonNumber: 2 }],
-      onRequest: (r) => requests.push(r),
-    });
-
-    const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-
-    expect(requests[2].body).toEqual({ show_id: 1396, season_ids: [13] });
-    expect(result).toEqual({
-      status: 'ok',
-      reason: 'S1 and S2 are already watched on Serializd',
-    });
-  });
-
   test('specials (season 0) are never sent — Serializd itself says "Specials not affected"', async () => {
     const requests: Recorded[] = [];
     const deps = watchlistDeps({
@@ -319,7 +264,7 @@ describe('addToSerializdWatchlist', () => {
     });
 
     const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(requests[2].body).toEqual({ show_id: 1396, season_ids: [11, 12, 13] });
+    expect(requests[1].body).toEqual({ show_id: 1396, season_ids: [11, 12, 13] });
     expect(result).toEqual({ status: 'ok' });
   });
 
@@ -334,7 +279,7 @@ describe('addToSerializdWatchlist', () => {
     });
 
     await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(requests[2].body).toEqual({ show_id: 1396, season_ids: [11] });
+    expect(requests[1].body).toEqual({ show_id: 1396, season_ids: [11] });
   });
 
   test('a season with no usable id or number is dropped rather than guessed at', async () => {
@@ -349,27 +294,10 @@ describe('addToSerializdWatchlist', () => {
     });
 
     await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(requests[2].body).toEqual({ show_id: 1396, season_ids: [13] });
+    expect(requests[1].body).toEqual({ show_id: 1396, season_ids: [13] });
   });
 
-  test('a fully-watched show is a reasoned skip with NO POST issued', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: THREE_SEASONS,
-      watchedSeasons: [
-        { seasonNumber: 1, watchedEpisodes: [1] },
-        { seasonNumber: 2, watchedEpisodes: [] },
-        { seasonNumber: 3, watchedEpisodes: [1, 2] },
-      ],
-      onRequest: (r) => requests.push(r),
-    });
-
-    const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(result).toEqual({ status: 'skipped', reason: 'already watched on Serializd' });
-    expect(requestLines(requests).some((p) => p.startsWith('POST'))).toBe(false);
-  });
-
-  test('a catalogue with nothing watchlistable skips with its own reason, not "already watched"', async () => {
+  test('a catalogue with nothing watchlistable is a reasoned skip', async () => {
     const deps = watchlistDeps({ seasons: [{ id: 10, seasonNumber: 0, episodeCount: 4 }] });
     const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
     expect(result).toEqual({
@@ -378,40 +306,7 @@ describe('addToSerializdWatchlist', () => {
     });
   });
 
-  test('a failed progress read is an error outcome with NO POST — the guard is fail-closed', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: THREE_SEASONS,
-      progressStatus: 500,
-      onRequest: (r) => requests.push(r),
-    });
-
-    const error = await Effect.runPromise(
-      Effect.flip(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 }))),
-    );
-    expect(error._tag).toBe('ProviderNetworkError');
-    expect(requestLines(requests).some((p) => p.startsWith('POST'))).toBe(false);
-  });
-
-  test('a 404 progress read means "never touched" — all seasons eligible, write proceeds', async () => {
-    // Observed live (2026-07-30): /user/{u}/show/{tmdbId}/progress answers 404
-    // for a show with no progress recorded, while GET show/{tmdbId} is 200.
-    // That is the API's definitive negative, not an outage — treating it as
-    // branch-0 poison would refuse the most common add (a never-watched show).
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: THREE_SEASONS,
-      progressStatus: 404,
-      onRequest: (r) => requests.push(r),
-    });
-
-    const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(result).toEqual({ status: 'ok' });
-    const post = requests.find((r) => r.method === 'POST');
-    expect(post?.body).toEqual({ show_id: 1396, season_ids: [11, 12, 13] });
-  });
-
-  test('a failed show enumeration is an error outcome with NO POST and no progress read', async () => {
+  test('a failed show enumeration is an error outcome with NO POST', async () => {
     const requests: Recorded[] = [];
     const deps = watchlistDeps({ showStatus: 500, onRequest: (r) => requests.push(r) });
 
@@ -436,33 +331,16 @@ describe('addToSerializdWatchlist', () => {
 });
 
 describe('removeFromSerializdWatchlist', () => {
-  test('posts watchlist/remove_v2 with async:true and the SAME filtered season set as the add', async () => {
+  test('posts watchlist/remove_v2 with async:true and the same season set as the add', async () => {
     const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: THREE_SEASONS,
-      watchedSeasons: [{ seasonNumber: 1, watchedEpisodes: [] }],
-      onRequest: (r) => requests.push(r),
-    });
+    const deps = watchlistDeps({ seasons: THREE_SEASONS, onRequest: (r) => requests.push(r) });
 
     const result = await Effect.runPromise(
       removeFromSerializdWatchlist(deps, tvShow({ tmdb: 1396 })),
     );
 
-    expect(requestLines(requests)).toEqual([
-      'GET /show/1396',
-      'GET /user/gian/show/1396/progress',
-      'POST /watchlist/remove_v2',
-    ]);
-    // Watched S1 is left alone on the way out too — removal is not assumed
-    // hazard-free (R34's named risk; U10 step 5 probes it).
-    expect(requests[2].body).toEqual({
-      show_id: 1396,
-      season_ids: [12, 13],
-      async: true,
-    });
-    expect(result).toEqual({
-      status: 'ok',
-      reason: 'S1 is already watched on Serializd',
-    });
+    expect(requestLines(requests)).toEqual(['GET /show/1396', 'POST /watchlist/remove_v2']);
+    expect(requests[1].body).toEqual({ show_id: 1396, season_ids: [11, 12, 13], async: true });
+    expect(result).toEqual({ status: 'ok' });
   });
 });

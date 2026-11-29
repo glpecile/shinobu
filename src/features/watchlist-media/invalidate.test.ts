@@ -19,10 +19,6 @@ mock.module('react-native', () => ({
 mock.module('@/lib/http/client', () => ({
   httpFetch: async () => new Response('{}'),
 }));
-mock.module('@/lib/providers/serializd/transport', () => ({
-  serializdFetch: async () => new Response('{}'),
-  serializdBaseUrl: 'https://api.test',
-}));
 mock.module('expo-crypto', () => ({
   getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
   CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
@@ -32,9 +28,7 @@ mock.module('expo-crypto', () => ({
 const { invalidateAfterWatchlist, shouldRefreshNotifications } = await import('./invalidate');
 // Real sessions against faked MMKV: bun's mock.module is process-global and would break other test files importing these modules.
 const { connectLetterboxd } = await import('@/state/session/letterboxd');
-const { connectSerializd } = await import('@/state/session/serializd');
 connectLetterboxd('gian');
-connectSerializd({ accessToken: 'token', username: 'gian' });
 
 const SHOW: NormalizedMediaItem = {
   id: 'trakt-1',
@@ -95,12 +89,6 @@ describe('invalidateAfterWatchlist (plan 0031 KTD-5/R19)', () => {
     invalidateAfterWatchlist(client, SHOW, ['letterboxd']);
     expect(keys).toContain('letterboxd/watchlist/gian');
     expect(keys).toContain('letterboxd/watchlist-pages/gian');
-  });
-
-  test('Serializd refreshes the progress key its watched guard reads', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterWatchlist(client, SHOW, ['serializd']);
-    expect(keys).toContain('serializd/progress/gian/77');
   });
 
   test('Simkl invalidates the all-items prefix and the activities delta (plan 0034 U6)', () => {

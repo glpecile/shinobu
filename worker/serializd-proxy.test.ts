@@ -43,7 +43,6 @@ describe('allowlist', () => {
       ['/api/serializd/user/gian/diary?page=3', 'GET'],
       ['/api/serializd/user/gian/lists?sort_by=date_created_desc&page=2', 'GET'],
       ['/api/serializd/user/gian.b_c-d/liked_lists?sort_by=liked_on_desc&page=1', 'GET'],
-      ['/api/serializd/user/gian/show/1396/progress', 'GET'],
       ['/api/serializd/user/gian/watchedpage_v2/2?sort_by=date_added_desc', 'GET'],
       ['/api/serializd/user/gian/paused_shows_page/1?sort_by=date_added_desc', 'GET'],
       ['/api/serializd/paused_shows', 'POST'],
@@ -140,7 +139,7 @@ describe('allowlist', () => {
       '/api/serializd/show/abc',
       '/api/serializd/user/gian/admin',
       '/api/serializd/user/gian%2F..%2Flogin/diary',
-      '/api/serializd/user/gian/show/1/progress/extra',
+      '/api/serializd/user/gian/show/1396/progress',
     ]) {
       for (const method of ['GET', 'POST'] as const) {
         const upstream = capturingUpstream(Response.json({}));

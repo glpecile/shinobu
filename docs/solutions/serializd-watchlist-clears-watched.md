@@ -48,9 +48,7 @@ enforces exclusivity. Thirteen do. So a `watchlist_v2` POST naming a watched
 season does not clear that season's watched state — there is nothing left for
 KTD-10's filter to prevent.
 
-That is U10's third documented outcome, verbatim from the plan: _"If neither
-destroys anything, keep the filter anyway … and record that the exclusivity is a
-UI convention, not an API one."_
+The exclusivity is a UI convention, not an API one.
 
 **Stop-condition (c) does not fire.** It requires the write to _destroy_ watched
 state; 13 live counterexamples say it does not. `watchlistWrite` flips to
@@ -78,17 +76,20 @@ or not, and is **absent from the API's URL map**. Verified three ways:
 
 Watched state is now only readable account-wide, from `watchedpage_v2` — 13 pages
 for a 301-show account. That is exactly the per-item membership cost KTD-3
-rejected, so the guard is not rebuilt on it.
+rejected, so no caller uses it in place of `/progress`.
 
-### What that means for each caller
+### The app does not call `/progress`
 
-- **The watchlist guard** (`watchlistSeasons`, `serializd/writes.ts`) treats a
-  **404 from `/progress` as "no watched seasons known"** and proceeds with every
-  eligible season. It stays fail-closed for 401/429/5xx/transport. This is safe
-  _because of the coexistence finding above_: with nothing to destroy, a guard
-  with no input costs only the "S1 is already watched" copy, not data. The filter
-  itself is kept, per U10's third outcome, and comes back to life on its own if
-  the endpoint returns.
+The endpoint always returns 404, so every read of it is a wasted request. The
+app, the web proxy allowlist, and the tests do not use it.
+
+- **The watchlist write** (`watchlistSeasonIds`, `serializd/writes.ts`) reads
+  the show's seasons and sends every regular season, watched or not. This is
+  safe _because of the coexistence finding above_: a watchlist write does not
+  clear watched state. It loses only the "S1 is already watched" copy.
+- **Letterboxd completion** (`use-letterboxd-completion.ts`) counts watched
+  episodes from Trakt, Simkl, and AniList. Serializd adds none, because it has
+  no per-show episode read.
 - **The log path's reconcile** (`providerHasWatch` in `use-log-media.ts`) no
   longer reads `/progress`. A single-episode log reads diary page 1 instead,
   because the diary entry (`/show/reviews/add`) is the only write a resend
