@@ -111,8 +111,8 @@ export const serializdLogLanded = Effect.fn('serializd.logLanded')(function* (
       if (Date.parse(review.dateAdded) < addedSince) continue;
       const entry = normalizeDiaryReview(review, '');
       if (entry.item.externalIds.tmdb !== params.tmdbId || entry.season == null) continue;
-      if (!expected.has(entry.season)) continue;
-      if (entry.episodes?.[0] === expected.get(entry.season)) found.add(entry.season);
+      if (expected.has(entry.season) && entry.episodes?.[0] === expected.get(entry.season))
+        found.add(entry.season);
     }
     if (found.size === expected.size) return true;
 

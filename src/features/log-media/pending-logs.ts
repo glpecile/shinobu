@@ -100,6 +100,9 @@ function legEntries(record: PendingLog): [ProviderId, PendingLeg][] {
 const episodesOf = (v: LogMediaVariables) =>
   JSON.stringify([v.episode, v.episodes, v.entryEpisodes]);
 
+const mayHaveLanded = (leg: PendingLeg) =>
+  leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent);
+
 function sameWatch(a: PendingLog['variables'], b: LogMediaVariables): boolean {
   return a.item.id === b.item.id && episodesOf(a) === episodesOf(b);
 }
@@ -121,7 +124,7 @@ export function takePendingLegs(
     if (!sameWatch(record.variables, variables)) continue;
     for (const [provider, leg] of legEntries(record)) {
       if (!providers.includes(provider)) continue;
-      if (leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent)) {
+      if (mayHaveLanded(leg)) {
         maybeLanded.push(provider);
         firstSend = earliestSend(firstSend, record.firstSend);
         unknownSend ||= record.firstSend == null;
@@ -230,11 +233,10 @@ export function beginReplay(
       prior[provider] = leg;
       legs[provider] = { ...leg, state: 'uncertain' };
     }
-    const priorLegs = Object.values(prior);
-    if (priorLegs.length === 0) return { ...record, legs };
-    // An uncertain leg with no first send was sent at a time nobody recorded.
+    if (Object.keys(prior).length === 0) return { ...record, legs };
+    // A leg that may have landed with no first send was sent at a time nobody recorded.
     const firstSend =
-      record.firstSend == null && priorLegs.some((leg) => leg.state === 'uncertain')
+      record.firstSend == null && Object.values(record.legs).some(mayHaveLanded)
         ? undefined
         : earliestSend(record.firstSend, {
             at: now,

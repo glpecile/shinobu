@@ -73,7 +73,8 @@ describe('beginReplay', () => {
   });
 
   test('never stamps a log an earlier, unrecorded send may have landed', () => {
-    queuePendingLog(episode5, ['trakt'], 'uncertain', NOW);
+    queuePendingLog(episode5, ['simkl'], 'uncertain', NOW);
+    queuePendingLog(episode5, ['simkl', 'trakt'], 'unsent', NOW);
     beginReplay(pendingLogs()[0]?.id ?? '', ['trakt'], NOW + 1);
 
     expect(pendingLogs()[0]?.firstSend).toBeUndefined();

@@ -855,45 +855,27 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
     backdate: '2026-11-01T00:00:01Z',
   };
 
-  test.each<{
-    name: string;
-    reviews: (typeof diaryEntry)[];
-    episodes: { season: number; number: number }[];
-    writeTargets: ProviderId[];
-    skipped: ProviderId[];
-    unconfirmed: ProviderId[];
-  }>([
-    {
-      name: 'sent again when its diary has no entry since the send',
-      reviews: [
-        { ...diaryEntry, dateAdded: '2026-10-01T00:00:00Z', backdate: '2026-10-01T00:00:00Z' },
-      ],
-      episodes: [{ season: 1, number: 1 }],
-      writeTargets: ['serializd'],
-      skipped: [],
-      unconfirmed: [],
-    },
-    {
-      name: 'skipped when its diary has an entry since the send',
-      reviews: [diaryEntry],
-      episodes: [{ season: 1, number: 1 }],
-      writeTargets: [],
-      skipped: ['serializd'],
-      unconfirmed: [],
-    },
-  ])('a Serializd retry is $name', async ({ reviews, episodes, writeTargets, skipped, unconfirmed }) => {
+  test.each<[string, (typeof diaryEntry)[], ProviderId[], ProviderId[]]>([
+    [
+      'sent again when its diary has no entry since the send',
+      [{ ...diaryEntry, dateAdded: '2026-10-01T00:00:00Z', backdate: '2026-10-01T00:00:00Z' }],
+      ['serializd'],
+      [],
+    ],
+    ['skipped when its diary has an entry since the send', [diaryEntry], [], ['serializd']],
+  ])('a Serializd retry is %s', async (_, reviews, writeTargets, skipped) => {
     const { setProviderSession } = await import('@/state/session/tokens');
     setProviderSession('serializd', { accessToken: 'tok', username: 'glp' });
     serializdHandler = async (input) =>
       String(input).includes('/diary')
-        ? Response.json({ reviews, totalPages: 9 })
+        ? Response.json({ reviews, totalPages: 1 })
         : new Response('', { status: 404 });
 
     const retry = await planLogWrite(
       client(),
       {
         item: tmdbShow,
-        episodes,
+        episodes: [{ season: 1, number: 1 }],
         providers: ['serializd'],
         retryOf: { rewatch: false, unanswered: ['serializd'], firstSend },
       },
@@ -901,11 +883,9 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
     );
     serializdHandler = emptyResponse;
 
-    expect({
-      writeTargets: retry.writeTargets,
-      skipped: retry.skipped,
-      unconfirmed: retry.unconfirmed,
-    }).toEqual({ writeTargets, skipped, unconfirmed });
+    expect(retry.unconfirmed).toEqual([]);
+    expect(retry.writeTargets).toEqual(writeTargets);
+    expect(retry.skipped).toEqual(skipped);
   });
 
   test('a rewatch retry stays a rewatch when no target can be read', async () => {
