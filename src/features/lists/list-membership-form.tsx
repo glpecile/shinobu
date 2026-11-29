@@ -1,4 +1,4 @@
-import { Suspense, useDeferredValue, useState } from 'react';
+import { Suspense, useDeferredValue, useRef, useState } from 'react';
 import { Keyboard, Text, View } from 'react-native';
 import { QueryErrorResetBoundary, useIsFetching } from '@tanstack/react-query';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -38,6 +38,8 @@ import { tmdbQueryKeys } from '@/state/queries/tmdb';
 import { traktQueryKeys } from '@/state/queries/trakt';
 import { useTmdbToken } from '@/state/session/tmdb-token';
 import type { NormalizedMediaItem } from '@/types/media';
+
+const SEARCH_DEBOUNCE_MS = 300;
 
 type ListSearchTarget = Pick<ListEditTarget, 'provider' | 'title' | 'url'>;
 
@@ -270,7 +272,17 @@ export function ListSearch({
   onClose: () => void;
 }) {
   const [text, setText] = useState('');
-  const query = useDeferredValue(text.trim());
+  const [typed, setTyped] = useState('');
+  const query = useDeferredValue(typed);
+  const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Searches 300ms after the last key, like the Search tab; clearing is immediate.
+  function changeText(next: string) {
+    setText(next);
+    clearTimeout(pending.current);
+    if (next.trim() === '') setTyped('');
+    else pending.current = setTimeout(() => setTyped(next.trim()), SEARCH_DEBOUNCE_MS);
+  }
   const token = useTmdbToken();
   const source =
     token != null && token !== ''
@@ -303,7 +315,7 @@ export function ListSearch({
             text.trim().length >= 2 &&
             (fetching || query !== text.trim())
           }
-          onChangeText={setText}
+          onChangeText={changeText}
           placeholder={`Search ${noun}`}
           value={text}
         />
