@@ -498,6 +498,7 @@ export function DiaryMonth({
             <Collapse open={incomplete}>
               <View className="items-start pt-3">
                 <Button
+                  accessibilityLabel="Load more"
                   icon={<Button.Icon name="chevron-down" />}
                   label="Load more"
                   loading={props.loadingMore}
