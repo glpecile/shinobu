@@ -62,7 +62,6 @@ const RULES: Array<{
     method: 'GET',
     query: ['sort_by', 'page'],
   },
-  { match: exact(`user/${SEGMENT}/show/${ID}/progress`), method: 'GET' },
   {
     match: exact(
       `user/${SEGMENT}/(?:watchedpage_v2|currently_watching_page|paused_shows_page|dropped_shows_page)/${ID}`,

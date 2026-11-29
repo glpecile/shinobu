@@ -5,13 +5,11 @@ import { Provider } from '@/lib/providers/types';
 import { useLetterboxdFilmQuery } from '@/state/queries/letterboxd';
 import { useAniListEpisodeWatchedQuery } from '@/state/queries/mapping';
 import { useMediaDetailsQuery } from '@/state/queries/media-details';
-import { useSerializdProgressQuery } from '@/state/queries/serializd';
 import { useShowSeasonsQuery, useShowSeasonsSource } from '@/state/queries/show-seasons';
 import { useSimklEpisodeStateQuery } from '@/state/queries/simkl';
 import { useTraktShowProgressQuery } from '@/state/queries/trakt';
 import { findLetterboxdTwinInCache } from '@/state/queries/watchlist-cache';
 import { useConnectedProviders } from '@/state/session';
-import { getSerializdUsername } from '@/state/session/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
 import { letterboxdCompletionRequest } from './letterboxd-completion';
 
@@ -35,10 +33,6 @@ export function useLetterboxdCompletion(item: NormalizedMediaItem) {
     item,
     enabled: enabled && connected.includes(Provider.Simkl),
   });
-  const serializd = useSerializdProgressQuery(
-    item.externalIds.tmdb,
-    enabled && connected.includes(Provider.Serializd) ? getSerializdUsername() : null,
-  );
   const anilist = useAniListEpisodeWatchedQuery({
     item,
     enabled: enabled && connected.includes(Provider.AniList) && item.externalIds.anilist != null,
@@ -57,9 +51,6 @@ export function useLetterboxdCompletion(item: NormalizedMediaItem) {
           (connected.includes(Provider.Simkl) &&
             !simkl.isError &&
             simklEpisodeIsWatched(simkl.data, season.number, episode.number, episode.firstAired)) ||
-          (connected.includes(Provider.Serializd) &&
-            !serializd.isError &&
-            serializd.data?.has(key)) ||
           (connected.includes(Provider.AniList) && !anilist.isError && anilist.data.has(key))
         )
           watched.add(key);

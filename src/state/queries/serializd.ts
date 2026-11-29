@@ -18,7 +18,6 @@ import { loginToSerializd, validateAuthToken } from '@/lib/providers/serializd/a
 import type { SerializdDeps, SerializdSession } from '@/lib/providers/serializd/deps';
 import { Provider } from '@/lib/providers/types';
 import { getSerializdSession, getSerializdUsername } from '@/state/session/serializd';
-import { getWatchedEpisodeKeys } from '@/lib/providers/serializd/progress';
 import {
   getSerializdTrackingLists,
   serializdTrackingState,
@@ -86,8 +85,6 @@ export const serializdQueryKeys = {
   list: (username: string | null, id: string) =>
     [...serializdQueryKeys.listRoot(), username, id] as const,
   upcoming: (username: string) => [...serializdQueryKeys.all, 'upcoming', username] as const,
-  progress: (username: string, tmdbId: number) =>
-    [...serializdQueryKeys.all, 'progress', username, tmdbId] as const,
 };
 
 function watchedShowsQuery(username: string | null) {
@@ -150,19 +147,6 @@ export function useSerializdTrackingStateQuery({
   const watched = useSerializdWatchedShowsQuery(on ? username : null);
   if (!on || lists.data == null || watched.data == null) return undefined;
   return serializdTrackingState(lists.data, tmdbId, findWatchedShow(watched.data, tmdbId));
-}
-
-/** Shares the episode-granular progress cache used by log reconciliation. */
-export function useSerializdProgressQuery(tmdbId: number | undefined, username: string | null) {
-  return useQuery({
-    queryKey: serializdQueryKeys.progress(username ?? '', tmdbId ?? -1),
-    queryFn: ({ signal }) =>
-      Effect.runPromise(getWatchedEpisodeKeys(serializdDeps(username), { tmdbId: tmdbId! }), {
-        signal,
-      }),
-    enabled: username != null && tmdbId != null,
-    staleTime: 5 * 60_000,
-  });
 }
 
 export function useSuspenseSerializdUpcomingQuery(username: string) {
