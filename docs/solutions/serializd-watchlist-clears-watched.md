@@ -89,12 +89,14 @@ rejected, so the guard is not rebuilt on it.
   with no input costs only the "S1 is already watched" copy, not data. The filter
   itself is kept, per U10's third outcome, and comes back to life on its own if
   the endpoint returns.
-- **The log path's reconcile** (`use-log-media.ts`, via `getWatchedEpisodeKeys`)
-  already catches and returns `false` ("doesn't have it"), so it degrades safely —
-  but it means a Serializd re-log **never skips**. `/episode_log/add` is
-  upsert-shaped and harmless; `/show/reviews/add` is not, so re-logging the same
-  single episode writes a **duplicate diary entry**. Pre-existing, out of scope
-  here, and worth its own fix — see follow-ups.
+- **The log path's reconcile** (`providerHasWatch` in `use-log-media.ts`) no
+  longer reads `/progress`. A single-episode log reads diary page 1 instead,
+  because the diary entry (`/show/reviews/add`) is the only write a resend
+  duplicates; `/episode_log/add` is upsert-shaped. A batch writes a
+  season-level entry that names no episodes, so it has no read: a first log
+  sends it, and a retry is reported, not resent. Before this, a retry read
+  `/progress` fresh, got the 404 as an error, and every Serializd retry failed
+  with "Couldn't check whether the last try reached Serializd".
 
 ## Reproducing
 

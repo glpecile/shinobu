@@ -15,7 +15,6 @@ import { HardcoverStatus } from '@/lib/providers/hardcover/reads';
 import { logToHardcover } from '@/lib/providers/hardcover/writes';
 import { logToSimkl, simklEntryDropReason, type SimklLogEntry } from '@/lib/providers/simkl/writes';
 import { diaryHasEpisode, getSerializdDiary } from '@/lib/providers/serializd/diary';
-import { getWatchedEpisodeKeys, serializdHasEpisodes } from '@/lib/providers/serializd/progress';
 import { recordRecentTags } from '@/state/prefs/recent-tags';
 import { DIARY_QUERY_ROOT, cachedDiaryEntries } from '@/state/queries/diary-pages';
 import {
@@ -320,8 +319,6 @@ export function withUnread(
   return replaceAdapters(adapters, unread, (error) => () => Promise.reject(error));
 }
 
-const SERIALIZD_STALE_MS = 5 * 60_000;
-
 /** Simkl handles anime numbering in its adapter, so it stays out of the canonical tracker set. */
 const CANONICAL_EPISODE_PROVIDERS: readonly ProviderId[] = [Provider.Trakt, Provider.Serializd];
 
@@ -606,22 +603,9 @@ async function providerHasWatch(
 
       case Provider.Serializd: {
         const tmdbId = item.externalIds.tmdb;
-        const username = getSerializdUsername();
-        if (tmdbId == null || username == null || episodes == null) return false;
-
-        const watchedKeys = await queryClient.fetchQuery({
-          queryKey: serializdQueryKeys.progress(username, tmdbId),
-          queryFn: () => Effect.runPromise(getWatchedEpisodeKeys(serializdDeps(), { tmdbId })),
-          staleTime: fresh ? 0 : SERIALIZD_STALE_MS,
-        });
-        if (!serializdHasEpisodes(watchedKeys, episodes)) return false;
-
-        // Serializd's single-episode log adds a diary entry in a second request. Episode
-        // progress alone cannot prove the diary write landed.
-        if (episodes.length === 1) {
-          return await serializdDiaryHasEpisode(queryClient, tmdbId, episodes[0]);
-        }
-        return true;
+        if (tmdbId == null || getSerializdUsername() == null || episodes == null) return false;
+        if (episodes.length !== 1) return fresh ? null : false;
+        return await serializdDiaryHasEpisode(queryClient, tmdbId, episodes[0]);
       }
 
       case Provider.Letterboxd: {

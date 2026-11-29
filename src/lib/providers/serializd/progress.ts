@@ -23,13 +23,7 @@ export function getRawShowProgress(
   );
 }
 
-/**
- * `GET /user/{username}/show/{tmdbId}/progress` → the set of watched
- * `${season}-${episode}` keys (R12), mirroring Trakt's `normalizeWatchedProgress`
- * key set so the fan-out reconcile helpers read uniformly. Episode-watched is a
- * *necessary* but not *sufficient* signal for "fully logged" — see
- * `diaryHasEpisode` (a Serializd log is a two-call sequence, R8/R12).
- */
+/** `GET /user/{username}/show/{tmdbId}/progress` → the set of watched `${season}-${episode}` keys. */
 export function getWatchedEpisodeKeys(
   deps: SerializdDeps,
   params: { tmdbId: number },
@@ -45,11 +39,4 @@ export function getWatchedEpisodeKeys(
     }
     return keys;
   });
-}
-
-export function serializdHasEpisodes(
-  keys: ReadonlySet<string>,
-  episodes: readonly { season: number; number: number }[],
-): boolean {
-  return episodes.every((episode) => keys.has(`${episode.season}-${episode.number}`));
 }

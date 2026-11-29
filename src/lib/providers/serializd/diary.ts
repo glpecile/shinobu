@@ -64,23 +64,15 @@ export function getSerializdDiary(
   });
 }
 
-/**
- * R12 helper: does this loaded diary slice already carry the intended episode's
- * entry? A Serializd log is a two-call sequence, so an episode present in
- * `/progress` but absent here means a partial write whose diary entry never
- * landed — reconcile must re-attempt it, not skip (AE6).
- */
+/** Whether this loaded diary slice carries the entry for this season's episode. */
 export function diaryHasEpisode(
   entries: readonly NormalizedDiaryEntry[],
-  params: { tmdbId: number; episodeNumber: number; season?: number },
+  params: { tmdbId: number; episodeNumber: number; season: number },
 ): boolean {
   return entries.some(
     (entry) =>
       entry.item.externalIds.tmdb === params.tmdbId &&
       (entry.episodes ?? []).includes(params.episodeNumber) &&
-      // Guard cross-season episode-number collisions (S1E5 vs S2E5): require the
-      // season to match when both sides carry one. Reconcile prefers a duplicate
-      // over a wrong skip (drop), so an unknown season never forces a match.
-      (params.season == null || entry.season == null || entry.season === params.season),
+      entry.season === params.season,
   );
 }

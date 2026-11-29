@@ -26,8 +26,9 @@ let httpHandler = emptyResponse;
 mock.module('@/lib/http/client', () => ({
   httpFetch: (input: RequestInfo | URL, init?: RequestInit) => httpHandler(input, init),
 }));
+let serializdHandler = emptyResponse;
 mock.module('@/lib/providers/serializd/transport', () => ({
-  serializdFetch: async () => new Response('{}'),
+  serializdFetch: (input: RequestInfo | URL, init?: RequestInit) => serializdHandler(input, init),
   serializdBaseUrl: 'https://api.test',
 }));
 mock.module('expo-crypto', () => ({
@@ -842,6 +843,41 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
     expect(report.failed).toEqual(['trakt']);
     expect(manualLinkForOutcome(report.outcomes[0], intent.item)).not.toBeNull();
     expect(posts).toBe(0);
+  });
+
+  const diaryEntry = {
+    showId: 1399,
+    episodeNumber: 1,
+    seasonName: 'Season 1',
+    dateAdded: '2026-11-01T00:00:00Z',
+  };
+
+  test.each<[string, (typeof diaryEntry)[], ProviderId[], ProviderId[]]>([
+    ['sent again when its diary lacks the episode', [], ['serializd'], []],
+    ['skipped when its diary has the episode', [diaryEntry], [], ['serializd']],
+  ])('a Serializd single-episode retry is %s', async (_, reviews, writeTargets, skipped) => {
+    const { setProviderSession } = await import('@/state/session/tokens');
+    setProviderSession('serializd', { accessToken: 'tok', username: 'glp' });
+    serializdHandler = async (input) =>
+      String(input).includes('/diary')
+        ? Response.json({ reviews, totalPages: 1 })
+        : new Response('', { status: 404 });
+
+    const retry = await planLogWrite(
+      client(),
+      {
+        item: tmdbShow,
+        episodes: [{ season: 1, number: 1 }],
+        providers: ['serializd'],
+        retryOf: { rewatch: false, unanswered: ['serializd'] },
+      },
+      ['serializd'],
+    );
+    serializdHandler = emptyResponse;
+
+    expect(retry.unconfirmed).toEqual([]);
+    expect(retry.writeTargets).toEqual(writeTargets);
+    expect(retry.skipped).toEqual(skipped);
   });
 
   test('a rewatch retry stays a rewatch when no target can be read', async () => {
