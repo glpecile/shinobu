@@ -204,31 +204,3 @@ export function addToSerializdWatchlist(
     return { status: 'ok' } satisfies ProviderWriteResult;
   });
 }
-
-/**
- * Use the same season filter as add. Removal remains manual until Serializd supplies watchlist
- * membership.
- */
-export function removeFromSerializdWatchlist(
-  deps: SerializdDeps,
-  item: NormalizedMediaItem,
-): Effect.Effect<ProviderWriteResult, ProviderError> {
-  const tmdbId = item.externalIds.tmdb;
-  if (tmdbId == null) {
-    return Effect.succeed(
-      skip(`"${item.title}" has no TMDB id — Serializd needs it as the join key`),
-    );
-  }
-
-  return Effect.gen(function* () {
-    const seasonIds = yield* watchlistSeasonIds(deps, tmdbId);
-    if (seasonIds.length === 0) return skip(NO_ELIGIBLE_SEASON);
-
-    yield* serializdHttp(deps, '/watchlist/remove_v2', {
-      method: 'POST',
-      auth: true,
-      body: { show_id: tmdbId, season_ids: seasonIds, async: true },
-    });
-    return { status: 'ok' } satisfies ProviderWriteResult;
-  });
-}

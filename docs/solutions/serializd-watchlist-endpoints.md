@@ -125,17 +125,16 @@ The `_v2` suffixes across `watched_v2`, `watchlist_v2`, `watchlist/remove_v2`,
 Serializd versions by **renaming and retiring**. A `_v3` is the most likely future
 breakage, and both discovery routes above may be closed when it happens.
 
-**Standing rollback:** flip the registry's Serializd `watchlistWrite` /
-`watchlistRemove` from `'write'` to `'manual'` — a one-token change. The
-declaration is three-state, so `'manual'` is a real outcome (an upfront
-"Add/Remove on Serializd" link), never a silent drop. The Worker rules can stay in
-place through such a rollback — they are inert without a caller — or be reverted
-with the same two-line diff.
+**Standing rollback:** flip the registry's Serializd `watchlistWrite` from
+`'write'` to `'manual'` — a one-token change. The declaration is three-state, so
+`'manual'` is a real outcome (an upfront "Add on Serializd" link), never a silent
+drop. The Worker rule can stay in place through such a rollback — it is inert
+without a caller.
 
-**As of this writing they _are_ inert.** The mutual-exclusivity probe (plan 0031
-U10, `docs/solutions/serializd-watchlist-clears-watched.md`) has not been run, so
-the registry declaration is still `'manual'` and nothing in the app calls either
-POST. See the plan-0017 amendment § (e).
+**Removal is manual and has no rule.** `watchlistRemove` stays `'manual'` until a
+Serializd watchlist read can supply membership. The app has no removal adapter
+and the Worker has no `watchlist/remove_v2` rule. Add both together when removal
+becomes a write.
 
 ## Related
 

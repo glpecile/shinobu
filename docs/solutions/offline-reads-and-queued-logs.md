@@ -82,6 +82,10 @@ Rules that are easy to break:
   made by hand over such a leg is refused the same way, and `useLogMedia`
   returns `unanswered` so the sheet's next Try again is refused too. A rewatch
   retry in the log sheet is the exception. It is sent again.
+- **An offline Try again keeps the doubt** (`queuePendingLog`). A leg in
+  `retryOf.unanswered` waits as `uncertain` with the retry's `firstSend`,
+  never as `unsent`. As `unsent` the replay would send it with no read and
+  could write a second entry.
 - **A retry knows when the first try was sent** (`firstSend` on the record,
   in `retryOf` and in `LogMediaResult`): the earliest send time and the
   earliest backdate. A later try never moves either one forward. A Serializd

@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect';
 
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps, SerializdSession } from './deps';
-import { addToSerializdWatchlist, logToSerializd, removeFromSerializdWatchlist } from './writes';
+import { addToSerializdWatchlist, logToSerializd } from './writes';
 
 interface Recorded {
   url: string;
@@ -326,20 +326,5 @@ describe('addToSerializdWatchlist', () => {
       reason: expect.stringContaining('TMDB id'),
     });
     expect(requests).toHaveLength(0);
-  });
-});
-
-describe('removeFromSerializdWatchlist', () => {
-  test('posts watchlist/remove_v2 with async:true and the same season set as the add', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({ seasons: THREE_SEASONS, onRequest: (r) => requests.push(r) });
-
-    const result = await Effect.runPromise(
-      removeFromSerializdWatchlist(deps, tvShow({ tmdb: 1396 })),
-    );
-
-    expect(requestLines(requests)).toEqual(['GET /show/1396', 'POST /watchlist/remove_v2']);
-    expect(requests[1].body).toEqual({ show_id: 1396, season_ids: [11, 12, 13], async: true });
-    expect(result).toEqual({ status: 'ok' });
   });
 });

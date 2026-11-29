@@ -57,9 +57,7 @@ describe('allowlist', () => {
       ['/api/serializd/login', 'POST'],
       ['/api/serializd/episode_log/add', 'POST'],
       ['/api/serializd/show/reviews/add', 'POST'],
-      // Watchlist grant (plan 0031 R23.2 / KTD-9) — two exact-match POSTs.
       ['/api/serializd/watchlist_v2', 'POST'],
-      ['/api/serializd/watchlist/remove_v2', 'POST'],
     ] as const) {
       const upstream = capturingUpstream(Response.json({ ok: true }));
       const res = await handleSerializdProxy(
@@ -92,7 +90,6 @@ describe('allowlist', () => {
       // The watchlist grant is POST-only; upstream answers 405 to GET on it too
       // (plan 0031 KTD-9 evidence (C)), so the rule mirrors upstream.
       '/api/serializd/watchlist_v2',
-      '/api/serializd/watchlist/remove_v2',
     ]) {
       const upstream = capturingUpstream(Response.json({}));
       const res = await handleSerializdProxy(proxyRequest(path, { method: 'GET' }), upstream.fetch);
@@ -113,7 +110,6 @@ describe('allowlist', () => {
     }
   });
 
-  /** The watchlist grant covers two exact paths. Similar paths must stay rejected. */
   test('unlisted paths and traversal tricks are 404, never forwarded', async () => {
     for (const path of [
       '/api/serializd/admin',
@@ -121,8 +117,8 @@ describe('allowlist', () => {
       '/api/serializd/user/../../etc',
       '/api/serializd/https://evil.test',
       '/api/serializd/',
-      // Not a prefix grant: none of these five are allowlisted.
       '/api/serializd/watchlist/random',
+      '/api/serializd/watchlist/remove_v2',
       '/api/serializd/watchlist',
       '/api/serializd/watchlist/add',
       '/api/serializd/watchlist_v2/extra',
@@ -220,11 +216,7 @@ describe('request hardening', () => {
   test('forwards the app headers + Authorization only — never Cookie or other client headers', async () => {
     for (const path of [
       '/api/serializd/episode_log/add',
-      // Header assembly is path-agnostic, but the watchlist grant is a widening
-      // of a reviewed security contract — assert it on the new paths too
-      // (plan 0031 R23.2).
       '/api/serializd/watchlist_v2',
-      '/api/serializd/watchlist/remove_v2',
     ]) {
       const upstream = capturingUpstream(Response.json({ ok: true }));
       await handleSerializdProxy(
@@ -294,7 +286,6 @@ describe('response relay', () => {
     for (const path of [
       '/api/serializd/show/1396',
       '/api/serializd/watchlist_v2',
-      '/api/serializd/watchlist/remove_v2',
     ]) {
       const upstream = capturingUpstream(Response.json({ ok: true }));
       const res = await handleSerializdProxy(
@@ -332,7 +323,6 @@ describe('no secret logging', () => {
         // The watchlist body carries no secret, but the bearer token does — and
         // the grant is a widening of the no-logging invariant (plan 0031 R23.2).
         ['/api/serializd/watchlist_v2', JSON.stringify({ show_id: 1396, season_ids: [4114] })],
-        ['/api/serializd/watchlist/remove_v2', JSON.stringify({ show_id: 1396, season_ids: [] })],
       ] as const) {
         await handleSerializdProxy(
           proxyRequest(path, {

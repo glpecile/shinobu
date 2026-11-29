@@ -195,7 +195,6 @@ const FETCH_SLICE: Record<ProviderId, FetchSlice> = {
     entries: await queryClient.fetchQuery(letterboxdDiaryQuery()),
     next: undefined,
   }),
-  // A real paginated read; `readTo` carries the server's page order (KTD8).
   serializd: async (_queryClient, page, signal) => {
     const result = await Effect.runPromise(getSerializdDiary(serializdDeps(), { page }), {
       signal,
