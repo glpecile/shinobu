@@ -4,16 +4,21 @@ import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
+import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { cn } from '@/lib/cn';
 import { emitSearchFocusRequest } from '@/features/search/focus-signal';
+import { DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { routes } from '@/lib/routes';
 import { toggleSidebarCollapsed, useSidebarCollapsed } from '@/state/prefs/sidebar';
 
 const RAIL_WIDTH = 64;
 const ICON_COL = RAIL_WIDTH - 16;
+/** `h-11` item plus the `gap-1` between items. */
+const ITEM_STRIDE = 48;
 const opacityTransition = {
   transitionDuration: '160ms',
   transitionProperty: 'opacity',
@@ -174,7 +179,7 @@ function SidebarItem({
     <PresstableOpacity
       accessibilityLabel={item.label}
       aria-current={active ? 'page' : undefined}
-      className={cn('h-11 flex-row items-center rounded-xl', active && 'bg-accent-tonal')}
+      className="h-11 flex-row items-center rounded-xl"
       onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
       onPress={onPress}
     >
@@ -197,6 +202,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pushRoute = usePushRoute();
   const collapsed = useSidebarCollapsed();
+  const reduceMotion = useReducedMotion();
+  const activeIndex = NAV_ITEMS.findIndex((item) => isActive(pathname, item.href));
+  // A screen outside the nav fades the pill out in place, so the next nav screen slides from there.
+  const [pillIndex, setPillIndex] = useState(Math.max(activeIndex, 0));
+  if (activeIndex >= 0 && activeIndex !== pillIndex) setPillIndex(activeIndex);
 
   // Transitions arm only on user toggle so the post-hydration sync to a stored collapsed pref snaps instead of sliding.
   const [animated, setAnimated] = useState(false);
@@ -268,6 +278,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           </RevealLabel>
         </PresstableOpacity>
         <View className="flex-row md:hidden">
+          <AnimatedView
+            className="absolute top-0 left-0 h-8 items-center"
+            style={{
+              opacity: activeIndex < 0 ? 0 : 1,
+              pointerEvents: 'none',
+              transform: [{ translateX: `${pillIndex * 100}%` }],
+              transitionDuration: reduceMotion ? 0 : DURATION.toggle,
+              transitionProperty: ['transform', 'opacity'],
+              transitionTimingFunction: EASE_IN_OUT,
+              width: `${100 / NAV_ITEMS.length}%`,
+            }}
+          >
+            <View className="h-8 w-16 rounded-full bg-accent-tonal" />
+          </AnimatedView>
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (
@@ -280,12 +304,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
                 onPress={() => onNavItemPress(item, active, pushRoute)}
               >
-                <View
-                  className={cn(
-                    'h-8 w-16 items-center justify-center rounded-full',
-                    active && 'bg-accent-tonal',
-                  )}
-                >
+                <View className="h-8 w-16 items-center justify-center">
                   <Ionicons
                     color={active ? COLOR.accentOnTonal : COLOR.foreground}
                     name={item.icon}
@@ -298,6 +317,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </View>
         <View className="hidden md:flex md:flex-col md:gap-1">
+          <AnimatedView
+            className="absolute top-0 left-0 right-0 h-11 rounded-xl bg-accent-tonal"
+            style={{
+              opacity: activeIndex < 0 ? 0 : 1,
+              pointerEvents: 'none',
+              transform: [{ translateY: pillIndex * ITEM_STRIDE }],
+              transitionDuration: reduceMotion ? 0 : DURATION.toggle,
+              transitionProperty: ['transform', 'opacity'],
+              transitionTimingFunction: EASE_IN_OUT,
+            }}
+          />
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (
