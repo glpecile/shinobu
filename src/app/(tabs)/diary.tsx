@@ -121,8 +121,8 @@ function DiaryScreen() {
         <CenteredNotice.Icon name="book-outline" />
         <CenteredNotice.Title>No logs yet</CenteredNotice.Title>
         <CenteredNotice.Body>
-          Log a movie, show, or anime and it’ll show up here — and in every tracker you’ve
-          connected.
+          Log a movie, show, anime, manga, or book and it’ll show up here — and in every tracker
+          you’ve connected.
         </CenteredNotice.Body>
         <CenteredNotice.Action
           icon={<Button.Icon name="search-outline" />}
