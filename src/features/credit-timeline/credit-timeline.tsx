@@ -3,8 +3,6 @@ import {
   Platform,
   Text,
   View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
   type LayoutChangeEvent,
   type ViewStyle,
 } from 'react-native';
@@ -295,16 +293,17 @@ export function CreditTimeline({
     ...(view === 'grid' ? { columns } : {}),
   });
 
-  function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    scrollY.set(event.nativeEvent.contentOffset.y);
-  }
-
   return (
     <View className="flex-1" onLayout={onLayout} style={enter}>
       <List
         style={{ flex: 1 }}
         ref={listRef}
-        onScroll={handleScroll}
+        sharedValues={process.env.EXPO_OS === 'web' ? undefined : { scrollOffset: scrollY }}
+        onScroll={
+          process.env.EXPO_OS === 'web'
+            ? (event) => scrollY.set(event.nativeEvent.contentOffset.y)
+            : undefined
+        }
         data={rows}
         extraData={libraries}
         estimatedItemSize={view === 'grid' ? 252 : ROW_HEIGHT}
