@@ -121,6 +121,9 @@ function counted(value: number, singular: string, plural = `${singular}s`): stri
 export interface DaySummary {
   label: string;
   units: number;
+  films: number;
+  /** A show logged without episode numbers counts as one. */
+  episodes: number;
   chapters: number;
   bookIds: string[];
 }
@@ -205,6 +208,7 @@ export function summarizeDay(entries: readonly MergedDiaryEntry[]): DaySummary {
   let episodes = 0;
   let manga = 0;
   let chapters = 0;
+  let seen = 0;
   let units = films + books.size;
   for (const group of series) {
     const count = Math.max(group.seasoned.size, group.unseasoned.size);
@@ -215,6 +219,7 @@ export function summarizeDay(entries: readonly MergedDiaryEntry[]): DaySummary {
     } else {
       shows++;
       episodes += count;
+      seen += Math.max(count, 1);
     }
   }
   const parts: string[] = [];
@@ -228,7 +233,14 @@ export function summarizeDay(entries: readonly MergedDiaryEntry[]): DaySummary {
     parts.push(chapters > 0 ? `${counted(chapters, 'chapter')} of ${titles}` : titles);
   }
   if (books.size > 0) parts.push(counted(books.size, 'book'));
-  return { label: parts.join(' · '), units, chapters, bookIds: [...books] };
+  return {
+    label: parts.join(' · '),
+    units,
+    films,
+    episodes: seen,
+    chapters,
+    bookIds: [...books],
+  };
 }
 
 function identityKeys(item: NormalizedDiaryEntry['item']): string[] {

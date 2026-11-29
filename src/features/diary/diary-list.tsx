@@ -556,8 +556,8 @@ export interface DiaryListProps {
   onRefresh: () => Promise<unknown>;
   onOpen: (href: string) => void;
   onItemActions: (item: NormalizedMediaItem) => void;
-  /** Clears the format filter from the empty state. Omit it when `format` stays `ALL`. */
-  onShowAll?: () => void;
+  /** Sets the format filter from a month's split stats and the empty state. */
+  onSelectFormat?: (format: DiaryFormat) => void;
 }
 
 export function DiaryList({
@@ -573,7 +573,7 @@ export function DiaryList({
   onRefresh,
   onOpen,
   onItemActions,
-  onShowAll,
+  onSelectFormat,
 }: DiaryListProps) {
   const reduceMotion = useReducedMotion();
   const listRef = useRef<LegendListRef>(null);
@@ -638,7 +638,9 @@ export function DiaryList({
     today,
     loadingMore: isFetchingNextPage,
     onLoadMore: onEndReached,
-    reading: format === 'READING' ? reading : undefined,
+    format,
+    reading,
+    onSelectFormat,
     onSelectDay: (dayKey: string) => {
       const index = items.findIndex((item) => item.kind === 'header' && item.dayKey === dayKey);
       if (index !== -1) void listRef.current?.scrollToIndex({ index, animated: !reduceMotion });
@@ -674,7 +676,7 @@ export function DiaryList({
 
   const sideMonth = visibleMonth ?? (days[0]?.key ?? today).slice(0, 7);
   const allHidden = format === 'ALL' && days.length > 0;
-  const showAll = format !== 'ALL' && onShowAll != null;
+  const showAll = format !== 'ALL' && onSelectFormat != null;
   const hasEmptyActions = hasNextPage || allHidden || showAll;
 
   return (
@@ -782,7 +784,7 @@ export function DiaryList({
                       <Button
                         icon={<Button.Icon name="albums-outline" />}
                         label="Show all logs"
-                        onPress={onShowAll}
+                        onPress={() => onSelectFormat?.('ALL')}
                         variant="quiet"
                       />
                     )}

@@ -145,7 +145,7 @@ function DiaryScreen() {
         onItemActions={openActions}
         onOpen={pushRoute}
         onRefresh={diary.refetch}
-        onShowAll={() => setPicked('ALL')}
+        onSelectFormat={setPicked}
         onRetry={() => {
           void diary.refetch();
         }}

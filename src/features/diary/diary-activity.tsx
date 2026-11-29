@@ -1,5 +1,5 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import type { CSSTransitionProperties } from 'react-native-reanimated';
@@ -10,6 +10,7 @@ import { Collapse } from '@/components/collapse';
 import { Eyebrow } from '@/components/eyebrow';
 import { MorphText } from '@/components/morph-text';
 import { PresstableOpacity } from '@/components/presstable';
+import { Rail } from '@/components/rail';
 import { Skeleton } from '@/components/skeleton';
 import { Tooltip } from '@/components/tooltip';
 import { cn } from '@/lib/cn';
@@ -17,7 +18,7 @@ import { formatCount } from '@/lib/format-count';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
-import type { DaySummary } from './merge';
+import type { DaySummary, DiaryFormat } from './merge';
 
 export interface DiaryMonthProps {
   /** `YYYY-MM`. */
@@ -26,9 +27,13 @@ export interface DiaryMonthProps {
   /** Empty once the feed has no older page, so every day is known. */
   oldest: string;
   today: string;
+  format: DiaryFormat;
+  /** Which reading counts the connected providers can fill. */
   reading?: { chapters: boolean; books: boolean };
   stacked?: boolean;
   onSelectDay?: (dayKey: string) => void;
+  /** A split stat narrows the diary to its format while the filter is `ALL`. */
+  onSelectFormat?: (format: DiaryFormat) => void;
   onLoadMore?: () => void;
   loadingMore?: boolean;
 }
@@ -87,29 +92,56 @@ function dayUnits(key: string, props: DiaryMonthProps): number | null {
   return props.activity.get(key)?.units ?? 0;
 }
 
+const COUNTED = ['films', 'episodes', 'chapters'] as const;
+
 function monthStats(keys: readonly string[], props: DiaryMonthProps) {
-  let units = 0;
-  let chapters = 0;
-  let chapterDays = 0;
+  const totals = { films: 0, episodes: 0, chapters: 0, books: 0 };
+  const days = { films: 0, episodes: 0, chapters: 0, books: 0 };
   const books = new Set<string>();
-  let bookDays = 0;
-  let days = 0;
   let longest = { length: 0, from: '', to: '' };
   let run = 0;
   for (const [index, key] of keys.entries()) {
     const known = dayUnits(key, props);
-    const value = known ?? 0;
-    run = value > 0 ? run + 1 : 0;
+    run = (known ?? 0) > 0 ? run + 1 : 0;
     if (run > longest.length) longest = { length: run, from: keys[index - run + 1], to: key };
-    if (value > 0) days++;
-    units += value;
     const day = known == null ? undefined : props.activity.get(key);
-    chapters += day?.chapters ?? 0;
-    if ((day?.chapters ?? 0) > 0) chapterDays++;
-    for (const id of day?.bookIds ?? []) books.add(id);
-    if ((day?.bookIds.length ?? 0) > 0) bookDays++;
+    if (day == null) continue;
+    for (const kind of COUNTED) {
+      totals[kind] += day[kind];
+      if (day[kind] > 0) days[kind]++;
+    }
+    for (const id of day.bookIds) books.add(id);
+    if (day.bookIds.length > 0) days.books++;
   }
-  return { units, chapters, chapterDays, books: books.size, bookDays, days, longest };
+  totals.books = books.size;
+  return { totals, days, longest };
+}
+
+type SplitKind = keyof ReturnType<typeof monthStats>['totals'];
+
+const SPLITS: ReadonlyArray<{
+  kind: SplitKind;
+  format: DiaryFormat;
+  icon: ComponentProps<typeof Ionicons>['name'];
+  one: string;
+  many: string;
+}> = [
+  { kind: 'films', format: 'MOVIE', icon: 'film', one: 'movie', many: 'movies' },
+  { kind: 'episodes', format: 'TV', icon: 'tv', one: 'episode', many: 'episodes' },
+  { kind: 'chapters', format: 'READING', icon: 'book', one: 'chapter', many: 'chapters' },
+  { kind: 'books', format: 'READING', icon: 'library', one: 'book', many: 'books' },
+];
+
+function showsSplit(kind: SplitKind, format: DiaryFormat, props: DiaryMonthProps): boolean {
+  switch (kind) {
+    case 'films':
+      return format === 'ALL' || format === 'MOVIE';
+    case 'episodes':
+      return format === 'ALL' || format === 'TV';
+    case 'chapters':
+    case 'books':
+      return (format === 'ALL' || format === 'READING') && props.reading?.[kind] === true;
+  }
 }
 
 function currentStreak(props: DiaryMonthProps) {
@@ -133,6 +165,8 @@ function Stat({
   label,
   tooltip,
   stacked,
+  hint,
+  onPress,
 }: {
   icon: ComponentProps<typeof Ionicons>['name'];
   accent?: boolean;
@@ -141,14 +175,19 @@ function Stat({
   label: string;
   tooltip: string;
   stacked: boolean;
+  /** What a press does, for screen readers. */
+  hint?: string;
+  onPress?: () => void;
 }) {
   const color = useThemeColor(
     accent && value != null && value > 0 ? '--color-accent' : '--color-muted',
   );
-  const stat = (
+  const accessibilityLabel =
+    value == null ? label : `${atLeast ? 'at least ' : ''}${value} ${label}, ${tooltip}`;
+  const body = (
     <View
-      accessible
-      accessibilityLabel={value == null ? label : `${atLeast ? 'at least ' : ''}${value} ${label}`}
+      accessible={onPress == null}
+      accessibilityLabel={accessibilityLabel}
       className={cn(
         'gap-1',
         stacked ? 'flex-row items-center gap-2' : 'sm:flex-row sm:items-center sm:gap-2',
@@ -167,7 +206,23 @@ function Stat({
       </Text>
     </View>
   );
-  return value == null ? stat : <Tooltip label={tooltip}>{stat}</Tooltip>;
+  if (value == null) return body;
+  return (
+    <Tooltip label={tooltip}>
+      {onPress == null ? (
+        body
+      ) : (
+        <PresstableOpacity
+          accessibilityHint={hint}
+          accessibilityLabel={accessibilityLabel}
+          accessibilityRole="button"
+          onPress={onPress}
+        >
+          {body}
+        </PresstableOpacity>
+      )}
+    </Tooltip>
+  );
 }
 
 const MONTH_NAMES = [
@@ -216,7 +271,10 @@ export function DiaryMonth({
   ...props
 }: DiaryMonthProps & { className?: string; loading?: boolean }) {
   const stacked = props.stacked === true;
-  const tight = useWindowDimensions().width < 380;
+  const { width } = useWindowDimensions();
+  const tight = width < 380;
+  // Below Uniwind's `sm` (640), where the stats sit under the grid instead of beside it.
+  const rail = !stacked && width < 640;
   const first = keyDate(props.month);
   const year = first.getUTCFullYear();
   const { keys, weeks } = monthGrid(props.month);
@@ -224,6 +282,8 @@ export function DiaryMonth({
   const streak = currentStreak(props);
   const date = (key: string) => formatDayDate(key, props.today);
   const { longest } = stats;
+  const onSelectDay = props.onSelectDay;
+  const onSelectFormat = props.format === 'ALL' ? props.onSelectFormat : undefined;
   const partial = !loading && keys[0] < props.oldest;
   const isCurrent = props.today.startsWith(props.month);
   const incomplete = partial || (isCurrent && !loading && streak.partial);
@@ -288,7 +348,6 @@ export function DiaryMonth({
                       </View>
                     );
                   const label = dayTooltip(key, units, props);
-                  const onSelectDay = props.onSelectDay;
                   return (
                     <View className={CELL} key={key}>
                       <Tooltip fill label={label}>
@@ -314,15 +373,22 @@ export function DiaryMonth({
             ))}
           </View>
         </View>
-        <View className={cn(!stacked && 'sm:shrink sm:pt-4', tight && 'px-6')}>
-          <View className={cn(stacked ? 'gap-3' : 'flex-row flex-wrap gap-6 sm:flex-col sm:gap-3')}>
+        <View className={cn(!stacked && 'sm:shrink sm:pt-4')}>
+          {/* Keyed so a narrower format starts the rail at its first stat again. */}
+          <StatRow key={props.format} rail={rail} tight={tight}>
             {isCurrent && (
               <Stat
                 stacked={stacked}
                 accent
                 atLeast={!loading && streak.partial}
+                hint="Shows the day it started"
                 icon="flame"
                 label="day streak"
+                onPress={
+                  streak.streak > 0 && onSelectDay != null
+                    ? () => onSelectDay(streak.since)
+                    : undefined
+                }
                 tooltip={
                   streak.streak > 0
                     ? `Since ${date(streak.since)}`
@@ -334,8 +400,14 @@ export function DiaryMonth({
             <Stat
               stacked={stacked}
               atLeast={partial}
+              hint="Shows the day it started"
               icon="trophy"
               label="longest streak"
+              onPress={
+                longest.length > 0 && onSelectDay != null
+                  ? () => onSelectDay(longest.from)
+                  : undefined
+              }
               tooltip={
                 longest.length === 0
                   ? `Nothing logged in ${name}`
@@ -345,43 +417,29 @@ export function DiaryMonth({
               }
               value={loading ? null : longest.length}
             />
-            {props.reading != null ? (
-              <>
-                {props.reading.chapters && (
-                  <Stat
-                    stacked={stacked}
-                    atLeast={partial}
-                    icon="book"
-                    label={stats.chapters === 1 ? 'chapter' : 'chapters'}
-                    tooltip={`Across ${stats.chapterDays} ${stats.chapterDays === 1 ? 'day' : 'days'}`}
-                    value={loading ? null : stats.chapters}
-                  />
-                )}
-                {props.reading.books && (
-                  <Stat
-                    stacked={stacked}
-                    atLeast={partial}
-                    icon="library"
-                    label={stats.books === 1 ? 'book' : 'books'}
-                    tooltip={`Across ${stats.bookDays} ${stats.bookDays === 1 ? 'day' : 'days'}`}
-                    value={loading ? null : stats.books}
-                  />
-                )}
-              </>
-            ) : (
-              <Stat
-                stacked={stacked}
-                atLeast={partial}
-                icon="play-circle"
-                label={`logged in ${name}`}
-                tooltip={`Across ${stats.days} ${stats.days === 1 ? 'day' : 'days'}`}
-                value={loading ? null : stats.units}
-              />
-            )}
-          </View>
+            {SPLITS.filter((split) => showsSplit(split.kind, props.format, props)).map((split) => {
+              const value = stats.totals[split.kind];
+              const days = stats.days[split.kind];
+              return (
+                <Stat
+                  key={split.kind}
+                  stacked={stacked}
+                  atLeast={partial}
+                  hint={`Shows only ${split.format === 'READING' ? 'reading' : split.many}`}
+                  icon={split.icon}
+                  label={value === 1 ? split.one : split.many}
+                  onPress={
+                    onSelectFormat != null ? () => onSelectFormat(split.format) : undefined
+                  }
+                  tooltip={`Across ${days} ${days === 1 ? 'day' : 'days'}`}
+                  value={loading ? null : value}
+                />
+              );
+            })}
+          </StatRow>
           {props.onLoadMore != null && (
             <Collapse open={incomplete}>
-              <View className="items-start pt-5">
+              <View className={cn('items-start pt-5', tight && 'px-6')}>
                 <Button
                   icon={<Button.Icon name="chevron-down" />}
                   label="Load more"
@@ -399,6 +457,16 @@ export function DiaryMonth({
   );
 }
 
+/** Under the grid, the stats scroll sideways and bleed to the screen edge, so more of them fit. */
+function StatRow({ rail, tight, children }: { rail: boolean; tight: boolean; children: ReactNode }) {
+  if (!rail) return <View className={cn('gap-3', tight && 'px-6')}>{children}</View>;
+  return (
+    <View className={cn(!tight && '-mx-6')}>
+      <Rail contentContainerClassName="gap-6 px-6">{children}</Rail>
+    </View>
+  );
+}
+
 const NO_ACTIVITY: ReadonlyMap<string, DaySummary> = new Map();
 
 export function DiaryMonthSkeleton({ stacked = false }: { stacked?: boolean }) {
@@ -411,6 +479,7 @@ export function DiaryMonthSkeleton({ stacked = false }: { stacked?: boolean }) {
   return (
     <DiaryMonth
       activity={NO_ACTIVITY}
+      format="ALL"
       loading
       month={today.slice(0, 7)}
       oldest={today}
