@@ -21,12 +21,21 @@ export function applyThemePreference(): void {
 
 export function setThemePreference(theme: ThemePreference): void {
   prefsStorage.set(KEY, theme);
+  if (process.env.EXPO_OS !== 'web') {
+    Uniwind.setTheme(theme);
+    return;
+  }
+  // `.theme-swap` in global.css drops every colour transition so the swap
+  // paints in one frame; it comes off once the new theme has painted.
+  const root = document.documentElement;
+  root.classList.add('theme-swap');
   Uniwind.setTheme(theme);
   // Browser-painted surfaces (scrollbars, form controls) follow `color-scheme`,
   // which +html.tsx pins at boot for a stored light or dark.
-  if (process.env.EXPO_OS === 'web') {
-    document.documentElement.style.colorScheme = theme === 'system' ? '' : theme;
-  }
+  root.style.colorScheme = theme === 'system' ? '' : theme;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => root.classList.remove('theme-swap'));
+  });
 }
 
 function subscribe(onStoreChange: () => void): () => void {

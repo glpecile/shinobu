@@ -14,6 +14,12 @@
   --radius-xl: 16px;
 }
 
+/* Added by setThemePreference on web so a theme swap doesn't tween every colour transition. */
+.theme-swap,
+.theme-swap * {
+  transition: none !important;
+}
+
 /*
  * Uniwind requires every variable in both `light` and `dark`.
  * `--color-logo-tile` stays light in dark mode because TMDB company logos are dark/colored transparent PNGs.
