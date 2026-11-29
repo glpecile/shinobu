@@ -4,7 +4,9 @@ import { FeedRowSkeleton } from '@/components/feed-skeleton';
 import { MediaCarousel } from '@/components/media-carousel';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Section } from '@/components/section';
+import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { SuspenseSection } from '@/components/suspense-section';
+import { cn } from '@/lib/cn';
 import { Provider } from '@/lib/providers/types';
 import { useSuspenseAniListRelationsQuery } from '@/state/queries/anilist';
 import { useSuspenseHardcoverBooksQuery } from '@/state/queries/hardcover';
@@ -154,6 +156,28 @@ function CarouselSkeleton({ header }: { header: CarouselHeader }) {
   );
 }
 
+const TAG_SKELETON_WIDTHS = ['w-16', 'w-24', 'w-20', 'w-14', 'w-20'];
+
+/** A pill is `py-1.5` around an `text-xs` line plus its border: 30 px. */
+function TagsSkeleton() {
+  return (
+    <Section>
+      <Section.Header>
+        <Section.Title>Tags</Section.Title>
+      </Section.Header>
+      <View className="flex-row flex-wrap gap-2">
+        {TAG_SKELETON_WIDTHS.map((width, index) => (
+          <Skeleton
+            className={cn('h-7.5 rounded-full', width)}
+            delay={staggerDelay(index)}
+            key={index}
+          />
+        ))}
+      </View>
+    </Section>
+  );
+}
+
 export function RelationsSection({
   item,
   resetKey,
@@ -187,7 +211,12 @@ export function RecommendationsAndTagsSection({
   if (item.externalIds.anilist == null) return null;
   return (
     <SuspenseSection
-      fallback={<CarouselSkeleton header={RECOMMENDATIONS_HEADER} />}
+      fallback={
+        <>
+          <CarouselSkeleton header={RECOMMENDATIONS_HEADER} />
+          <TagsSkeleton />
+        </>
+      }
       resetKey={resetKey}
     >
       <RecommendationsAndTags
