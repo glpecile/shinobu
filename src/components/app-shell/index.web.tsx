@@ -210,14 +210,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'b' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
-        userToggleSidebar(false);
+        // A held ⌘B would toggle the sidebar on every key repeat.
+        if (!event.repeat) userToggleSidebar(false);
       }
     }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
   const onSearch = isActive(pathname, routes.search);
+  // Capture phase: react-native-web's TextInput stops every keydown, so ⌘K and
+  // ⌘B would do nothing while a field has focus.
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
     function onKeyDown(event: KeyboardEvent) {
@@ -227,8 +230,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (!onSearch) flushSync(() => router.push(routes.search));
       emitSearchFocusRequest();
     }
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
   }, [onSearch, router]);
 
   return (
