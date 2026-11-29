@@ -250,6 +250,7 @@ export function EpisodeNavigation({
           iconOnly
           label="Previous"
           onPress={() => step(prev)}
+          pressBehavior="immediate"
           variant="ghost"
         />
         <View className="flex-1 items-center">
@@ -263,6 +264,7 @@ export function EpisodeNavigation({
           iconOnly
           label="Next"
           onPress={() => step(next)}
+          pressBehavior="immediate"
           variant="ghost"
         />
       </Button.Capsule>
