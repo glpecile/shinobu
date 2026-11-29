@@ -21,7 +21,7 @@ const ACCENT = '#dc2626';
 const SITE_CARD: Card = {
   title: 'One log. Every tracker.',
   description:
-    'Log a movie, show, anime, or manga once, and Shinobu writes it to every tracker you’ve connected.',
+    'Log a movie, show, anime, manga, or book once, and Shinobu writes it to every tracker you’ve connected.',
   posters: [],
 };
 
