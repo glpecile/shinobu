@@ -85,7 +85,9 @@ error come from `useQuery`, `useMutation`, or `useTransition`, never from
 - TMDB for metadata only. It is never a session, registry entry, or write target.
 - bun for packages, scripts, and `bun:test`. oxlint for `bun lint`.
 - React Compiler memoizes, so lint bans `useMemo` and `useCallback`. Opt out
-  with `'use no memo'` and explain it in the PR.
+  with `'use no memo'` and explain it in the PR. The compiler also keeps a
+  component-local worklet's identity stable, so where a skill says to wrap one
+  in `useCallback`, leave it bare.
 
 Prefer a [Nitro Modules](https://nitro.margelo.com) library over a bridge-based
 one. The app already needs a custom dev client.
