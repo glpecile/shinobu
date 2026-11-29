@@ -18,3 +18,20 @@ watermark reaches it. A log edited to a later day breaks that: it pops in above
 the cut when its page loads.
 
 `diaryStates` keeps the oldest `readTo` across pages, so the cut never rises.
+
+## Correction: the diary pages by `backdate`
+
+A read-only probe of `/user/glp/diary` on 2026-11-29 (10 of 77 pages, 24
+reviews a page) found every page in `backdate` order, newest first. Three
+pages had `dateAdded` out of order: an entry with `dateAdded`
+2026-11-15T13:27:05Z and `backdate` 2026-11-14T13:26:00Z sits after one added
+on 2026-11-14. So the server does not page by `dateAdded`, and the cause above
+is wrong on that point.
+
+The watermark is still gapless. `readTo` is the page's oldest `dateAdded`,
+which is no earlier than its oldest `backdate` while each entry's `backdate`
+is no later than its `dateAdded`. Every later page holds older backdates. The
+cut is only higher than it must be.
+
+A read that looks for one log must page by its `backdate`, not by when it was
+sent (`docs/plans/0124-serializd-retry-diary-window.md`).
