@@ -156,7 +156,9 @@ function CarouselSkeleton({ header }: { header: CarouselHeader }) {
   );
 }
 
-const TAG_SKELETON_WIDTHS = ['w-16', 'w-24', 'w-20', 'w-14', 'w-20'];
+const TAG_SKELETON_WIDTHS = [
+  'w-16', 'w-24', 'w-20', 'w-14', 'w-20', 'w-24', 'w-16', 'w-20', 'w-14', 'w-24', 'w-16',
+];
 
 /** `h-7.5` is a tag pill's 30 px height. */
 function TagsSkeleton() {
