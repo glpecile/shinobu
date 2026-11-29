@@ -55,3 +55,4 @@ yarn-error.*
 opencode.json
 # Screen-recording QA evidence; saved flows in `.argent/flows/` are committed.
 .argent/recordings/
+.argent/secrets.env
