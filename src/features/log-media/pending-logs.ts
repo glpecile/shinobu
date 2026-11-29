@@ -5,7 +5,12 @@ import { PROVIDERS } from '@/lib/providers/registry';
 import { logReadProvesAbsence } from '@/lib/providers/routing';
 import type { ProviderId } from '@/lib/providers/types';
 import { providerSessionEpoch } from '@/state/session/tokens';
-import type { LogMediaVariables, ProviderWriteOutcome } from './fan-out';
+import {
+  earliestSend,
+  type FirstSend,
+  type LogMediaVariables,
+  type ProviderWriteOutcome,
+} from './fan-out';
 
 /** An uncertain leg can replay only after a fresh read proves the write missed. */
 export type PendingLeg =
@@ -18,6 +23,8 @@ export interface PendingLog {
   id: string;
   /** Epoch ms when queued or last retried. */
   queuedAt: number;
+  /** Absent before the first send, and on a record saved before this field. */
+  firstSend?: FirstSend;
   variables: Omit<LogMediaVariables, 'providers' | 'retryOf' | 'rewatch' | 'replay'> & {
     watchedAt: string;
   };
@@ -93,30 +100,41 @@ function legEntries(record: PendingLog): [ProviderId, PendingLeg][] {
 const episodesOf = (v: LogMediaVariables) =>
   JSON.stringify([v.episode, v.episodes, v.entryEpisodes]);
 
+const mayHaveLanded = (leg: PendingLeg) =>
+  leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent);
+
 function sameWatch(a: PendingLog['variables'], b: LogMediaVariables): boolean {
   return a.item.id === b.item.id && episodesOf(a) === episodesOf(b);
 }
 
-/** Returns the removed providers whose writes may have landed. Never rewatch those. */
+/**
+ * Returns the removed providers whose writes may have landed, and when those were first sent.
+ * Never rewatch those.
+ */
 export function takePendingLegs(
   variables: LogMediaVariables,
   providers: readonly ProviderId[],
-): ProviderId[] {
+): { maybeLanded: ProviderId[]; firstSend?: FirstSend } {
   const records = read();
   const maybeLanded: ProviderId[] = [];
+  let firstSend: FirstSend | undefined;
+  let unknownSend = false;
   let changed = false;
   for (const record of records) {
     if (!sameWatch(record.variables, variables)) continue;
     for (const [provider, leg] of legEntries(record)) {
       if (!providers.includes(provider)) continue;
-      if (leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent))
+      if (mayHaveLanded(leg)) {
         maybeLanded.push(provider);
+        firstSend = earliestSend(firstSend, record.firstSend);
+        unknownSend ||= record.firstSend == null;
+      }
       delete record.legs[provider];
       changed = true;
     }
   }
   if (changed) save(records);
-  return maybeLanded;
+  return { maybeLanded, firstSend: unknownSend ? undefined : firstSend };
 }
 
 export function queuePendingLog(
@@ -124,8 +142,10 @@ export function queuePendingLog(
   providers: readonly ProviderId[],
   state: WaitingLeg['state'],
   now = Date.now(),
+  firstSend?: FirstSend,
 ): boolean {
-  const maybeLanded = takePendingLegs(variables, providers);
+  const taken = takePendingLegs(variables, providers);
+  const { maybeLanded } = taken;
   const records = read();
   if (records.length >= MAX_PENDING_LOGS) return false;
   const {
@@ -138,6 +158,9 @@ export function queuePendingLog(
   records.push({
     id: `${now}-${Math.random().toString(36).slice(2)}`,
     queuedAt: now,
+    firstSend: maybeLanded.length > 0 && taken.firstSend == null
+      ? undefined
+      : earliestSend(firstSend, taken.firstSend),
     // Capture the original watch time. An unset timestamp would become the replay time.
     variables: { ...intent, watchedAt: variables.watchedAt ?? new Date(now).toISOString() },
     legs: Object.fromEntries(
@@ -199,6 +222,7 @@ export function sendablePendingLog(
 export function beginReplay(
   id: string,
   providers: readonly ProviderId[],
+  now = Date.now(),
 ): Partial<Record<ProviderId, WaitingLeg>> {
   const prior: Partial<Record<ProviderId, WaitingLeg>> = {};
   update(id, (record) => {
@@ -209,7 +233,16 @@ export function beginReplay(
       prior[provider] = leg;
       legs[provider] = { ...leg, state: 'uncertain' };
     }
-    return { ...record, legs };
+    if (Object.keys(prior).length === 0) return { ...record, legs };
+    // A leg that may have landed with no first send was sent at a time nobody recorded.
+    const firstSend =
+      record.firstSend == null && Object.values(record.legs).some(mayHaveLanded)
+        ? undefined
+        : earliestSend(record.firstSend, {
+            at: now,
+            backdate: Date.parse(record.variables.watchedAt),
+          });
+    return { ...record, legs, firstSend };
   });
   return prior;
 }

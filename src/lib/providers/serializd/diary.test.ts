@@ -2,7 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { SerializdDeps } from './deps';
-import { diaryHasEpisode, getSerializdDiary, serializdNextPage } from './diary';
+import {
+  SERIALIZD_LANDED_PAGE_CAP,
+  diaryHasEpisode,
+  getSerializdDiary,
+  serializdLogLanded,
+  serializdNextPage,
+} from './diary';
 import { normalizeDiaryReview, type SerializdDiaryReview } from './normalize';
 
 function deps(payload: unknown): SerializdDeps {
@@ -149,5 +155,72 @@ describe('diaryHasEpisode', () => {
   test('an entry with no season never matches a lookup by season', () => {
     const entries = [normalizeDiaryReview(review({ seasonName: undefined }), 'now')];
     expect(diaryHasEpisode(entries, { tmdbId: 1396, episodeNumber: 5, season: 2 })).toBe(false);
+  });
+});
+
+describe('serializdLogLanded (plan 0124)', () => {
+  const SENT = Date.parse('2026-11-20T12:00:00Z');
+  const before = (hours: number) => new Date(SENT - hours * 3_600_000).toISOString();
+  const after = new Date(SENT + 2_000).toISOString();
+  const other = (backdate: string) =>
+    review({ showId: 99, dateAdded: backdate, backdate });
+  const season2 = review({ seasonName: 'Season 2', episodeNumber: undefined, dateAdded: after });
+
+  test.each([
+    {
+      name: 'an entry added since, on page 2, landed',
+      episodes: [{ season: 1, number: 5 }],
+      pages: [[other(before(-1))], [review({ dateAdded: after, backdate: after })]],
+      landed: true,
+    },
+    {
+      name: 'the same episode added before the send did not land',
+      episodes: [{ season: 1, number: 5 }],
+      pages: [[review({ dateAdded: before(1), backdate: before(1) })], [other(before(48))]],
+      landed: false,
+    },
+    {
+      name: 'a batch’s season-level entry landed',
+      episodes: [
+        { season: 2, number: 1 },
+        { season: 2, number: 2 },
+      ],
+      pages: [[season2]],
+      landed: true,
+    },
+    {
+      name: 'a batch found for one of two seasons is unknown',
+      episodes: [
+        { season: 1, number: 5 },
+        { season: 2, number: 1 },
+        { season: 2, number: 2 },
+      ],
+      pages: [[season2, other(before(48))]],
+      landed: null,
+    },
+    {
+      name: 'the page cap before the log’s backdate is unknown',
+      episodes: [{ season: 1, number: 5 }],
+      pages: Array.from({ length: SERIALIZD_LANDED_PAGE_CAP + 1 }, () => [other(after)]),
+      landed: null,
+    },
+  ])('$name', async ({ episodes, pages, landed }) => {
+    const reads: string[] = [];
+    const result = await Effect.runPromise(
+      serializdLogLanded(
+        {
+          baseUrl: 'https://api.test',
+          session: { accessToken: 'tok', username: 'gian' },
+          fetch: async (input) => {
+            const page = Number(new URL(String(input)).searchParams.get('page'));
+            reads.push(String(page));
+            return Response.json({ reviews: pages[page - 1] ?? [], totalPages: pages.length });
+          },
+        },
+        { tmdbId: 1396, episodes, firstSend: { at: SENT, backdate: SENT } },
+      ),
+    );
+    expect(result).toBe(landed);
+    expect(reads.length).toBeLessThanOrEqual(SERIALIZD_LANDED_PAGE_CAP);
   });
 });

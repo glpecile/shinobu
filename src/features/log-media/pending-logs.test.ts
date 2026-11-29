@@ -19,7 +19,7 @@ mock.module('react-native-mmkv', () => ({
 // The store never touches storage during a server render, which is what bun looks like.
 (globalThis as { window?: unknown }).window ??= globalThis;
 
-const { checkLegs, discardPendingLog, pendingLogs, queuePendingLog, settleLeg } =
+const { beginReplay, checkLegs, discardPendingLog, pendingLogs, queuePendingLog, settleLeg } =
   await import('./pending-logs');
 type PendingLog = import('./pending-logs').PendingLog;
 
@@ -49,7 +49,8 @@ describe('queuePendingLog', () => {
   });
 
   test('the same watch queued twice is one record, and a leg that may have landed stays uncertain', () => {
-    queuePendingLog(episode5, ['trakt', 'simkl'], 'uncertain', NOW);
+    const firstSend = { at: NOW - 1, backdate: NOW - DAY };
+    queuePendingLog(episode5, ['trakt', 'simkl'], 'uncertain', NOW, firstSend);
     queuePendingLog(episode5, ['trakt'], 'unsent', NOW + 1);
 
     expect(
@@ -57,6 +58,26 @@ describe('queuePendingLog', () => {
         Object.entries(record.legs).map(([id, leg]) => [id, leg.state]),
       ),
     ).toEqual([[['simkl', 'uncertain']], [['trakt', 'uncertain']]]);
+    expect(pendingLogs()[1]?.firstSend).toEqual(firstSend);
+  });
+});
+
+describe('beginReplay', () => {
+  test('stamps the first send, and a later replay keeps it (plan 0124)', () => {
+    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
+    const id = pendingLogs()[0]?.id ?? '';
+    beginReplay(id, ['trakt'], NOW + 1);
+    beginReplay(id, ['trakt'], NOW + 2);
+
+    expect(pendingLogs()[0]?.firstSend).toEqual({ at: NOW + 1, backdate: NOW });
+  });
+
+  test('never stamps a log an earlier, unrecorded send may have landed', () => {
+    queuePendingLog(episode5, ['simkl'], 'uncertain', NOW);
+    queuePendingLog(episode5, ['simkl', 'trakt'], 'unsent', NOW);
+    beginReplay(pendingLogs()[0]?.id ?? '', ['trakt'], NOW + 1);
+
+    expect(pendingLogs()[0]?.firstSend).toBeUndefined();
   });
 });
 

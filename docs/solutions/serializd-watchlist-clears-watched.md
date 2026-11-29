@@ -89,11 +89,13 @@ app, the web proxy allowlist, and the tests do not use it.
   episodes from Trakt, Simkl, and AniList. Serializd adds none, because it has
   no per-show episode read.
 - **The log path's reconcile** (`providerHasWatch` in `use-log-media.ts`) no
-  longer reads `/progress`. A single-episode log reads diary page 1 instead,
-  because the diary entry (`/show/reviews/add`) is the only write a resend
-  duplicates; `/episode_log/add` is upsert-shaped. A batch writes a
-  season-level entry that names no episodes, so it has no read: a first log
-  sends it, and a retry is reported, not resent. Before this, a retry read
+  longer reads `/progress`. It reads the diary, because the diary entry
+  (`/show/reviews/add`) is the only write a resend duplicates;
+  `/episode_log/add` is upsert-shaped. A first single-episode log reads diary
+  page 1. A batch writes a season-level entry per season, so a first batch log
+  has no read. A retry of a write that got no answer reads the diary back to
+  its first send (`serializdLogLanded`, plan 0124). A record saved before that
+  change has no send time and keeps the page-1 read. Before this, a retry read
   `/progress` fresh, got the 404 as an error, and every Serializd retry failed
   with "Couldn't check whether the last try reached Serializd".
 
