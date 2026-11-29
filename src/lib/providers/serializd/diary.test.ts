@@ -145,4 +145,9 @@ describe('diaryHasEpisode', () => {
     expect(diaryHasEpisode(entries, { tmdbId: 1396, episodeNumber: 6 })).toBe(false);
     expect(diaryHasEpisode(entries, { tmdbId: 999, episodeNumber: 5 })).toBe(false);
   });
+
+  test('an entry with no season never matches a lookup by season', () => {
+    const entries = [normalizeDiaryReview(review({ seasonName: undefined }), 'now')];
+    expect(diaryHasEpisode(entries, { tmdbId: 1396, episodeNumber: 5, season: 2 })).toBe(false);
+  });
 });
