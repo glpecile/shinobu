@@ -53,6 +53,7 @@ export function YearStepper({
         className="size-11 items-center justify-center rounded-full"
         disabled={!canGoBack}
         onPress={() => onChange({ ...window, year: window.year - 1 })}
+        pressBehavior="immediate"
       >
         <Ionicons color={tint(canGoBack)} name="chevron-back" size={20} />
       </PresstableOpacity>
@@ -83,6 +84,7 @@ export function YearStepper({
         className="size-11 items-center justify-center rounded-full"
         disabled={!canGoForward}
         onPress={() => onChange({ ...window, year: window.year + 1 })}
+        pressBehavior="immediate"
       >
         <Ionicons color={tint(canGoForward)} name="chevron-forward" size={20} />
       </PresstableOpacity>

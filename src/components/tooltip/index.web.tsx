@@ -132,8 +132,12 @@ export function Tooltip({
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) hide();
       }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') hide();
+      // react-native-web's Modal closes on Escape keyup at `document`, so an open
+      // tooltip takes that keyup and the sheet under it stays open.
+      onKeyUp={(event) => {
+        if (event.key !== 'Escape' || bubble.current?.matches(':popover-open') !== true) return;
+        event.stopPropagation();
+        hide();
       }}
       // A column like RN's View: in a row, RN Web's unshrinkable child would
       // take its one-line width and spill past a narrow parent.

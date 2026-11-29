@@ -5,6 +5,7 @@ import { TextInput, type TextInputInstance, View } from 'react-native';
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { Spinner } from '@/components/spinner';
+import { useDelayedBusy } from '@/components/use-delayed-busy';
 import { cn } from '@/lib/cn';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
@@ -38,6 +39,7 @@ export function SearchField({
   const ownRef = useRef<TextInputInstance>(null);
   const inputRef = ref ?? ownRef;
   const [focused, setFocused] = useState(false);
+  const busy = useDelayedBusy(loading);
   const muted = useThemeColor('--color-muted');
   const accent = useThemeColor('--color-accent');
   const border = useThemeColor('--color-border');
@@ -53,7 +55,7 @@ export function SearchField({
     >
       <View className="ps-4">
         <View className="size-5 items-center justify-center">
-          {loading ? (
+          {busy ? (
             <Spinner accessibilityLabel="Searching" />
           ) : (
             <Ionicons color={muted} name="search-outline" size={18} />
@@ -65,6 +67,9 @@ export function SearchField({
         autoCapitalize="none"
         autoCorrect={false}
         autoFocus={autoFocus}
+        // react-native-web blurs a single-line field on Enter, and the next keys
+        // go nowhere. Native keeps blurring, which hides the keyboard.
+        blurOnSubmit={process.env.EXPO_OS !== 'web'}
         className="flex-1 h-11 min-w-0 text-[16px] text-foreground ps-3 pe-4 py-0 font-sans outline-none caret-accent"
         onBlur={() => setFocused(false)}
         onChangeText={onChangeText}

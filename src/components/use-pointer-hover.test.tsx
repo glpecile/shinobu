@@ -7,7 +7,7 @@ afterAll(() => GlobalRegistrator.unregister());
 const { act, render } = await import('@testing-library/react');
 const { usePointerHover } = await import('./use-pointer-hover');
 
-test('usePointerHover attaches listeners only on web, ignores touch, and drops hover when key changes', () => {
+test('usePointerHover attaches listeners only on web, ignores touch and the emulated mouse after a tap, and drops hover when key changes', () => {
   const prevOs = process.env.EXPO_OS;
   let latest: ReturnType<typeof usePointerHover> | undefined;
   function Probe({ itemKey }: { itemKey: string }) {
@@ -28,16 +28,30 @@ test('usePointerHover attaches listeners only on web, ignores touch, and drops h
     expect('onPointerEnter' in latest!.hoverProps).toBe(false);
 
     act(() =>
-      latest!.hoverProps.onPointerMove?.({ nativeEvent: { pointerType: 'touch' } } as PointerEvent),
+      latest!.hoverProps.onPointerMove?.({
+        nativeEvent: { pointerType: 'touch' },
+      } as PointerEvent),
     );
     expect(latest!.hovered).toBe(false);
 
     act(() =>
-      latest!.hoverProps.onPointerMove?.({ nativeEvent: { pointerType: 'mouse' } } as PointerEvent),
+      latest!.hoverProps.onPointerMove?.({
+        nativeEvent: { pointerType: 'mouse' },
+      } as PointerEvent),
     );
     expect(latest!.hovered).toBe(true);
 
     webView.rerender(<Probe itemKey="b" />);
+    expect(latest!.hovered).toBe(false);
+
+    act(() => {
+      latest!.hoverProps.onPointerUp?.({
+        nativeEvent: { pointerType: 'touch' },
+      } as PointerEvent);
+      latest!.hoverProps.onPointerMove?.({
+        nativeEvent: { pointerType: 'mouse' },
+      } as PointerEvent);
+    });
     expect(latest!.hovered).toBe(false);
     webView.unmount();
   } finally {

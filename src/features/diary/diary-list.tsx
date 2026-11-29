@@ -10,7 +10,7 @@ import { Button } from '@/components/button';
 import { CenteredNotice } from '@/components/centered-notice';
 import { List, type LegendListRef } from '@/components/List';
 import { RAIL_LINE, RAIL_W, RailHead } from '@/components/rail-head';
-import { SCROLL_TO_TOP_THRESHOLD, ScrollToTopFab } from '@/components/scroll-to-top-fab';
+import { ScrollToTopFab, scrollToTopVisibility } from '@/components/scroll-to-top-fab';
 import { RefreshControl } from '@/components/refresh-control';
 import { SectionEnter } from '@/components/section-enter';
 import { SmallPoster } from '@/components/small-poster';
@@ -680,8 +680,8 @@ export function DiaryList({
   }
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const past = event.nativeEvent.contentOffset.y > SCROLL_TO_TOP_THRESHOLD;
-    if (past !== showScrollTop) setShowScrollTop(past);
+    const visible = scrollToTopVisibility(event.nativeEvent.contentOffset.y);
+    if (visible != null && visible !== showScrollTop) setShowScrollTop(visible);
   }
 
   const sideMonth = visibleMonth ?? (days[0]?.key ?? today).slice(0, 7);

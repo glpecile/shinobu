@@ -94,9 +94,14 @@ test('web tooltip warms only on pointer leave, closes focused popovers on scroll
     expect(firstTip.hasAttribute('data-instant')).toBe(true);
     expect(secondTip.hasAttribute('data-instant')).toBe(true);
 
-    // Escape closes instantly without warming (even on a cold-opened tooltip).
+    // Escape closes instantly without warming (even on a cold-opened tooltip), and
+    // the keyup never reaches the sheet's document listener.
     firstTip.removeAttribute('data-instant');
-    fireEvent.keyDown(firstWrap, { key: 'Escape' });
+    const sheetEscape = mock();
+    document.addEventListener('keyup', sheetEscape);
+    fireEvent.keyUp(firstWrap, { key: 'Escape' });
+    document.removeEventListener('keyup', sheetEscape);
+    expect(sheetEscape).not.toHaveBeenCalled();
     expect(isFirstOpen()).toBe(false);
     expect(firstTip.hasAttribute('data-instant')).toBe(true);
     now += 400;

@@ -32,7 +32,7 @@ import { NativePickerMenu } from '@/components/native-picker-menu';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
 import { RAIL_LINE, RAIL_W, RailHead } from '@/components/rail-head';
 import { useScrolledTitle } from '@/components/scrolled-title';
-import { SCROLL_TO_TOP_THRESHOLD, ScrollToTopFab } from '@/components/scroll-to-top-fab';
+import { ScrollToTopFab, scrollToTopVisibility } from '@/components/scroll-to-top-fab';
 import { Section } from '@/components/section';
 import { SectionEnter } from '@/components/section-enter';
 import { NativeSegmentedControl } from '@/components/native-segmented-control';
@@ -210,9 +210,9 @@ function TimelineScrollToTop({
   const insets = useSafeAreaInsets();
   const [visible, setVisible] = useState(false);
   useAnimatedReaction(
-    () => scrollY.get() > SCROLL_TO_TOP_THRESHOLD,
-    (past, wasPast) => {
-      if (past !== wasPast) scheduleOnRN(setVisible, past);
+    () => scrollToTopVisibility(scrollY.get()),
+    (next, previous) => {
+      if (next != null && next !== previous) scheduleOnRN(setVisible, next);
     },
   );
   return (

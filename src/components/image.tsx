@@ -32,11 +32,17 @@ function uriOf(source: ImageComponentProps['source']): string | undefined {
       : undefined;
 }
 
+/** Web posters never start a native image drag, which swallows the card's click. */
 export function Image(props: ImageComponentProps) {
   return uriOf(props.source)?.startsWith(LETTERBOXD_POSTER_PREFIX) === true ? (
     <LetterboxdPosterImage {...props} />
   ) : (
-    <StyledImage cachePolicy={DEFAULT_CACHE_POLICY} transition={DEFAULT_TRANSITION} {...props} />
+    <StyledImage
+      cachePolicy={DEFAULT_CACHE_POLICY}
+      transition={DEFAULT_TRANSITION}
+      draggable={false}
+      {...props}
+    />
   );
 }
 
@@ -49,6 +55,7 @@ function LetterboxdPosterImage(props: ImageComponentProps) {
     <StyledImage
       cachePolicy={DEFAULT_CACHE_POLICY}
       transition={DEFAULT_TRANSITION}
+      draggable={false}
       {...props}
       source={
         poster != null ? (typeof source === 'object' ? { ...source, uri: poster } : poster) : source

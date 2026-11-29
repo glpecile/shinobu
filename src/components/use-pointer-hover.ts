@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { PointerEvent } from 'react-native';
+
+// iOS Safari follows a tap with an emulated mouse event.
+const AFTER_TOUCH_MS = 50;
 
 const NO_HOVER_PROPS: {
   onPointerMove?: (event: PointerEvent) => void;
+  onPointerUp?: (event: PointerEvent) => void;
   onPointerLeave?: () => void;
 } = {};
 
@@ -12,6 +16,7 @@ const NO_HOVER_PROPS: {
  */
 export function usePointerHover(key: string | true = true) {
   const [hoveredKey, setHoveredKey] = useState<string | true | null>(null);
+  const lastTouch = useRef(0);
   if (process.env.EXPO_OS !== 'web') {
     return { hovered: false, hoverProps: NO_HOVER_PROPS };
   }
@@ -19,7 +24,12 @@ export function usePointerHover(key: string | true = true) {
     hovered: hoveredKey === key,
     hoverProps: {
       onPointerMove: (event: PointerEvent) => {
-        if (event.nativeEvent.pointerType === 'mouse') setHoveredKey(key);
+        if (event.nativeEvent.pointerType !== 'mouse') return;
+        if (Date.now() - lastTouch.current < AFTER_TOUCH_MS) return;
+        setHoveredKey(key);
+      },
+      onPointerUp: (event: PointerEvent) => {
+        if (event.nativeEvent.pointerType === 'touch') lastTouch.current = Date.now();
       },
       onPointerLeave: () => setHoveredKey(null),
     },

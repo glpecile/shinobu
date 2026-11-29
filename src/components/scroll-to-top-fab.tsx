@@ -6,7 +6,18 @@ import { Fab } from '@/components/fab';
 import { cn } from '@/lib/cn';
 import { DURATION, KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
 
-export const SCROLL_TO_TOP_THRESHOLD = 300;
+const SHOW_PAST = 300;
+const HIDE_BELOW = 200;
+
+/**
+ * Whether a scroll offset shows the FAB, or `null` inside the 200–300 band where
+ * it keeps its state. One threshold would replay the enter and exit on every
+ * crossing while a slow scroll hovers near it.
+ */
+export function scrollToTopVisibility(offsetY: number): boolean | null {
+  'worklet';
+  return offsetY > SHOW_PAST ? true : offsetY < HIDE_BELOW ? false : null;
+}
 
 const FAB_RISE = 8;
 
