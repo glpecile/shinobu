@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -42,6 +42,9 @@ function WebPresstable({
   ...rest
 }: PresstableProps & { pressedStyle: ViewStyle }) {
   const handlePress = usePressHandler(onPress, pressBehavior);
+  // A held mouse click would open the actions sheet instead of the page. Mouse
+  // users reach the actions through the hover "⋯" button.
+  const [mouse, setMouse] = useState(false);
   const state = rest.accessibilityState;
   return (
     <Pressable
@@ -56,7 +59,11 @@ function WebPresstable({
       // on any role but button. It also drops `accessibilityActions`, so the
       // long-press action is native only.
       accessibilityRole="button"
-      onLongPress={onLongPress}
+      onLongPress={mouse ? undefined : onLongPress}
+      onPointerDown={(event) => {
+        setMouse(event.nativeEvent.pointerType === 'mouse');
+        rest.onPointerDown?.(event);
+      }}
       onPress={handlePress}
       style={({ pressed }) => [FEEDBACK, style, pressed && pressedStyle]}
     />
