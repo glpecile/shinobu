@@ -110,6 +110,19 @@ describe('logToSerializd', () => {
     expect(requests[2].body).toMatchObject({ is_rewatch: false, like: false });
   });
 
+  test('a season id the caller already read is not read again', async () => {
+    const requests: Recorded[] = [];
+    const deps = fakeDeps({ onRequest: (r) => requests.push(r) });
+    await Effect.runPromise(
+      logToSerializd(deps, tvShow({ tmdb: 1396 }), {
+        episode: { season: 1, number: 5 },
+        seasonIds: new Map([[1, 777]]),
+      }),
+    );
+    expect(requests.some((r) => r.url.includes('/season/'))).toBe(false);
+    expect(requests[0].body).toMatchObject({ season_id: 777 });
+  });
+
   test('a null seasonId is a skipped value — not a throw, not ok — and skips the writes', async () => {
     const requests: Recorded[] = [];
     const deps = fakeDeps({ seasonId: null, onRequest: (r) => requests.push(r) });

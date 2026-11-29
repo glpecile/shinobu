@@ -1,4 +1,5 @@
 import {
+  isCancelledError,
   onlineManager,
   useMutation,
   useQueryClient,
@@ -14,11 +15,8 @@ import { logToSerializd } from '@/lib/providers/serializd/writes';
 import { HardcoverStatus } from '@/lib/providers/hardcover/reads';
 import { logToHardcover } from '@/lib/providers/hardcover/writes';
 import { logToSimkl, simklEntryDropReason, type SimklLogEntry } from '@/lib/providers/simkl/writes';
-import {
-  diaryHasEpisode,
-  getSerializdDiary,
-  serializdLogLanded,
-} from '@/lib/providers/serializd/diary';
+import { diaryHasEpisode, serializdLogLanded } from '@/lib/providers/serializd/diary';
+import { isYearBasedSeason } from '@/lib/providers/serializd/season-id';
 import { recordRecentTags } from '@/state/prefs/recent-tags';
 import { DIARY_QUERY_ROOT, cachedDiaryEntries } from '@/state/queries/diary-pages';
 import {
@@ -26,7 +24,12 @@ import {
   letterboxdFilmWatchQuery,
   letterboxdQueryKeys,
 } from '@/state/queries/letterboxd';
-import { serializdDeps, serializdQueryKeys } from '@/state/queries/serializd';
+import {
+  serializdDeps,
+  serializdDiaryHeadQuery,
+  serializdQueryKeys,
+  serializdSeasonIdQuery,
+} from '@/state/queries/serializd';
 import {
   hardcoverBookEntryQuery,
   hardcoverDeps,
@@ -192,10 +195,30 @@ const LOG_ADAPTERS: Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>>
             ...(rewatch === true ? { reread: true } : {}),
           }),
         ),
-  // Serializd reports unmappable items as skips so the write report can offer their manual
-  // links.
-  serializd: ({ item, episode, episodes, watchedAt, tags, rewatch, liked }) =>
-    Effect.runPromise(
+};
+
+/** Reads Serializd's season ids, by season number, through their cached query. */
+async function cachedSerializdSeasonIds(
+  queryClient: QueryClient,
+  tmdbId: number,
+  episodes: ReadonlyArray<{ season: number }>,
+): Promise<Map<number, number | null>> {
+  const ids = new Map<number, number | null>();
+  for (const season of new Set(episodes.map((episode) => episode.season))) {
+    if (isYearBasedSeason(season)) continue;
+    // One at a time, so a log over many seasons does not send a burst of reads.
+    ids.set(season, await queryClient.fetchQuery(serializdSeasonIdQuery(tmdbId, season)));
+  }
+  return ids;
+}
+
+function serializdLogAdapter(queryClient: QueryClient): WriteAdapter<LogMediaVariables> {
+  return async ({ item, episode, episodes, watchedAt, tags, rewatch, liked }) => {
+    const tmdbId = item.externalIds.tmdb;
+    const logged = episodes ?? (episode != null ? [episode] : []);
+    const seasonIds =
+      tmdbId == null ? new Map() : await cachedSerializdSeasonIds(queryClient, tmdbId, logged);
+    return Effect.runPromise(
       logToSerializd(serializdDeps(), item, {
         liked,
         ...(episode != null ? { episode } : {}),
@@ -203,9 +226,11 @@ const LOG_ADAPTERS: Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>>
         ...(watchedAt != null ? { watchedAt } : {}),
         ...(tags != null && tags.length > 0 ? { tags } : {}),
         ...(rewatch === true ? { rewatch: true } : {}),
+        seasonIds,
       }),
-    ),
-};
+    );
+  };
+}
 
 function okResult(): ProviderWriteResult {
   return { status: 'ok' };
@@ -258,7 +283,11 @@ const simklLogQueue = createSimklLogQueue((entries) =>
 export function logAdapters(
   queryClient: QueryClient,
 ): Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>> {
-  return { ...LOG_ADAPTERS, simkl: simklLogAdapter(queryClient) };
+  return {
+    ...LOG_ADAPTERS,
+    simkl: simklLogAdapter(queryClient),
+    serializd: serializdLogAdapter(queryClient),
+  };
 }
 
 type LogAdapters = Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>>;
@@ -610,14 +639,21 @@ async function providerHasWatch(
 
       case Provider.Serializd: {
         const tmdbId = item.externalIds.tmdb;
-        if (tmdbId == null || getSerializdUsername() == null || episodes == null) return false;
+        const username = getSerializdUsername();
+        if (tmdbId == null || username == null || episodes == null) return false;
         if (sent != null) {
           return await Effect.runPromise(
             serializdLogLanded(serializdDeps(), { tmdbId, episodes, firstSend: sent }),
           );
         }
         if (episodes.length !== 1) return fresh ? null : false;
-        return await serializdDiaryHasEpisode(queryClient, tmdbId, episodes[0]);
+        return await serializdDiaryHasEpisode(
+          queryClient,
+          username,
+          tmdbId,
+          episodes[0],
+          freshness,
+        );
       }
 
       case Provider.Letterboxd: {
@@ -658,8 +694,10 @@ async function providerHasWatch(
  */
 async function serializdDiaryHasEpisode(
   queryClient: QueryClient,
+  username: string,
   tmdbId: number,
   episode: { season: number; number: number },
+  freshness: { staleTime?: number },
 ): Promise<boolean> {
   const params = { tmdbId, episodeNumber: episode.number, season: episode.season };
   const cachedEntries = cachedDiaryEntries(queryClient).filter(
@@ -667,7 +705,12 @@ async function serializdDiaryHasEpisode(
   );
   if (diaryHasEpisode(cachedEntries, params)) return true;
 
-  const page = await Effect.runPromise(getSerializdDiary(serializdDeps(), { page: 1 }));
+  const read = () => queryClient.fetchQuery({ ...serializdDiaryHeadQuery(username), ...freshness });
+  // Another log's success cancels a head read in flight. Read the page it invalidated.
+  const page = await read().catch((error: unknown) => {
+    if (isCancelledError(error)) return read();
+    throw error;
+  });
   return diaryHasEpisode(page.entries, params);
 }
 
@@ -750,6 +793,12 @@ export function invalidateAfterLog(
     const username = getSerializdUsername();
     if (username != null) {
       invalidate({ queryKey: serializdQueryKeys.watchedShows(username) });
+      // Without revert: false, a read with old data resolves to that data instead of rejecting.
+      void queryClient.cancelQueries(
+        { queryKey: serializdQueryKeys.diaryHead(username) },
+        { revert: false },
+      );
+      invalidate({ queryKey: serializdQueryKeys.diaryHead(username) });
       // A log resumes a paused or dropped show, which Coming Soon leaves out.
       invalidate({ queryKey: serializdQueryKeys.trackingLists(username) });
       invalidate({ queryKey: serializdQueryKeys.upcoming(username) });
@@ -810,11 +859,15 @@ export async function prefetchLogReconcile(
 ): Promise<void> {
   try {
     const plan = await resolveLogPlan(queryClient, variables, connected);
-    await Promise.all(
-      plan.targets
-        .filter((provider) => !plan.mappingSkips.has(provider))
-        .map((provider) => providerHasWatch(queryClient, provider, plan.item, plan.domains)),
-    );
+    const live = plan.targets.filter((provider) => !plan.mappingSkips.has(provider));
+    const tmdbId = plan.item.externalIds.tmdb;
+    const episodes = plan.domains.canonical;
+    await Promise.all([
+      ...live.map((provider) => providerHasWatch(queryClient, provider, plan.item, plan.domains)),
+      live.includes(Provider.Serializd) && tmdbId != null && episodes != null
+        ? cachedSerializdSeasonIds(queryClient, tmdbId, episodes)
+        : null,
+    ]);
   } catch {}
 }
 
