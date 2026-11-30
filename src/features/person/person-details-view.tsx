@@ -1,4 +1,5 @@
 import { Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { ExpandableText } from '@/components/expandable-text';
@@ -23,11 +24,11 @@ import { routes } from '@/lib/routes';
 import { personMetaLine } from './meta-line';
 import { creditRoute } from './person-credit-sheet';
 
-const personEntering = [0, 40, 80].map((delay) =>
-  fadeIn(DURATION.enter).delay(delay),
-);
+const personEntering = [0, 40, 80].map((delay) => fadeIn(DURATION.enter).delay(delay));
+const personFading = [0, 40, 80].map(() => fadeIn(DURATION.enter));
 
 export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonDetails) {
+  const entering = useReducedMotion() ? personFading : personEntering;
   const headerTop = useFloatingBackButtonClearance();
   const pushRoute = usePushRoute();
   const meta = personMetaLine(person);
@@ -42,7 +43,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
       </Head>
       <CreditTimeline
         filmography={filmography}
-        sectionEntering={personEntering[2]}
+        sectionEntering={entering[2]}
         footer={
           <View className="px-6">
             <PersonLinksSection person={person} />
@@ -52,7 +53,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
           <View className="px-6" style={{ paddingTop: headerTop }}>
             <AnimatedView
               className="flex-row items-center gap-5 mb-6"
-              entering={personEntering[0]}
+              entering={entering[0]}
             >
               {person.headshot !== '' ? (
                 <ZoomableImage
@@ -78,7 +79,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
               </View>
             </AnimatedView>
             {person.biography != null && (
-              <AnimatedView entering={personEntering[1]}>
+              <AnimatedView entering={entering[1]}>
                 <ExpandableText
                   className="min-h-40"
                   lines={4}

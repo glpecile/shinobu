@@ -12,7 +12,6 @@ import { useThemeColor } from '@/lib/theme-color';
 
 const EXIT_MS = 200;
 
-// The image fades with the backdrop as one surface.
 const surfaceIn = fadeIn(260);
 const surfaceOut = fadeOut(EXIT_MS);
 const closeIn = fadeIn(200).delay(120);
