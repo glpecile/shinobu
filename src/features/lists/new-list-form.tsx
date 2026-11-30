@@ -148,14 +148,11 @@ function SwitchRow({
     haptics.selection();
     onChange(next);
   }
-  const toggleFromText = disabled ? undefined : () => toggle(!value);
   return (
     <View className="flex-row items-center gap-4">
       <View className="flex-1 min-w-0">
-        <FieldLabel onPress={toggleFromText}>{label}</FieldLabel>
-        <Text className="text-muted font-sans text-xs mt-0.5" onPress={toggleFromText}>
-          {note}
-        </Text>
+        <FieldLabel onPress={disabled ? undefined : () => toggle(!value)}>{label}</FieldLabel>
+        <Text className="text-muted font-sans text-xs mt-0.5">{note}</Text>
       </View>
       <NativeSwitch
         accessibilityLabel={label}
