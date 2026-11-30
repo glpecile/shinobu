@@ -142,11 +142,7 @@ export function CollapsibleSection({
   const toggle = useDisclosureToggle(() => setSectionCollapsed(collapseKey, !collapsed));
 
   return (
-    <View
-      className="mb-6"
-      onLayout={(event) => sectionHeight.set(event.nativeEvent.layout.height)}
-      ref={section}
-    >
+    <View onLayout={(event) => sectionHeight.set(event.nativeEvent.layout.height)} ref={section}>
       <AnimatedView
         className={cn(
           'flex-row items-center justify-between px-4 mb-3',
@@ -173,6 +169,8 @@ export function CollapsibleSection({
         {!collapsed && action}
       </AnimatedView>
       <Collapse open={!collapsed}>{children}</Collapse>
+      {/* The gap sits inside the section, so a pinned header stays until the next one pushes it. */}
+      <View className="h-6" />
     </View>
   );
 }

@@ -33,10 +33,12 @@ import { useThemeColor } from '@/lib/theme-color';
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type Placement = { y: number; icon: IconName };
 
-const OpenContext = createContext<{ open: boolean; toggle: () => void }>({
-  open: true,
-  toggle: () => undefined,
-});
+const SectionContext = createContext<{
+  open: boolean;
+  toggle: () => void;
+  top: SharedValue<number>;
+  height: SharedValue<number>;
+}>({ open: true, toggle: () => undefined, top: makeMutable(0), height: makeMutable(0) });
 
 const ScrollContext = createContext<{
   scrollY: SharedValue<number>;
@@ -51,16 +53,14 @@ const INDEX_MIN_WIDTH = 1024;
 function SettingsRailSection({
   children,
   title,
-  count,
   icon,
 }: {
   children: ReactNode;
   title: string;
-  count: string;
   icon: IconName;
 }) {
   const [open, setOpen] = useState(true);
-  const { scrollY, place } = useContext(ScrollContext);
+  const { scrollY, place, pin } = useContext(ScrollContext);
   const top = useSharedValue(0);
   const height = useSharedValue(0);
 
@@ -68,8 +68,18 @@ function SettingsRailSection({
     return () => place(title, null);
   }, [place, title]);
 
+  useAnimatedReaction(
+    () => {
+      const into = scrollY.get() - top.get();
+      return into > HEAD_PASSED && into < height.get();
+    },
+    (inside, wasInside) => {
+      if (inside && wasInside !== true) scheduleOnRN(pin, title);
+    },
+  );
+
   return (
-    <OpenContext.Provider value={{ open, toggle: () => setOpen(!open) }}>
+    <SectionContext.Provider value={{ open, toggle: () => setOpen(!open), top, height }}>
       <View
         onLayout={(event) => {
           const { y, height: sectionHeight } = event.nativeEvent.layout;
@@ -79,99 +89,8 @@ function SettingsRailSection({
         }}
       >
         {children}
-        <SettingsRailPinned
-          count={count}
-          height={height}
-          icon={icon}
-          scrollY={scrollY}
-          title={title}
-          top={top}
-        />
       </View>
-    </OpenContext.Provider>
-  );
-}
-
-function SettingsRailPinned({
-  title,
-  count,
-  icon,
-  scrollY,
-  top,
-  height,
-}: {
-  title: string;
-  count: string;
-  icon: IconName;
-  scrollY: SharedValue<number>;
-  top: SharedValue<number>;
-  height: SharedValue<number>;
-}) {
-  const { pin } = useContext(ScrollContext);
-  const reduceMotion = useReducedMotion();
-  const barHeight = useSharedValue(0);
-  const [visible, setVisible] = useState(false);
-  const muted = useThemeColor('--color-muted');
-
-  function handlePin(next: boolean) {
-    setVisible(next);
-    if (next) pin(title);
-  }
-
-  useAnimatedReaction(
-    () => {
-      const into = scrollY.get() - top.get();
-      return into > HEAD_PASSED && into < height.get() - barHeight.get();
-    },
-    (pinned, wasPinned) => {
-      if (pinned !== wasPinned) scheduleOnRN(handlePin, pinned);
-    },
-  );
-
-  // Web pins with CSS sticky inside a section-tall track instead: Firefox
-  // scrolls on the compositor, so a transform set from JS lands frames behind
-  // the content and the bar judders.
-  const follow = useAnimatedStyle(() =>
-    process.env.EXPO_OS === 'web'
-      ? {}
-      : {
-          transform: [
-            {
-              translateY: Math.max(
-                0,
-                Math.min(scrollY.get() - top.get(), height.get() - barHeight.get()),
-              ),
-            },
-          ],
-        },
-  );
-
-  return (
-    <AnimatedView
-      accessibilityElementsHidden={!visible}
-      className="absolute top-0 left-0 right-0 web:bottom-0"
-      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-      style={[follow, { pointerEvents: 'none' }]}
-    >
-      <AnimatedView
-        accessibilityRole="header"
-        className="flex-row items-center gap-2 px-6 py-2 bg-background border-b border-border web:sticky web:top-0"
-        onLayout={(event) => barHeight.set(event.nativeEvent.layout.height)}
-        style={{
-          opacity: visible ? 1 : 0,
-          transform: [{ translateY: visible || reduceMotion ? 0 : -6 }],
-          transitionProperty: ['opacity', 'transform'],
-          transitionDuration: visible ? DURATION.enter : DURATION.exit,
-          transitionTimingFunction: EASE_OUT,
-        }}
-      >
-        <Ionicons color={muted} name={icon} size={16} />
-        <Text className="font-display text-base text-foreground">{title}</Text>
-        <Text className="ml-1 shrink text-muted font-sans text-xs tabular-nums" numberOfLines={1}>
-          {count}
-        </Text>
-      </AnimatedView>
-    </AnimatedView>
+    </SectionContext.Provider>
   );
 }
 
@@ -267,18 +186,45 @@ function SettingsRailScroll({ children, ...props }: ComponentProps<typeof Refres
   );
 }
 
+/** Pins to the top while its section scrolls under it, until the next section's head pushes it out. */
 function SettingsRailHead({ label, children }: { label: string; children: ReactNode }) {
-  const { open, toggle } = useContext(OpenContext);
+  const { open, toggle, top, height } = useContext(SectionContext);
+  const { scrollY } = useContext(ScrollContext);
+  const headHeight = useSharedValue(0);
+
+  // Web pins with CSS sticky instead: Firefox scrolls on the compositor, so a
+  // transform set from JS lands frames behind the content and the head judders.
+  const follow = useAnimatedStyle(() =>
+    process.env.EXPO_OS === 'web'
+      ? {}
+      : {
+          transform: [
+            {
+              translateY: Math.max(
+                0,
+                Math.min(scrollY.get() - top.get(), height.get() - headHeight.get()),
+              ),
+            },
+          ],
+        },
+  );
+
   return (
-    <RailHead label={label} onToggle={toggle} open={open}>
-      {children}
-    </RailHead>
+    <AnimatedView
+      className="z-10 web:sticky web:top-0"
+      onLayout={(event) => headHeight.set(event.nativeEvent.layout.height)}
+      style={follow}
+    >
+      <RailHead label={label} onToggle={toggle} open={open}>
+        {children}
+      </RailHead>
+    </AnimatedView>
   );
 }
 
 /** Put trailing buttons outside `SettingsRail.Target`; HTML forbids nested buttons on web. */
 function SettingsRailRow({ children, dimmed = false }: { children: ReactNode; dimmed?: boolean }) {
-  const { open } = useContext(OpenContext);
+  const { open } = useContext(SectionContext);
   if (!open) return null;
   return (
     <View className="flex-row">
