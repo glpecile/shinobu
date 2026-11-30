@@ -86,7 +86,6 @@ function CredentialInput({
           placeholder={placeholder}
           ref={field.ref}
           returnKeyType={returnKeyType}
-          submitBehavior={returnKeyType === 'next' ? 'submit' : undefined}
           value={field.value}
         />
       )}

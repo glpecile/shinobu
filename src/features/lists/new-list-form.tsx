@@ -430,7 +430,6 @@ export function NewListForm({
                 placeholder={namePlaceholder}
                 ref={field.ref}
                 returnKeyType="next"
-                submitBehavior="submit"
                 value={field.value}
               />
             )}

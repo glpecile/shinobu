@@ -10,6 +10,7 @@ import { useThemeColor } from '@/lib/theme-color';
 /**
  * `size="sm"` is `ios:h-8` (32pt) to match SwiftUI's small segmented control height.
  * Autofill is off unless the caller names a token, such as `autoComplete="current-password"`.
+ * A `returnKeyType="next"` field submits without a blur, so the keyboard stays open for the next field.
  */
 export function TextField({
   size = 'md',
@@ -41,7 +42,11 @@ export function TextField({
       selectionHandleColor={accent}
       textAlignVertical={props.multiline ? 'top' : undefined}
       {...props}
-      submitBehavior={dismissOnDone ? 'submit' : props.submitBehavior}
+      submitBehavior={
+        dismissOnDone
+          ? 'submit'
+          : (props.submitBehavior ?? (props.returnKeyType === 'next' ? 'submit' : undefined))
+      }
       // react-native-web still fires Enter on a read-only field, such as one locked while its form submits.
       onSubmitEditing={
         dismissOnDone
