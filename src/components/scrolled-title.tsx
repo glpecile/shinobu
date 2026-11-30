@@ -6,6 +6,7 @@ import {
   useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
   withTiming,
@@ -41,10 +42,9 @@ function useScrolledTitleContext(caller: string): ScrolledTitleContextValue {
   return context;
 }
 
-function covered(scrollY: number, anchor: AnchorFrame, whole: boolean, barHeight: number): boolean {
+function covered(scrollY: number, anchor: AnchorFrame, barHeight: number): boolean {
   'worklet';
-  const edge = whole ? anchor.y + anchor.height : anchor.y;
-  return anchor.height > 0 && scrollY > edge - barHeight;
+  return anchor.height > 0 && scrollY > anchor.y - barHeight;
 }
 
 export function ScrolledTitle({ children }: { children: ReactNode }) {
@@ -98,17 +98,22 @@ function Anchor({ children, className }: { children: ReactNode; className?: stri
   );
 }
 
-function useCovered(whole: boolean, duration: number, barHeight: number): SharedValue<number> {
+/** The bar's height, so content that pins under it (a sticky list header) can offset by it. */
+export function useScrolledTitleBarHeight(): number {
+  return useFloatingBackButtonTop() + FLOATING_BACK_BUTTON_SIZE + FLOATING_BACK_BUTTON_GAP;
+}
+
+function useCovered(barHeight: number): SharedValue<number> {
   const { scrollY, anchor } = useScrolledTitleContext('ScrolledTitle.Bar');
   const progress = useSharedValue(0);
   useAnimatedReaction(
-    () => covered(scrollY.get(), anchor.get(), whole, barHeight),
+    () => covered(scrollY.get(), anchor.get(), barHeight),
     (isCovered, wasCovered) => {
       if (isCovered === wasCovered) return;
       progress.set(
         withTiming(isCovered ? 1 : 0, {
           ...(isCovered
-            ? { duration, easing: KEYFRAME_EASE_OUT }
+            ? { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT }
             : { duration: DURATION.exit, easing: KEYFRAME_EASE_EXIT }),
           reduceMotion: ReduceMotion.Never,
         }),
@@ -121,9 +126,16 @@ function useCovered(whole: boolean, duration: number, barHeight: number): Shared
 function Bar({ title, trailingAction = false }: { title: string; trailingAction?: boolean }) {
   const reduceMotion = useReducedMotion();
   const rowTop = useFloatingBackButtonTop();
-  const barHeight = rowTop + FLOATING_BACK_BUTTON_SIZE + FLOATING_BACK_BUTTON_GAP;
-  const shown = useCovered(false, DURATION.enter, barHeight);
-  const risen = useCovered(true, DURATION.toggle, barHeight);
+  const barHeight = useScrolledTitleBarHeight();
+  const { scrollY, anchor } = useScrolledTitleContext('ScrolledTitle.Bar');
+  const shown = useCovered(barHeight);
+  // The title rises as the large title slides under the bar, in step with the
+  // scroll, so the large title hands over like a pushed section header.
+  const risen = useDerivedValue(() => {
+    const { y, height } = anchor.get();
+    if (height === 0) return 0;
+    return Math.min(1, Math.max(0, (scrollY.get() - y + barHeight) / height));
+  });
   const barStyle = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const titleStyle = useAnimatedStyle(() =>
     reduceMotion
