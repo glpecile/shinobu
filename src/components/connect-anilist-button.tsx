@@ -1,41 +1,23 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { z } from 'zod';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ClientIdSetup, EditClientIdButton } from '@/components/client-id-setup';
 import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
-import { TextField } from '@/components/text-field';
 import { SHINOBU_NATIVE_REDIRECT_URI, SHINOBU_WEB_DOMAIN } from '@/lib/config';
 import { anilistAuthorizeUrl, anilistClientId } from '@/lib/providers/anilist/config';
 import { ANILIST_CREATE_CLIENT_URL } from '@/lib/providers/external-urls';
 import { Provider } from '@/lib/providers/types';
 import { connectAniListFromRedirect } from '@/state/queries/anilist';
 import { beginOAuthFlow } from '@/state/session/oauth-flow';
-import {
-  clearProviderClientId,
-  getProviderClientId,
-  setProviderClientId,
-} from '@/state/session/tokens';
+import { bundledElseEntered } from '@/state/session/provider-config';
+import { setProviderClientId } from '@/state/session/tokens';
+import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
 type ConnectionStatus = 'idle' | 'connecting' | 'error';
-
-const clientIdSchema = z.object({
-  clientId: z
-    .string()
-    .trim()
-    .min(1, 'Paste your Client ID first.')
-    .regex(
-      /^\d+$/,
-      "That doesn’t look like a Client ID — it’s the short number on your AniList client’s page.",
-    ),
-});
-
-type ClientIdForm = z.infer<typeof clientIdSchema>;
 
 function redirectUriForThisDevice(): string {
   if (Platform.OS === 'web') {
@@ -48,13 +30,11 @@ function redirectUriForThisDevice(): string {
 }
 
 export function useAniListConnect() {
-  const [storedClientId, setStoredClientId] = useState<string | null>(() =>
-    typeof window === 'undefined' ? null : getProviderClientId(Provider.AniList),
-  );
+  const storedClientId = useEnteredClientId(Provider.AniList);
   const [status, setStatus] = useState<ConnectionStatus>('idle');
 
   const embeddedClientId = anilistClientId();
-  const clientId = embeddedClientId !== '' ? embeddedClientId : (storedClientId ?? '');
+  const clientId = bundledElseEntered(embeddedClientId, storedClientId);
 
   async function connect(id: string = clientId) {
     if (id === '') return;
@@ -76,112 +56,72 @@ export function useAniListConnect() {
     setStatus(connectAniListFromRedirect(result.url) ? 'idle' : 'error');
   }
 
-  return {
-    connect,
-    status,
-    clientId,
-    embeddedClientId,
-    storedClientId,
-    setStoredClientId,
-    needsSetup: clientId === '',
-  };
+  return { connect, status, clientId, embeddedClientId };
 }
 
 export function ConnectAniListButton() {
-  const { connect, status, clientId, embeddedClientId, storedClientId, setStoredClientId } =
-    useAniListConnect();
-
-  const {
-    control,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<ClientIdForm>({
-    defaultValues: { clientId: '' },
-    resolver: zodResolver(clientIdSchema),
-  });
-  const submitClientId = handleSubmit(async (values) => {
-    setProviderClientId(Provider.AniList, values.clientId);
-    setStoredClientId(values.clientId);
-    await connect(values.clientId);
-  });
+  const { connect, status, clientId, embeddedClientId } = useAniListConnect();
 
   if (clientId === '') {
-    const redirectUri = redirectUriForThisDevice();
-
     return (
-      <View className="w-full gap-4">
+      <ClientIdSetup
+        onSubmit={(id) => {
+          setProviderClientId(Provider.AniList, id);
+          void connect(id);
+        }}
+      >
         <Text className="text-muted font-sans text-sm">
           Shinobu talks to AniList through your own (free) AniList API client — one-time setup,
           under a minute, no secret needed.
         </Text>
 
-        <Collapsible label="How to create the AniList client">
-          <Steps>
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Create a client at{' '}
-                <InlineLink inApp={false} url={ANILIST_CREATE_CLIENT_URL}>
-                  {ANILIST_CREATE_CLIENT_URL.replace('https://', '')}
-                </InlineLink>
-                . Name can be anything (e.g. "Shinobu").
-              </Text>
-            </Steps.Item>
-
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Set <Text className="text-foreground font-sans-semibold">Redirect URL</Text> to
-                exactly:
-              </Text>
-              <View className="border border-border bg-surface px-2 py-1 rounded-md self-start">
-                <Text className="text-foreground font-sans text-xs" selectable>
-                  {redirectUri}
+        <Collapsible>
+          <Collapsible.Title>How to create the AniList client</Collapsible.Title>
+          <Collapsible.Content>
+            <Steps>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Create a client at{' '}
+                  <InlineLink inApp={false} url={ANILIST_CREATE_CLIENT_URL}>
+                    {ANILIST_CREATE_CLIENT_URL.replace('https://', '')}
+                  </InlineLink>
+                  . Name can be anything (e.g. "Shinobu").
                 </Text>
-              </View>
-              <Text className="text-muted font-sans text-xs">
-                AniList allows one redirect URL per client — to connect on another device type too,
-                create a second client there.
-              </Text>
-            </Steps.Item>
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Save, then copy the client’s{' '}
-                <Text className="text-foreground font-sans-semibold">ID</Text> (a short number) and
-                paste it below.
-              </Text>
-            </Steps.Item>
-          </Steps>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Set <Text className="text-foreground font-sans-semibold">Redirect URL</Text> to
+                  exactly:
+                </Text>
+                <ClientIdSetup.Value>{redirectUriForThisDevice()}</ClientIdSetup.Value>
+                <Text className="text-muted font-sans text-xs">
+                  AniList allows one redirect URL per client — to connect on another device type
+                  too, create a second client there.
+                </Text>
+              </Steps.Item>
+
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Save, then copy the client’s{' '}
+                  <Text className="text-foreground font-sans-semibold">ID</Text> (a short number)
+                  and paste it below.
+                </Text>
+              </Steps.Item>
+            </Steps>
+          </Collapsible.Content>
         </Collapsible>
 
-        <Controller
-          control={control}
-          name="clientId"
-          render={({ field }) => (
-            <TextField
-              accessibilityLabel="AniList Client ID"
-              inputMode="numeric"
-              onBlur={field.onBlur}
-              onChangeText={field.onChange}
-              onSubmitEditing={() => submitClientId()}
-              placeholder="AniList Client ID"
-              returnKeyType="done"
-              value={field.value}
-            />
-          )}
+        <ClientIdSetup.Field
+          accessibilityLabel="AniList Client ID"
+          inputMode="numeric"
+          placeholder="AniList Client ID"
+          validate={(id) =>
+            /^\d+$/.test(id) ||
+            'That doesn’t look like a Client ID — it’s the short number on your AniList client’s page.'
+          }
         />
-        {errors.clientId != null && (
-          <Text className="text-accent font-sans text-xs" role="alert">
-            {errors.clientId.message}
-          </Text>
-        )}
-        <Button
-          icon={<Button.Icon name="link-outline" />}
-          label="Save & Connect"
-          loading={isSubmitting || status === 'connecting'}
-          loadingLabel="Connecting…"
-          onPress={() => void submitClientId()}
-        />
-      </View>
+      </ClientIdSetup>
     );
   }
 
@@ -203,19 +143,7 @@ export function ConnectAniListButton() {
         loadingLabel="Connecting…"
         onPress={() => void connect()}
       />
-      {embeddedClientId === '' && storedClientId != null && (
-        <Button
-          className="self-center"
-          icon={<Button.Icon name="create-outline" />}
-          label="Edit client ID"
-          onPress={() => {
-            clearProviderClientId(Provider.AniList);
-            setStoredClientId(null);
-          }}
-          size="sm"
-          variant="ghost"
-        />
-      )}
+      {embeddedClientId === '' && <EditClientIdButton provider={Provider.AniList} />}
     </View>
   );
 }

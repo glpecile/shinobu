@@ -52,7 +52,7 @@ async function tokenWorks(token: string): Promise<boolean> {
 
 const STATUS_MESSAGE: Record<Exclude<SaveStatus, 'idle' | 'checking'>, string> = {
   invalid: 'TMDB rejected that token. Copy the API Read Access Token again.',
-  unreachable: "Couldn’t reach TMDB to check that token. Try again in a moment.",
+  unreachable: 'Couldn’t reach TMDB to check that token. Try again in a moment.',
 };
 
 export function ConnectTmdbTokenSection() {
@@ -140,40 +140,43 @@ export function ConnectTmdbTokenSection() {
         <SettingsRail.Row>
           <View className="flex-1 gap-4">
             <Text className="text-muted font-sans text-sm">
-              Without a TMDB token, detail pages use your trackers’ metadata, and people and
-              studio pages stay closed. The token is free.
+              Without a TMDB token, detail pages use your trackers’ metadata, and people and studio
+              pages stay closed. The token is free.
             </Text>
 
-            <Collapsible label="How to get your TMDB token">
-              <Steps>
-                <Steps.Item>
-                  <Text className="text-muted font-sans text-sm">
-                    Open{' '}
-                    <InlineLink inApp={false} url={TMDB_API_SETTINGS_URL}>
-                      {TMDB_API_SETTINGS_URL.replace('https://', '')}
-                    </InlineLink>{' '}
-                    and sign in (creating an account is free).
-                  </Text>
-                </Steps.Item>
+            <Collapsible>
+              <Collapsible.Title>How to get your TMDB token</Collapsible.Title>
+              <Collapsible.Content>
+                <Steps>
+                  <Steps.Item>
+                    <Text className="text-muted font-sans text-sm">
+                      Open{' '}
+                      <InlineLink inApp={false} url={TMDB_API_SETTINGS_URL}>
+                        {TMDB_API_SETTINGS_URL.replace('https://', '')}
+                      </InlineLink>{' '}
+                      and sign in (creating an account is free).
+                    </Text>
+                  </Steps.Item>
 
-                <Steps.Item>
-                  <Text className="text-muted font-sans text-sm">
-                    Request an API key if you don’t have one — pick{' '}
-                    <Text className="text-foreground font-sans-semibold">Developer</Text>, personal
-                    use.
-                  </Text>
-                </Steps.Item>
+                  <Steps.Item>
+                    <Text className="text-muted font-sans text-sm">
+                      Request an API key if you don’t have one — pick{' '}
+                      <Text className="text-foreground font-sans-semibold">Developer</Text>,
+                      personal use.
+                    </Text>
+                  </Steps.Item>
 
-                <Steps.Item>
-                  <Text className="text-muted font-sans text-sm">
-                    Copy the long{' '}
-                    <Text className="text-foreground font-sans-semibold">
-                      API Read Access Token
-                    </Text>{' '}
-                    — not the short API Key — and paste it below.
-                  </Text>
-                </Steps.Item>
-              </Steps>
+                  <Steps.Item>
+                    <Text className="text-muted font-sans text-sm">
+                      Copy the long{' '}
+                      <Text className="text-foreground font-sans-semibold">
+                        API Read Access Token
+                      </Text>{' '}
+                      — not the short API Key — and paste it below.
+                    </Text>
+                  </Steps.Item>
+                </Steps>
+              </Collapsible.Content>
             </Collapsible>
 
             <Controller

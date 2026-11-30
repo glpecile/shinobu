@@ -7,6 +7,14 @@ import { Provider, type ProviderId } from '@/lib/providers/types';
 import { getProviderClientId, getProviderClientSecret } from './tokens';
 
 /**
+ * The bundled id when the build ships one, else the id the user entered in
+ * `ClientIdSetup`. AniList and Hardcover resolve their id this way.
+ */
+export function bundledElseEntered(bundled: string, entered: string | null): string {
+  return bundled !== '' ? bundled : (entered ?? '');
+}
+
+/**
  * Single object that maps every provider to its API client id resolver.
  * Nothing in the app should call `process.env.EXPO_PUBLIC_*` directly for
  * provider credentials; this registry is the source of truth and also reads
@@ -14,14 +22,7 @@ import { getProviderClientId, getProviderClientSecret } from './tokens';
  */
 export const providerClientIds: Record<ProviderId, () => string> = {
   trakt: () => getProviderClientId(Provider.Trakt) ?? traktClientId(),
-  // Hybrid (2026-07-14): the embedded/env app-owned client (otraku-style
-  // implicit grant, plan 0011) when the build ships one, else the id the
-  // user entered in the connect form — Trakt-style, minus the secret (the
-  // implicit grant has none).
-  anilist: () => {
-    const embedded = anilistClientId();
-    return embedded !== '' ? embedded : (getProviderClientId(Provider.AniList) ?? '');
-  },
+  anilist: () => bundledElseEntered(anilistClientId(), getProviderClientId(Provider.AniList)),
   letterboxd: () => '',
   // No OAuth app registration (plan 0017): Serializd auth is a bearer token
   // captured from the sign-in WebView (native) or exchanged from the
@@ -30,9 +31,7 @@ export const providerClientIds: Record<ProviderId, () => string> = {
   // App-owned public PKCE client id (plan 0034 KTD-1 — no secret exists).
   // Trakt-style precedence: an in-app override wins, else the bundled env id.
   simkl: () => getProviderClientId(Provider.Simkl) ?? simklClientId(),
-  // Bundled public PKCE client id. No in-app override: the registration's
-  // redirects are fixed, so another id could not complete a connect.
-  hardcover: hardcoverClientId,
+  hardcover: () => bundledElseEntered(hardcoverClientId(), getProviderClientId(Provider.Hardcover)),
 };
 
 export function getClientIdForProvider(id: ProviderId): string {

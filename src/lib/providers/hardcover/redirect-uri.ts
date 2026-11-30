@@ -16,17 +16,20 @@ function withMarker(origin: string): string {
   return `${origin}/?${HARDCOVER_OAUTH_MARKER_PARAM}=${HARDCOVER_OAUTH_MARKER_VALUE}`;
 }
 
+function webRedirectUri(): string {
+  return withMarker(globalThis.location?.origin ?? SHINOBU_WEB_DOMAIN);
+}
+
 /**
  * Hardcover's redirect URI for this platform. On web it follows the page
  * origin: the production registration has no localhost entry on purpose, so
  * local web dev needs a separate dev app's id in `.env.development.local`.
  */
 export function getHardcoverRedirectUri(): string {
-  if (Platform.OS === 'web') {
-    if (typeof window !== 'undefined' && window.location.origin) {
-      return withMarker(window.location.origin);
-    }
-    return withMarker(SHINOBU_WEB_DOMAIN);
-  }
-  return SHINOBU_NATIVE_REDIRECT_URI;
+  return Platform.OS === 'web' ? webRedirectUri() : SHINOBU_NATIVE_REDIRECT_URI;
+}
+
+/** The redirect URIs a user's own app lists: native and this web origin. */
+export function hardcoverRedirectUris(): readonly string[] {
+  return [SHINOBU_NATIVE_REDIRECT_URI, webRedirectUri()];
 }
