@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ClientIdSetup } from '@/components/client-id-setup';
+import { ClientIdSetup, EditClientIdButton } from '@/components/client-id-setup';
 import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
@@ -13,12 +13,13 @@ import { simklClientId } from '@/lib/providers/simkl/config';
 import { getSimklRedirectUri, SIMKL_REDIRECT_URIS } from '@/lib/providers/simkl/redirect-uri';
 import { Provider } from '@/lib/providers/types';
 import { exchangeSimklCode } from '@/state/queries/simkl';
+import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
 type ConnectionStatus = 'idle' | 'connecting' | 'error';
 
 export function useSimklConnect() {
-  const [storedClientId, saveClientId, clearClientId] = useEnteredClientId(Provider.Simkl);
+  const storedClientId = useEnteredClientId(Provider.Simkl);
   const [status, setStatus] = useState<ConnectionStatus>('idle');
 
   const embeddedClientId = simklClientId();
@@ -68,77 +69,68 @@ export function useSimklConnect() {
     );
   }
 
-  return {
-    connect,
-    status,
-    clientId,
-    embeddedClientId,
-    storedClientId,
-    saveClientId,
-    clearClientId,
-    needsSetup: clientId === '',
-  };
+  return { connect, status, clientId, embeddedClientId };
 }
 
 export function ConnectSimklButton() {
-  const {
-    connect,
-    status,
-    clientId,
-    embeddedClientId,
-    storedClientId,
-    saveClientId,
-    clearClientId,
-  } = useSimklConnect();
+  const { connect, status, clientId, embeddedClientId } = useSimklConnect();
 
   if (clientId === '') {
     return (
       <ClientIdSetup
-        connecting={status === 'connecting'}
-        fieldLabel="Simkl Client ID"
-        onSubmit={async (id) => {
-          saveClientId(id);
-          await connect(id);
+        onSubmit={(id) => {
+          setProviderClientId(Provider.Simkl, id);
+          void connect(id);
         }}
-        pattern={/^[a-f0-9]{16,}$/i}
-        patternMessage="That doesn’t look like a Client ID — it’s the long hex string on your Simkl app’s page."
       >
         <Text className="text-muted font-sans text-sm">
           This build ships no Simkl client id — connect through your own (free) Simkl app instead.
           One-time setup, under a minute, no secret needed.
         </Text>
 
-        <Collapsible label="How to create the Simkl app">
-          <Steps>
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Create an app at{' '}
-                <InlineLink inApp={false} url={SIMKL_CREATE_APP_URL}>
-                  {SIMKL_CREATE_APP_URL.replace('https://', '')}
-                </InlineLink>
-                . Name can be anything (e.g. "Shinobu").
-              </Text>
-            </Steps.Item>
+        <Collapsible>
+          <Collapsible.Title>How to create the Simkl app</Collapsible.Title>
+          <Collapsible.Content>
+            <Steps>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Create an app at{' '}
+                  <InlineLink inApp={false} url={SIMKL_CREATE_APP_URL}>
+                    {SIMKL_CREATE_APP_URL.replace('https://', '')}
+                  </InlineLink>
+                  . Name can be anything (e.g. "Shinobu").
+                </Text>
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Add every <Text className="text-foreground font-sans-semibold">Redirect URI</Text>{' '}
-                below to the app, each exactly as written:
-              </Text>
-              {SIMKL_REDIRECT_URIS.map((uri) => (
-                <ClientIdSetup.Value key={uri}>{uri}</ClientIdSetup.Value>
-              ))}
-            </Steps.Item>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Add every <Text className="text-foreground font-sans-semibold">Redirect URI</Text>{' '}
+                  below to the app, each exactly as written:
+                </Text>
+                {SIMKL_REDIRECT_URIS.map((uri) => (
+                  <ClientIdSetup.Value key={uri}>{uri}</ClientIdSetup.Value>
+                ))}
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Save, then copy the app’s{' '}
-                <Text className="text-foreground font-sans-semibold">Client ID</Text> (a long hex
-                string) and paste it below.
-              </Text>
-            </Steps.Item>
-          </Steps>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Save, then copy the app’s{' '}
+                  <Text className="text-foreground font-sans-semibold">Client ID</Text> (a long hex
+                  string) and paste it below.
+                </Text>
+              </Steps.Item>
+            </Steps>
+          </Collapsible.Content>
         </Collapsible>
+
+        <ClientIdSetup.Field
+          accessibilityLabel="Simkl Client ID"
+          placeholder="Simkl Client ID"
+          validate={(id) =>
+            /^[a-f0-9]{16,}$/i.test(id) ||
+            'That doesn’t look like a Client ID — it’s the long hex string on your Simkl app’s page.'
+          }
+        />
       </ClientIdSetup>
     );
   }
@@ -161,9 +153,7 @@ export function ConnectSimklButton() {
         loadingLabel="Connecting…"
         onPress={() => void connect()}
       />
-      {embeddedClientId === '' && storedClientId != null && (
-        <ClientIdSetup.EditButton onPress={clearClientId} />
-      )}
+      {embeddedClientId === '' && <EditClientIdButton provider={Provider.Simkl} />}
     </View>
   );
 }

@@ -8,7 +8,7 @@ import { getProviderClientId, getProviderClientSecret } from './tokens';
 
 /**
  * The bundled id when the build ships one, else the id the user entered in
- * `ClientIdSetup`. For providers whose public client needs no secret.
+ * `ClientIdSetup`. AniList and Hardcover resolve their id this way.
  */
 export function bundledElseEntered(bundled: string, entered: string | null): string {
   return bundled !== '' ? bundled : (entered ?? '');

@@ -3,7 +3,7 @@ import { openAuthSessionAsync } from 'expo-web-browser';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { ClientIdSetup } from '@/components/client-id-setup';
+import { ClientIdSetup, EditClientIdButton } from '@/components/client-id-setup';
 import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
@@ -21,13 +21,12 @@ import {
 import { Provider } from '@/lib/providers/types';
 import { exchangeHardcoverCode } from '@/state/queries/hardcover';
 import { bundledElseEntered } from '@/state/session/provider-config';
+import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function ConnectHardcoverButton() {
   const bundledClientId = hardcoverClientId();
-  const [enteredClientId, saveClientId, clearClientId] = useEnteredClientId(Provider.Hardcover);
+  const enteredClientId = useEnteredClientId(Provider.Hardcover);
   const clientId = bundledElseEntered(bundledClientId, enteredClientId);
   const connect = useMutation({
     networkMode: 'always',
@@ -66,61 +65,68 @@ export function ConnectHardcoverButton() {
   if (clientId === '') {
     return (
       <ClientIdSetup
-        connecting={connect.isPending}
-        fieldLabel="Hardcover Client ID"
         onSubmit={(id) => {
-          saveClientId(id);
+          setProviderClientId(Provider.Hardcover, id);
           connect.mutate(id);
         }}
-        pattern={UUID}
-        patternMessage="That doesn’t look like a Client ID. Copy the ID from your Hardcover app’s page, not a token."
       >
         <Text className="text-muted font-sans text-sm">
-          This build ships no Hardcover client id. Connect through your own free Hardcover app
-          instead. You set it up once, and it needs no secret.
+          Connect through your own free Hardcover app. You set it up once, and it needs no secret.
         </Text>
 
-        <Collapsible label="How to create the Hardcover app">
-          <Steps>
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Create an app at{' '}
-                <InlineLink inApp={false} url={HARDCOVER_CREATE_APP_URL}>
-                  {HARDCOVER_CREATE_APP_URL.replace('https://', '')}
-                </InlineLink>
-                . Set <Text className="text-foreground font-sans-semibold">Application type</Text>{' '}
-                to “Mobile, desktop, or CLI”. You cannot change it later.
-              </Text>
-            </Steps.Item>
+        <Collapsible>
+          <Collapsible.Title>How to create the Hardcover app</Collapsible.Title>
+          <Collapsible.Content>
+            <Steps>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Create an app at{' '}
+                  <InlineLink inApp={false} url={HARDCOVER_CREATE_APP_URL}>
+                    {HARDCOVER_CREATE_APP_URL.replace('https://', '')}
+                  </InlineLink>
+                  . Set <Text className="text-foreground font-sans-semibold">Application type</Text>{' '}
+                  to “Mobile, desktop, or CLI”. You cannot change it later.
+                </Text>
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Add each <Text className="text-foreground font-sans-semibold">Redirect URI</Text>{' '}
-                below, exactly as written:
-              </Text>
-              {hardcoverRedirectUris().map((uri) => (
-                <ClientIdSetup.Value key={uri}>{uri}</ClientIdSetup.Value>
-              ))}
-            </Steps.Item>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Add each <Text className="text-foreground font-sans-semibold">Redirect URI</Text>{' '}
+                  below, exactly as written:
+                </Text>
+                {hardcoverRedirectUris().map((uri) => (
+                  <ClientIdSetup.Value key={uri}>{uri}</ClientIdSetup.Value>
+                ))}
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Allow these scopes, and turn off the Device Authorization Grant:
-              </Text>
-              {HARDCOVER_SCOPES.map((scope) => (
-                <ClientIdSetup.Value key={scope}>{scope}</ClientIdSetup.Value>
-              ))}
-            </Steps.Item>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Allow these scopes, and turn off the Device Authorization Grant:
+                </Text>
+                <Text className="text-foreground font-sans text-xs" selectable>
+                  {HARDCOVER_SCOPES.join(', ')}
+                </Text>
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Save, then copy the app’s{' '}
-                <Text className="text-foreground font-sans-semibold">Client ID</Text> and paste it
-                below.
-              </Text>
-            </Steps.Item>
-          </Steps>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Save, then copy the app’s{' '}
+                  <Text className="text-foreground font-sans-semibold">Client ID</Text> and paste it
+                  below.
+                </Text>
+              </Steps.Item>
+            </Steps>
+          </Collapsible.Content>
         </Collapsible>
+
+        <ClientIdSetup.Field
+          accessibilityLabel="Hardcover Client ID"
+          placeholder="Hardcover Client ID"
+          validate={(id) =>
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ||
+            'That doesn’t look like a Client ID. Copy the ID from your Hardcover app’s page, not a token.'
+          }
+        />
       </ClientIdSetup>
     );
   }
@@ -150,7 +156,7 @@ export function ConnectHardcoverButton() {
         loadingLabel="Connecting…"
         onPress={() => connect.mutate(clientId)}
       />
-      {bundledClientId === '' && <ClientIdSetup.EditButton onPress={clearClientId} />}
+      {bundledClientId === '' && <EditClientIdButton provider={Provider.Hardcover} />}
     </View>
   );
 }

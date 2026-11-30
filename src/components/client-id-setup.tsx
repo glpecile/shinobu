@@ -1,84 +1,89 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import type { ReactNode } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { type ComponentProps, createContext, type ReactNode, useContext } from 'react';
+import { type Control, Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
-import { z } from 'zod';
 
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
+import type { ProviderId } from '@/lib/providers/types';
+import { useConnectedProviders } from '@/state/session';
+import { clearProviderClientId } from '@/state/session/tokens';
+
+type ClientIdForm = { clientId: string };
+
+const ClientIdFormContext = createContext<{
+  control: Control<ClientIdForm>;
+  submit: () => void;
+} | null>(null);
 
 /**
  * The bring-your-own-client-id form for a provider that needs no secret. The
- * children explain where the user creates the app; the form validates the id
- * and hands it to `onSubmit`, which saves it and starts the connect.
+ * children explain where the user creates the app and hold a
+ * `ClientIdSetup.Field`. `onSubmit` gets the trimmed id; it saves the id and
+ * starts the connect.
  */
 export function ClientIdSetup({
   children,
-  connecting,
-  fieldLabel,
-  inputMode,
   onSubmit,
-  pattern,
-  patternMessage,
 }: {
   children: ReactNode;
-  connecting: boolean;
-  fieldLabel: string;
-  inputMode?: 'numeric';
-  onSubmit: (clientId: string) => void | Promise<void>;
-  pattern: RegExp;
-  patternMessage: string;
+  onSubmit: (clientId: string) => void;
 }) {
-  const {
-    control,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    defaultValues: { clientId: '' },
-    resolver: zodResolver(
-      z.object({
-        clientId: z
-          .string()
-          .trim()
-          .min(1, 'Paste your Client ID first.')
-          .regex(pattern, patternMessage),
-      }),
-    ),
-  });
-  const submit = handleSubmit((values) => onSubmit(values.clientId));
+  const { control, handleSubmit } = useForm<ClientIdForm>({ defaultValues: { clientId: '' } });
+  const submit = () => void handleSubmit((values) => onSubmit(values.clientId.trim()))();
 
   return (
-    <View className="w-full gap-4">
-      {children}
-      <Controller
-        control={control}
-        name="clientId"
-        render={({ field }) => (
+    <ClientIdFormContext.Provider value={{ control, submit }}>
+      <View className="w-full gap-4">
+        {children}
+        <Button
+          icon={<Button.Icon name="link-outline" />}
+          label="Save & Connect"
+          onPress={submit}
+        />
+      </View>
+    </ClientIdFormContext.Provider>
+  );
+}
+
+/** The id field and its error. `validate` gets the trimmed id and returns true or a message. */
+function Field({
+  validate,
+  ...props
+}: Omit<
+  ComponentProps<typeof TextField>,
+  'onBlur' | 'onChangeText' | 'onSubmitEditing' | 'returnKeyType' | 'value'
+> & { validate: (clientId: string) => true | string }) {
+  const form = useContext(ClientIdFormContext);
+  if (form == null) throw new Error('ClientIdSetup.Field renders inside ClientIdSetup');
+
+  return (
+    <Controller
+      control={form.control}
+      name="clientId"
+      render={({ field, fieldState }) => (
+        <>
           <TextField
-            accessibilityLabel={fieldLabel}
-            {...(inputMode != null ? { inputMode } : {})}
+            {...props}
             onBlur={field.onBlur}
             onChangeText={field.onChange}
-            onSubmitEditing={() => void submit()}
-            placeholder={fieldLabel}
+            onSubmitEditing={form.submit}
             returnKeyType="done"
             value={field.value}
           />
-        )}
-      />
-      {errors.clientId != null && (
-        <Text className="text-accent font-sans text-xs" role="alert">
-          {errors.clientId.message}
-        </Text>
+          {fieldState.error != null && (
+            <Text className="text-accent font-sans text-xs" role="alert">
+              {fieldState.error.message}
+            </Text>
+          )}
+        </>
       )}
-      <Button
-        icon={<Button.Icon name="link-outline" />}
-        label="Save & Connect"
-        loading={isSubmitting || connecting}
-        loadingLabel="Connecting…"
-        onPress={() => void submit()}
-      />
-    </View>
+      rules={{
+        validate: (value) => {
+          const clientId = value.trim();
+          return clientId === '' ? 'Paste your Client ID first.' : validate(clientId);
+        },
+      }}
+    />
   );
 }
 
@@ -93,19 +98,26 @@ function Value({ children }: { children: string }) {
   );
 }
 
-/** Edits the entered id. Show it only when the build bundles no id. */
-function EditButton({ onPress }: { onPress: () => void }) {
+ClientIdSetup.Field = Field;
+ClientIdSetup.Value = Value;
+
+/**
+ * Clears the provider's entered id so `ClientIdSetup` shows again. Renders
+ * nothing while the provider is connected, because its session refreshes with
+ * that id.
+ */
+export function EditClientIdButton({ provider }: { provider: ProviderId }) {
+  const connected = useConnectedProviders().includes(provider);
+  if (connected) return null;
+
   return (
     <Button
       className="self-center"
       icon={<Button.Icon name="create-outline" />}
       label="Edit client ID"
-      onPress={onPress}
+      onPress={() => clearProviderClientId(provider)}
       size="sm"
       variant="ghost"
     />
   );
 }
-
-ClientIdSetup.Value = Value;
-ClientIdSetup.EditButton = EditButton;

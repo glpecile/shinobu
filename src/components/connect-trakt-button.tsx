@@ -199,63 +199,66 @@ export function ConnectTraktButton() {
           minute.
         </Text>
 
-        <Collapsible label="How to create the Trakt app">
-          <Steps>
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Create an app at{' '}
-                <InlineLink inApp={false} url={TRAKT_CREATE_APP_URL}>
-                  {TRAKT_CREATE_APP_URL.replace('https://', '')}
-                </InlineLink>
-                . Name and description can be anything (e.g. "Shinobu").
-              </Text>
-            </Steps.Item>
+        <Collapsible>
+          <Collapsible.Title>How to create the Trakt app</Collapsible.Title>
+          <Collapsible.Content>
+            <Steps>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Create an app at{' '}
+                  <InlineLink inApp={false} url={TRAKT_CREATE_APP_URL}>
+                    {TRAKT_CREATE_APP_URL.replace('https://', '')}
+                  </InlineLink>
+                  . Name and description can be anything (e.g. "Shinobu").
+                </Text>
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                In <Text className="text-foreground font-sans-semibold">Redirect uri</Text>, paste
-                all of these (one per line) so the same app works on every device:
-              </Text>
-              {redirectUris.map((uri) => (
-                <CopyValue
-                  hint={uri === redirectUri ? '← this device' : undefined}
-                  key={uri}
-                  value={uri}
-                />
-              ))}
-            </Steps.Item>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  In <Text className="text-foreground font-sans-semibold">Redirect uri</Text>, paste
+                  all of these (one per line) so the same app works on every device:
+                </Text>
+                {redirectUris.map((uri) => (
+                  <CopyValue
+                    hint={uri === redirectUri ? '← this device' : undefined}
+                    key={uri}
+                    value={uri}
+                  />
+                ))}
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                In{' '}
-                <Text className="text-foreground font-sans-semibold">
-                  Javascript (cors) origins
-                </Text>{' '}
-                (needed for the web app):
-              </Text>
-              {TRAKT_CORS_ORIGINS.map((origin) => (
-                <CopyValue key={origin} value={origin} />
-              ))}
-            </Steps.Item>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  In{' '}
+                  <Text className="text-foreground font-sans-semibold">
+                    Javascript (cors) origins
+                  </Text>{' '}
+                  (needed for the web app):
+                </Text>
+                {TRAKT_CORS_ORIGINS.map((origin) => (
+                  <CopyValue key={origin} value={origin} />
+                ))}
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Under <Text className="text-foreground font-sans-semibold">Permissions</Text>, tick{' '}
-                <Text className="text-foreground font-sans-semibold">/scrobble</Text> (required for
-                logging watches).{' '}
-                <Text className="text-foreground font-sans-semibold">/checkin</Text> is optional.
-              </Text>
-            </Steps.Item>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Under <Text className="text-foreground font-sans-semibold">Permissions</Text>,
+                  tick <Text className="text-foreground font-sans-semibold">/scrobble</Text>{' '}
+                  (required for logging watches).{' '}
+                  <Text className="text-foreground font-sans-semibold">/checkin</Text> is optional.
+                </Text>
+              </Steps.Item>
 
-            <Steps.Item>
-              <Text className="text-muted font-sans text-sm">
-                Save the app, then copy its{' '}
-                <Text className="text-foreground font-sans-semibold">Client ID</Text> and{' '}
-                <Text className="text-foreground font-sans-semibold">Client Secret</Text> —
-                connecting needs both — and paste them below.
-              </Text>
-            </Steps.Item>
-          </Steps>
+              <Steps.Item>
+                <Text className="text-muted font-sans text-sm">
+                  Save the app, then copy its{' '}
+                  <Text className="text-foreground font-sans-semibold">Client ID</Text> and{' '}
+                  <Text className="text-foreground font-sans-semibold">Client Secret</Text> —
+                  connecting needs both — and paste them below.
+                </Text>
+              </Steps.Item>
+            </Steps>
+          </Collapsible.Content>
         </Collapsible>
 
         <CredentialInput

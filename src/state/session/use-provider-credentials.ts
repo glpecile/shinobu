@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import type { ProviderId } from '@/lib/providers/types';
 
@@ -7,6 +7,7 @@ import {
   clearProviderClientSecret,
   getProviderClientId,
   getProviderClientSecret,
+  onSessionChange,
   setProviderClientId,
   setProviderClientSecret,
 } from './tokens';
@@ -54,24 +55,11 @@ export function useProviderCredentials(
   return [credentials, save, clear];
 }
 
-/**
- * The client id a user entered for a provider that needs no secret.
- * `getClientIdForProvider` reads it on the next request.
- */
-export function useEnteredClientId(
-  id: ProviderId,
-): [string | null, (clientId: string) => void, () => void] {
-  const [clientId, setClientId] = useState<string | null>(() => getProviderClientId(id));
-
-  const save = (next: string) => {
-    setProviderClientId(id, next);
-    setClientId(next);
-  };
-
-  const clear = () => {
-    clearProviderClientId(id);
-    setClientId(null);
-  };
-
-  return [clientId, save, clear];
+/** The client id a user entered for a provider that needs no secret, or null. */
+export function useEnteredClientId(id: ProviderId): string | null {
+  return useSyncExternalStore(
+    onSessionChange,
+    () => getProviderClientId(id),
+    () => null,
+  );
 }
