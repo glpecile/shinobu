@@ -65,6 +65,7 @@ export function SearchField({
       <TextInput
         accessibilityLabel={accessibilityLabel}
         autoCapitalize="none"
+        autoComplete="off"
         autoCorrect={false}
         autoFocus={autoFocus}
         // react-native-web blurs a single-line field on Enter, and the next keys

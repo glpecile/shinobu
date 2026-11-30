@@ -7,7 +7,10 @@ import { cn } from '@/lib/cn';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
-/** `size="sm"` is `ios:h-8` (32pt) to match SwiftUI's small segmented control height. */
+/**
+ * `size="sm"` is `ios:h-8` (32pt) to match SwiftUI's small segmented control height.
+ * Autofill is off unless the caller names a token, such as `autoComplete="current-password"`.
+ */
 export function TextField({
   size = 'md',
   ...props
@@ -30,6 +33,7 @@ export function TextField({
   return (
     <AnimatedTextInput
       autoCapitalize="none"
+      autoComplete="off"
       autoCorrect={false}
       placeholderTextColor={muted}
       selectionColor={accent}
