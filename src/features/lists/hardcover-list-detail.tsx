@@ -12,7 +12,7 @@ import { LoadMoreFooter } from '@/components/load-more-footer';
 import { MorphText } from '@/components/morph-text';
 import { ProgressRing } from '@/components/progress-ring';
 import { RefreshControl } from '@/components/refresh-control';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { Tooltip } from '@/components/tooltip';
 import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
@@ -117,7 +117,7 @@ export function HardcoverListItems({ id }: { id: number }) {
                 {entry.position}
               </Text>
             )}
-            <SmallPoster recyclingKey={entry.id} size="md" uri={entry.item.coverImage} />
+            <Poster recyclingKey={entry.id} size="md" uri={entry.item.coverImage} />
             <View className="shrink ml-4">
               <Text className="font-sans-semibold text-foreground text-base" numberOfLines={2}>
                 {entry.item.title}

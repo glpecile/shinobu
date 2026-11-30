@@ -90,7 +90,7 @@ export function NewListCard({
       onPress={onPress}
     >
       <PosterStack previews={[]}>
-        <View className="w-12 h-12 rounded-full bg-background border border-border items-center justify-center">
+        <View className="size-12 rounded-full bg-background border border-border items-center justify-center">
           <Ionicons color={muted} name="add" size={26} />
         </View>
       </PosterStack>

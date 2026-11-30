@@ -8,7 +8,7 @@ const SIZE = {
   lg: 'w-14 h-21 rounded',
 };
 
-export function SmallPoster({
+export function Poster({
   uri,
   recyclingKey,
   size,

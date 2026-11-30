@@ -72,7 +72,7 @@ export function SearchField({
         // react-native-web blurs a single-line field on Enter, and the next keys
         // go nowhere. Native keeps blurring, which hides the keyboard.
         blurOnSubmit={process.env.EXPO_OS !== 'web'}
-        className="flex-1 h-11 min-w-0 text-[16px] text-foreground ps-12 pe-4 py-0 font-sans outline-none caret-accent"
+        className="flex-1 h-11 min-w-0 text-input text-foreground ps-12 pe-4 py-0 font-sans outline-none caret-accent"
         onBlur={() => setFocused(false)}
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
@@ -87,7 +87,7 @@ export function SearchField({
         <PresstableOpacity
           accessibilityLabel="Clear search"
           accessibilityRole="button"
-          className="w-11 h-11 items-center justify-center"
+          className="size-11 items-center justify-center"
           onMouseDown={(event) => event.preventDefault()}
           onPress={() => {
             if (onClear) onClear();
@@ -95,7 +95,7 @@ export function SearchField({
             inputRef.current?.focus();
           }}
         >
-          <View className="w-6 h-6 items-center justify-center rounded-full bg-border">
+          <View className="size-6 items-center justify-center rounded-full bg-border">
             <Ionicons color={muted} name="close" size={14} />
           </View>
         </PresstableOpacity>

@@ -12,7 +12,7 @@ no-op. Desktop and native were fine.
    focuses on mount — deliberately, because commit-time focus has no user
    gesture behind it and those browsers refuse the keyboard for it.
 2. Nothing else asked for focus. The web app shell navigated on a search press
-   and no-opped on a re-press; the focus signal (`features/search/focus-signal`)
+   and no-opped on a re-press; the focus signal (`lib/search-focus-signal`)
    only had the native tab-press and desktop ⌘K emitters, and an emission with
    no mounted subscriber was dropped — which is exactly the navigating-press
    case, where the screen mounts after the emit.
@@ -24,7 +24,7 @@ one:
 - `components/app-shell/index.web.tsx` — one `onNavItemPress` helper for the
   bottom bar and the sidebar: a search press navigates (unless already there)
   and always `emitSearchFocusRequest()`s.
-- `features/search/focus-signal.ts` — an emission with no subscriber waits as
+- `lib/search-focus-signal.ts` — an emission with no subscriber waits as
   pending and fires once on the next subscribe (StrictMode's remount doesn't
   replay it). Emissions with a mounted subscriber land live, as before.
 - `app/(tabs)/search.tsx` — web focuses synchronously in the handler. A

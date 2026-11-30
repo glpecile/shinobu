@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { AnimatedView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { PresstableOpacity } from '@/components/presstable';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { ShareButton } from '@/components/share-button';
 import { Sheet } from '@/components/sheet';
 import { SheetHeader } from '@/components/sheet-header';
@@ -81,7 +81,7 @@ const runtimeFade = { from: { opacity: 0 }, to: { opacity: 1 } };
 
 function SheetPoster({ item }: { item: NormalizedMediaItem }) {
   const { coverImage } = useTraktMediaImages(item);
-  return <SmallPoster uri={coverImage} recyclingKey={item.id} size="lg" />;
+  return <Poster uri={coverImage} recyclingKey={item.id} size="lg" />;
 }
 
 export function CardActionsSheet({
@@ -277,7 +277,7 @@ export function CardActionsSheet({
             <View className="mt-4">
               <View className="flex-row items-center gap-3">
                 <PersonAvatar
-                  className="w-10 h-10 bg-surface"
+                  className="size-10 bg-surface"
                   headshot={credit.headshot}
                   name={credit.name}
                   textClassName="text-xs"

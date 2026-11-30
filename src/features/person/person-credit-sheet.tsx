@@ -83,7 +83,7 @@ export function PersonCreditSheet({ credit, open, onClose }: PersonCreditSheetPr
         <>
           <SheetHeader>
             <PersonAvatar
-              className="w-20 h-20"
+              className="size-20"
               headshot={credit.headshot}
               name={credit.name}
               textClassName="text-xl"

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import { emitSearchFocusRequest, onSearchFocusRequest } from './focus-signal';
+import { emitSearchFocusRequest, onSearchFocusRequest } from './search-focus-signal';
 
 describe('search focus signal', () => {
   test('a live emission reaches the subscriber without replaying on remount', () => {

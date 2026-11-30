@@ -38,7 +38,7 @@ export function PersonAvatar({
     <View className={cn('rounded-full bg-background overflow-hidden', className)}>
       <Skeleton animated={status == null} className="absolute inset-0" />
       <Image
-        className="w-full h-full"
+        className="size-full"
         contentFit="cover"
         onError={() => setSettled({ uri: headshot, failed: true })}
         onLoad={() => setSettled({ uri: headshot, failed: false })}

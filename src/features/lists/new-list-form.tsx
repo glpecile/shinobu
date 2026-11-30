@@ -15,7 +15,7 @@ import { NativeSwitch } from '@/components/native-switch';
 import { NativeSegmentedControl } from '@/components/native-segmented-control';
 import { SectionEnter } from '@/components/section-enter';
 import { Sheet } from '@/components/sheet';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { TextField } from '@/components/text-field';
 import { TagPicker } from '@/features/log-media/tag-picker';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
@@ -557,7 +557,7 @@ export function NewListForm({
                         {index + 1}
                       </Text>
                     )}
-                    <SmallPoster recyclingKey={item.id} size="sm" uri={item.coverImage} />
+                    <Poster recyclingKey={item.id} size="sm" uri={item.coverImage} />
                     <View className="flex-1 min-w-0">
                       <Text
                         className="text-foreground font-sans-semibold text-sm"

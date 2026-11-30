@@ -112,23 +112,15 @@ Keep Effect within the provider and HTTP boundaries described above.
 ## Enforcement
 
 A convention that can be a lint rule is one, and lands with its rule.
-`.oxlintrc.json` bans direct imports of wrapped libraries (use `@/components/*`
-or `@/lib/*`), `../` across directories, and non-kebab-case filenames.
-`@shadcn/lint` (an oxlint JS plugin) bans palette colors, classes the theme
-can't generate, and arbitrary values that have a scale equivalent. It limits a
-shared component's `className` to layout. Primitive wrappers take any class,
-and `ActionableRow`, `PressableCard`, and `Rail` have contracts in
-`.oxlintrc.json`.
-When a component rejects a class, add a variant, or give it a contract when its
-docs say it owns that class. `shinobu/no-template-classnames` and
-`shinobu/no-unguarded-push` cover class composition and guarded navigation in
-`bun lint`. `bun check:links` probes external URL health. Reviewers enforce the
-Suspense, no-dead-end, and proxy rules.
-`shinobu/react-compiler-bailout` runs React Compiler over `src/` and fails on
-any component or hook it would ship uncompiled
-(`docs/solutions/react-compiler-silent-bailouts.md`); write shared values
-with `.set()`. `shinobu/reanimated-no-deps` and `shinobu/web-safe-easing` reject Reanimated
-code that only warns at runtime. A Metro or browser console warning from your
+`.oxlintrc.json` is the list, and each rule's message names its fix. Design
+system rules come from `outtrue` (`design-system/*`). Imports only go down the
+`lib` → `components` → `features` → `app` layers. When a component rejects a
+class, add a variant, or an `allowFor` entry under
+`design-system/layout-only-classname` when its docs say it owns that class.
+When `shinobu/react-compiler-bailout` fails, write shared values with `.set()`
+(`docs/solutions/react-compiler-silent-bailouts.md`).
+`bun check:links` probes external URL health. Reviewers enforce the Suspense,
+no-dead-end, and proxy rules. A Metro or browser console warning from your
 change is a bug to fix before shipping, not noise.
 
 ## Navigation

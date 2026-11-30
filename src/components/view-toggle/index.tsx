@@ -29,7 +29,7 @@ export function ViewToggle({ view, onChange, size }: ViewToggleProps) {
           accessibilityLabel={label}
           accessibilityRole="button"
           accessibilityState={{ selected: view === id }}
-          className="w-11 h-11 items-center justify-center rounded-full"
+          className="size-11 items-center justify-center rounded-full"
           key={id}
           onPress={() => onChange(id)}
         >

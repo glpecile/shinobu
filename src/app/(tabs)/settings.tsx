@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { Text, View } from 'react-native';
 
-import { ConnectTmdbTokenSection } from '@/components/connect-tmdb-token';
+import { ConnectTmdbTokenSection } from '@/features/settings/connect-tmdb-token';
 import { DeferredTab } from '@/components/deferred-tab';
 import Head from '@/components/head';
 import { KeyboardAvoidingView } from '@/components/keyboard-avoiding-view';

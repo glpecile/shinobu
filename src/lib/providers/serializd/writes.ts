@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect';
 
 import type { ProviderError } from '@/lib/providers/errors';
-import type { ProviderWriteResult } from '@/features/log-media/fan-out';
+import type { ProviderWriteResult } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps } from './deps';
 import { serializdHttp } from './http';

@@ -5,7 +5,7 @@ import { ActionableRow } from '@/components/actionable-row';
 import { List } from '@/components/List';
 import { ProviderIcon } from '@/components/provider-icon';
 import { RefreshControl } from '@/components/refresh-control';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { WatchedMark } from '@/components/watched-mark';
 import type { MediaProgress } from '@/lib/media-progress';
 import { PROVIDERS } from '@/lib/providers/registry';
@@ -38,7 +38,7 @@ function RowPoster({ item }: { item: NormalizedMediaItem }) {
   // Trakt sync endpoints dropped images in 2026, so a Trakt-sourced watchlist
   // row has no art until this resolves it.
   const { coverImage } = useTraktMediaImages(item);
-  return <SmallPoster uri={coverImage} recyclingKey={item.id} size="md" />;
+  return <Poster uri={coverImage} recyclingKey={item.id} size="md" />;
 }
 
 const NO_SOURCES: readonly ProviderId[] = [];

@@ -1,4 +1,4 @@
-import type { ProviderWriteResult } from '@/features/log-media/fan-out';
+import type { ProviderWriteResult } from '@/lib/providers/types';
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
 import type { SimklLogEntry } from '@/lib/providers/simkl/writes';
 

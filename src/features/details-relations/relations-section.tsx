@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 
-import { FeedRowSkeleton } from '@/components/feed-skeleton';
+import { FeedRowSkeleton } from '@/features/feed/feed-skeleton';
 import { MediaCarousel } from '@/components/media-carousel';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Section } from '@/components/section';

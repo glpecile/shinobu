@@ -24,12 +24,12 @@ export function PosterFace({
       {uri !== '' ? (
         <Image
           source={{ uri }}
-          className="w-full h-full"
+          className="size-full"
           contentFit="cover"
           recyclingKey={recyclingKey}
         />
       ) : (
-        <PosterPlaceholder className="w-full h-full border-0" />
+        <PosterPlaceholder className="size-full border-0" />
       )}
       {caption ?? (
         <LinearGradient

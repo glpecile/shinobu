@@ -7,7 +7,8 @@ import {
 import * as Effect from 'effect/Effect';
 
 import { enrichExternalIds } from '@/features/log-media/enrich';
-import { runProviderWrites, type WriteAdapter } from '@/features/log-media/fan-out';
+import { runProviderWrites } from '@/features/log-media/fan-out';
+import type { WriteAdapter } from '@/lib/providers/types';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
 import { createRefreshDeps, refreshNotifications } from '@/features/notifications/refresh';
 import { invalidateAfterWatchlist } from '@/features/watchlist-media/invalidate';

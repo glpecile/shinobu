@@ -2,6 +2,7 @@ import { definePlugin } from '@oxlint/plugins';
 
 import effectBoundary from './rules/effect-boundary.ts';
 import immediateDisclosures from './rules/immediate-disclosures.ts';
+import knownClasses from './rules/known-classes.ts';
 import noHardcodedRoutes from './rules/no-hardcoded-routes.ts';
 import logColorOnly from './rules/log-color-only.ts';
 import reactCompilerBailout from './rules/react-compiler-bailout.ts';
@@ -21,6 +22,7 @@ export default definePlugin({
     'no-template-classnames': noTemplateClassnames,
     'no-unguarded-push': noUnguardedPush,
     'immediate-disclosures': immediateDisclosures,
+    'known-classes': knownClasses,
     'no-hardcoded-routes': noHardcodedRoutes,
     'log-color-only': logColorOnly,
     'reanimated-no-deps': reanimatedNoDeps,

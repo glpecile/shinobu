@@ -12,6 +12,15 @@
   --radius-md: 8px;
   --radius-lg: 12px;
   --radius-xl: 16px;
+  --radius-2xl: 20px;
+
+  --text-2xs: 0.625rem;
+  --text-2xs--line-height: calc(0.875 / 0.625);
+  /* No line height: these sit in fixed rows and a field, so the platform default sets it. */
+  --text-row-meta: 13px;
+  --text-row-title: 15px;
+  /* 16px keeps iOS Safari from zooming into the field. */
+  --text-input: 16px;
 }
 
 /* Set by setThemePreference on web during a theme swap. */

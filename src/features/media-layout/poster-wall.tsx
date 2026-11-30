@@ -117,7 +117,7 @@ export function PosterCell({
       >
         <PresstableScale
           accessibilityLabel={accessibilityLabel}
-          className="w-full h-full rounded-lg overflow-hidden border border-hairline bg-surface"
+          className="size-full rounded-lg overflow-hidden border border-hairline bg-surface"
           onLongPress={() => onActions(item)}
           onPress={() => {
             prefetchDetails(item);

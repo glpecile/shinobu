@@ -15,9 +15,8 @@ export function useNotificationTapNavigation(): void {
     if (typeof itemId !== 'string' || itemId.indexOf('-') < 1) return;
 
     Notifications.clearLastNotificationResponse();
-    // push-guard-exempt: a notification tap, not a press. Tapping the same
-    // show's notification again after backing out is a real second intent, and
-    // `clearLastNotificationResponse` above is what stops this one repeating.
+    // push-guard-exempt: a notification tap, not a press.
+    // `clearLastNotificationResponse` above stops this one repeating.
     router.push(
       routes.details(itemId, mediaType === 'MOVIE' || mediaType === 'TV' ? mediaType : undefined),
     );

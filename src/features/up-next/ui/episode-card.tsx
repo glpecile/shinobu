@@ -87,11 +87,11 @@ export function EpisodeCard({
             </>
           )}
 
-          <View className="w-full h-full rounded-lg overflow-hidden border border-hairline">
-            <PosterPlaceholder className="w-full h-full border-0" />
+          <View className="size-full rounded-lg overflow-hidden border border-hairline">
+            <PosterPlaceholder className="size-full border-0" />
             {art !== '' && (
               <Image
-                className="absolute inset-0 w-full h-full"
+                className="absolute inset-0 size-full"
                 contentFit="cover"
                 source={{ uri: art }}
               />

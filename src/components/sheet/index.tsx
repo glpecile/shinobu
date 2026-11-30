@@ -15,6 +15,7 @@ import {
 
 import { RailFadeColor } from '@/components/rail';
 import { DURATION } from '@/lib/motion';
+import { useThemeColor } from '@/lib/theme-color';
 
 import { sheetScrollMetrics } from './metrics';
 import { SheetCloseContext } from './context';
@@ -34,6 +35,7 @@ export interface SheetProps {
 
 export function Sheet({ open, onClose, children }: SheetProps) {
   const reduceMotion = useReducedMotion();
+  const scrim = useThemeColor('--color-scrim');
   const keyboard = useReanimatedKeyboardAnimation();
   const lift = useAnimatedStyle(() => ({
     transform: [{ translateY: open ? keyboard.height.get() : 0 }],
@@ -61,7 +63,7 @@ export function Sheet({ open, onClose, children }: SheetProps) {
       onIndexChange={(index) => {
         if (index === 0) close();
       }}
-      scrimColor="rgba(0, 0, 0, 0.6)"
+      scrimColor={scrim}
       settleDuration={settleDuration}
       // Move the host above the keyboard, never the content, which crashes Fabric
       // (docs/solutions/bottom-sheet-content-detent-clips-tall-content.md). The lib

@@ -177,10 +177,10 @@ function EpisodePage({
       <BlurEnter>
         <View className="h-64 relative">
           {hero === '' ? (
-            <PosterPlaceholder className="w-full h-full" />
+            <PosterPlaceholder className="size-full" />
           ) : (
             <Image
-              className="w-full h-full"
+              className="size-full"
               contentFit="cover"
               loading="eager"
               priority="high"

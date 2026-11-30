@@ -55,7 +55,7 @@ export function WatchedMark({
           className={cn(
             'w-4 items-end',
             poster &&
-              'absolute top-2 left-2 w-7 h-7 items-center justify-center rounded-full bg-surface/95',
+              'absolute top-2 left-2 size-7 items-center justify-center rounded-full bg-surface/95',
           )}
           style={[style, { pointerEvents: 'none' }]}
         >

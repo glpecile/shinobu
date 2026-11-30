@@ -95,7 +95,7 @@ function TagChipSkeleton({
       }
     >
       <View className="absolute inset-0 rounded-full border border-border bg-surface" />
-      <Skeleton className="h-3.5 w-3.5 rounded-full" />
+      <Skeleton className="size-3.5 rounded-full" />
       <View className="h-5 justify-center">
         <Skeleton className={cn('h-3 rounded-full', width)} />
       </View>

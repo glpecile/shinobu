@@ -21,7 +21,7 @@ web keep auto-focus while touch browsers wait for the user's tap.
 
 Losing programmatic auto-focus on touch web is the trade, not a regression:
 those browsers would not have raised the keyboard for it anyway. The ⌘K path
-(`features/search/focus-signal.ts`) is desktop-only and untouched.
+(`lib/search-focus-signal.ts`) is desktop-only and untouched.
 
 ## Rejected: forwarding `keyboardShouldPersistTaps` on web
 

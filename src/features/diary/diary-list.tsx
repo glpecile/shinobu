@@ -13,7 +13,7 @@ import { RAIL_LINE, RAIL_W, RailHead } from '@/components/rail-head';
 import { ScrollToTopFab, scrollToTopVisibility } from '@/components/scroll-to-top-fab';
 import { RefreshControl } from '@/components/refresh-control';
 import { SectionEnter } from '@/components/section-enter';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { Spinner } from '@/components/spinner';
@@ -240,7 +240,7 @@ function DiaryPoster({ item }: { item: NormalizedMediaItem }) {
     providerCover === '' && !loading && item.externalIds.tmdb != null ? item : undefined,
   );
   const coverImage = providerCover || details?.catalogue?.coverImage || '';
-  return <SmallPoster uri={coverImage} recyclingKey={item.id} size="sm" />;
+  return <Poster uri={coverImage} recyclingKey={item.id} size="sm" />;
 }
 
 function PosterFan({ item }: { item: NormalizedMediaItem }) {
@@ -275,7 +275,7 @@ function RowTrailing({
         </View>
       )}
       {runCount != null ? (
-        <Text className="text-accent-on-tonal font-sans-semibold text-[10px] tabular-nums rounded-full bg-accent-tonal px-1.5 py-px">
+        <Text className="text-accent-on-tonal font-sans-semibold text-2xs tabular-nums rounded-full bg-accent-tonal px-1.5 py-px">
           {runCount}
         </Text>
       ) : (
@@ -325,7 +325,7 @@ function DiaryRow({
           <>
             <DiaryPoster item={entry.item} />
             <View className="shrink ml-3">
-              <Text className="text-foreground font-sans-semibold text-[15px]" numberOfLines={1}>
+              <Text className="text-foreground font-sans-semibold text-row-title" numberOfLines={1}>
                 {entry.item.title}
               </Text>
               {detail !== '' && (
@@ -380,7 +380,7 @@ function DiaryClusterRow({
           <>
             <PosterFan item={view.item} />
             <View className="shrink ml-3">
-              <Text className="text-foreground font-sans-semibold text-[15px]" numberOfLines={1}>
+              <Text className="text-foreground font-sans-semibold text-row-title" numberOfLines={1}>
                 {view.item.title}
               </Text>
               <Text className="text-muted font-sans text-xs mt-0.5">{view.detail}</Text>
@@ -424,7 +424,7 @@ function DiaryChildRow({
         href={href}
         item={entry.item}
         leading={
-          <Text className="shrink text-muted font-sans text-[13px]" numberOfLines={1}>
+          <Text className="shrink text-muted font-sans text-row-meta" numberOfLines={1}>
             {detail !== '' ? detail : entry.item.title}
           </Text>
         }

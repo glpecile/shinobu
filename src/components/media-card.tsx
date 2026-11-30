@@ -78,18 +78,18 @@ export function MediaCard({ item, className, subtitle, onActionsPress }: MediaCa
     coverImage !== '' ? (
       <Image
         source={{ uri: coverImage }}
-        className="w-full h-full ios:rounded-lg"
+        className="size-full ios:rounded-lg"
         contentFit="cover"
         {...(process.env.EXPO_OS === 'ios' ? { transition: 0 } : {})}
         onDisplay={process.env.EXPO_OS === 'ios' ? () => setDisplayedUri(coverImage) : undefined}
         onError={process.env.EXPO_OS === 'ios' ? () => setDisplayedUri(null) : undefined}
       />
     ) : (
-      <PosterPlaceholder className="w-full h-full border-0" />
+      <PosterPlaceholder className="size-full border-0" />
     );
 
   const content = (
-    <View className="w-full h-full rounded-lg overflow-hidden border border-hairline">
+    <View className="size-full rounded-lg overflow-hidden border border-hairline">
       {zoom ? <Link.AppleZoom>{poster}</Link.AppleZoom> : poster}
       <LinearGradient
         colors={['transparent', 'rgba(0,0,0,0.85)']}

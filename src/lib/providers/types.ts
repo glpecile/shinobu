@@ -70,3 +70,8 @@ export interface ProviderDescriptor {
    */
   unsupportedWritePlatforms?: readonly string[];
 }
+
+export type ProviderWriteResult =
+  { status: 'ok'; reason?: string } | { status: 'skipped'; reason: string };
+
+export type WriteAdapter<V> = (variables: V) => Promise<ProviderWriteResult>;

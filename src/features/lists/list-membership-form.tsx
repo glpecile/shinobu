@@ -12,7 +12,7 @@ import { PresstableOpacity } from '@/components/presstable';
 import { Sheet } from '@/components/sheet';
 import { SearchField } from '@/components/search-field';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
@@ -120,7 +120,7 @@ export function ListMembershipForm({
         <WriteSheet.Title>{verb}</WriteSheet.Title>
       </WriteSheet.Header>
       <View className="flex-row items-center gap-4 mt-5">
-        <SmallPoster recyclingKey={item.id} size="lg" uri={item.coverImage} />
+        <Poster recyclingKey={item.id} size="lg" uri={item.coverImage} />
         <View className="flex-1 min-w-0 gap-1">
           <Text className="text-foreground font-sans-semibold text-base">{item.title}</Text>
           <Text className="text-muted font-sans text-sm">{subtitle ?? item.year}</Text>
@@ -237,7 +237,7 @@ function ResultRows({
               onSelect(item);
             }}
           >
-            <SmallPoster recyclingKey={item.id} size="sm" uri={item.coverImage} />
+            <Poster recyclingKey={item.id} size="sm" uri={item.coverImage} />
             <View className="flex-1 min-w-0">
               <Text className="text-foreground font-sans-semibold text-sm" numberOfLines={2}>
                 {item.title}

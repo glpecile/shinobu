@@ -79,7 +79,7 @@ function FilterPill({
       <PresstableOpacity
         accessibilityLabel="Show all trackers"
         accessibilityRole="button"
-        className="w-11 h-11 -my-1 -ml-2 -mr-2 pl-3 pr-4.5 justify-center"
+        className="size-11 -my-1 -ml-2 -mr-2 pl-3 pr-4.5 justify-center"
         onPress={onClear}
       >
         <Ionicons color={foreground} name="close" size={14} />

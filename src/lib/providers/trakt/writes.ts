@@ -2,7 +2,7 @@ import * as Effect from 'effect/Effect';
 
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
-import type { ProviderWriteResult } from '@/features/log-media/fan-out';
+import type { ProviderWriteResult } from '@/lib/providers/types';
 import { ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
 import { traktAuthedRequest } from './api';
 import type { TraktDeps } from './deps';

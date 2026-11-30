@@ -9,7 +9,7 @@ import {
   LandscapeRowSkeleton,
   ReadingRowSkeleton,
   UpNextSectionSkeleton,
-} from '@/components/feed-skeleton';
+} from '@/features/feed/feed-skeleton';
 import { useBootRevealed } from '@/components/boot-splash/revealed';
 import { CollapsibleSection } from '@/components/collapsible-section';
 import { homeHeaderClassName, homeHeaderTitleSize } from '@/components/screen-header-spacing';

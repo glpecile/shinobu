@@ -63,7 +63,12 @@ import { getShowWatchedProgress, getWatchedMovies } from '@/lib/providers/trakt/
 import type { TraktShowProgressResult } from '@/lib/providers/trakt/normalize';
 import { logToTrakt } from '@/lib/providers/trakt/writes';
 import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
-import { Provider, type ProviderId } from '@/lib/providers/types';
+import {
+  Provider,
+  type ProviderId,
+  type ProviderWriteResult,
+  type WriteAdapter,
+} from '@/lib/providers/types';
 import { anilistDeps, anilistQueryKeys } from '@/state/queries/anilist';
 import { getEntryState } from '@/lib/providers/anilist/reads';
 import { traktDeps, traktQueryKeys } from '@/state/queries/trakt';
@@ -98,10 +103,8 @@ import {
   fanOutLog,
   transientKind,
   type FirstSend,
-  type WriteAdapter,
   type LogMediaResult,
   type LogMediaVariables,
-  type ProviderWriteResult,
   type ProviderWriteOutcome,
 } from './fan-out';
 

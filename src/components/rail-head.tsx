@@ -67,7 +67,7 @@ function RailHeadDate({
       >
         {day}
       </Text>
-      <Text className="text-muted font-sans-semibold text-[9px] uppercase tracking-widest mt-1">
+      <Text className="text-muted font-sans-semibold text-2xs uppercase tracking-widest mt-1">
         {label}
       </Text>
       {open && <View className={cn(LEAD_LINE, 'top-11')} />}
@@ -114,7 +114,7 @@ function RailHeadIcon({
   return (
     <View className="relative flex-row items-center pb-3">
       <View className={cn(RAIL_W, 'items-center')}>
-        <View className="w-8 h-8 rounded-full bg-background border border-border items-center justify-center">
+        <View className="size-8 rounded-full bg-background border border-border items-center justify-center">
           <Ionicons color={muted} name={name} size={16} />
         </View>
       </View>
@@ -155,7 +155,7 @@ function RailHeadSkeleton({
       ) : lead === 'icon' ? (
         <View className="relative flex-row items-center pb-3">
           <View className={cn(RAIL_W, 'items-center')}>
-            <Skeleton animated={animated} className="w-8 h-8 rounded-full" />
+            <Skeleton animated={animated} className="size-8 rounded-full" />
           </View>
           <Skeleton animated={animated} className="w-24 h-5 rounded mr-2" />
           {showRail && <View className={cn(LEAD_LINE, 'top-8')} />}

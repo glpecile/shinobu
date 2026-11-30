@@ -8,7 +8,7 @@ import { CenteredNotice } from '@/components/centered-notice';
 import Head from '@/components/head';
 import { List } from '@/components/List';
 import { RefreshControl } from '@/components/refresh-control';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { WatchedMark } from '@/components/watched-mark';
 import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
@@ -204,7 +204,7 @@ function SerializdListRow({
       showActions={showActions}
       leading={
         <>
-          <SmallPoster recyclingKey={entry.id} size="md" uri={item.coverImage} />
+          <Poster recyclingKey={entry.id} size="md" uri={item.coverImage} />
           <View className="shrink ml-4">
             <Text className="font-sans-semibold text-foreground text-base" numberOfLines={2}>
               {item.title}
