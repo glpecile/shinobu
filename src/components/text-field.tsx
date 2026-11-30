@@ -42,8 +42,13 @@ export function TextField({
       textAlignVertical={props.multiline ? 'top' : undefined}
       {...props}
       submitBehavior={dismissOnDone ? 'submit' : props.submitBehavior}
+      // react-native-web still fires Enter on a read-only field, such as one locked while its form submits.
       onSubmitEditing={
-        dismissOnDone ? () => void KeyboardController.dismiss() : props.onSubmitEditing
+        dismissOnDone
+          ? () => void KeyboardController.dismiss()
+          : props.editable === false
+            ? undefined
+            : props.onSubmitEditing
       }
       // react-native-web ignores the `textAlign` prop, so centring rides as a class too.
       className={cn(

@@ -77,8 +77,6 @@ export function ConnectTmdbTokenSection() {
   }
 
   const submit = handleSubmit(async (values) => {
-    // Enter still submits while the button is loading.
-    if (status === 'checking') return;
     setStatus('checking');
     let accepted: boolean;
     try {
@@ -184,6 +182,7 @@ export function ConnectTmdbTokenSection() {
               render={({ field }) => (
                 <TextField
                   accessibilityLabel="TMDB API Read Access Token"
+                  editable={status !== 'checking'}
                   onBlur={field.onBlur}
                   onChangeText={field.onChange}
                   onSubmitEditing={() => void submit()}

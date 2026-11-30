@@ -34,8 +34,6 @@ export function ConnectLetterboxdButton() {
   });
 
   const submit = handleSubmit(async (values) => {
-    // Enter still submits while the button is loading.
-    if (status === 'checking') return;
     const username = values.username.trim();
     setStatus('checking');
     try {
@@ -63,6 +61,7 @@ export function ConnectLetterboxdButton() {
         render={({ field }) => (
           <TextField
             accessibilityLabel="Letterboxd username"
+            editable={status !== 'checking'}
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             onSubmitEditing={() => submit()}

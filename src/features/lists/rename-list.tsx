@@ -51,8 +51,6 @@ function RenameForm({
     name.trim() === '' ||
     (name.trim() === target.title && (saved == null || description.trim() === saved.trim()));
   function save() {
-    // react-native-web still fires Enter on a field made read-only while pending.
-    if (!writable || unchanged || mutation.isPending) return;
     haptics.confirm();
     mutation.mutate(saved == null ? { name } : { name, description: description.trim() }, {
       onSuccess: (result) => {
@@ -85,7 +83,9 @@ function RenameForm({
           autoFocus
           editable={!mutation.isPending}
           onChangeText={setName}
-          onSubmitEditing={save}
+          onSubmitEditing={() => {
+            if (writable && !unchanged) save();
+          }}
           returnKeyType="done"
           value={name}
         />
