@@ -46,6 +46,10 @@ export default function Root({ children }: { children: React.ReactNode }) {
                 /* The app scrolls in its own views; a pull past the top would reload the page (Android) or bounce the whole shell (iOS). */
                 overscroll-behavior: none;
               }
+              /* A long press on a poster opens its actions sheet; iOS would also open its own image menu. */
+              button, [role="button"] {
+                -webkit-touch-callout: none;
+              }
               #boot-loader {
                 background-color: #0a0a0a;
               }
