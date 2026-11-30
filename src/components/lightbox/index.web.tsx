@@ -1,7 +1,7 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
-import { FadeIn, FadeOut, Keyframe, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
@@ -11,36 +11,26 @@ import { RoundIconButton } from '@/components/round-icon-button';
 import { KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
+const ENTER_MS = 260;
 const EXIT_MS = 200;
 
-/** Timing-based keyframe (Reanimated springs don't run on web). */
-const imageEntering = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.92 }] },
-  100: {
-    opacity: 1,
-    transform: [{ scale: 1 }],
-    easing: KEYFRAME_EASE_OUT,
-  },
-}).duration(260);
-
-const imageExiting = new Keyframe({
-  0: { opacity: 1, transform: [{ scale: 1 }] },
-  100: {
-    opacity: 0,
-    transform: [{ scale: 0.96 }],
-    easing: KEYFRAME_EASE_EXIT,
-  },
-}).duration(EXIT_MS);
-
-const fadeIn = FadeIn.duration(200).reduceMotion(ReduceMotion.Never);
-const fadeOut = FadeOut.duration(EXIT_MS).reduceMotion(ReduceMotion.Never);
-const closeFadeIn = FadeIn.delay(120).duration(200).reduceMotion(ReduceMotion.Never);
+// The image fades with the backdrop as one surface. Presets, not a custom `Keyframe`:
+// Reanimated runs a custom Keyframe's bezier easing as linear on web.
+const fadeIn = FadeIn.duration(ENTER_MS)
+  .easing(KEYFRAME_EASE_OUT)
+  .reduceMotion(ReduceMotion.Never);
+const fadeOut = FadeOut.duration(EXIT_MS)
+  .easing(KEYFRAME_EASE_EXIT)
+  .reduceMotion(ReduceMotion.Never);
+const closeFadeIn = FadeIn.delay(120)
+  .duration(200)
+  .easing(KEYFRAME_EASE_OUT)
+  .reduceMotion(ReduceMotion.Never);
 
 export function Lightbox() {
   const { activeLightbox } = useLightbox();
   const { closeLightbox } = useLightboxControls();
   const foreground = useThemeColor('--color-foreground');
-  const reduceMotion = useReducedMotion();
 
   const [shown, setShown] = useState(activeLightbox);
   if (activeLightbox != null && activeLightbox !== shown) setShown(activeLightbox);
@@ -95,15 +85,14 @@ export function Lightbox() {
               exiting={fadeOut}
               style={{ pointerEvents: 'none' }}
             />
-            <View
+            {/* Reanimated plays `exiting` only on the outermost removed view. */}
+            <AnimatedView
               className="absolute inset-0 items-center justify-center p-4"
+              entering={fadeIn}
+              exiting={fadeOut}
               style={{ pointerEvents: 'none' }}
             >
-              <AnimatedView
-                className={image.type === 'image' ? 'w-full h-full' : ''}
-                entering={reduceMotion ? fadeIn : imageEntering}
-                exiting={reduceMotion ? fadeOut : imageExiting}
-              >
+              <View className={image.type === 'image' ? 'w-full h-full' : ''}>
                 {image.type === 'image' ? (
                   <Image
                     alt={image.alt}
@@ -115,8 +104,8 @@ export function Lightbox() {
                   // Raw <img> so width/height can use CSS viewport units.
                   <img alt={image.alt ?? ''} src={image.uri} style={avatarStyle(image.type)} />
                 )}
-              </AnimatedView>
-            </View>
+              </View>
+            </AnimatedView>
             <AnimatedView
               className="absolute top-6 right-6"
               entering={closeFadeIn}
