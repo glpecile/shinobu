@@ -1,4 +1,3 @@
-/* oxlint-disable shinobu/log-color-only */
 /** Every `--color-*` token declared in `src/global.css`; `tokens.test.ts` keeps the two in sync. */
 export const THEME_COLOR_TOKENS = [
   '--color-background',
@@ -17,7 +16,9 @@ export const THEME_COLOR_TOKENS = [
   '--color-series-2',
   '--color-series-3',
   '--color-series-4',
+  // oxlint-disable-next-line shinobu/log-color-only -- the token registry, not a fill.
   '--color-log',
+  // oxlint-disable-next-line shinobu/log-color-only -- the token registry, not a fill.
   '--color-log-foreground',
   '--color-success',
   '--color-success-tonal',
