@@ -64,11 +64,13 @@ function CredentialInput({
   control,
   name,
   placeholder,
+  returnKeyType,
   onSubmit,
 }: {
   control: Control<CredentialsForm>;
   name: keyof CredentialsForm;
   placeholder: string;
+  returnKeyType: 'next' | 'done';
   onSubmit: () => void;
 }) {
   return (
@@ -82,7 +84,8 @@ function CredentialInput({
           onChangeText={field.onChange}
           onSubmitEditing={onSubmit}
           placeholder={placeholder}
-          returnKeyType="done"
+          ref={field.ref}
+          returnKeyType={returnKeyType}
           value={field.value}
         />
       )}
@@ -170,6 +173,7 @@ export function ConnectTraktButton() {
   const {
     control,
     handleSubmit,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<CredentialsForm>({
     defaultValues: {
@@ -257,8 +261,9 @@ export function ConnectTraktButton() {
         <CredentialInput
           control={control}
           name="clientId"
-          onSubmit={() => submitCredentials()}
+          onSubmit={() => setFocus('clientSecret')}
           placeholder="Trakt Client ID"
+          returnKeyType="next"
         />
         {errors.clientId != null && (
           <Text className="text-accent font-sans text-xs" role="alert">
@@ -270,6 +275,7 @@ export function ConnectTraktButton() {
           name="clientSecret"
           onSubmit={() => submitCredentials()}
           placeholder="Trakt Client Secret"
+          returnKeyType="done"
         />
         {errors.clientSecret != null && (
           <Text className="text-accent font-sans text-xs" role="alert">

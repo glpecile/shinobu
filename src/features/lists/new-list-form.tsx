@@ -176,6 +176,7 @@ export function NewListForm({
     handleSubmit,
     getValues,
     setValue,
+    setFocus,
     formState: { errors, dirtyFields, isSubmitted },
   } = useForm<NewListFormValues, unknown, NewList>({
     defaultValues: {
@@ -422,7 +423,9 @@ export function NewListForm({
                 editable={!busy}
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
+                onSubmitEditing={() => setFocus('description')}
                 placeholder={namePlaceholder}
+                ref={field.ref}
                 returnKeyType="next"
                 value={field.value}
               />
@@ -443,6 +446,7 @@ export function NewListForm({
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
                 placeholder="What ties it together?"
+                ref={field.ref}
                 value={field.value}
               />
             )}
