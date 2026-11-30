@@ -19,6 +19,9 @@ export default function Root({ children }: { children: React.ReactNode }) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, interactive-widget=resizes-content"
         />
+        {/* The browser bar matches --color-background; a pinned theme rewrites both (state/prefs/theme.ts). */}
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
 
         <ScrollViewStyleReset />
 
@@ -37,12 +40,18 @@ export default function Root({ children }: { children: React.ReactNode }) {
                   prefers-color-scheme rather than pinning either one.
                 */
                 color-scheme: light dark;
+                /* The app scrolls in its own views; a vertical pull past the top would reload the page (Android) or bounce the whole shell (iOS). Vertical only, so trackpad back/forward swipes still work. */
+                overscroll-behavior-y: none;
               }
               html, body {
                 background-color: #0a0a0a;
                 color: #0a0a0a;
                 -webkit-font-smoothing: antialiased;
                 -moz-osx-font-smoothing: grayscale;
+              }
+              /* A long press on a poster opens its actions sheet; iOS would also open its own image menu. */
+              button, [role="button"] {
+                -webkit-touch-callout: none;
               }
               #boot-loader {
                 background-color: #0a0a0a;
@@ -76,6 +85,9 @@ export default function Root({ children }: { children: React.ReactNode }) {
                 if (theme === "light" || theme === "dark") {
                   document.documentElement.classList.add(theme);
                   document.documentElement.style.colorScheme = theme;
+                  document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+                    meta.content = theme === "dark" ? "#0a0a0a" : "#ffffff";
+                  });
                 }
               } catch (e) {}
             `,

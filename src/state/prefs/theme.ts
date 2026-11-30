@@ -8,6 +8,9 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 const KEY = 'theme';
 
+/** --color-background per theme, for the browser bar's `theme-color` (+html.tsx). */
+const THEME_COLOR = { dark: '#0a0a0a', light: '#ffffff' } as const;
+
 function readThemePreference(): ThemePreference {
   if (isServer()) return 'system';
   const stored = prefsStorage.getString(KEY);
@@ -31,6 +34,10 @@ export function setThemePreference(theme: ThemePreference): void {
   // Browser-painted surfaces (scrollbars, form controls) follow `color-scheme`,
   // which +html.tsx pins at boot for a stored light or dark.
   root.style.colorScheme = theme === 'system' ? '' : theme;
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const scheme = theme === 'system' ? (meta.media.includes('dark') ? 'dark' : 'light') : theme;
+    meta.content = THEME_COLOR[scheme];
+  }
   requestAnimationFrame(() => {
     requestAnimationFrame(() => root.classList.remove('theme-swap'));
   });
