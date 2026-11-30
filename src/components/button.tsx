@@ -272,7 +272,7 @@ export function Button({
             <AnimatedView
               className={cn('items-center justify-center', overlay && 'absolute inset-0')}
               entering={SLOT_ENTER}
-              exiting={SLOT_EXIT}
+              exiting={reduceMotion ? undefined : SLOT_EXIT}
               layout={BOX_LAYOUT}
             >
               <AnimatedView
@@ -296,7 +296,7 @@ export function Button({
             <AnimatedView
               className="items-center justify-center"
               entering={SLOT_ENTER}
-              exiting={SLOT_EXIT}
+              exiting={reduceMotion ? undefined : SLOT_EXIT}
               layout={BOX_LAYOUT}
             >
               {/* Dim sits inside the FadeIn node: Reanimated entering animations own

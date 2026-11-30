@@ -21,7 +21,8 @@ const CARD_LAYOUT = Platform.OS === 'ios' ? LinearTransition.duration(DURATION.s
 
 /**
  * Skip the exit fade on web, where Reanimated pulls the card out of the rail's flow
- * (docs/solutions/reanimated-web-exiting-pulls-child-out-of-flow.md).
+ * (docs/solutions/reanimated-web-exiting-pulls-child-out-of-flow.md). Callers also skip it under
+ * Reduce Motion, which turns off the neighbours' `layout` transition.
  */
 export const CARD_EXIT = Platform.OS === 'web' ? undefined : fadeOut(DURATION.exit);
 
@@ -56,7 +57,7 @@ export function CardSlot({
   return (
     <AnimatedView
       className="mr-3"
-      exiting={CARD_EXIT}
+      exiting={reduceMotion ? undefined : CARD_EXIT}
       layout={reduceMotion ? undefined : CARD_LAYOUT}
     >
       {arrival == null ? card : <SectionEnter arrival={arrival}>{card}</SectionEnter>}

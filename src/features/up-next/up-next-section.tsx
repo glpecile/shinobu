@@ -99,7 +99,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
   return (
     <Root>
       {continueWatching.length > 0 && (
-        <AnimatedView exiting={CARD_EXIT}>
+        <AnimatedView exiting={reduceMotion ? undefined : CARD_EXIT}>
           <ContinueWatchingRise>
             <CollapsibleSection
               collapseKey="up-next-continue"
