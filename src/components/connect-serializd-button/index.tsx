@@ -59,6 +59,7 @@ export function ConnectSerializdButton() {
             onSubmitEditing={() => setFocus('password')}
             placeholder="Serializd email"
             returnKeyType="next"
+            submitBehavior="submit"
             value={field.value}
           />
         )}
