@@ -1,20 +1,20 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Modal, ScrollView, View, type ViewInstance } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
-import {
-  FadeIn,
-  FadeInDown,
-  FadeOut,
-  FadeOutDown,
-  Keyframe,
-  useReducedMotion,
-} from 'react-native-reanimated';
+import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { RailFadeColor } from '@/components/rail';
 import { hasCoarsePointer } from '@/lib/pointer';
-import { DURATION, EASE_OUT, KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import {
+  DURATION,
+  EASE_OUT,
+  fadeIn,
+  fadeOut,
+  KEYFRAME_EASE_EXIT,
+  KEYFRAME_EASE_OUT,
+} from '@/lib/motion';
 
 import { sheetScrollMetrics } from './metrics';
 import { SheetCloseContext } from './context';
@@ -53,15 +53,8 @@ const EXIT_MS = DURATION.exit;
 const panelEntering = FadeInDown.duration(DURATION.enter).easing(KEYFRAME_EASE_OUT);
 const panelExiting = FadeOutDown.duration(EXIT_MS).easing(KEYFRAME_EASE_EXIT);
 
-const backdropEntering = new Keyframe({
-  0: { opacity: 0 },
-  100: { opacity: 1, easing: KEYFRAME_EASE_OUT },
-}).duration(DURATION.enter);
-
-const backdropExiting = new Keyframe({
-  0: { opacity: 1 },
-  100: { opacity: 0, easing: KEYFRAME_EASE_EXIT },
-}).duration(EXIT_MS);
+const fadingIn = fadeIn(DURATION.enter);
+const fadingOut = fadeOut(EXIT_MS);
 
 const MAX_SHEET_FRACTION = 0.9;
 
@@ -120,14 +113,14 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
           <>
             <AnimatedView
               className="absolute inset-0 bg-scrim"
-              entering={backdropEntering}
-              exiting={backdropExiting}
+              entering={fadingIn}
+              exiting={fadingOut}
             />
             {/* `box-none` doesn't survive Reanimated `AnimatedView` on web, so the scrim close target lives inside this wrapper below the panel. */}
             <AnimatedView
               className="flex-1 justify-end"
-              entering={reduceMotion ? FadeIn.duration(DURATION.enter) : panelEntering}
-              exiting={reduceMotion ? FadeOut.duration(EXIT_MS) : panelExiting}
+              entering={reduceMotion ? fadingIn : panelEntering}
+              exiting={reduceMotion ? fadingOut : panelExiting}
             >
               <PresstableOpacity
                 accessibilityLabel="Close"

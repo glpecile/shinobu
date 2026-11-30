@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useDeferredValue, useRef, useState } from 'react';
 import { Platform, type ScrollViewInstance, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
-import { FadeOut, useReducedMotion } from 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // oxlint-disable-next-line no-restricted-imports -- one composed colour, see the call site.
 import { useCSSVariable } from 'uniwind';
@@ -16,7 +16,7 @@ import { Image } from '@/components/image';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { haptics } from '@/lib/haptics';
-import { DURATION } from '@/lib/motion';
+import { DURATION, fadeOut } from '@/lib/motion';
 import { PeopleSectionsSkeleton } from '@/features/person/people-section';
 import { RatingsSection } from '@/features/ratings/ratings-section';
 import type { NormalizedMediaItem } from '@/types/media';
@@ -228,7 +228,7 @@ function EpisodePage({
 
 export function EpisodeScreenSkeleton({ onBack }: { onBack: () => void }) {
   return (
-    <AnimatedView className="flex-1 bg-background" exiting={FadeOut.duration(DURATION.exit)}>
+    <AnimatedView className="flex-1 bg-background" exiting={fadeOut(DURATION.exit)}>
       <Skeleton className="h-64 w-full" delay={staggerDelay(0)} />
       <View className="px-6 -mt-10 pb-12">
         <EpisodeHeaderSkeleton />

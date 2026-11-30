@@ -1,7 +1,6 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { type ReactNode, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Button } from '@/components/button';
@@ -99,7 +98,6 @@ export function CardActionsSheet({
 }: CardActionsSheetProps) {
   const pushRoute = usePushRoute();
   const connected = useConnectedProviders();
-  const reducedMotion = useReducedMotion();
   const muted = useThemeColor('--color-muted');
   const film = useLetterboxdFilmQuery(open ? (sourceItem?.externalIds.letterboxd ?? null) : null);
   const resolved =
@@ -262,7 +260,7 @@ export function CardActionsSheet({
                   className="min-h-5 flex-row items-center gap-1.5 mt-1"
                   style={{
                     animationName: runtimeFade,
-                    animationDuration: reducedMotion ? 0 : DURATION.swap,
+                    animationDuration: DURATION.swap,
                     animationTimingFunction: EASE_OUT,
                   }}
                 >

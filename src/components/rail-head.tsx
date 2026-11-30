@@ -201,9 +201,9 @@ function RailHeadPinned({
       style={{
         pointerEvents: 'none',
         opacity: visible ? 1 : 0,
-        transform: [{ translateY: visible ? 0 : -6 }],
+        transform: [{ translateY: visible || reduceMotion ? 0 : -6 }],
         transitionProperty: ['opacity', 'transform'],
-        transitionDuration: reduceMotion ? 0 : visible ? DURATION.enter : DURATION.exit,
+        transitionDuration: visible ? DURATION.enter : DURATION.exit,
         transitionTimingFunction: EASE_OUT,
       }}
     >

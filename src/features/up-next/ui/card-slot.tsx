@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { FadeOut, LinearTransition, useReducedMotion } from 'react-native-reanimated';
+import { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { SectionEnter } from '@/components/section-enter';
 import type { CardBadge } from '@/features/up-next/badges';
 import type { UpNextGroup } from '@/features/up-next/group';
-import { DURATION } from '@/lib/motion';
+import { DURATION, fadeOut } from '@/lib/motion';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { EpisodeCard } from './episode-card';
@@ -21,9 +21,10 @@ const CARD_LAYOUT = Platform.OS === 'ios' ? LinearTransition.duration(DURATION.s
 
 /**
  * Skip the exit fade on web, where Reanimated pulls the card out of the rail's flow
- * (docs/solutions/reanimated-web-exiting-pulls-child-out-of-flow.md).
+ * (docs/solutions/reanimated-web-exiting-pulls-child-out-of-flow.md). Callers also skip it under
+ * Reduce Motion, which turns off the neighbours' `layout` transition.
  */
-export const CARD_EXIT = Platform.OS === 'web' ? undefined : FadeOut.duration(DURATION.exit);
+export const CARD_EXIT = Platform.OS === 'web' ? undefined : fadeOut(DURATION.exit);
 
 interface CardSlotProps {
   group: UpNextGroup;
@@ -56,7 +57,7 @@ export function CardSlot({
   return (
     <AnimatedView
       className="mr-3"
-      exiting={CARD_EXIT}
+      exiting={reduceMotion ? undefined : CARD_EXIT}
       layout={reduceMotion ? undefined : CARD_LAYOUT}
     >
       {arrival == null ? card : <SectionEnter arrival={arrival}>{card}</SectionEnter>}

@@ -1,6 +1,7 @@
 import { createContext, type ReactNode, type RefObject, useContext, useRef } from 'react';
 import { Text, View, type ViewInstance } from 'react-native';
 import {
+  ReduceMotion,
   type SharedValue,
   useAnimatedReaction,
   useAnimatedScrollHandler,
@@ -105,12 +106,12 @@ function useCovered(whole: boolean, duration: number, barHeight: number): Shared
     (isCovered, wasCovered) => {
       if (isCovered === wasCovered) return;
       progress.set(
-        withTiming(
-          isCovered ? 1 : 0,
-          isCovered
+        withTiming(isCovered ? 1 : 0, {
+          ...(isCovered
             ? { duration, easing: KEYFRAME_EASE_OUT }
-            : { duration: DURATION.exit, easing: KEYFRAME_EASE_EXIT },
-        ),
+            : { duration: DURATION.exit, easing: KEYFRAME_EASE_EXIT }),
+          reduceMotion: ReduceMotion.Never,
+        }),
       );
     },
   );

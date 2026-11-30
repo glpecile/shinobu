@@ -1,5 +1,5 @@
 import { LayoutAnimation } from 'react-native';
-import { cubicBezier, Easing } from 'react-native-reanimated';
+import { cubicBezier, Easing, FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 /**
  * Shared web and native motion tokens. Use EASE_* for declarative animations and KEYFRAME_*
@@ -34,6 +34,19 @@ export const TIMING_EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
  * Custom `Keyframe` builders on web still only support named curves.
  */
 export const KEYFRAME_EASE_EXIT = Easing.bezier(0.5, 1, 0.89, 1);
+
+/**
+ * Opacity layout animations for `entering` and `exiting`. They ease on web, where a preset without
+ * `.easing()` runs linear, and they run under Reduce Motion, which Reanimated otherwise skips.
+ * Each call returns a new builder, since builder modifiers mutate it.
+ */
+export function fadeIn(duration: number) {
+  return FadeIn.duration(duration).easing(KEYFRAME_EASE_OUT).reduceMotion(ReduceMotion.Never);
+}
+
+export function fadeOut(duration: number) {
+  return FadeOut.duration(duration).easing(KEYFRAME_EASE_EXIT).reduceMotion(ReduceMotion.Never);
+}
 
 /** Durations in ms. */
 export const DURATION = {

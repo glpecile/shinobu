@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { ExpandableText } from '@/components/expandable-text';
@@ -15,7 +15,7 @@ import { CreditTimeline } from '@/features/credit-timeline/credit-timeline';
 import { mergeCreditRows } from '@/features/credit-timeline/group';
 import { PersonLinksSection } from '@/features/provider-links/person-links-section';
 import { initials } from '@/lib/initials';
-import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import { DURATION, fadeIn } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { ACTING_ROLE } from '@/lib/providers/tmdb/normalize';
 import type { NormalizedPersonDetails } from '@/lib/providers/tmdb/normalize';
@@ -24,13 +24,12 @@ import { routes } from '@/lib/routes';
 import { personMetaLine } from './meta-line';
 import { creditRoute } from './person-credit-sheet';
 
-const personEntering = [0, 40, 80].map((delay) =>
-  FadeIn.duration(DURATION.enter).easing(KEYFRAME_EASE_OUT).delay(delay),
-);
+const personEntering = [0, 40, 80].map((delay) => fadeIn(DURATION.enter).delay(delay));
+const personFading = [0, 40, 80].map(() => fadeIn(DURATION.enter));
 
 export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonDetails) {
+  const entering = useReducedMotion() ? personFading : personEntering;
   const headerTop = useFloatingBackButtonClearance();
-  const reduceMotion = useReducedMotion();
   const pushRoute = usePushRoute();
   const meta = personMetaLine(person);
   const { openActions, sheetProps } = useCardActions();
@@ -44,7 +43,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
       </Head>
       <CreditTimeline
         filmography={filmography}
-        sectionEntering={reduceMotion ? undefined : personEntering[2]}
+        sectionEntering={entering[2]}
         footer={
           <View className="px-6">
             <PersonLinksSection person={person} />
@@ -54,7 +53,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
           <View className="px-6" style={{ paddingTop: headerTop }}>
             <AnimatedView
               className="flex-row items-center gap-5 mb-6"
-              entering={reduceMotion ? undefined : personEntering[0]}
+              entering={entering[0]}
             >
               {person.headshot !== '' ? (
                 <ZoomableImage
@@ -80,7 +79,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
               </View>
             </AnimatedView>
             {person.biography != null && (
-              <AnimatedView entering={reduceMotion ? undefined : personEntering[1]}>
+              <AnimatedView entering={entering[1]}>
                 <ExpandableText
                   className="min-h-40"
                   lines={4}

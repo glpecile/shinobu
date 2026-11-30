@@ -6,8 +6,6 @@ import { useDelayedBusy } from '@/components/use-delayed-busy';
 import Svg, { Path } from 'react-native-svg';
 import {
   type CSSTransitionProperties,
-  FadeIn,
-  FadeOut,
   LayoutAnimationConfig,
   LinearTransition,
   useReducedMotion,
@@ -17,7 +15,7 @@ import { AnimatedView } from '@/components/animated-view';
 import { MorphText } from '@/components/morph-text';
 import { PresstableOpacity, type PressBehavior } from '@/components/presstable';
 import { cn } from '@/lib/cn';
-import { DURATION, EASE_OUT } from '@/lib/motion';
+import { DURATION, EASE_OUT, fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor, type ThemeColorToken } from '@/lib/theme-color';
 
 export type ButtonVariant = 'log' | 'primary' | 'quiet' | 'ghost';
@@ -58,13 +56,13 @@ const SPINNER_TOKEN: Record<ButtonVariant, ThemeColorToken> = {
 };
 
 const BOX_LAYOUT = Platform.OS === 'web' ? undefined : LinearTransition.duration(DURATION.swap);
-const SLOT_ENTER = FadeIn.duration(DURATION.swap);
+const SLOT_ENTER = fadeIn(DURATION.swap);
 // No exit fade on web: Reanimated implements an exiting element there by
 // re-parenting it into an absolutely positioned clone, which takes the icon
 // out of the flex flow and recenters the label flush against it for the frames
 // the sheet around it is closing. The slot simply drops out on web instead.
 // docs/solutions/reanimated-web-exiting-pulls-child-out-of-flow.md
-const SLOT_EXIT = Platform.OS === 'web' ? undefined : FadeOut.duration(DURATION.exit);
+const SLOT_EXIT = Platform.OS === 'web' ? undefined : fadeOut(DURATION.exit);
 const COLOR_TRANSITION: CSSTransitionProperties = {
   transitionProperty: ['backgroundColor', 'borderColor', 'opacity'],
   transitionDuration: DURATION.color,
@@ -274,7 +272,7 @@ export function Button({
             <AnimatedView
               className={cn('items-center justify-center', overlay && 'absolute inset-0')}
               entering={SLOT_ENTER}
-              exiting={SLOT_EXIT}
+              exiting={reduceMotion ? undefined : SLOT_EXIT}
               layout={BOX_LAYOUT}
             >
               <AnimatedView
@@ -298,7 +296,7 @@ export function Button({
             <AnimatedView
               className="items-center justify-center"
               entering={SLOT_ENTER}
-              exiting={SLOT_EXIT}
+              exiting={reduceMotion ? undefined : SLOT_EXIT}
               layout={BOX_LAYOUT}
             >
               {/* Dim sits inside the FadeIn node: Reanimated entering animations own

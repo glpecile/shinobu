@@ -1,7 +1,7 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { useDeferredValue, useState } from 'react';
 import { type LayoutChangeEvent, Text, View } from 'react-native';
-import { type EntryOrExitLayoutType, FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { type EntryOrExitLayoutType, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { DisclosureChevron } from '@/components/disclosure-chevron';
@@ -9,7 +9,7 @@ import { PresstableOpacity } from '@/components/presstable';
 import { Skeleton } from '@/components/skeleton';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
-import { DURATION, EASE_OUT } from '@/lib/motion';
+import { DURATION, EASE_OUT, fadeIn } from '@/lib/motion';
 import type { LetterboxdTag } from '@/lib/providers/letterboxd/tags';
 import { useThemeColor } from '@/lib/theme-color';
 import { useRecentTags } from '@/state/prefs/recent-tags';
@@ -33,10 +33,10 @@ const CHIP_STAGGER_STEPS = 5;
  * (docs/solutions/reanimated-web-keyframe-pins-position.md).
  */
 const chipEntering = Array.from({ length: CHIP_STAGGER_STEPS }, (_, step) =>
-  FadeIn.duration(DURATION.swap).delay(step * CHIP_STAGGER),
+  fadeIn(DURATION.swap).delay(step * CHIP_STAGGER),
 );
 
-const chipFading = FadeIn.duration(DURATION.swap);
+const chipFading = fadeIn(DURATION.swap);
 
 function chipAnimation(index: number, reduceMotion: boolean): EntryOrExitLayoutType {
   if (reduceMotion) return chipFading;
@@ -251,7 +251,7 @@ export function TagPicker({
           pointerEvents: showToggle ? 'auto' : 'none',
           opacity: showToggle ? 1 : 0,
           transitionProperty: 'opacity',
-          transitionDuration: reduceMotion ? 0 : DURATION.swap,
+          transitionDuration: DURATION.swap,
           transitionTimingFunction: EASE_OUT,
         }}
       >

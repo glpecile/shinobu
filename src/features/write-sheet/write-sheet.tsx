@@ -1,7 +1,6 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { SectionEnter } from '@/components/section-enter';
@@ -19,13 +18,12 @@ import { WriteResultReport, type WriteResultReportProps } from './write-result-r
 const stepFade = { from: { opacity: 0 }, to: { opacity: 1 } };
 
 function Step({ children }: { children: ReactNode }) {
-  const reducedMotion = useReducedMotion();
   return (
     <AnimatedView
       style={{
         opacity: 0,
         animationName: stepFade,
-        animationDuration: reducedMotion ? 1 : DURATION.swap,
+        animationDuration: DURATION.swap,
         animationTimingFunction: EASE_OUT,
         animationFillMode: 'both',
       }}

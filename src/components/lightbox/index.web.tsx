@@ -1,42 +1,25 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
-import { FadeIn, FadeOut, Keyframe, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
 import { useLightbox, useLightboxControls } from '@/components/lightbox/state';
 import { PresstableOpacity } from '@/components/presstable';
 import { RoundIconButton } from '@/components/round-icon-button';
-import { KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import { fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
 const EXIT_MS = 200;
 
-/** Timing-based keyframe (Reanimated springs don't run on web). */
-const imageEntering = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.92 }] },
-  100: {
-    opacity: 1,
-    transform: [{ scale: 1 }],
-    easing: KEYFRAME_EASE_OUT,
-  },
-}).duration(260);
-
-const imageExiting = new Keyframe({
-  0: { opacity: 1, transform: [{ scale: 1 }] },
-  100: {
-    opacity: 0,
-    transform: [{ scale: 0.96 }],
-    easing: KEYFRAME_EASE_EXIT,
-  },
-}).duration(EXIT_MS);
+const surfaceIn = fadeIn(260);
+const surfaceOut = fadeOut(EXIT_MS);
+const closeIn = fadeIn(200).delay(120);
 
 export function Lightbox() {
   const { activeLightbox } = useLightbox();
   const { closeLightbox } = useLightboxControls();
   const foreground = useThemeColor('--color-foreground');
-  const reduceMotion = useReducedMotion();
 
   const [shown, setShown] = useState(activeLightbox);
   if (activeLightbox != null && activeLightbox !== shown) setShown(activeLightbox);
@@ -87,19 +70,18 @@ export function Lightbox() {
             />
             <AnimatedView
               className="absolute inset-0 bg-black"
-              entering={FadeIn.duration(200)}
-              exiting={FadeOut.duration(EXIT_MS)}
+              entering={surfaceIn}
+              exiting={surfaceOut}
               style={{ pointerEvents: 'none' }}
             />
-            <View
+            {/* Reanimated plays `exiting` only on the outermost removed view. */}
+            <AnimatedView
               className="absolute inset-0 items-center justify-center p-4"
+              entering={surfaceIn}
+              exiting={surfaceOut}
               style={{ pointerEvents: 'none' }}
             >
-              <AnimatedView
-                className={image.type === 'image' ? 'w-full h-full' : ''}
-                entering={reduceMotion ? FadeIn.duration(200) : imageEntering}
-                exiting={reduceMotion ? FadeOut.duration(EXIT_MS) : imageExiting}
-              >
+              <View className={image.type === 'image' ? 'w-full h-full' : ''}>
                 {image.type === 'image' ? (
                   <Image
                     alt={image.alt}
@@ -111,12 +93,12 @@ export function Lightbox() {
                   // Raw <img> so width/height can use CSS viewport units.
                   <img alt={image.alt ?? ''} src={image.uri} style={avatarStyle(image.type)} />
                 )}
-              </AnimatedView>
-            </View>
+              </View>
+            </AnimatedView>
             <AnimatedView
               className="absolute top-6 right-6"
-              entering={FadeIn.delay(120).duration(200)}
-              exiting={FadeOut.duration(EXIT_MS)}
+              entering={closeIn}
+              exiting={surfaceOut}
             >
               <RoundIconButton
                 icon={<Ionicons color={foreground} name="close" size={22} />}
