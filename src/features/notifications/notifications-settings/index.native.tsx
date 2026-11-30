@@ -123,7 +123,7 @@ export function NotificationsSettingsSection() {
   if (enabled) count = kindCount === 1 ? '1 kind' : `${kindCount} kinds`;
 
   return (
-    <SettingsRail.Section count={count} icon="notifications-outline" title="Notifications">
+    <SettingsRail.Section icon="notifications-outline" title="Notifications">
       <SettingsRail.Head label={`Notifications, ${count}`}>
         <RailHead.Icon name="notifications-outline">Notifications</RailHead.Icon>
         <RailHead.Count>{count}</RailHead.Count>

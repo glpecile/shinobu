@@ -34,7 +34,7 @@ export function AppIconSection() {
   }
 
   return (
-    <SettingsRail.Section count={label} icon="apps-outline" title="App icon">
+    <SettingsRail.Section icon="apps-outline" title="App icon">
       <SettingsRail.Head label={`App icon, ${label}`}>
         <RailHead.Icon name="apps-outline">App icon</RailHead.Icon>
         <RailHead.Count>{label}</RailHead.Count>

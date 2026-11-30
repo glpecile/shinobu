@@ -59,7 +59,7 @@ function SettingsScreen() {
             <ProviderCardsSection />
             <NotificationsSettingsSection />
             <ConnectTmdbTokenSection />
-            <SettingsRail.Section count={theme} icon="contrast-outline" title="Appearance">
+            <SettingsRail.Section icon="contrast-outline" title="Appearance">
               <SettingsRail.Head label={`Appearance, ${theme}`}>
                 <RailHead.Icon name="contrast-outline">Appearance</RailHead.Icon>
                 <RailHead.Count>{theme}</RailHead.Count>
@@ -72,7 +72,7 @@ function SettingsScreen() {
             </SettingsRail.Section>
             <AppIconSection />
             <HiddenItemsSection />
-            <SettingsRail.Section count={version} icon="information-circle-outline" title="About">
+            <SettingsRail.Section icon="information-circle-outline" title="About">
               <SettingsRail.Head label={`About, ${version}`}>
                 <RailHead.Icon name="information-circle-outline">About</RailHead.Icon>
                 <RailHead.Count>{version}</RailHead.Count>

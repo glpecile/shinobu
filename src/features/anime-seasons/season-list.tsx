@@ -1,7 +1,7 @@
-import { useReducer, useState, type ReactElement } from 'react';
+import { useReducer, type ReactElement } from 'react';
 import { View } from 'react-native';
 
-import { List, type ListProps } from '@/components/List';
+import { List } from '@/components/List';
 import { RailHead } from '@/components/rail-head';
 import { Button } from '@/components/button';
 import { RefreshControl } from '@/components/refresh-control';
@@ -148,13 +148,12 @@ export function SeasonList({
   );
 
   return (
-    <ShelfList
+    <List
       // Remount on view switch so recycled container sizes from poster rows don't carry into list rows.
       key={view}
       className="flex-1"
       contentContainerStyle={{ paddingTop: 4 }}
       data={rows}
-      now={now}
       drawDistance={view === 'grid' ? rowHeight * (active ? 8 : 2) : ROW_HEIGHT * 4}
       estimatedItemSize={view === 'grid' ? rowHeight : ROW_HEIGHT}
       getFixedItemSize={(row) => (row.kind === 'head' ? HEAD_HEIGHT : undefined)}
@@ -165,6 +164,7 @@ export function SeasonList({
       onEndReachedThreshold={0.6}
       // docs/solutions/diary-scroll-jank-is-row-mount-cost.md — poster cells are keyed by column for reuse.
       recycleItems
+      stickyHeaderIndices={rows.flatMap((row, index) => (row.kind === 'head' ? [index] : []))}
       ListHeaderComponent={
         failedLibraries.length > 0 ? (
           <View className="items-center mt-3 mb-4">
@@ -239,54 +239,5 @@ export function SeasonList({
         }
       }}
     />
-  );
-}
-
-function ShelfList({
-  data,
-  now,
-  ...props
-}: Omit<ListProps<SeasonRow>, 'data' | 'onViewableItemsChanged'> & {
-  data: readonly SeasonRow[];
-  now: Date;
-}) {
-  const [pinned, setPinned] = useState<{ shelf: SeasonShelf | null; visible: boolean }>({
-    shelf: null,
-    visible: false,
-  });
-  const shelved = data.some((row) => row.kind === 'head');
-  // A find, not a lookup Map: React Compiler would tie the Map, and with it the
-  // list's viewability handler, to the pin, and hand the list a new handler per pin.
-  const pinnedHead = data.find(
-    (row): row is Extract<SeasonRow, { kind: 'head' }> =>
-      row.kind === 'head' && row.key === pinned.shelf,
-  );
-
-  function handleViewableItemsChanged({
-    viewableItems,
-  }: {
-    viewableItems: Array<{ index: number; item: SeasonRow }>;
-  }) {
-    let top = viewableItems[0];
-    for (const token of viewableItems) if (token.index < top.index) top = token;
-    const shelf = top == null || top.item.kind === 'head' || !shelved ? null : top.item.shelf;
-    setPinned((previous) => {
-      if (shelf == null) return previous.visible ? { ...previous, visible: false } : previous;
-      return previous.visible && previous.shelf === shelf ? previous : { shelf, visible: true };
-    });
-  }
-
-  return (
-    <View className="flex-1">
-      <List {...props} data={data} onViewableItemsChanged={handleViewableItemsChanged} />
-      {pinnedHead != null && (
-        <RailHead.Pinned
-          count={countLabel(pinnedHead, now)}
-          icon={SHELF_ICON[pinnedHead.key]}
-          title={SHELF_TITLE[pinnedHead.key]}
-          visible={pinned.visible}
-        />
-      )}
-    </View>
   );
 }

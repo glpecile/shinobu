@@ -69,7 +69,7 @@ export function ProviderCardsSection() {
 
   return (
     <>
-      <SettingsRail.Section count={count} icon="link-outline" title="Trackers">
+      <SettingsRail.Section icon="link-outline" title="Trackers">
         <SettingsRail.Head label={`Trackers, ${count}`}>
           <RailHead.Icon name="link-outline">Trackers</RailHead.Icon>
           <RailHead.Count>{count}</RailHead.Count>

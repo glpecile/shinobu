@@ -78,7 +78,7 @@ export function HiddenItemsSection() {
   const count = `${hidden.length} ${hidden.length === 1 ? 'item' : 'items'}`;
 
   return (
-    <SettingsRail.Section count={count} icon="eye-off-outline" title="Hidden">
+    <SettingsRail.Section icon="eye-off-outline" title="Hidden">
       <SettingsRail.Head label={`Hidden, ${count}`}>
         <RailHead.Icon name="eye-off-outline">Hidden</RailHead.Icon>
         <RailHead.Count>{count}</RailHead.Count>

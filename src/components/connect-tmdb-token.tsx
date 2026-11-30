@@ -109,7 +109,7 @@ export function ConnectTmdbTokenSection() {
   const count = saved != null ? 'TMDB' : 'Not set';
 
   return (
-    <SettingsRail.Section count={count} icon="image-outline" title="Metadata">
+    <SettingsRail.Section icon="image-outline" title="Metadata">
       <SettingsRail.Head label={`Metadata, ${count}`}>
         <RailHead.Icon name="image-outline">Metadata</RailHead.Icon>
         <RailHead.Count>{count}</RailHead.Count>
