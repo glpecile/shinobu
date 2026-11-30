@@ -30,7 +30,7 @@ import { MediaCard } from '@/components/media-card';
 import { NativePickerMenu } from '@/components/native-picker-menu';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
 import { RAIL_LINE, RAIL_W, RailHead } from '@/components/rail-head';
-import { useScrolledTitle } from '@/components/scrolled-title';
+import { useScrolledTitle, useScrolledTitleBarHeight } from '@/components/scrolled-title';
 import { ScrollToTopFab, scrollToTopVisibility } from '@/components/scroll-to-top-fab';
 import { Section } from '@/components/section';
 import { SectionEnter } from '@/components/section-enter';
@@ -264,6 +264,7 @@ export function CreditTimeline({
       }),
     );
   }
+  const barHeight = useScrolledTitleBarHeight();
   const insets = useSafeAreaInsets();
   const listRef = useRef<LegendListRef>(null);
   const { scrollY } = useScrolledTitle();
@@ -396,6 +397,8 @@ export function CreditTimeline({
           </Column>
         }
         recycleItems={view === 'list'}
+        stickyHeaderConfig={{ offset: barHeight }}
+        stickyHeaderIndices={rows.flatMap((row, index) => (row.kind === 'head' ? [index] : []))}
         renderItem={({ item: row }) => (
           <Column>
             <AnimatedView style={settleStyle}>
