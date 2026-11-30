@@ -1,17 +1,20 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import {
   Platform,
   Text,
   View,
   type LayoutChangeEvent,
+  type ScrollViewInstance,
   type ViewStyle,
 } from 'react-native';
 import {
   interpolate,
   ReduceMotion,
   useAnimatedReaction,
+  useAnimatedRef,
   useAnimatedStyle,
   useReducedMotion,
+  useScrollOffset,
   useSharedValue,
   withTiming,
   type EntryOrExitLayoutType,
@@ -21,7 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { ActionableRow } from '@/components/actionable-row';
-import { AnimatedView } from '@/components/animated-view';
+import { AnimatedView, GestureScrollView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { CenteredNotice } from '@/components/centered-notice';
 import { Image } from '@/components/image';
@@ -232,6 +235,30 @@ export interface CreditTimelineProps {
   onItemActions: (credit: Credit, roles: string) => void;
 }
 
+/**
+ * Writes the scroll offset to `offset` on the UI thread. It replaces Legend
+ * List's `sharedValues`, whose Reanimated sticky view logs a deps warning
+ * (docs/solutions/reanimated-dependency-warnings-from-libraries.md).
+ */
+function OffsetScrollView({
+  offset,
+  ref,
+  ...props
+}: ComponentProps<typeof GestureScrollView> & { offset: SharedValue<number> }) {
+  const scrollRef = useAnimatedRef<ScrollViewInstance>();
+  useScrollOffset(scrollRef, offset);
+  return (
+    <GestureScrollView
+      {...props}
+      ref={(node: ScrollViewInstance | null) => {
+        scrollRef(node);
+        if (typeof ref === 'function') ref(node);
+        else if (ref != null) ref.current = node;
+      }}
+    />
+  );
+}
+
 export function CreditTimeline({
   filmography,
   header,
@@ -301,11 +328,15 @@ export function CreditTimeline({
       <List
         style={{ flex: 1 }}
         ref={listRef}
-        sharedValues={process.env.EXPO_OS === 'web' ? undefined : { scrollOffset: scrollY }}
         onScroll={
           process.env.EXPO_OS === 'web'
             ? (event) => scrollY.set(event.nativeEvent.contentOffset.y)
             : undefined
+        }
+        renderScrollComponent={
+          process.env.EXPO_OS === 'web'
+            ? undefined
+            : (props) => <OffsetScrollView {...props} offset={scrollY} />
         }
         data={rows}
         extraData={libraries}
@@ -398,7 +429,13 @@ export function CreditTimeline({
         }
         recycleItems={view === 'list'}
         stickyHeaderConfig={{ offset: barHeight }}
-        stickyHeaderIndices={rows.flatMap((row, index) => (row.kind === 'head' ? [index] : []))}
+        // Web activates a sticky header at the viewport top, not at the offset,
+        // so a year would slide under the name bar before it pins.
+        stickyHeaderIndices={
+          process.env.EXPO_OS === 'web'
+            ? undefined
+            : rows.flatMap((row, index) => (row.kind === 'head' ? [index] : []))
+        }
         renderItem={({ item: row }) => (
           <Column>
             <AnimatedView style={settleStyle}>
