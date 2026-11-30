@@ -97,6 +97,7 @@ function RenameForm({
             editable={!mutation.isPending}
             multiline
             onChangeText={setDescription}
+            onSubmitEditing={save}
             placeholder="What ties it together?"
             value={description}
           />

@@ -1,5 +1,10 @@
 import { useState, type Ref } from 'react';
-import { Platform, type TextInputInstance, type TextInputProps } from 'react-native';
+import {
+  Platform,
+  type TextInputInstance,
+  type TextInputProps,
+  type TextInputSubmitEditingEvent,
+} from 'react-native';
 import { KeyboardController } from 'react-native-keyboard-controller';
 
 import { AnimatedTextInput } from '@/components/animated-view';
@@ -10,6 +15,7 @@ import { useThemeColor } from '@/lib/theme-color';
 /**
  * `size="sm"` is `ios:h-8` (32pt) to match SwiftUI's small segmented control height.
  * Autofill is off unless the caller names a token, such as `autoComplete="current-password"`.
+ * On web, Cmd or Ctrl+Enter in a multiline field calls `onSubmitEditing`.
  */
 export function TextField({
   size = 'md',
@@ -55,6 +61,20 @@ export function TextField({
         props.textAlign === 'center' && 'text-center',
         props.inputMode === 'numeric' && 'tabular-nums',
       )}
+      onKeyPress={(event) => {
+        props.onKeyPress?.(event);
+        // react-native-web passes the DOM keyboard event; native events carry no modifier keys.
+        const key = event.nativeEvent as unknown as Partial<KeyboardEvent>;
+        if (
+          props.multiline &&
+          props.editable !== false &&
+          key.key === 'Enter' &&
+          (key.metaKey === true || key.ctrlKey === true)
+        ) {
+          event.preventDefault();
+          props.onSubmitEditing?.(event as unknown as TextInputSubmitEditingEvent);
+        }
+      }}
       onBlur={(event) => {
         setFocused(false);
         props.onBlur?.(event);
