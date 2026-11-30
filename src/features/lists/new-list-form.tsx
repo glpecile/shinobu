@@ -455,7 +455,6 @@ export function NewListForm({
                 multiline
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
-                onSubmitEditing={writable ? () => void create() : undefined}
                 placeholder="What ties it together?"
                 ref={field.ref}
                 value={field.value}
