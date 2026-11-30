@@ -782,8 +782,10 @@ export function DiaryList({
           onEndReachedThreshold={0.6}
           onViewableItemsChanged={handleViewableItemsChanged}
           recycleItems
+          // A month calendar is listed so its top pushes the last day of the
+          // previous month out. It never pins: a day header always follows it.
           stickyHeaderIndices={items.flatMap((item, index) =>
-            item.kind === 'header' ? [index] : [],
+            item.kind === 'header' || item.kind === 'month' ? [index] : [],
           )}
           refreshControl={<RefreshControl onRefresh={onRefresh} tab="diary" />}
         />
