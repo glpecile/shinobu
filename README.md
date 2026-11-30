@@ -69,6 +69,7 @@ Shinobu works with Simkl, Trakt, AniList, Letterboxd, Serializd, and Hardcover. 
 | [React Compiler](https://react.dev/learn/react-compiler)                                                                                                            | Memoizes for us, so lint bans `useMemo` and `useCallback`.                                                                                                                                                                                                                                                                                              |
 | [bun](https://bun.sh)                                                                                                                                               | Package manager, script runner, formatter, and test runner through `bun:test`. There is no Jest.                                                                                                                                                                                                                                                        |
 | [oxlint](https://oxc.rs)                                                                                                                                            | Most of the repo's conventions are lint rules, so a broken one fails CI instead of waiting for review.                                                                                                                                                                                                                                                  |
+| [outtrue](https://jakub.kr/outtrue)                                                                                                                                 | Design-system lint rules: tokens over raw values, layout-only `className` on shared components, and imports that only go down a layer.                                                                                                                                                                                                                  |
 
 ## Getting started
 
@@ -117,7 +118,8 @@ bun check:links        # probe the provider URLs the app depends on
 
 Lint needs Node.js 24, which loads the TypeScript plugin natively. CI pins it.
 
-Custom rules live in [`oxlint-plugin-shinobu/`](oxlint-plugin-shinobu/index.ts),
+Design-system rules come from outtrue (`design-system/*`) and are configured in
+`.oxlintrc.json`. Custom rules live in [`oxlint-plugin-shinobu/`](oxlint-plugin-shinobu/index.ts),
 one rule and its test per file in `rules/`. To add one, register it in
 `index.ts` and enable it in `.oxlintrc.json`. The test runner turns on only the
 rule under test.
