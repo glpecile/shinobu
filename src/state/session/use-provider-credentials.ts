@@ -55,8 +55,7 @@ export function useProviderCredentials(
 }
 
 /**
- * The client id a user entered for a provider that needs no secret (AniList,
- * Simkl, Hardcover). Same storage as `useProviderCredentials`, so
+ * The client id a user entered for a provider that needs no secret.
  * `getClientIdForProvider` reads it on the next request.
  */
 export function useEnteredClientId(

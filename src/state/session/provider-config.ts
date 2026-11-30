@@ -8,8 +8,7 @@ import { getProviderClientId, getProviderClientSecret } from './tokens';
 
 /**
  * The bundled id when the build ships one, else the id the user entered in
- * `ClientIdSetup`. For providers whose public client needs no secret. Connect
- * buttons call it with their stored id, so the form and requests agree.
+ * `ClientIdSetup`. For providers whose public client needs no secret.
  */
 export function bundledElseEntered(bundled: string, entered: string | null): string {
   return bundled !== '' ? bundled : (entered ?? '');
@@ -23,7 +22,6 @@ export function bundledElseEntered(bundled: string, entered: string | null): str
  */
 export const providerClientIds: Record<ProviderId, () => string> = {
   trakt: () => getProviderClientId(Provider.Trakt) ?? traktClientId(),
-  // Implicit grant (plan 0011), so no secret.
   anilist: () => bundledElseEntered(anilistClientId(), getProviderClientId(Provider.AniList)),
   letterboxd: () => '',
   // No OAuth app registration (plan 0017): Serializd auth is a bearer token
@@ -33,8 +31,6 @@ export const providerClientIds: Record<ProviderId, () => string> = {
   // App-owned public PKCE client id (plan 0034 KTD-1 — no secret exists).
   // Trakt-style precedence: an in-app override wins, else the bundled env id.
   simkl: () => getProviderClientId(Provider.Simkl) ?? simklClientId(),
-  // PKCE, no secret. A user's own app registers the same redirect URIs
-  // (`hardcoverRedirectUris`), so its id completes a connect too.
   hardcover: () => bundledElseEntered(hardcoverClientId(), getProviderClientId(Provider.Hardcover)),
 };
 

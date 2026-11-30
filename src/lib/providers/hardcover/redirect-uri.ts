@@ -29,7 +29,7 @@ export function getHardcoverRedirectUri(): string {
   return Platform.OS === 'web' ? webRedirectUri() : SHINOBU_NATIVE_REDIRECT_URI;
 }
 
-/** What a user's own app registration lists, so one id connects native and this web origin. */
+/** The redirect URIs a user's own app lists: native and this web origin. */
 export function hardcoverRedirectUris(): readonly string[] {
   return [SHINOBU_NATIVE_REDIRECT_URI, webRedirectUri()];
 }

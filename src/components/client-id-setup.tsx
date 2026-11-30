@@ -93,7 +93,7 @@ function Value({ children }: { children: string }) {
   );
 }
 
-/** Clears the entered id so the form shows again. Only for builds that bundle no id. */
+/** Edits the entered id. Show it only when the build bundles no id. */
 function EditButton({ onPress }: { onPress: () => void }) {
   return (
     <Button
