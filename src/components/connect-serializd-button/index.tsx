@@ -52,6 +52,7 @@ export function ConnectSerializdButton() {
           <TextField
             accessibilityLabel="Serializd email"
             autoComplete="email"
+            editable={!login.isPending}
             keyboardType="email-address"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
@@ -72,6 +73,7 @@ export function ConnectSerializdButton() {
           <TextField
             accessibilityLabel="Serializd password"
             autoComplete="current-password"
+            editable={!login.isPending}
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             onSubmitEditing={() => submit()}

@@ -7,6 +7,7 @@ import { episodeCode } from '@/features/episode-details/episode-label';
 import { isReadIntent } from '@/features/watchlist-media/copy';
 import { WriteResultReport } from '@/features/write-sheet/write-result-report';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
+import { haptics } from '@/lib/haptics';
 import { useDrainPendingLogs } from './pending-log-replayer';
 import {
   discardPendingLog,
@@ -35,8 +36,12 @@ function watchLabel({
 export function PendingLogs() {
   const records = usePendingLogs();
   const [open, setOpen] = useState(false);
+  const [discarding, setDiscarding] = useState<string | null>(null);
   const drainNow = useDrainPendingLogs();
-  if (open && records.length === 0) setOpen(false);
+  if (open && records.length === 0) {
+    setOpen(false);
+    setDiscarding(null);
+  }
 
   return (
     <>
@@ -50,7 +55,13 @@ export function PendingLogs() {
           variant="quiet"
         />
       )}
-      <Sheet onClose={() => setOpen(false)} open={open}>
+      <Sheet
+        onClose={() => {
+          setOpen(false);
+          setDiscarding(null);
+        }}
+        open={open}
+      >
         <Sheet.Header>
           <WriteSheet.Title>Pending logs</WriteSheet.Title>
         </Sheet.Header>
@@ -62,6 +73,7 @@ export function PendingLogs() {
         {records.map((record) => {
           const label = watchLabel(record.variables);
           const stopped = Object.values(record.legs).some((leg) => leg.state === 'failed');
+          const confirming = discarding === record.id;
           return (
             <View className="mt-5 border-t border-border pt-4" key={record.id}>
               <Text className="text-foreground font-sans-semibold text-sm">
@@ -71,7 +83,7 @@ export function PendingLogs() {
               </Text>
               <WriteResultReport item={record.variables.item} outcomes={pendingOutcomes(record)} />
               <View className="mt-3 flex-row gap-2">
-                {stopped && (
+                {stopped && !confirming && (
                   <Button
                     icon={<Button.Icon name="refresh" />}
                     label="Try again"
@@ -84,13 +96,30 @@ export function PendingLogs() {
                   />
                 )}
                 <Button
-                  accessibilityLabel={`Discard the saved log of ${record.variables.item.title}`}
+                  accessibilityLabel={`Discard the saved log of ${record.variables.item.title}${confirming ? ' for good' : ''}`}
                   icon={<Button.Icon name="trash-outline" />}
-                  label="Discard"
-                  onPress={() => discardPendingLog(record.id)}
+                  label={confirming ? 'Discard log' : 'Discard'}
+                  morphLabel
+                  onPress={() => {
+                    if (!confirming) {
+                      setDiscarding(record.id);
+                      return;
+                    }
+                    haptics.destructive();
+                    discardPendingLog(record.id);
+                  }}
                   size="sm"
-                  variant="quiet"
+                  variant={confirming ? 'primary' : 'quiet'}
                 />
+                {confirming && (
+                  <Button
+                    icon={<Button.Icon name="close" />}
+                    label="Keep"
+                    onPress={() => setDiscarding(null)}
+                    size="sm"
+                    variant="quiet"
+                  />
+                )}
               </View>
             </View>
           );

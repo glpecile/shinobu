@@ -107,18 +107,20 @@ function FieldError({ children }: { children: ReactNode }) {
 
 function Field({
   label,
+  onLabelPress,
   note,
   error,
   children,
 }: {
   label: string;
+  onLabelPress?: () => void;
   note?: string;
   error?: string;
   children: ReactNode;
 }) {
   return (
     <View className="gap-2">
-      <FieldLabel>{label}</FieldLabel>
+      <FieldLabel onPress={onLabelPress}>{label}</FieldLabel>
       {children}
       {error != null ? (
         <FieldError>{error}</FieldError>
@@ -142,19 +144,26 @@ function SwitchRow({
   onChange: (value: boolean) => void;
   disabled: boolean;
 }) {
+  function toggle(next: boolean) {
+    haptics.selection();
+    onChange(next);
+  }
   return (
     <View className="flex-row items-center gap-4">
       <View className="flex-1 min-w-0">
-        <FieldLabel>{label}</FieldLabel>
+        <FieldLabel
+          onPress={() => {
+            if (!disabled) toggle(!value);
+          }}
+        >
+          {label}
+        </FieldLabel>
         <Text className="text-muted font-sans text-xs mt-0.5">{note}</Text>
       </View>
       <NativeSwitch
         accessibilityLabel={label}
         disabled={disabled}
-        onValueChange={(next) => {
-          haptics.selection();
-          onChange(next);
-        }}
+        onValueChange={toggle}
         value={value}
       />
     </View>
@@ -176,6 +185,7 @@ export function NewListForm({
     handleSubmit,
     getValues,
     setValue,
+    setFocus,
     formState: { errors, dirtyFields, isSubmitted },
   } = useForm<NewListFormValues, unknown, NewList>({
     defaultValues: {
@@ -410,7 +420,7 @@ export function NewListForm({
             )}
           />
         )}
-        <Field error={errors.name?.message} label="Name">
+        <Field error={errors.name?.message} label="Name" onLabelPress={() => setFocus('name')}>
           <Controller
             control={control}
             name="name"
@@ -422,14 +432,20 @@ export function NewListForm({
                 editable={!busy}
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
+                onSubmitEditing={() => setFocus('description')}
                 placeholder={namePlaceholder}
+                ref={field.ref}
                 returnKeyType="next"
                 value={field.value}
               />
             )}
           />
         </Field>
-        <Field error={errors.description?.message} label="Description">
+        <Field
+          error={errors.description?.message}
+          label="Description"
+          onLabelPress={() => setFocus('description')}
+        >
           <Controller
             control={control}
             name="description"
@@ -443,13 +459,14 @@ export function NewListForm({
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
                 placeholder="What ties it together?"
+                ref={field.ref}
                 value={field.value}
               />
             )}
           />
         </Field>
         {provider === Provider.Letterboxd && (
-          <Field error={errors.tags?.message} label="Tags">
+          <Field error={errors.tags?.message} label="Tags" onLabelPress={() => setFocus('tags')}>
             <Controller
               control={control}
               name="tags"
@@ -461,6 +478,7 @@ export function NewListForm({
                     onBlur={field.onBlur}
                     onChangeText={field.onChange}
                     placeholder="tags, comma separated"
+                    ref={field.ref}
                     value={field.value}
                   />
                   <TagPicker onChange={field.onChange} value={field.value} />

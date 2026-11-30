@@ -182,6 +182,7 @@ export function ConnectTmdbTokenSection() {
               render={({ field }) => (
                 <TextField
                   accessibilityLabel="TMDB API Read Access Token"
+                  editable={status !== 'checking'}
                   onBlur={field.onBlur}
                   onChangeText={field.onChange}
                   onSubmitEditing={() => void submit()}

@@ -61,6 +61,7 @@ export function ConnectLetterboxdButton() {
         render={({ field }) => (
           <TextField
             accessibilityLabel="Letterboxd username"
+            editable={status !== 'checking'}
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             onSubmitEditing={() => submit()}
