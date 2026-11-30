@@ -894,9 +894,11 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
     const { setProviderSession } = await import('@/state/session/tokens');
     setProviderSession('serializd', { accessToken: 'tok', username: 'glp' });
     let reads = 0;
+    const firstRead = Promise.withResolvers<void>();
     serializdHandler = async (input) => {
       if (!String(input).includes('/diary')) return new Response('', { status: 404 });
       reads += 1;
+      firstRead.resolve();
       return reads === 1
         ? new Promise<Response>(() => {})
         : Response.json({ reviews: [diaryEntry], totalPages: 1 });
@@ -911,7 +913,7 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
       { item: tmdbShow, episodes: [{ season: 1, number: 1 }], providers: ['serializd'] },
       ['serializd'],
     );
-    while (reads === 0) await new Promise((resolve) => setTimeout(resolve, 1));
+    await firstRead.promise;
     await invalidateAfterLog(queryClient, tmdbShow, ['serializd']);
     const plan = await planned;
     serializdHandler = emptyResponse;
