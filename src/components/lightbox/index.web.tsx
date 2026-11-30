@@ -10,12 +10,10 @@ import { RoundIconButton } from '@/components/round-icon-button';
 import { fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
-const ENTER_MS = 260;
 const EXIT_MS = 200;
 
-// The image fades with the backdrop as one surface. A preset, not a custom `Keyframe`:
-// Reanimated runs a custom Keyframe's bezier easing as linear on web.
-const surfaceIn = fadeIn(ENTER_MS);
+// The image fades with the backdrop as one surface.
+const surfaceIn = fadeIn(260);
 const surfaceOut = fadeOut(EXIT_MS);
 const closeIn = fadeIn(200).delay(120);
 

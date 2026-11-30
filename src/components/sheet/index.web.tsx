@@ -53,8 +53,6 @@ const EXIT_MS = DURATION.exit;
 const panelEntering = FadeInDown.duration(DURATION.enter).easing(KEYFRAME_EASE_OUT);
 const panelExiting = FadeOutDown.duration(EXIT_MS).easing(KEYFRAME_EASE_EXIT);
 
-// The backdrop, and the panel under Reduce Motion, fade on the panel's curve. A preset, not a
-// custom `Keyframe`: Reanimated runs a custom Keyframe's bezier easing as linear on web.
 const fadingIn = fadeIn(DURATION.enter);
 const fadingOut = fadeOut(EXIT_MS);
 
