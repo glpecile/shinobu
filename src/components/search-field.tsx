@@ -54,10 +54,7 @@ export function SearchField({
         transitionTimingFunction: EASE_OUT,
       }}
     >
-      <View
-        className="absolute start-4 top-0 bottom-0 justify-center"
-        style={{ pointerEvents: 'none' }}
-      >
+      <View className="pointer-events-none absolute start-4 top-0 bottom-0 justify-center">
         <View className="size-5 items-center justify-center">
           {busy ? (
             <Spinner accessibilityLabel="Searching" />
