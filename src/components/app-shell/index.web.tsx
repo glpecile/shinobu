@@ -10,7 +10,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { cn } from '@/lib/cn';
-import { emitSearchFocusRequest } from '@/features/search/focus-signal';
+import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
 import { CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { routes } from '@/lib/routes';
@@ -262,12 +262,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <View
         className={cn(
           'border-t border-border bg-background overflow-hidden md:px-2',
-          // oxlint-disable-next-line shadcn/no-arbitrary-values -- the home indicator's inset has no scale value
           'pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-3',
           'md:h-full md:w-60 md:border-t-0 md:border-r md:pt-6 md:pb-0 md:flex-col',
           // Keep width `auto` below `md` (never `w-full`) so crossing `md` snaps instead
           // of transitioning and latching Legend List's width (docs/solutions/web-breakpoint-cross-blanks-list.md).
-          // oxlint-disable-next-line shadcn/no-arbitrary-values -- Tailwind has no width-only transition
+          // Tailwind has no width-only transition.
           animated && 'md:transition-[width] md:duration-220 md:motion-reduce:transition-none',
           collapsed && 'md:w-16',
         )}

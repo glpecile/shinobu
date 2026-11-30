@@ -25,7 +25,7 @@ export function RoundIconButton({
       onPress={onPress}
       style={style}
     >
-      <View className="w-10 h-10 rounded-full bg-surface/90 border border-border items-center justify-center">
+      <View className="size-10 rounded-full bg-surface/90 border border-border items-center justify-center">
         {icon}
       </View>
     </PresstableOpacity>

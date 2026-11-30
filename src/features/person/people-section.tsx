@@ -20,7 +20,7 @@ function PersonCardContent({ credit }: { credit: PersonCredit }) {
   return (
     <>
       <PersonAvatar
-        className="w-20 h-20 bg-surface"
+        className="size-20 bg-surface"
         headshot={credit.headshot}
         name={credit.name}
         textClassName="text-lg"
@@ -155,7 +155,7 @@ export function PeopleRailSkeleton() {
       <View className="flex-row overflow-hidden" style={{ height: railHeight(fontScale) }}>
         {Array.from({ length: 10 }).map((_, index) => (
           <View className="w-24 items-center mr-4" key={index}>
-            <Skeleton className="w-20 h-20 rounded-full" delay={staggerDelay(index)} />
+            <Skeleton className="size-20 rounded-full" delay={staggerDelay(index)} />
             <Skeleton className="h-3 w-16 rounded mt-2" delay={staggerDelay(index)} />
             <Skeleton className="h-2.5 w-12 rounded mt-1.5" delay={staggerDelay(index)} />
           </View>

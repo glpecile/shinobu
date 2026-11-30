@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect';
 
-import type { ProviderWriteResult } from '@/features/log-media/fan-out';
+import type { ProviderWriteResult } from '@/lib/providers/types';
 import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
 import { entryNumberFor } from '@/lib/providers/mapping/episode-translation';
 import { ProviderAuthError, ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';

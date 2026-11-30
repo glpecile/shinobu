@@ -133,7 +133,7 @@ function SkeletonDayCell({ index }: { index: number }) {
   return (
     <View className="w-14 py-2 mr-2 items-center rounded-md bg-surface">
       <Skeleton className="h-3 w-7 rounded" delay={delay} />
-      <Skeleton className="h-6 w-6 rounded mt-1" delay={delay} />
+      <Skeleton className="size-6 rounded mt-1" delay={delay} />
       <Skeleton className="size-1.5 rounded-full mt-1" delay={delay} />
     </View>
   );

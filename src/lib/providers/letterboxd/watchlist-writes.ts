@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect';
 
-import type { ProviderWriteResult } from '@/features/log-media/fan-out';
+import type { ProviderWriteResult } from '@/lib/providers/types';
 import {
   ProviderAuthError,
   ProviderDecodeError,

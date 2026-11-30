@@ -6,7 +6,8 @@ import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import type { LogMediaVariables, WriteAdapter } from './fan-out';
+import type { LogMediaVariables } from './fan-out';
+import type { WriteAdapter } from '@/lib/providers/types';
 
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({

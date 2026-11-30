@@ -31,7 +31,7 @@ import { ProviderIcon, type IconSourceId } from '@/components/provider-icon';
 import { Button } from '@/components/button';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { SearchField } from '@/components/search-field';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { SuspenseSection } from '@/components/suspense-section';
 import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
@@ -45,7 +45,7 @@ import {
 import { PosterWall } from '@/features/feed/poster-wall';
 import { mediaKindLabel } from '@/features/media-layout/watchlist-rows';
 import { PersonAvatar } from '@/features/person/person-avatar';
-import { onSearchFocusRequest } from '@/features/search/focus-signal';
+import { onSearchFocusRequest } from '@/lib/search-focus-signal';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { dismissKeyboardNow } from '@/lib/keyboard';
 import { hasCoarsePointer } from '@/lib/pointer';
@@ -147,7 +147,7 @@ function SearchResultRow({
       item={item}
       leading={
         <>
-          <SmallPoster recyclingKey={item.id} size="md" uri={item.coverImage} />
+          <Poster recyclingKey={item.id} size="md" uri={item.coverImage} />
           <View className="shrink ml-4">
             <Text className="text-foreground font-sans-semibold text-base" numberOfLines={1}>
               {item.title}
@@ -186,19 +186,19 @@ function EntityResultRow({
     >
       {row.shape === 'face' ? (
         <PersonAvatar
-          className="w-12 h-12"
+          className="size-12"
           headshot={row.image}
           name={row.name}
           textClassName="text-sm"
         />
       ) : row.image !== '' ? (
         <Image
-          className="w-12 h-12 rounded bg-logo-tile p-1"
+          className="size-12 rounded bg-logo-tile p-1"
           contentFit="contain"
           source={{ uri: row.image }}
         />
       ) : (
-        <PosterPlaceholder className="w-12 h-12 rounded" />
+        <PosterPlaceholder className="size-12 rounded" />
       )}
       <Text className="shrink ml-4 text-foreground font-sans-semibold text-base" numberOfLines={1}>
         {row.name}

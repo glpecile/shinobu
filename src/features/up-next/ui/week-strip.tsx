@@ -82,7 +82,7 @@ export function WeekStrip({
                   <View className="flex-row items-center gap-0.5 mt-1 h-1.5">
                     {Array.from({ length: Math.min(day.groups.length, 5) }, (_, dot) => (
                       <AnimatedView
-                        className="w-1.5 h-1.5 rounded-full"
+                        className="size-1.5 rounded-full"
                         key={dot}
                         style={{
                           backgroundColor: selected ? selectedColor : accent,

@@ -76,6 +76,6 @@ the session's first identical read claims the response if it's under 60 s old.
 The waterfall's _depth_ (20 progress reads in 5 sequential waves) is inherent to
 Trakt having no bulk-progress endpoint — warmup only removes the per-host handshake
 from the first request to each host, not the round-trips. The perceived-jank fix is
-the skeleton mirroring the resolved height (`components/feed-skeleton.tsx`
+the skeleton mirroring the resolved height (`features/feed/feed-skeleton.tsx`
 `UpNextSectionSkeleton`), which removes the ~300px reflow on _all_ platforms; the
 connection warmup is a native cold-start latency shave on top of it.

@@ -27,7 +27,7 @@ export function ProviderCard({
   if (connected) {
     status = (
       <View className="flex-row items-center gap-1.5">
-        <View className="w-1.5 h-1.5 rounded-full bg-success mt-0.5" />
+        <View className="size-1.5 rounded-full bg-success mt-0.5" />
         <View className="flex-1 min-w-0">
           <SettingsRail.Subtitle>{username ?? 'Connected'}</SettingsRail.Subtitle>
         </View>
@@ -47,7 +47,7 @@ export function ProviderCard({
     <SettingsRail.Row>
       <SettingsRail.Target accessibilityLabel={`${label} settings`} onPress={onOpenSheet}>
         <SettingsRail.Lead>
-          <View className="w-9 h-9 rounded-md bg-background border border-border items-center justify-center">
+          <View className="size-9 rounded-md bg-background border border-border items-center justify-center">
             <ProviderIcon id={id} size={22} />
           </View>
         </SettingsRail.Lead>

@@ -42,7 +42,7 @@ export function ListCardSkeleton({ delay }: { delay: number }) {
   return (
     <View>
       <View style={{ aspectRatio: POSTER_STACK_RATIO }}>
-        <Skeleton className="w-full h-full rounded-md" delay={delay} />
+        <Skeleton className="size-full rounded-md" delay={delay} />
       </View>
       <View style={{ height: LIST_CARD_TEXT_HEIGHT * fontScale }}>
         <Skeleton className="h-4 w-3/4 rounded mt-2.5" delay={delay} />

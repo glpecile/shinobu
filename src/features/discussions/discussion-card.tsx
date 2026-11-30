@@ -30,7 +30,7 @@ function DiscussionThumbnail({ image, title }: { image: string; title: string })
       {image !== '' && status !== 'failed' && (
         <Image
           accessibilityLabel={`Opening-post image for ${title}`}
-          className="absolute inset-0 w-full h-full"
+          className="absolute inset-0 size-full"
           contentFit="cover"
           onError={() => setStatus('failed')}
           onLoad={() => setStatus('ready')}

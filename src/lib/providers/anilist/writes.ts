@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect';
 
-import type { ProviderWriteResult } from '@/features/log-media/fan-out';
+import type { ProviderWriteResult } from '@/lib/providers/types';
 import { trackingStatusSkip } from '@/lib/providers/tracking-status';
 import { Provider, type TrackingStatus } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';

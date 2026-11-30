@@ -81,11 +81,11 @@ export function Lightbox() {
               exiting={surfaceOut}
               style={{ pointerEvents: 'none' }}
             >
-              <View className={image.type === 'image' ? 'w-full h-full' : ''}>
+              <View className={image.type === 'image' ? 'size-full' : ''}>
                 {image.type === 'image' ? (
                   <Image
                     alt={image.alt}
-                    className="w-full h-full"
+                    className="size-full"
                     contentFit="contain"
                     source={{ uri: image.uri }}
                   />

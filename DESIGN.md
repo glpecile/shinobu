@@ -5,10 +5,9 @@ disagree, the lint rules and types win, and this file is the bug.
 
 ## Tokens
 
-Colors are role tokens in `src/global.css`, declared for light and dark. A class
-uses a token, never hex. A color passed as a string, such as to an icon or
-spinner, goes through `useThemeColor` from `@/lib/theme-color` with a
-`ThemeColorToken`.
+Colors are role tokens in `src/global.css`, declared for light and dark. A color
+passed as a string, such as to an icon or spinner, goes through `useThemeColor`
+from `@/lib/theme-color` with a `ThemeColorToken`.
 
 | Token | Role |
 |---|---|
@@ -68,6 +67,10 @@ component, not its classes.
 | Secondary line | `MetaLine` | `text-muted font-sans text-sm` |
 | Body | plain `Text` | `font-sans text-sm text-foreground` |
 | Caption | plain `Text` | `font-sans text-xs text-muted` |
+
+Sizes off the Tailwind scale are theme tokens: `text-2xs` (10px) for micro
+labels, `text-row-meta` (13px) and `text-row-title` (15px) for dense rows, and
+`text-input` (16px) for text fields.
 
 React Native does not synthesize weights. Never pair `font-bold` or
 `font-semibold` with a custom font. Add a weight token instead. The 忍 kanji
@@ -136,7 +139,6 @@ Its confirm step is `primary` with `trash-outline`. Never make it red.
 - Every button has an `icon` from the list in `Button.Icon`'s docblock.
 - An action that awaits passes `loading`.
 - A label that changes from user state uses `morphLabel`.
-- `variant`, `size`, and `align` set the look. Keep `className` to layout.
 - When the button lacks a shape you need, add a prop to it.
 - Cards, rows that navigate, and rows with a subtitle stay their own pressable.
 
@@ -145,8 +147,6 @@ Its confirm step is `primary` with `trash-outline`. Never make it red.
 - Every visible heading, control, and status line earns its space. Do not render
   something because a provider or API exposes it. Do not repeat context the
   screen already shows. Give each intent one control.
-- Compose every `className` with `cn()` from `@/lib/cn`, never a template
-  literal, so a caller's class replaces the default instead of competing with it.
 - Disclosures use `pressBehavior="immediate"` on `PresstableOpacity`,
   `PresstableScale`, `PressableCard`, or `ActionableRow`, so every press toggles.
   Other actions default to `prevent-repeat`, which drops repeat presses within
@@ -159,9 +159,8 @@ Its confirm step is `primary` with `trash-outline`. Never make it red.
 - FABs use `components/fab`. Size is a fixed `size="sm"` (44) or `"md"` (56, the
   default) on every platform. Shape is `shape="squircle"` by default, with
   `"circle"` available. Color is independent: `variant="outline"` (default),
-  `"filled"` (neutral), or `"log"` (red logging action). Never size, stretch, or
-  reshape a FAB through `className`. It takes positioning and margins only. Use
-  the same component for floating episode actions.
+  `"filled"` (neutral), or `"log"` (red logging action). Never size or stretch a
+  FAB through `className`. Use the same component for floating episode actions.
 - `MorphText` animates text that changes from user state, like progress counts.
   Do not use it for static text or text that changes constantly.
 - Sheets are `components/sheet`, over `@swmansion/react-native-bottom-sheet`.
@@ -178,6 +177,6 @@ Its confirm step is `primary` with `trash-outline`. Never make it red.
   `shinobu/log-color-only` enforces the logging button variant and rejects solid
   red control fills outside logging.
 - Dark is the designed mode, but light must render correctly.
-- A color passed as a string goes through `useThemeColor`. The exception is a
-  composed color like `${background}00`. Comment it and lint-disable that line
-  (`docs/solutions/web-prerender-bakes-js-resolved-colors.md`).
+- A color composed on web, like `${background}00`, reads `useCSSVariable`, since
+  `useThemeColor` returns `var(--token)` there. Comment it and lint-disable that
+  line (`docs/solutions/web-prerender-bakes-js-resolved-colors.md`).

@@ -59,10 +59,10 @@ function ProviderSheetContent({
   const accountCard = (
     <View className="flex-row items-center gap-3 bg-background border border-border rounded-lg px-4 py-3">
       {account.loading === true ? (
-        <Skeleton className="w-11 h-11 rounded-full" />
+        <Skeleton className="size-11 rounded-full" />
       ) : (
         <PersonAvatar
-          className="w-11 h-11"
+          className="size-11"
           headshot={account.avatar ?? ''}
           name={name}
           textClassName="text-sm"
@@ -77,7 +77,7 @@ function ProviderSheetContent({
           </Text>
         )}
         <View className="flex-row items-center gap-1.5 mt-0.5">
-          <View className="w-1.5 h-1.5 rounded-full bg-success" />
+          <View className="size-1.5 rounded-full bg-success" />
           <Text className="text-muted font-sans text-sm">Connected</Text>
         </View>
       </View>
@@ -88,7 +88,7 @@ function ProviderSheetContent({
   return (
     <>
       <SheetHeader>
-        <View className="w-10 h-10 rounded-md bg-background border border-border items-center justify-center">
+        <View className="size-10 rounded-md bg-background border border-border items-center justify-center">
           <ProviderIcon id={id} size={22} />
         </View>
         <SheetHeader.Content>

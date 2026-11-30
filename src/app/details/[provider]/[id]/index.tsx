@@ -441,9 +441,9 @@ function DetailsSkeleton({ zoomPoster, backdrop }: { zoomPoster?: string; backdr
           <Link.AppleZoomTarget>
             <View className="w-32 h-48 md:w-48 md:h-72 rounded-lg overflow-hidden bg-surface">
               {zoomPoster != null ? (
-                <Image source={{ uri: zoomPoster }} className="w-full h-full" transition={0} />
+                <Image source={{ uri: zoomPoster }} className="size-full" transition={0} />
               ) : (
-                <Skeleton className="w-full h-full rounded-lg" delay={staggerDelay(1)} />
+                <Skeleton className="size-full rounded-lg" delay={staggerDelay(1)} />
               )}
             </View>
           </Link.AppleZoomTarget>
@@ -731,7 +731,7 @@ function DetailsScreen() {
         <View className="h-80 relative">
           <Image
             source={{ uri: backdrop }}
-            className="w-full h-full"
+            className="size-full"
             contentFit="cover"
             loading="eager"
             priority="high"

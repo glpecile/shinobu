@@ -198,7 +198,7 @@ function Stat({
       <View className="flex-row items-center gap-2">
         <Ionicons color={color} name={icon} size={22} />
         {value == null ? (
-          <Skeleton className="h-6 w-6 rounded my-0.5" />
+          <Skeleton className="size-6 rounded my-0.5" />
         ) : (
           <MorphText className="text-foreground font-sans-semibold text-xl tabular-nums">{`${formatCount(value)}${atLeast ? '+' : ''}`}</MorphText>
         )}
@@ -309,7 +309,7 @@ export function DiaryMonth({
           <View className={cn('flex-row', !tight && 'gap-1 mb-0.5')}>
             {WEEKDAY_INITIALS.map((initial, index) => (
               <Text
-                className="flex-1 text-center text-muted font-sans text-[10px] leading-3"
+                className="flex-1 text-center text-muted font-sans text-2xs leading-3"
                 key={index}
               >
                 {initial}
@@ -331,11 +331,13 @@ export function DiaryMonth({
                       {loading && !future && <Skeleton className="absolute inset-0 rounded-md" />}
                       <Text
                         className={cn(
-                          'font-sans text-[11px]',
+                          'font-sans text-2xs',
                           shade === 4
                             ? 'text-accent-foreground'
                             : shade === 3
-                              ? 'text-foreground dark:text-accent-foreground'
+                              ? // accent/75 composites light on the light background and dark on the dark one.
+                                // oxlint-disable-next-line design-system/no-theme-overrides
+                                'text-foreground dark:text-accent-foreground'
                               : shade != null && shade > 0
                                 ? 'text-foreground'
                                 : 'text-muted',

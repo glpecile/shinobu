@@ -40,11 +40,11 @@ export function StudioDetailsView({ company, rows }: NormalizedStudioDetails) {
               {company.logo !== '' ? (
                 <Image
                   source={{ uri: company.logo }}
-                  className="w-28 h-28 rounded-lg bg-logo-tile p-2"
+                  className="size-28 rounded-lg bg-logo-tile p-2"
                   contentFit="contain"
                 />
               ) : (
-                <PosterPlaceholder className="w-28 h-28 rounded-lg" />
+                <PosterPlaceholder className="size-28 rounded-lg" />
               )}
               <View className="flex-1 min-w-0">
                 <ScrolledTitle.Anchor>

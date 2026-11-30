@@ -182,7 +182,7 @@ function TimelineEntry({
               />
             )}
             <View className="shrink ml-3">
-              <Text className="text-foreground font-sans-semibold text-[15px]" numberOfLines={1}>
+              <Text className="text-foreground font-sans-semibold text-row-title" numberOfLines={1}>
                 {item.title}
               </Text>
               <Text className="text-muted font-sans text-xs mt-0.5" numberOfLines={1}>

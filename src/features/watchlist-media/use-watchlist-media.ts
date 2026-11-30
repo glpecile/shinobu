@@ -6,11 +6,7 @@ import {
 } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
-import {
-  runProviderWrites,
-  type ProviderWriteReport,
-  type WriteAdapter,
-} from '@/features/log-media/fan-out';
+import { runProviderWrites, type ProviderWriteReport } from '@/features/log-media/fan-out';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
 import {
   createRefreshDeps,
@@ -23,7 +19,7 @@ import { addToSerializdWatchlist } from '@/lib/providers/serializd/writes';
 import { addToHardcoverReadingList } from '@/lib/providers/hardcover/writes';
 import { addToSimklWatchlist } from '@/lib/providers/simkl/writes';
 import { addToTraktWatchlist } from '@/lib/providers/trakt/writes';
-import type { ProviderId } from '@/lib/providers/types';
+import type { ProviderId, WriteAdapter } from '@/lib/providers/types';
 import { anilistDeps } from '@/state/queries/anilist';
 import { letterboxdDeps } from '@/state/queries/letterboxd';
 import { serializdDeps } from '@/state/queries/serializd';

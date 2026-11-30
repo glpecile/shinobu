@@ -1,6 +1,6 @@
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
 import type { UpNextEpisode } from '@/features/up-next/types';
-import type { ProviderId } from '@/lib/providers/types';
+import type { ProviderId, WriteAdapter } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 export interface LogMediaVariables {
@@ -55,11 +55,6 @@ export function earliestSend(
   if (a == null || b == null) return a ?? b;
   return { at: Math.min(a.at, b.at), backdate: Math.min(a.backdate, b.backdate) };
 }
-
-export type ProviderWriteResult =
-  { status: 'ok'; reason?: string } | { status: 'skipped'; reason: string };
-
-export type WriteAdapter<V> = (variables: V) => Promise<ProviderWriteResult>;
 
 export type ProviderWriteOutcome =
   | { provider: ProviderId; status: 'ok'; reason?: string }

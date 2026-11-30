@@ -19,6 +19,7 @@
   "jsPlugins": [
     "eslint-plugin-react-you-might-not-need-an-effect",
     "@shadcn/lint",
+    { "name": "design-system", "specifier": "outtrue" },
     "./oxlint-plugin-shinobu/index.ts"
   ],
   "rules": {
@@ -193,32 +194,52 @@
     "react-you-might-not-need-an-effect/no-pass-data-to-parent": "error",
     "react-you-might-not-need-an-effect/no-external-store-subscription": "error",
     "react-you-might-not-need-an-effect/no-initialize-state": "error",
-    "shadcn/no-restyle": [
+    "design-system/layout-only-classname": [
       "error",
       {
-        "allow": ["layout"],
-        "contracts": [
-          {
-            "pattern": "^(Animated\\w+|GestureScrollView|Presstable\\w+|Image|ZoomableImage|KeyboardAvoidingView|KeyboardAwareScrollView|RefreshableScrollView|CollapsibleSectionScroll|List|Skeleton|PosterPlaceholder|MorphText|BlurEnter|SectionEnter)$",
-            "allow": ["layout", "spacing", "color", "typography", "shape", "effects", "motion"]
-          },
-          {
-            "pattern": "^(ActionableRow|Rail)$",
-            "allow": ["layout", "spacing"]
-          },
-          {
-            "pattern": "^PressableCard$",
-            "allow": ["layout", "shape"]
-          }
-        ]
+        "allow": ["^text-(left|center|right)$"],
+        "allowFor": {
+          "AnimatedCircle": [".*"],
+          "AnimatedPath": [".*"],
+          "AnimatedScrollView": [".*"],
+          "AnimatedText": [".*"],
+          "AnimatedTextInput": [".*"],
+          "AnimatedView": [".*"],
+          "BlurEnter": [".*"],
+          "CollapsibleSectionScroll": [".*"],
+          "GestureScrollView": [".*"],
+          "Image": [".*"],
+          "KeyboardAvoidingView": [".*"],
+          "KeyboardAwareScrollView": [".*"],
+          "List": [".*"],
+          "MorphText": [".*"],
+          "PosterPlaceholder": [".*"],
+          "PresstableOpacity": [".*"],
+          "PresstableScale": [".*"],
+          "RefreshableScrollView": [".*"],
+          "SectionEnter": [".*"],
+          "Skeleton": [".*"],
+          "ZoomableImage": [".*"],
+          "ActionableRow": ["^p[xytblrse]?-"],
+          "Rail": ["^p[xytblrse]?-"],
+          "PressableCard": ["^rounded"]
+        }
       }
     ],
-    "shadcn/no-raw-colors": "error",
-    "shadcn/no-arbitrary-values": [
+    "design-system/no-raw-values": "error",
+    "design-system/semantic-tokens-only": "error",
+    "design-system/no-theme-overrides": "error",
+    "design-system/prefer-shorthand": "error",
+    "design-system/no-important": "error",
+    "design-system/classname-passthrough": "error",
+    "design-system/closed-variants": ["error", { "props": ["variant"] }],
+    "design-system/no-boolean-variants": "error",
+    "design-system/no-reach-in-selectors": "error",
+    "design-system/no-duplicate-primitives": ["error", { "allow": ["state"] }],
+    "design-system/primitive-naming": "error",
+    "design-system/one-way-imports": [
       "error",
-      {
-        "allow": ["font-size"]
-      }
+      { "layers": ["src/lib", "src/components", "src/features", "src/app"] }
     ],
     "shadcn/no-unknown-classes": "error",
     "shadcn/require-static-classes": [
@@ -355,9 +376,18 @@
         "shinobu/effect-boundary": "error",
         "shinobu/react-compiler-bailout": "error"
       }
+    },
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "design-system/one-way-imports": "off"
+      }
     }
   ],
   "settings": {
+    "design-system": {
+      "primitives": "src/components"
+    },
     "shadcn": {
       "componentImports": ["^@/components/"]
     }

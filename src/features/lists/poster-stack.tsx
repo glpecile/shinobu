@@ -34,10 +34,10 @@ export function PosterStack({
           >
             {film != null &&
               (film.coverImage === '' ? (
-                <PosterPlaceholder className="w-full h-full border-0" />
+                <PosterPlaceholder className="size-full border-0" />
               ) : (
                 <Image
-                  className="w-full h-full"
+                  className="size-full"
                   contentFit="cover"
                   recyclingKey={film.id}
                   source={{ uri: film.coverImage }}

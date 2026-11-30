@@ -1,7 +1,7 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import { haptics } from '@/lib/haptics';
 
-import { emitSearchFocusRequest } from '@/features/search/focus-signal';
+import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
 import { emitTabPress } from '@/lib/navigation/tab-double-tap';
 import { useThemeColor } from '@/lib/theme-color';
 
@@ -31,9 +31,10 @@ export default function TabsLayout() {
     // react-native-screens renders in its own Material 3 context, so indicatorColor/rippleColor flash blue unless overridden.
     <NativeTabs
       backgroundColor={background}
-      indicatorColor="rgba(220, 38, 38, 0.18)"
+      // Accent at 18% and 24% alpha; accent is one hex in both themes.
+      indicatorColor={`${accent}2E`}
       minimizeBehavior="onScrollDown"
-      rippleColor="rgba(220, 38, 38, 0.24)"
+      rippleColor={`${accent}3D`}
       screenListeners={{ tabPress: () => haptics.selection() }}
       tintColor={accent}
       {...android}

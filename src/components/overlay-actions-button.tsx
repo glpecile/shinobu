@@ -12,8 +12,8 @@ export type OverlayActionsButtonSize = 'md' | 'lg';
 export type OverlayActionsButtonTone = 'overlay' | 'surface';
 
 const SIZE: Record<OverlayActionsButtonSize, { box: string; icon: number }> = {
-  lg: { box: 'w-7 h-7', icon: 14 },
-  md: { box: 'w-8 h-8', icon: 16 },
+  lg: { box: 'size-7', icon: 14 },
+  md: { box: 'size-8', icon: 16 },
 };
 
 const SURFACE: Record<OverlayActionsButtonTone, string> = {
@@ -78,7 +78,7 @@ export function OverlayActionsButton({
         accessibilityLabel={label}
         accessibilityRole="button"
         className={cn(
-          'items-center justify-center rounded-full w-11 h-11',
+          'items-center justify-center rounded-full size-11',
           size === 'md' && '-m-1.5',
           'web:focus-visible:outline-2 web:focus-visible:-outline-offset-2',
           tone === 'overlay'

@@ -44,6 +44,7 @@ const ScrollView = withUniwind(Animated.createAnimatedComponent(GestureHandlerSc
 type GestureScrollViewProps = ComponentProps<typeof ScrollView>;
 
 /** Android has no top overscroll, so the refresh control wraps and moves the scroll content. */
+// oxlint-disable-next-line design-system/classname-passthrough -- withUniwind turns className into style before it gets here
 const PullScrollView = withUniwind(function PullScrollView({
   ref,
   overScrollMode = 'never',

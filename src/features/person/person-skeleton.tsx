@@ -12,7 +12,7 @@ export function PersonSkeleton({ print = false }: { print?: boolean }) {
       header={
         <View className="px-6" style={{ paddingTop: headerTop }}>
           <View className="flex-row items-center gap-5 mb-6">
-            <Skeleton className="w-28 h-28 rounded-full" delay={staggerDelay(0)} />
+            <Skeleton className="size-28 rounded-full" delay={staggerDelay(0)} />
             <View className="flex-1">
               <Skeleton className="h-9 w-48 max-w-full rounded" delay={staggerDelay(1)} />
               <Skeleton className="h-5 w-40 max-w-full rounded mt-1.5" delay={staggerDelay(1)} />

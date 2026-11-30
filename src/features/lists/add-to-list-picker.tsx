@@ -10,7 +10,7 @@ import { ConnectHardcoverButton } from '@/components/connect-hardcover-button';
 import { List } from '@/components/List';
 import { PresstableOpacity } from '@/components/presstable';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
-import { SmallPoster } from '@/components/small-poster';
+import { Poster } from '@/components/poster';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
 import { haptics } from '@/lib/haptics';
 import { usePushRoute } from '@/lib/navigation';
@@ -133,7 +133,7 @@ function ListRows({
                 onSelect(list, entryId);
               }}
             >
-              <SmallPoster
+              <Poster
                 recyclingKey={list.id}
                 size="sm"
                 uri={list.previews[0]?.coverImage ?? ''}

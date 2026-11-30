@@ -376,7 +376,7 @@ export function PosterWall({ subject = 'titles' }: { subject?: WallSubject }) {
                     style={{ width: size.width, height: size.height }}
                   >
                     <Image
-                      className="w-full h-full"
+                      className="size-full"
                       contentFit={logos ? 'contain' : 'cover'}
                       source={{ uri }}
                       {...(logos && foreground != null ? { tintColor: foreground } : {})}

@@ -14,7 +14,7 @@ export type FabVariant = 'outline' | 'filled' | 'log';
 
 const SIZE = {
   sm: { box: 'size-11', squircle: 'rounded-xl', icon: 20 },
-  md: { box: 'size-14', squircle: 'rounded-[20px]', icon: 24 },
+  md: { box: 'size-14', squircle: 'rounded-2xl', icon: 24 },
 };
 
 const VARIANT: Record<FabVariant, { color: ThemeColorToken; box: string }> = {

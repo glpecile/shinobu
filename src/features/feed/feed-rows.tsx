@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { CollapsibleSection } from '@/components/collapsible-section';
-import { FeedRowSkeleton } from '@/components/feed-skeleton';
+import { FeedRowSkeleton } from '@/features/feed/feed-skeleton';
 import { MediaCarousel } from '@/components/media-carousel';
 import { ProviderIcon } from '@/components/provider-icon';
 import { VirtualizedRail } from '@/components/rail';
