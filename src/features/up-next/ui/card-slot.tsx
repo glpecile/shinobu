@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { FadeOut, LinearTransition, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { SectionEnter } from '@/components/section-enter';
 import type { CardBadge } from '@/features/up-next/badges';
 import type { UpNextGroup } from '@/features/up-next/group';
-import { DURATION } from '@/lib/motion';
+import { DURATION, fadeOut } from '@/lib/motion';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { EpisodeCard } from './episode-card';
@@ -23,7 +23,7 @@ const CARD_LAYOUT = Platform.OS === 'ios' ? LinearTransition.duration(DURATION.s
  * Skip the exit fade on web, where Reanimated pulls the card out of the rail's flow
  * (docs/solutions/reanimated-web-exiting-pulls-child-out-of-flow.md).
  */
-export const CARD_EXIT = Platform.OS === 'web' ? undefined : FadeOut.duration(DURATION.exit).reduceMotion(ReduceMotion.Never);
+export const CARD_EXIT = Platform.OS === 'web' ? undefined : fadeOut(DURATION.exit);
 
 interface CardSlotProps {
   group: UpNextGroup;

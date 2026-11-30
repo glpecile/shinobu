@@ -2,9 +2,7 @@ import { Fragment, useReducer, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import {
-  FadeIn,
   Keyframe,
-  ReduceMotion,
   useReducedMotion,
   type EntryOrExitLayoutType,
 } from 'react-native-reanimated';
@@ -22,7 +20,7 @@ import { QuickLogButton } from '@/features/up-next/ui/quick-log-button';
 import { WeekStrip } from '@/features/up-next/ui/week-strip';
 import { CollapsibleSection } from '@/components/collapsible-section';
 import { SectionEnter, useArrivalHistory } from '@/components/section-enter';
-import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import { DURATION, fadeIn, KEYFRAME_EASE_OUT } from '@/lib/motion';
 import { useWakeAt } from '@/lib/time/use-wake-at';
 import type { NormalizedMediaItem } from '@/types/media';
 
@@ -47,7 +45,7 @@ const dayContentForward = slideFrom(DAY_CONTENT_SLIDE);
 const dayContentBackward = slideFrom(-DAY_CONTENT_SLIDE);
 
 /** Web avoids Reanimated Keyframe's scroll-stale position snapshot. */
-const dayContentFading = FadeIn.duration(DURATION.swap).reduceMotion(ReduceMotion.Never);
+const dayContentFading = fadeIn(DURATION.swap);
 
 function dayContentAnimation(
   direction: number,

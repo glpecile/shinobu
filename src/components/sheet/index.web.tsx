@@ -1,20 +1,20 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { Modal, ScrollView, View, type ViewInstance } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
-import {
-  FadeIn,
-  FadeInDown,
-  FadeOut,
-  FadeOutDown,
-  ReduceMotion,
-  useReducedMotion,
-} from 'react-native-reanimated';
+import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { RailFadeColor } from '@/components/rail';
 import { hasCoarsePointer } from '@/lib/pointer';
-import { DURATION, EASE_OUT, KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import {
+  DURATION,
+  EASE_OUT,
+  fadeIn,
+  fadeOut,
+  KEYFRAME_EASE_EXIT,
+  KEYFRAME_EASE_OUT,
+} from '@/lib/motion';
 
 import { sheetScrollMetrics } from './metrics';
 import { SheetCloseContext } from './context';
@@ -53,14 +53,10 @@ const EXIT_MS = DURATION.exit;
 const panelEntering = FadeInDown.duration(DURATION.enter).easing(KEYFRAME_EASE_OUT);
 const panelExiting = FadeOutDown.duration(EXIT_MS).easing(KEYFRAME_EASE_EXIT);
 
-// Eased presets: Reanimated runs a custom Keyframe's bezier easing as linear on web. The
-// backdrop, and the panel under Reduce Motion, fade on the panel's curve.
-const fadingIn = FadeIn.duration(DURATION.enter)
-  .easing(KEYFRAME_EASE_OUT)
-  .reduceMotion(ReduceMotion.Never);
-const fadingOut = FadeOut.duration(EXIT_MS)
-  .easing(KEYFRAME_EASE_EXIT)
-  .reduceMotion(ReduceMotion.Never);
+// The backdrop, and the panel under Reduce Motion, fade on the panel's curve. A preset, not a
+// custom `Keyframe`: Reanimated runs a custom Keyframe's bezier easing as linear on web.
+const fadingIn = fadeIn(DURATION.enter);
+const fadingOut = fadeOut(EXIT_MS);
 
 const MAX_SHEET_FRACTION = 0.9;
 

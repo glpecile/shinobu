@@ -1,10 +1,10 @@
 import type { StyleProp, ViewStyle } from 'react-native';
-import { FadeIn, FadeOut, Keyframe, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import { Keyframe, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Fab } from '@/components/fab';
 import { cn } from '@/lib/cn';
-import { DURATION, KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import { DURATION, fadeIn, fadeOut, KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
 
 const SHOW_PAST = 300;
 const HIDE_BELOW = 200;
@@ -39,8 +39,8 @@ const fabExiting = new Keyframe({
   },
 }).duration(DURATION.exit);
 
-const fabFadingIn = FadeIn.duration(DURATION.enter).reduceMotion(ReduceMotion.Never);
-const fabFadingOut = FadeOut.duration(DURATION.exit).reduceMotion(ReduceMotion.Never);
+const fabFadingIn = fadeIn(DURATION.enter);
+const fabFadingOut = fadeOut(DURATION.exit);
 
 /**
  * Pinned to the bottom-right. A stack screen passes a `style` bottom that

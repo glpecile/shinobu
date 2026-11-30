@@ -2,7 +2,6 @@ import { useIsFocused } from 'expo-router';
 import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
-import { FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { BlurEnter } from '@/components/blur-enter';
@@ -11,7 +10,7 @@ import { FloatingBackButton } from '@/components/floating-back-button';
 import { useLightbox } from '@/components/lightbox/state';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { ZoomableImage } from '@/components/zoomable-image';
-import { DURATION } from '@/lib/motion';
+import { DURATION, fadeOut } from '@/lib/motion';
 import { PeopleSectionsSkeleton } from '@/features/person/people-section';
 import { RatingsSection } from '@/features/ratings/ratings-section';
 import Head from '@/components/head';
@@ -156,7 +155,7 @@ export function EpisodeScreenSkeleton({ onBack }: { onBack: () => void }) {
   const { width } = useWindowDimensions();
   const wide = width >= TWO_COLUMN_MIN_WIDTH;
   return (
-    <AnimatedView className="flex-1 bg-background" exiting={FadeOut.duration(DURATION.exit).reduceMotion(ReduceMotion.Never)}>
+    <AnimatedView className="flex-1 bg-background" exiting={fadeOut(DURATION.exit)}>
       <View className="w-full max-w-4xl self-center px-6 pt-24 pb-12">
         <View className={cn(wide ? 'flex-row gap-8 items-start' : 'flex-col-reverse gap-5')}>
           <View className="flex-1">

@@ -1,31 +1,23 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
-import { FadeIn, FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
 import { useLightbox, useLightboxControls } from '@/components/lightbox/state';
 import { PresstableOpacity } from '@/components/presstable';
 import { RoundIconButton } from '@/components/round-icon-button';
-import { KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import { fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
 const ENTER_MS = 260;
 const EXIT_MS = 200;
 
-// The image fades with the backdrop as one surface. Presets, not a custom `Keyframe`:
+// The image fades with the backdrop as one surface. A preset, not a custom `Keyframe`:
 // Reanimated runs a custom Keyframe's bezier easing as linear on web.
-const fadeIn = FadeIn.duration(ENTER_MS)
-  .easing(KEYFRAME_EASE_OUT)
-  .reduceMotion(ReduceMotion.Never);
-const fadeOut = FadeOut.duration(EXIT_MS)
-  .easing(KEYFRAME_EASE_EXIT)
-  .reduceMotion(ReduceMotion.Never);
-const closeFadeIn = FadeIn.delay(120)
-  .duration(200)
-  .easing(KEYFRAME_EASE_OUT)
-  .reduceMotion(ReduceMotion.Never);
+const surfaceIn = fadeIn(ENTER_MS);
+const surfaceOut = fadeOut(EXIT_MS);
+const closeIn = fadeIn(200).delay(120);
 
 export function Lightbox() {
   const { activeLightbox } = useLightbox();
@@ -81,15 +73,15 @@ export function Lightbox() {
             />
             <AnimatedView
               className="absolute inset-0 bg-black"
-              entering={fadeIn}
-              exiting={fadeOut}
+              entering={surfaceIn}
+              exiting={surfaceOut}
               style={{ pointerEvents: 'none' }}
             />
             {/* Reanimated plays `exiting` only on the outermost removed view. */}
             <AnimatedView
               className="absolute inset-0 items-center justify-center p-4"
-              entering={fadeIn}
-              exiting={fadeOut}
+              entering={surfaceIn}
+              exiting={surfaceOut}
               style={{ pointerEvents: 'none' }}
             >
               <View className={image.type === 'image' ? 'w-full h-full' : ''}>
@@ -108,8 +100,8 @@ export function Lightbox() {
             </AnimatedView>
             <AnimatedView
               className="absolute top-6 right-6"
-              entering={closeFadeIn}
-              exiting={fadeOut}
+              entering={closeIn}
+              exiting={surfaceOut}
             >
               <RoundIconButton
                 icon={<Ionicons color={foreground} name="close" size={22} />}

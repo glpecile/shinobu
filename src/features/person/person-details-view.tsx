@@ -1,5 +1,4 @@
 import { Text, View } from 'react-native';
-import { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { ExpandableText } from '@/components/expandable-text';
@@ -15,7 +14,7 @@ import { CreditTimeline } from '@/features/credit-timeline/credit-timeline';
 import { mergeCreditRows } from '@/features/credit-timeline/group';
 import { PersonLinksSection } from '@/features/provider-links/person-links-section';
 import { initials } from '@/lib/initials';
-import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import { DURATION, fadeIn } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { ACTING_ROLE } from '@/lib/providers/tmdb/normalize';
 import type { NormalizedPersonDetails } from '@/lib/providers/tmdb/normalize';
@@ -25,10 +24,7 @@ import { personMetaLine } from './meta-line';
 import { creditRoute } from './person-credit-sheet';
 
 const personEntering = [0, 40, 80].map((delay) =>
-  FadeIn.duration(DURATION.enter)
-    .easing(KEYFRAME_EASE_OUT)
-    .delay(delay)
-    .reduceMotion(ReduceMotion.Never),
+  fadeIn(DURATION.enter).delay(delay),
 );
 
 export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonDetails) {

@@ -110,7 +110,11 @@ function useCovered(whole: boolean, duration: number, barHeight: number): Shared
           isCovered ? 1 : 0,
           isCovered
             ? { duration, easing: KEYFRAME_EASE_OUT, reduceMotion: ReduceMotion.Never }
-            : { duration: DURATION.exit, easing: KEYFRAME_EASE_EXIT, reduceMotion: ReduceMotion.Never },
+            : {
+                duration: DURATION.exit,
+                easing: KEYFRAME_EASE_EXIT,
+                reduceMotion: ReduceMotion.Never,
+              },
         ),
       );
     },
