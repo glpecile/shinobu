@@ -40,7 +40,7 @@ export function WatchedMark({
     };
     return {
       opacity: withTiming(watched ? 1 : 0, timing),
-      transform: [{ scale: withTiming(watched || reduceMotion ? 1 : 0.8, timing) }],
+      transform: [{ scale: withTiming(watched || reduceMotion ? 1 : 0.9, timing) }],
     };
   });
   return (
