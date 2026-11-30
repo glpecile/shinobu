@@ -37,7 +37,10 @@ export function ConnectSerializdButton() {
     resolver: zodResolver(credentialsSchema),
   });
 
-  const submit = handleSubmit((values) => login.mutate(values));
+  const submit = handleSubmit((values) => {
+    // Enter on the password field still submits while the button is loading.
+    if (!login.isPending) login.mutate(values);
+  });
 
   return (
     <View className="w-full gap-3">

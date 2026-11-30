@@ -34,6 +34,8 @@ export function ConnectLetterboxdButton() {
   });
 
   const submit = handleSubmit(async (values) => {
+    // Enter still submits while the button is loading.
+    if (status === 'checking') return;
     const username = values.username.trim();
     setStatus('checking');
     try {

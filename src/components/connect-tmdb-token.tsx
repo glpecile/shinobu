@@ -77,6 +77,8 @@ export function ConnectTmdbTokenSection() {
   }
 
   const submit = handleSubmit(async (values) => {
+    // Enter still submits while the button is loading.
+    if (status === 'checking') return;
     setStatus('checking');
     let accepted: boolean;
     try {
