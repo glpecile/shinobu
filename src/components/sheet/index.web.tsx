@@ -6,7 +6,6 @@ import {
   FadeInDown,
   FadeOut,
   FadeOutDown,
-  Keyframe,
   ReduceMotion,
   useReducedMotion,
 } from 'react-native-reanimated';
@@ -54,22 +53,14 @@ const EXIT_MS = DURATION.exit;
 const panelEntering = FadeInDown.duration(DURATION.enter).easing(KEYFRAME_EASE_OUT);
 const panelExiting = FadeOutDown.duration(EXIT_MS).easing(KEYFRAME_EASE_EXIT);
 
-const backdropEntering = new Keyframe({
-  0: { opacity: 0 },
-  100: { opacity: 1, easing: KEYFRAME_EASE_OUT },
-})
-  .duration(DURATION.enter)
+// Eased presets: Reanimated runs a custom Keyframe's bezier easing as linear on web. The
+// backdrop, and the panel under Reduce Motion, fade on the panel's curve.
+const fadingIn = FadeIn.duration(DURATION.enter)
+  .easing(KEYFRAME_EASE_OUT)
   .reduceMotion(ReduceMotion.Never);
-
-const backdropExiting = new Keyframe({
-  0: { opacity: 1 },
-  100: { opacity: 0, easing: KEYFRAME_EASE_EXIT },
-})
-  .duration(EXIT_MS)
+const fadingOut = FadeOut.duration(EXIT_MS)
+  .easing(KEYFRAME_EASE_EXIT)
   .reduceMotion(ReduceMotion.Never);
-
-const panelFadingIn = FadeIn.duration(DURATION.enter).reduceMotion(ReduceMotion.Never);
-const panelFadingOut = FadeOut.duration(EXIT_MS).reduceMotion(ReduceMotion.Never);
 
 const MAX_SHEET_FRACTION = 0.9;
 
@@ -128,14 +119,14 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
           <>
             <AnimatedView
               className="absolute inset-0 bg-scrim"
-              entering={backdropEntering}
-              exiting={backdropExiting}
+              entering={fadingIn}
+              exiting={fadingOut}
             />
             {/* `box-none` doesn't survive Reanimated `AnimatedView` on web, so the scrim close target lives inside this wrapper below the panel. */}
             <AnimatedView
               className="flex-1 justify-end"
-              entering={reduceMotion ? panelFadingIn : panelEntering}
-              exiting={reduceMotion ? panelFadingOut : panelExiting}
+              entering={reduceMotion ? fadingIn : panelEntering}
+              exiting={reduceMotion ? fadingOut : panelExiting}
             >
               <PresstableOpacity
                 accessibilityLabel="Close"

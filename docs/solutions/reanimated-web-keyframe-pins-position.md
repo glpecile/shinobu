@@ -46,8 +46,8 @@ Other custom-`Keyframe` entrances need the same scrutiny:
   `interactive-widget=resizes-content`, the Android keyboard shrank the overlay
   but the wrapper kept its pinned open-time height, so the bottom-anchored
   panel sat behind the keyboard (Firefox for Android, 2026-10-20). It now uses
-  `FadeInDown`/`FadeOutDown`. The backdrop's custom `Keyframe` is still pinned,
-  but an oversized scrim is harmless.
+  `FadeInDown`/`FadeOutDown`, and the backdrop uses eased `FadeIn`/`FadeOut`
+  presets, since a custom `Keyframe` also runs its bezier easing as linear on web.
 - `features/up-next/up-next-section.tsx` — the day's content formerly used a
   reserved-height wrapper. That preserved the feed's height but did not make
   the snapshot safe while scrolling; it now uses `FadeIn` on web. See
