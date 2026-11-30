@@ -1,7 +1,6 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useState, type ComponentProps } from 'react';
 import { View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Button } from '@/components/button';
@@ -141,7 +140,6 @@ function DiscussionBody({
   threads: Discussion[];
   fade: boolean;
 }) {
-  const reducedMotion = useReducedMotion();
   if (threads.length === 0) return null;
   return (
     <AnimatedView
@@ -149,7 +147,7 @@ function DiscussionBody({
         fade
           ? {
               animationName: discussionFade,
-              animationDuration: reducedMotion ? 1 : DURATION.swap,
+              animationDuration: DURATION.swap,
               animationTimingFunction: EASE_OUT,
               animationFillMode: 'both',
             }

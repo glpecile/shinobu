@@ -256,7 +256,7 @@ export function TagPicker({
           pointerEvents: showToggle ? 'auto' : 'none',
           opacity: showToggle ? 1 : 0,
           transitionProperty: 'opacity',
-          transitionDuration: reduceMotion ? 0 : DURATION.swap,
+          transitionDuration: DURATION.swap,
           transitionTimingFunction: EASE_OUT,
         }}
       >

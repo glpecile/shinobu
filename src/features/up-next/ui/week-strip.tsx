@@ -27,7 +27,6 @@ export function WeekStrip({
     0,
     days.findIndex((day) => day.offset === selectedOffset),
   );
-  const duration = reduceMotion ? 0 : DURATION.color;
   return (
     <Rail className="px-4">
       <View>
@@ -71,7 +70,7 @@ export function WeekStrip({
                     style={{
                       color: selected ? selectedColor : muted,
                       transitionProperty: 'color',
-                      transitionDuration: duration,
+                      transitionDuration: DURATION.color,
                       transitionTimingFunction: EASE_OUT,
                     }}
                   >
@@ -88,7 +87,7 @@ export function WeekStrip({
                         style={{
                           backgroundColor: selected ? selectedColor : accent,
                           transitionProperty: 'backgroundColor',
-                          transitionDuration: duration,
+                          transitionDuration: DURATION.color,
                           transitionTimingFunction: EASE_OUT,
                         }}
                       />
