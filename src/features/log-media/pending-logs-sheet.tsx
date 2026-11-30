@@ -7,6 +7,7 @@ import { episodeCode } from '@/features/episode-details/episode-label';
 import { isReadIntent } from '@/features/watchlist-media/copy';
 import { WriteResultReport } from '@/features/write-sheet/write-result-report';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
+import { haptics } from '@/lib/haptics';
 import { useDrainPendingLogs } from './pending-log-replayer';
 import {
   discardPendingLog,
@@ -35,6 +36,7 @@ function watchLabel({
 export function PendingLogs() {
   const records = usePendingLogs();
   const [open, setOpen] = useState(false);
+  const [discarding, setDiscarding] = useState<string | null>(null);
   const drainNow = useDrainPendingLogs();
   if (open && records.length === 0) setOpen(false);
 
@@ -50,7 +52,13 @@ export function PendingLogs() {
           variant="quiet"
         />
       )}
-      <Sheet onClose={() => setOpen(false)} open={open}>
+      <Sheet
+        onClose={() => {
+          setOpen(false);
+          setDiscarding(null);
+        }}
+        open={open}
+      >
         <Sheet.Header>
           <WriteSheet.Title>Pending logs</WriteSheet.Title>
         </Sheet.Header>
@@ -71,26 +79,51 @@ export function PendingLogs() {
               </Text>
               <WriteResultReport item={record.variables.item} outcomes={pendingOutcomes(record)} />
               <View className="mt-3 flex-row gap-2">
-                {stopped && (
-                  <Button
-                    icon={<Button.Icon name="refresh" />}
-                    label="Try again"
-                    onPress={() => {
-                      retryPendingLog(record.id);
-                      drainNow();
-                    }}
-                    size="sm"
-                    variant="log"
-                  />
+                {discarding === record.id ? (
+                  <>
+                    {/* Keep comes first, so a double tap on a lone Discard keeps the log. */}
+                    <Button
+                      icon={<Button.Icon name="close" />}
+                      label="Keep"
+                      onPress={() => setDiscarding(null)}
+                      size="sm"
+                      variant="quiet"
+                    />
+                    <Button
+                      accessibilityLabel={`Discard the saved log of ${record.variables.item.title} for good`}
+                      icon={<Button.Icon name="trash-outline" />}
+                      label="Discard log"
+                      onPress={() => {
+                        haptics.destructive();
+                        discardPendingLog(record.id);
+                      }}
+                      size="sm"
+                    />
+                  </>
+                ) : (
+                  <>
+                    {stopped && (
+                      <Button
+                        icon={<Button.Icon name="refresh" />}
+                        label="Try again"
+                        onPress={() => {
+                          retryPendingLog(record.id);
+                          drainNow();
+                        }}
+                        size="sm"
+                        variant="log"
+                      />
+                    )}
+                    <Button
+                      accessibilityLabel={`Discard the saved log of ${record.variables.item.title}`}
+                      icon={<Button.Icon name="trash-outline" />}
+                      label="Discard"
+                      onPress={() => setDiscarding(record.id)}
+                      size="sm"
+                      variant="quiet"
+                    />
+                  </>
                 )}
-                <Button
-                  accessibilityLabel={`Discard the saved log of ${record.variables.item.title}`}
-                  icon={<Button.Icon name="trash-outline" />}
-                  label="Discard"
-                  onPress={() => discardPendingLog(record.id)}
-                  size="sm"
-                  variant="quiet"
-                />
               </View>
             </View>
           );
