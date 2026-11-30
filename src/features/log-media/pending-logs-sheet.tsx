@@ -38,7 +38,10 @@ export function PendingLogs() {
   const [open, setOpen] = useState(false);
   const [discarding, setDiscarding] = useState<string | null>(null);
   const drainNow = useDrainPendingLogs();
-  if (open && records.length === 0) setOpen(false);
+  if (open && records.length === 0) {
+    setOpen(false);
+    setDiscarding(null);
+  }
 
   return (
     <>
@@ -93,11 +96,7 @@ export function PendingLogs() {
                   />
                 )}
                 <Button
-                  accessibilityLabel={
-                    confirming
-                      ? `Discard the saved log of ${record.variables.item.title} for good`
-                      : `Discard the saved log of ${record.variables.item.title}`
-                  }
+                  accessibilityLabel={`Discard the saved log of ${record.variables.item.title}${confirming ? ' for good' : ''}`}
                   icon={<Button.Icon name="trash-outline" />}
                   label={confirming ? 'Discard log' : 'Discard'}
                   morphLabel

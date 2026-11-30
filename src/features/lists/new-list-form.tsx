@@ -151,7 +151,13 @@ function SwitchRow({
   return (
     <View className="flex-row items-center gap-4">
       <View className="flex-1 min-w-0">
-        <FieldLabel onPress={disabled ? undefined : () => toggle(!value)}>{label}</FieldLabel>
+        <FieldLabel
+          onPress={() => {
+            if (!disabled) toggle(!value);
+          }}
+        >
+          {label}
+        </FieldLabel>
         <Text className="text-muted font-sans text-xs mt-0.5">{note}</Text>
       </View>
       <NativeSwitch
