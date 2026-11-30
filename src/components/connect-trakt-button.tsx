@@ -65,14 +65,12 @@ function CredentialInput({
   name,
   placeholder,
   returnKeyType,
-  editable,
   onSubmit,
 }: {
   control: Control<CredentialsForm>;
   name: keyof CredentialsForm;
   placeholder: string;
   returnKeyType: 'next' | 'done';
-  editable: boolean;
   onSubmit: () => void;
 }) {
   return (
@@ -82,7 +80,6 @@ function CredentialInput({
       render={({ field }) => (
         <TextField
           accessibilityLabel={placeholder}
-          editable={editable}
           onBlur={field.onBlur}
           onChangeText={field.onChange}
           onSubmitEditing={onSubmit}
@@ -185,7 +182,6 @@ export function ConnectTraktButton() {
     },
     resolver: zodResolver(credentialsSchema),
   });
-  const connecting = isSubmitting || status === 'connecting';
   const submitCredentials = handleSubmit(async (values) => {
     saveCredentials(values);
     await connect(values.clientId);
@@ -264,7 +260,6 @@ export function ConnectTraktButton() {
 
         <CredentialInput
           control={control}
-          editable={!connecting}
           name="clientId"
           onSubmit={() => setFocus('clientSecret')}
           placeholder="Trakt Client ID"
@@ -277,7 +272,6 @@ export function ConnectTraktButton() {
         )}
         <CredentialInput
           control={control}
-          editable={!connecting}
           name="clientSecret"
           onSubmit={() => submitCredentials()}
           placeholder="Trakt Client Secret"
@@ -291,7 +285,7 @@ export function ConnectTraktButton() {
         <Button
           icon={<Button.Icon name="link-outline" />}
           label="Save & Connect"
-          loading={connecting}
+          loading={isSubmitting || status === 'connecting'}
           loadingLabel="Connecting…"
           onPress={() => void submitCredentials()}
         />
