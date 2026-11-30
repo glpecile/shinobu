@@ -18,7 +18,6 @@
   },
   "jsPlugins": [
     "eslint-plugin-react-you-might-not-need-an-effect",
-    "@shadcn/lint",
     { "name": "design-system", "specifier": "outtrue" },
     "./oxlint-plugin-shinobu/index.ts"
   ],
@@ -241,15 +240,6 @@
       "error",
       { "layers": ["src/lib", "src/components", "src/features", "src/app"] }
     ],
-    "shadcn/no-unknown-classes": "error",
-    "shadcn/require-static-classes": [
-      "error",
-      {
-        "ignoreImports": [
-          "^@/components/(animated-view|presstable|image|zoomable-image|keyboard-avoiding-view|keyboard-aware-scroll-view|refreshable-scroll-view|List|skeleton|poster-placeholder|morph-text|blur-enter|section-enter)$"
-        ]
-      }
-    ],
     "typescript/switch-exhaustiveness-check": [
       "error",
       {
@@ -387,9 +377,6 @@
   "settings": {
     "design-system": {
       "primitives": "src/components"
-    },
-    "shadcn": {
-      "componentImports": ["^@/components/"]
     }
   }
 }

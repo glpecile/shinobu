@@ -10,7 +10,8 @@ test('class-name templates are rejected regardless of whitespace, without matchi
       const plain = <View className="px-4" />;
       const prose = 'className={\`px-4\`}';
       const rejected = <View className = {\`px-4 \${active}\`} contentContainerClassName={\`gap-2\`} />;
+      const joined = <View className={'p-' + size} />;
     `,
     }),
-  ).toHaveLength(2);
+  ).toHaveLength(3);
 });
