@@ -70,6 +70,7 @@ export function PendingLogs() {
         {records.map((record) => {
           const label = watchLabel(record.variables);
           const stopped = Object.values(record.legs).some((leg) => leg.state === 'failed');
+          const confirming = discarding === record.id;
           return (
             <View className="mt-5 border-t border-border pt-4" key={record.id}>
               <Text className="text-foreground font-sans-semibold text-sm">
@@ -79,50 +80,46 @@ export function PendingLogs() {
               </Text>
               <WriteResultReport item={record.variables.item} outcomes={pendingOutcomes(record)} />
               <View className="mt-3 flex-row gap-2">
-                {discarding === record.id ? (
-                  <>
-                    {/* Keep comes first, so a double tap on a lone Discard keeps the log. */}
-                    <Button
-                      icon={<Button.Icon name="close" />}
-                      label="Keep"
-                      onPress={() => setDiscarding(null)}
-                      size="sm"
-                      variant="quiet"
-                    />
-                    <Button
-                      accessibilityLabel={`Discard the saved log of ${record.variables.item.title} for good`}
-                      icon={<Button.Icon name="trash-outline" />}
-                      label="Discard log"
-                      onPress={() => {
-                        haptics.destructive();
-                        discardPendingLog(record.id);
-                      }}
-                      size="sm"
-                    />
-                  </>
-                ) : (
-                  <>
-                    {stopped && (
-                      <Button
-                        icon={<Button.Icon name="refresh" />}
-                        label="Try again"
-                        onPress={() => {
-                          retryPendingLog(record.id);
-                          drainNow();
-                        }}
-                        size="sm"
-                        variant="log"
-                      />
-                    )}
-                    <Button
-                      accessibilityLabel={`Discard the saved log of ${record.variables.item.title}`}
-                      icon={<Button.Icon name="trash-outline" />}
-                      label="Discard"
-                      onPress={() => setDiscarding(record.id)}
-                      size="sm"
-                      variant="quiet"
-                    />
-                  </>
+                {stopped && !confirming && (
+                  <Button
+                    icon={<Button.Icon name="refresh" />}
+                    label="Try again"
+                    onPress={() => {
+                      retryPendingLog(record.id);
+                      drainNow();
+                    }}
+                    size="sm"
+                    variant="log"
+                  />
+                )}
+                <Button
+                  accessibilityLabel={
+                    confirming
+                      ? `Discard the saved log of ${record.variables.item.title} for good`
+                      : `Discard the saved log of ${record.variables.item.title}`
+                  }
+                  icon={<Button.Icon name="trash-outline" />}
+                  label={confirming ? 'Discard log' : 'Discard'}
+                  morphLabel
+                  onPress={() => {
+                    if (!confirming) {
+                      setDiscarding(record.id);
+                      return;
+                    }
+                    haptics.destructive();
+                    discardPendingLog(record.id);
+                  }}
+                  size="sm"
+                  variant={confirming ? 'primary' : 'quiet'}
+                />
+                {confirming && (
+                  <Button
+                    icon={<Button.Icon name="close" />}
+                    label="Keep"
+                    onPress={() => setDiscarding(null)}
+                    size="sm"
+                    variant="quiet"
+                  />
                 )}
               </View>
             </View>
