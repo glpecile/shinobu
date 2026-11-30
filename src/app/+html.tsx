@@ -43,6 +43,8 @@ export default function Root({ children }: { children: React.ReactNode }) {
                 color: #0a0a0a;
                 -webkit-font-smoothing: antialiased;
                 -moz-osx-font-smoothing: grayscale;
+                /* The app scrolls in its own views; a pull past the top would reload the page (Android) or bounce the whole shell (iOS). */
+                overscroll-behavior: none;
               }
               #boot-loader {
                 background-color: #0a0a0a;
