@@ -1,7 +1,7 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
-import { FadeIn, FadeOut, Keyframe, useReducedMotion } from 'react-native-reanimated';
+import { FadeIn, FadeOut, Keyframe, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
@@ -31,6 +31,10 @@ const imageExiting = new Keyframe({
     easing: KEYFRAME_EASE_EXIT,
   },
 }).duration(EXIT_MS);
+
+const fadeIn = FadeIn.duration(200).reduceMotion(ReduceMotion.Never);
+const fadeOut = FadeOut.duration(EXIT_MS).reduceMotion(ReduceMotion.Never);
+const closeFadeIn = FadeIn.delay(120).duration(200).reduceMotion(ReduceMotion.Never);
 
 export function Lightbox() {
   const { activeLightbox } = useLightbox();
@@ -87,8 +91,8 @@ export function Lightbox() {
             />
             <AnimatedView
               className="absolute inset-0 bg-black"
-              entering={FadeIn.duration(200)}
-              exiting={FadeOut.duration(EXIT_MS)}
+              entering={fadeIn}
+              exiting={fadeOut}
               style={{ pointerEvents: 'none' }}
             />
             <View
@@ -97,8 +101,8 @@ export function Lightbox() {
             >
               <AnimatedView
                 className={image.type === 'image' ? 'w-full h-full' : ''}
-                entering={reduceMotion ? FadeIn.duration(200) : imageEntering}
-                exiting={reduceMotion ? FadeOut.duration(EXIT_MS) : imageExiting}
+                entering={reduceMotion ? fadeIn : imageEntering}
+                exiting={reduceMotion ? fadeOut : imageExiting}
               >
                 {image.type === 'image' ? (
                   <Image
@@ -115,8 +119,8 @@ export function Lightbox() {
             </View>
             <AnimatedView
               className="absolute top-6 right-6"
-              entering={FadeIn.delay(120).duration(200)}
-              exiting={FadeOut.duration(EXIT_MS)}
+              entering={closeFadeIn}
+              exiting={fadeOut}
             >
               <RoundIconButton
                 icon={<Ionicons color={foreground} name="close" size={22} />}

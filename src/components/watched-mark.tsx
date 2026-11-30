@@ -1,5 +1,10 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { useAnimatedStyle, withTiming } from 'react-native-reanimated';
+import {
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  withTiming,
+} from 'react-native-reanimated';
 import { Text, View } from 'react-native';
 
 import { AnimatedView } from '@/components/animated-view';
@@ -26,11 +31,16 @@ export function WatchedMark({
   const unit = state.unit === 'chapter' ? 'ch' : state.unit === 'season' ? 'seasons' : 'ep';
   const inProgress = showProgress && state.current > 0 && !state.completed;
   const label = `${state.current}${state.total != null && state.total > 0 ? ` / ${state.total}` : ''} ${unit}`;
+  const reduceMotion = useReducedMotion();
   const style = useAnimatedStyle(() => {
-    const timing = { duration: DURATION.swap, easing: KEYFRAME_EASE_OUT };
+    const timing = {
+      duration: DURATION.swap,
+      easing: KEYFRAME_EASE_OUT,
+      reduceMotion: ReduceMotion.Never,
+    };
     return {
       opacity: withTiming(watched ? 1 : 0, timing),
-      transform: [{ scale: withTiming(watched ? 1 : 0.8, timing) }],
+      transform: [{ scale: withTiming(watched || reduceMotion ? 1 : 0.8, timing) }],
     };
   });
   return (

@@ -1,5 +1,5 @@
 import { useColorScheme } from 'react-native';
-import { Keyframe } from 'react-native-reanimated';
+import { FadeIn, FadeOut, Keyframe, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
 import { Toaster } from 'sonner-native';
 
 import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
@@ -20,12 +20,21 @@ const EXIT = new Keyframe({
     easing: KEYFRAME_EASE_OUT,
   },
 }).duration(DURATION.exit);
+const FADE = {
+  enter: FadeIn.duration(DURATION.enter).reduceMotion(ReduceMotion.Never),
+  exit: FadeOut.duration(DURATION.exit).reduceMotion(ReduceMotion.Never),
+};
 
 /** Must be mounted inside `GestureHandlerRootView` for `sonner-native` dismiss gestures. */
 export function ToastHost() {
   const colorScheme = useColorScheme();
+  const reduceMotion = useReducedMotion();
   const theme = colorScheme === 'dark' || colorScheme === 'light' ? colorScheme : 'system';
   return (
-    <Toaster theme={theme} animation={{ enter: ENTER, exit: EXIT }} pauseWhenPageIsHidden />
+    <Toaster
+      theme={theme}
+      animation={reduceMotion ? FADE : { enter: ENTER, exit: EXIT }}
+      pauseWhenPageIsHidden
+    />
   );
 }

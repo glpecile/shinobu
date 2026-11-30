@@ -7,6 +7,7 @@ import {
   FadeOut,
   FadeOutDown,
   Keyframe,
+  ReduceMotion,
   useReducedMotion,
 } from 'react-native-reanimated';
 
@@ -56,12 +57,19 @@ const panelExiting = FadeOutDown.duration(EXIT_MS).easing(KEYFRAME_EASE_EXIT);
 const backdropEntering = new Keyframe({
   0: { opacity: 0 },
   100: { opacity: 1, easing: KEYFRAME_EASE_OUT },
-}).duration(DURATION.enter);
+})
+  .duration(DURATION.enter)
+  .reduceMotion(ReduceMotion.Never);
 
 const backdropExiting = new Keyframe({
   0: { opacity: 1 },
   100: { opacity: 0, easing: KEYFRAME_EASE_EXIT },
-}).duration(EXIT_MS);
+})
+  .duration(EXIT_MS)
+  .reduceMotion(ReduceMotion.Never);
+
+const panelFadingIn = FadeIn.duration(DURATION.enter).reduceMotion(ReduceMotion.Never);
+const panelFadingOut = FadeOut.duration(EXIT_MS).reduceMotion(ReduceMotion.Never);
 
 const MAX_SHEET_FRACTION = 0.9;
 
@@ -126,8 +134,8 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
             {/* `box-none` doesn't survive Reanimated `AnimatedView` on web, so the scrim close target lives inside this wrapper below the panel. */}
             <AnimatedView
               className="flex-1 justify-end"
-              entering={reduceMotion ? FadeIn.duration(DURATION.enter) : panelEntering}
-              exiting={reduceMotion ? FadeOut.duration(EXIT_MS) : panelExiting}
+              entering={reduceMotion ? panelFadingIn : panelEntering}
+              exiting={reduceMotion ? panelFadingOut : panelExiting}
             >
               <PresstableOpacity
                 accessibilityLabel="Close"

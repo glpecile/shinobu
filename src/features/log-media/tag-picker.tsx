@@ -1,7 +1,12 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { useDeferredValue, useState } from 'react';
 import { type LayoutChangeEvent, Text, View } from 'react-native';
-import { type EntryOrExitLayoutType, FadeIn, useReducedMotion } from 'react-native-reanimated';
+import {
+  type EntryOrExitLayoutType,
+  FadeIn,
+  ReduceMotion,
+  useReducedMotion,
+} from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { DisclosureChevron } from '@/components/disclosure-chevron';
@@ -36,7 +41,7 @@ const chipEntering = Array.from({ length: CHIP_STAGGER_STEPS }, (_, step) =>
   FadeIn.duration(DURATION.swap).delay(step * CHIP_STAGGER),
 );
 
-const chipFading = FadeIn.duration(DURATION.swap);
+const chipFading = FadeIn.duration(DURATION.swap).reduceMotion(ReduceMotion.Never);
 
 function chipAnimation(index: number, reduceMotion: boolean): EntryOrExitLayoutType {
   if (reduceMotion) return chipFading;

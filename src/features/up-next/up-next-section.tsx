@@ -4,6 +4,7 @@ import { useWindowDimensions } from '@/lib/window-dimensions';
 import {
   FadeIn,
   Keyframe,
+  ReduceMotion,
   useReducedMotion,
   type EntryOrExitLayoutType,
 } from 'react-native-reanimated';
@@ -46,7 +47,7 @@ const dayContentForward = slideFrom(DAY_CONTENT_SLIDE);
 const dayContentBackward = slideFrom(-DAY_CONTENT_SLIDE);
 
 /** Web avoids Reanimated Keyframe's scroll-stale position snapshot. */
-const dayContentFading = FadeIn.duration(DURATION.swap);
+const dayContentFading = FadeIn.duration(DURATION.swap).reduceMotion(ReduceMotion.Never);
 
 function dayContentAnimation(
   direction: number,

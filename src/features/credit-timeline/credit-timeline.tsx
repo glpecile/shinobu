@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 import {
   interpolate,
+  ReduceMotion,
   useAnimatedReaction,
   useAnimatedStyle,
   useReducedMotion,
@@ -259,6 +260,7 @@ export function CreditTimeline({
       withTiming(1, {
         duration: DURATION.swap,
         easing: KEYFRAME_EASE_OUT,
+        reduceMotion: ReduceMotion.Never,
       }),
     );
   }

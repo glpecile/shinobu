@@ -2,7 +2,7 @@ import { useIsFocused } from 'expo-router';
 import { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
-import { FadeOut } from 'react-native-reanimated';
+import { FadeOut, ReduceMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { BlurEnter } from '@/components/blur-enter';
@@ -156,7 +156,7 @@ export function EpisodeScreenSkeleton({ onBack }: { onBack: () => void }) {
   const { width } = useWindowDimensions();
   const wide = width >= TWO_COLUMN_MIN_WIDTH;
   return (
-    <AnimatedView className="flex-1 bg-background" exiting={FadeOut.duration(DURATION.exit)}>
+    <AnimatedView className="flex-1 bg-background" exiting={FadeOut.duration(DURATION.exit).reduceMotion(ReduceMotion.Never)}>
       <View className="w-full max-w-4xl self-center px-6 pt-24 pb-12">
         <View className={cn(wide ? 'flex-row gap-8 items-start' : 'flex-col-reverse gap-5')}>
           <View className="flex-1">

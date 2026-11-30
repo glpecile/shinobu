@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { FadeIn, ReduceMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { ExpandableText } from '@/components/expandable-text';
@@ -25,12 +25,14 @@ import { personMetaLine } from './meta-line';
 import { creditRoute } from './person-credit-sheet';
 
 const personEntering = [0, 40, 80].map((delay) =>
-  FadeIn.duration(DURATION.enter).easing(KEYFRAME_EASE_OUT).delay(delay),
+  FadeIn.duration(DURATION.enter)
+    .easing(KEYFRAME_EASE_OUT)
+    .delay(delay)
+    .reduceMotion(ReduceMotion.Never),
 );
 
 export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonDetails) {
   const headerTop = useFloatingBackButtonClearance();
-  const reduceMotion = useReducedMotion();
   const pushRoute = usePushRoute();
   const meta = personMetaLine(person);
   const { openActions, sheetProps } = useCardActions();
@@ -44,7 +46,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
       </Head>
       <CreditTimeline
         filmography={filmography}
-        sectionEntering={reduceMotion ? undefined : personEntering[2]}
+        sectionEntering={personEntering[2]}
         footer={
           <View className="px-6">
             <PersonLinksSection person={person} />
@@ -54,7 +56,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
           <View className="px-6" style={{ paddingTop: headerTop }}>
             <AnimatedView
               className="flex-row items-center gap-5 mb-6"
-              entering={reduceMotion ? undefined : personEntering[0]}
+              entering={personEntering[0]}
             >
               {person.headshot !== '' ? (
                 <ZoomableImage
@@ -80,7 +82,7 @@ export function PersonDetailsView({ person, rows, tvCredits }: NormalizedPersonD
               </View>
             </AnimatedView>
             {person.biography != null && (
-              <AnimatedView entering={reduceMotion ? undefined : personEntering[1]}>
+              <AnimatedView entering={personEntering[1]}>
                 <ExpandableText
                   className="min-h-40"
                   lines={4}
