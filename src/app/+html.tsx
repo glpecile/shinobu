@@ -40,14 +40,14 @@ export default function Root({ children }: { children: React.ReactNode }) {
                   prefers-color-scheme rather than pinning either one.
                 */
                 color-scheme: light dark;
+                /* The app scrolls in its own views; a vertical pull past the top would reload the page (Android) or bounce the whole shell (iOS). Vertical only, so trackpad back/forward swipes still work. */
+                overscroll-behavior-y: none;
               }
               html, body {
                 background-color: #0a0a0a;
                 color: #0a0a0a;
                 -webkit-font-smoothing: antialiased;
                 -moz-osx-font-smoothing: grayscale;
-                /* The app scrolls in its own views; a pull past the top would reload the page (Android) or bounce the whole shell (iOS). */
-                overscroll-behavior: none;
               }
               /* A long press on a poster opens its actions sheet; iOS would also open its own image menu. */
               button, [role="button"] {
