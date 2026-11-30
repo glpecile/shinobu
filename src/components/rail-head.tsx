@@ -1,20 +1,18 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
-import { AnimatedView } from '@/components/animated-view';
 import { DisclosureChevron } from '@/components/disclosure-chevron';
 import { PresstableOpacity } from '@/components/presstable';
 import { Skeleton } from '@/components/skeleton';
 import { cn } from '@/lib/cn';
-import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
 export const RAIL_W = 'w-14';
 export const RAIL_LINE = 'left-7';
 
-const ROW = 'flex-row pt-5';
+// Opaque so a list can pin it with `stickyHeaderIndices` over the rows below.
+const ROW = 'flex-row pt-5 bg-background';
 const TRAILING = 'flex-1 min-w-0 flex-row items-center pr-6 pb-3';
 const RULE = 'flex-1 h-px bg-border';
 const LEAD_LINE = cn('absolute w-px bg-border bottom-0', RAIL_LINE);
@@ -176,52 +174,8 @@ function RailHeadSkeleton({
   );
 }
 
-function RailHeadPinned({
-  title,
-  count,
-  visible,
-  icon,
-}: {
-  title: string;
-  count: string;
-  visible: boolean;
-  icon?: IconName;
-}) {
-  const reduceMotion = useReducedMotion();
-  const muted = useThemeColor('--color-muted');
-  return (
-    <AnimatedView
-      accessibilityElementsHidden={!visible}
-      accessibilityRole="header"
-      className={cn(
-        'absolute top-0 left-0 right-0 flex-row items-baseline px-6 py-2 bg-background border-b border-border',
-        icon != null && 'items-center gap-2',
-      )}
-      importantForAccessibility={visible ? 'auto' : 'no-hide-descendants'}
-      style={{
-        pointerEvents: 'none',
-        opacity: visible ? 1 : 0,
-        transform: [{ translateY: visible || reduceMotion ? 0 : -6 }],
-        transitionProperty: ['opacity', 'transform'],
-        transitionDuration: visible ? DURATION.enter : DURATION.exit,
-        transitionTimingFunction: EASE_OUT,
-      }}
-    >
-      {icon != null && <Ionicons color={muted} name={icon} size={16} />}
-      <Text className="font-display text-base text-foreground">{title}</Text>
-      <Text
-        className={cn('ml-3 shrink text-muted font-sans text-xs', icon != null && 'ml-1')}
-        numberOfLines={1}
-      >
-        {count}
-      </Text>
-    </AnimatedView>
-  );
-}
-
 RailHead.Date = RailHeadDate;
 RailHead.Title = RailHeadTitle;
 RailHead.Icon = RailHeadIcon;
 RailHead.Count = RailHeadCount;
 RailHead.Skeleton = RailHeadSkeleton;
-RailHead.Pinned = RailHeadPinned;

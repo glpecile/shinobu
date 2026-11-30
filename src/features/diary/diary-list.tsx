@@ -32,7 +32,7 @@ import { useMediaDetailsQuery } from '@/state/queries/media-details';
 import { useTraktMediaImages } from '@/state/queries/trakt';
 import type { DiaryDay, MergedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
-import { DiaryMonth, DiaryMonthSkeleton, formatDayDate } from './diary-activity';
+import { DiaryMonth, DiaryMonthSkeleton } from './diary-activity';
 import {
   clusterDayEntries,
   dayKeyForInstant,
@@ -49,24 +49,6 @@ import {
   type DiaryCluster,
   type DiaryDayParts,
 } from './merge';
-
-function DiaryStickyDate({
-  activity,
-  day,
-  today,
-  visible,
-}: {
-  activity: ReadonlyMap<string, DaySummary>;
-  day: string | null;
-  today: string;
-  visible: boolean;
-}) {
-  const summary = day == null ? undefined : activity.get(day);
-  if (day == null || summary == null) return null;
-  return (
-    <RailHead.Pinned count={summary.label} title={formatDayDate(day, today)} visible={visible} />
-  );
-}
 
 const ROW_BODY = 'flex-1 py-1.5 pr-6';
 const POSTER = 'w-9 h-13.5 rounded';
@@ -612,10 +594,6 @@ export function DiaryList({
       emptyTitle = hasNextPage ? 'No reading in loaded history' : 'No reading logged yet';
       break;
   }
-  const [sticky, setSticky] = useState<{ day: string | null; visible: boolean }>({
-    day: null,
-    visible: false,
-  });
   const [visibleMonth, setVisibleMonth] = useState<string | null>(null);
   // State, not an ambient `new Date()`, which React Compiler would cache until
   // `timeZone` changes. It rolls over at local midnight and on foreground.
@@ -629,7 +607,7 @@ export function DiaryList({
   // No hook below this point, and only plain values into `flattenDays`: React
   // Compiler drops the memo when an input was made before a hook call or is a
   // closure, and then the rows and both calendars rebuild on every
-  // sticky-header change while scrolling.
+  // visible-month change while scrolling.
   const today = dayKeyForInstant(now, timeZone);
   const { items, activity, mix } = flattenDays(
     days,
@@ -671,12 +649,6 @@ export function DiaryList({
     for (const token of viewableItems) if (token.index < top.index) top = token;
     const item = top?.item;
     if (item != null) setVisibleMonth(item.kind === 'month' ? item.month : item.dayKey.slice(0, 7));
-    const day =
-      item == null || item.kind === 'month' || item.kind === 'header' ? null : item.dayKey;
-    setSticky((previous) => {
-      if (day == null) return previous.visible ? { ...previous, visible: false } : previous;
-      return previous.visible && previous.day === day ? previous : { day, visible: true };
-    });
   }
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -810,13 +782,10 @@ export function DiaryList({
           onEndReachedThreshold={0.6}
           onViewableItemsChanged={handleViewableItemsChanged}
           recycleItems
+          stickyHeaderIndices={items.flatMap((item, index) =>
+            item.kind === 'header' ? [index] : [],
+          )}
           refreshControl={<RefreshControl onRefresh={onRefresh} tab="diary" />}
-        />
-        <DiaryStickyDate
-          activity={activity}
-          day={sticky.day}
-          today={today}
-          visible={sticky.visible}
         />
         <ScrollToTopFab
           className="ios:bottom-24"
