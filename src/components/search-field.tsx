@@ -11,7 +11,8 @@ import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
 /**
- * Clear button sits beside TextInput (overlapping pressables lose touches to Android's EditText)
+ * The search icon overlays the input and passes touches through, so a tap on it focuses the field.
+ * The clear button sits beside TextInput (overlapping pressables lose touches to Android's EditText)
  * and the input has `min-w-0` so Firefox lets it shrink (docs/solutions/android-pressable-over-textinput.md,
  * docs/solutions/firefox-flex-input-wont-shrink.md).
  */
@@ -53,7 +54,10 @@ export function SearchField({
         transitionTimingFunction: EASE_OUT,
       }}
     >
-      <View className="ps-4">
+      <View
+        className="absolute start-4 top-0 bottom-0 justify-center"
+        style={{ pointerEvents: 'none' }}
+      >
         <View className="size-5 items-center justify-center">
           {busy ? (
             <Spinner accessibilityLabel="Searching" />
@@ -71,7 +75,7 @@ export function SearchField({
         // react-native-web blurs a single-line field on Enter, and the next keys
         // go nowhere. Native keeps blurring, which hides the keyboard.
         blurOnSubmit={process.env.EXPO_OS !== 'web'}
-        className="flex-1 h-11 min-w-0 text-[16px] text-foreground ps-3 pe-4 py-0 font-sans outline-none caret-accent"
+        className="flex-1 h-11 min-w-0 text-[16px] text-foreground ps-12 pe-4 py-0 font-sans outline-none caret-accent"
         onBlur={() => setFocused(false)}
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
