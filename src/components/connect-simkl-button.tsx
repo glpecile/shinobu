@@ -1,46 +1,24 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { z } from 'zod';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { ClientIdSetup } from '@/components/client-id-setup';
 import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
-import { TextField } from '@/components/text-field';
 import { SIMKL_CREATE_APP_URL } from '@/lib/providers/external-urls';
 import { beginSimklAuthFlow, clearSimklAuthFlow } from '@/lib/providers/simkl/auth';
 import { simklClientId } from '@/lib/providers/simkl/config';
 import { getSimklRedirectUri, SIMKL_REDIRECT_URIS } from '@/lib/providers/simkl/redirect-uri';
 import { Provider } from '@/lib/providers/types';
 import { exchangeSimklCode } from '@/state/queries/simkl';
-import {
-  clearProviderClientId,
-  getProviderClientId,
-  setProviderClientId,
-} from '@/state/session/tokens';
+import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
 type ConnectionStatus = 'idle' | 'connecting' | 'error';
 
-const clientIdSchema = z.object({
-  clientId: z
-    .string()
-    .trim()
-    .min(1, 'Paste your Client ID first.')
-    .regex(
-      /^[a-f0-9]{16,}$/i,
-      "That doesn’t look like a Client ID — it’s the long hex string on your Simkl app’s page.",
-    ),
-});
-
-type ClientIdForm = z.infer<typeof clientIdSchema>;
-
 export function useSimklConnect() {
-  const [storedClientId, setStoredClientId] = useState<string | null>(() =>
-    typeof window === 'undefined' ? null : getProviderClientId(Provider.Simkl),
-  );
+  const [storedClientId, saveClientId, clearClientId] = useEnteredClientId(Provider.Simkl);
   const [status, setStatus] = useState<ConnectionStatus>('idle');
 
   const embeddedClientId = simklClientId();
@@ -96,32 +74,35 @@ export function useSimklConnect() {
     clientId,
     embeddedClientId,
     storedClientId,
-    setStoredClientId,
+    saveClientId,
+    clearClientId,
     needsSetup: clientId === '',
   };
 }
 
 export function ConnectSimklButton() {
-  const { connect, status, clientId, embeddedClientId, storedClientId, setStoredClientId } =
-    useSimklConnect();
-
   const {
-    control,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<ClientIdForm>({
-    defaultValues: { clientId: '' },
-    resolver: zodResolver(clientIdSchema),
-  });
-  const submitClientId = handleSubmit(async (values) => {
-    setProviderClientId(Provider.Simkl, values.clientId);
-    setStoredClientId(values.clientId);
-    await connect(values.clientId);
-  });
+    connect,
+    status,
+    clientId,
+    embeddedClientId,
+    storedClientId,
+    saveClientId,
+    clearClientId,
+  } = useSimklConnect();
 
   if (clientId === '') {
     return (
-      <View className="w-full gap-4">
+      <ClientIdSetup
+        connecting={status === 'connecting'}
+        fieldLabel="Simkl Client ID"
+        onSubmit={async (id) => {
+          saveClientId(id);
+          await connect(id);
+        }}
+        pattern={/^[a-f0-9]{16,}$/i}
+        patternMessage="That doesn’t look like a Client ID — it’s the long hex string on your Simkl app’s page."
+      >
         <Text className="text-muted font-sans text-sm">
           This build ships no Simkl client id — connect through your own (free) Simkl app instead.
           One-time setup, under a minute, no secret needed.
@@ -145,14 +126,7 @@ export function ConnectSimklButton() {
                 below to the app, each exactly as written:
               </Text>
               {SIMKL_REDIRECT_URIS.map((uri) => (
-                <View
-                  className="border border-border bg-surface px-2 py-1 rounded-md self-start"
-                  key={uri}
-                >
-                  <Text className="text-foreground font-sans text-xs" selectable>
-                    {uri}
-                  </Text>
-                </View>
+                <ClientIdSetup.Value key={uri}>{uri}</ClientIdSetup.Value>
               ))}
             </Steps.Item>
 
@@ -165,35 +139,7 @@ export function ConnectSimklButton() {
             </Steps.Item>
           </Steps>
         </Collapsible>
-
-        <Controller
-          control={control}
-          name="clientId"
-          render={({ field }) => (
-            <TextField
-              accessibilityLabel="Simkl Client ID"
-              onBlur={field.onBlur}
-              onChangeText={field.onChange}
-              onSubmitEditing={() => submitClientId()}
-              placeholder="Simkl Client ID"
-              returnKeyType="done"
-              value={field.value}
-            />
-          )}
-        />
-        {errors.clientId != null && (
-          <Text className="text-accent font-sans text-xs" role="alert">
-            {errors.clientId.message}
-          </Text>
-        )}
-        <Button
-          icon={<Button.Icon name="link-outline" />}
-          label="Save & Connect"
-          loading={isSubmitting || status === 'connecting'}
-          loadingLabel="Connecting…"
-          onPress={() => void submitClientId()}
-        />
-      </View>
+      </ClientIdSetup>
     );
   }
 
@@ -216,17 +162,7 @@ export function ConnectSimklButton() {
         onPress={() => void connect()}
       />
       {embeddedClientId === '' && storedClientId != null && (
-        <Button
-          className="self-center"
-          icon={<Button.Icon name="create-outline" />}
-          label="Edit client ID"
-          onPress={() => {
-            clearProviderClientId(Provider.Simkl);
-            setStoredClientId(null);
-          }}
-          size="sm"
-          variant="ghost"
-        />
+        <ClientIdSetup.EditButton onPress={clearClientId} />
       )}
     </View>
   );

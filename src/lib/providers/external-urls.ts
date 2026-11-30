@@ -13,6 +13,9 @@ export const ANILIST_CREATE_CLIENT_URL = 'https://anilist.co/settings/developer'
 /** Where a user creates their own Simkl app (BYO client id — PKCE, no secret). */
 export const SIMKL_CREATE_APP_URL = 'https://simkl.com/settings/developer/';
 
+/** Where a user creates their own Hardcover app (BYO client id: PKCE, no secret). */
+export const HARDCOVER_CREATE_APP_URL = 'https://hardcover.app/account/developer-apps/new';
+
 /** Where a Goodreads reader imports a library export into Hardcover (plan 0117 KTD-2). */
 export const HARDCOVER_GOODREADS_IMPORT_URL = 'https://hardcover.app/account/imports';
 

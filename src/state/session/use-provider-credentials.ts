@@ -53,3 +53,26 @@ export function useProviderCredentials(
 
   return [credentials, save, clear];
 }
+
+/**
+ * The client id a user entered for a provider that needs no secret (AniList,
+ * Simkl, Hardcover). Same storage as `useProviderCredentials`, so
+ * `getClientIdForProvider` reads it on the next request.
+ */
+export function useEnteredClientId(
+  id: ProviderId,
+): [string | null, (clientId: string) => void, () => void] {
+  const [clientId, setClientId] = useState<string | null>(() => getProviderClientId(id));
+
+  const save = (next: string) => {
+    setProviderClientId(id, next);
+    setClientId(next);
+  };
+
+  const clear = () => {
+    clearProviderClientId(id);
+    setClientId(null);
+  };
+
+  return [clientId, save, clear];
+}
