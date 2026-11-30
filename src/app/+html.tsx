@@ -19,6 +19,9 @@ export default function Root({ children }: { children: React.ReactNode }) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, interactive-widget=resizes-content"
         />
+        {/* The browser bar matches --color-background; a pinned theme rewrites both (state/prefs/theme.ts). */}
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
 
         <ScrollViewStyleReset />
 
@@ -82,6 +85,9 @@ export default function Root({ children }: { children: React.ReactNode }) {
                 if (theme === "light" || theme === "dark") {
                   document.documentElement.classList.add(theme);
                   document.documentElement.style.colorScheme = theme;
+                  document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+                    meta.content = theme === "dark" ? "#0a0a0a" : "#ffffff";
+                  });
                 }
               } catch (e) {}
             `,
