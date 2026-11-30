@@ -334,13 +334,9 @@ export function DiaryMonth({
                           'font-sans text-2xs',
                           shade === 4
                             ? 'text-accent-foreground'
-                            : shade === 3
-                              ? // accent/75 composites light on the light background and dark on the dark one.
-                                // oxlint-disable-next-line design-system/no-theme-overrides
-                                'text-foreground dark:text-accent-foreground'
-                              : shade != null && shade > 0
-                                ? 'text-foreground'
-                                : 'text-muted',
+                            : shade != null && shade > 0
+                              ? 'text-foreground'
+                              : 'text-muted',
                         )}
                       >
                         {Number(key.slice(8))}
