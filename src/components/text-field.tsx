@@ -69,6 +69,7 @@ export function TextField({
           props.multiline &&
           props.editable !== false &&
           key.key === 'Enter' &&
+          key.isComposing !== true &&
           (key.metaKey === true || key.ctrlKey === true)
         ) {
           event.preventDefault();
