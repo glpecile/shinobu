@@ -20,9 +20,10 @@ JavaScript takes about 12 s, so the overlay left at about 5 s. A signed-in
 user then saw the signed-out prerender ("One log. Every tracker.") for about
 7 s. It reflowed twice as the fonts swapped in and swapped again when
 expo-font re-registered them, and then hydration replaced it with the feed.
-The watchdog now starts on `window.load`, after every deferred script and
-preloaded font, so it fires only when the app ran and never dismissed the
-overlay. The native counterpart hands off from the OS splash on
+The watchdog now starts its 4 s on `window.load`, after every deferred
+script and preloaded font, whether or not the app ran. A second timer
+removes the overlay 30 s after parse, so a request that stalls `load` can't
+leave a black screen. The native counterpart hands off from the OS splash on
 layout and runs the same reveal with Reanimated, without changing native assets.
 
 Verified against the exported app in Chromium with startup JavaScript held:

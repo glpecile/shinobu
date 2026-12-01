@@ -142,17 +142,17 @@ export default function Root({ children }: { children: React.ReactNode }) {
             alt=""
           />
         </div>
-        {/* Only if the app never dismisses it. Counted from load, so a slow network never
-            reveals the signed-out prerender before the app's JS runs. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              function removeBootLoader() {
+                var el = document.getElementById("boot-loader");
+                if (el) el.remove();
+              }
               window.addEventListener("load", function () {
-                setTimeout(function () {
-                  var el = document.getElementById("boot-loader");
-                  if (el) el.remove();
-                }, 4000);
+                setTimeout(removeBootLoader, 4000);
               });
+              setTimeout(removeBootLoader, 30000);
             `,
           }}
         />
