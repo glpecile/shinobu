@@ -1,7 +1,3 @@
-/*
- * The scroller is the rail's first child. `Rail`'s gesture-handler scroll view
- * sits one level down, inside a `display: contents` wrapper.
- */
 @media (hover: hover) and (pointer: fine) {
   [data-shinobu-rail] > :first-child,
   [data-shinobu-rail] > [style*="display: contents"] > :first-child {
