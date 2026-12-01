@@ -350,4 +350,5 @@ Props that describe state, like `disabled`, are fine.
   with `bunx skills add <repo> --skill <name> -y -a claude-code` and never edit
   it by hand. If a skill contradicts this file, remove the skill. A skill
   missing from `skills-lock.json`, such as `release`, belongs to this repo.
-  Edit it like code.
+  Edit it like code. Update argent with `bun skills:argent`, never a bare
+  `argent update`, which installs every argent skill.

@@ -1,39 +1,11 @@
 {
   "version": 2,
   "skills": {
-    "animate": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/animate/SKILL.md",
-      "computedHash": "c622e29fa956aea703dc4e2b8726d9a017d438beb284a60bc3fdb2540c602102",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
     "animate-expo": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/animate-expo/SKILL.md",
       "computedHash": "f221c9cfe03d9255ac3e2383bfb8b1481036142fe2fe9567403eb071d21092bb",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
-    "animation-performance": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/animation-performance/SKILL.md",
-      "computedHash": "1ff92f577fc2b7781ed622fd4eb5e514c252cf5cb95c3661743cd127ee01290a",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
-    "animation-vocabulary": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/animation-vocabulary/SKILL.md",
-      "computedHash": "e1d19134dc63dfb09379f7b42557b63b6123becdd36d15bae991d0b6ca5b2110",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
-    "apple-design": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/apple-design/SKILL.md",
-      "computedHash": "163ba8b42c7d9d5ccb08674266d4727c9ec610b9d876c906b1f29ce5e0d933da",
       "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
     },
     "argent-android-emulator-setup": {
@@ -91,14 +63,6 @@
       "sourceType": "github",
       "skillPath": "packages/skills/skills/argent-lens/SKILL.md",
       "computedHash": "90a88bc49b6ccaf3294341d9188604a98cb63b0ccf417e8aecff068ec98cdbdb"
-    },
-    "argent-macos-app-interact": {
-      "source": "software-mansion/argent",
-      "ref": "v0.35.0",
-      "commit": "b3cbe2e4a08242b5d2f3d37bb8c6eef53095282b",
-      "sourceType": "github",
-      "skillPath": "packages/skills/skills/argent-macos-app-interact/SKILL.md",
-      "computedHash": "8717e2f62dfd33a358c294fdded55e933f81532781565aef7b15f5f970fde276"
     },
     "argent-metro-debugger": {
       "source": "software-mansion/argent",
@@ -180,40 +144,11 @@
       "skillPath": "packages/skills/skills/argent-test-ui-flow/SKILL.md",
       "computedHash": "e9b600f7de1ff1b2086e12cbf7eec9e6557618bb024afbaa91c94389d32be241"
     },
-    "argent-tv-interact": {
-      "source": "software-mansion/argent",
-      "ref": "v0.35.0",
-      "commit": "b3cbe2e4a08242b5d2f3d37bb8c6eef53095282b",
-      "sourceType": "github",
-      "skillPath": "packages/skills/skills/argent-tv-interact/SKILL.md",
-      "computedHash": "b1477da55e9cdc052fd3d41029b9fbe69a7abe216cfd390e47c810578521082b"
-    },
     "ask-sonner": {
       "source": "emilkowalski/skills",
       "sourceType": "github",
       "skillPath": "skills/ask-sonner/SKILL.md",
       "computedHash": "9e82788679f5f71c9e0686b66200565c3f4e47037a06b9d1e94567ed42361bbc",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
-    "better-writing": {
-      "source": "jakubkrehel/skills",
-      "sourceType": "github",
-      "skillPath": "skills/better-writing/SKILL.md",
-      "computedHash": "2a1272ec964d55720f0aa7b95bf198aa488099950f52f4dbd975906438b955af",
-      "commit": "672ae44ace6aaed65b86cbb1e2fd6fbea0e79578"
-    },
-    "break": {
-      "source": "jakubkrehel/skills",
-      "sourceType": "github",
-      "skillPath": "skills/break/SKILL.md",
-      "computedHash": "041fe26ec8552f3e9114fd21a006a91cc82f30fb7561694ab12601c0a8b42cc9",
-      "commit": "672ae44ace6aaed65b86cbb1e2fd6fbea0e79578"
-    },
-    "break-ui": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/break-ui/SKILL.md",
-      "computedHash": "f089f3663e197fb4e106249df70e815a96e3236520a2e1c0919d1694816baca8",
       "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
     },
     "effect-ts": {
@@ -222,13 +157,6 @@
       "skillPath": "skills/effect-ts/SKILL.md",
       "computedHash": "0e5d926566561f7fe206f5f60c1c53e21d1519fd6de8408a7e3c9934d55ad04f",
       "commit": "155c50c911f9c99c294ef8a4461981c5bbe6453e"
-    },
-    "emil-design-eng": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/emil-design-eng/SKILL.md",
-      "computedHash": "e1b377ccde1d32743d1d3f7d8626629deb8055c9114d180c184697928cc66cc6",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
     },
     "expo-dev-client": {
       "source": "expo/skills",
@@ -258,13 +186,6 @@
       "computedHash": "6171f850397fb0fa1358a34dc110b09679ae186bc39adf240e0a2c8a23486e2a",
       "commit": "8f2b6c0c65533e695243aa401eaa1cb6f1fe86c2"
     },
-    "find-animation-opportunities": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/find-animation-opportunities/SKILL.md",
-      "computedHash": "9ec1c8c622b2c3caf9bda1712440e25dd4f9bc6da1207db4fa80b784aa319186",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
     "improve": {
       "source": "shadcn/improve",
       "sourceType": "github",
@@ -272,33 +193,12 @@
       "computedHash": "9e8fe9ea4f9a0e4155801d1624e38ca23798467bb88b447efaa5120f7b1fe802",
       "commit": "cac56e1ebd3c279aa9153616cfeac7b174ab90f9"
     },
-    "improve-animations": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/improve-animations/SKILL.md",
-      "computedHash": "5c33add82a79754bec0d7ee3376525e24e77b34575d5ae29d0c204f730356eab",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
-    "mobile-native": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/mobile-native/SKILL.md",
-      "computedHash": "2f55a258f185314d585cb6a3514a66c15e9cfc8cd45c936284c4fb7374603d7e",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
     "nitro-fetch": {
       "source": "margelo/react-native-skills",
       "sourceType": "github",
       "skillPath": "skills/react-native-nitro-fetch/SKILL.md",
       "computedHash": "c2b26fff6a6c3ef094396240964f643a203d4ba6882f8e5f571c45a3ccc17337",
       "commit": "1e9e17be6f41c838db472d6a4b943fc26355a3be"
-    },
-    "pick-ui-library": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/pick-ui-library/SKILL.md",
-      "computedHash": "3bc44e7faccb949583f4af6c8a15b5a50acc04a5e656f5168a96e5aa43e9f3cd",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
     },
     "prototype": {
       "source": "emilkowalski/skills",
@@ -328,13 +228,6 @@
       "computedHash": "22491898575c9eed57fc1add66a072bfb5ed2cc946289c54f41c3d10b6be4204",
       "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
     },
-    "review-animations": {
-      "source": "emilkowalski/skills",
-      "sourceType": "github",
-      "skillPath": "skills/review-animations/SKILL.md",
-      "computedHash": "50f1de2394b88bb3433eca1e30da6866a4e310963d872a66af20ca77fd77f07d",
-      "commit": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
-    },
     "test-audit": {
       "source": "openclaw/openclaw",
       "ref": "main",
@@ -342,13 +235,6 @@
       "skillPath": ".agents/skills/test-audit/SKILL.md",
       "computedHash": "eddf859d77bc36219cfffb49ffb7f36fd7edc98a07f8c00530671bee9b8e0625",
       "commit": "34d4f8f308ba4a42e8083c5ae0d35cf4a18590fa"
-    },
-    "unslop": {
-      "source": "cursor/plugins",
-      "sourceType": "github",
-      "skillPath": "pstack/skills/unslop/SKILL.md",
-      "computedHash": "4bbcb6719a8f0f6f7fb46752e1c360791d7758a837708e300a06fc7d6907938c",
-      "commit": "4d5593ed7f5d978ab643800443aad3d8c131d289"
     },
     "write-swift": {
       "source": "emilkowalski/skills",
