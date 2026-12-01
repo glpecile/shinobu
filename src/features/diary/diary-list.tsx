@@ -54,6 +54,7 @@ const ROW_BODY = 'flex-1 py-1.5 pr-6';
 const POSTER = 'w-9 h-13.5 rounded';
 
 type DiaryListItem =
+  | { kind: 'month-edge'; key: string; month: string }
   | { kind: 'month'; key: string; month: string }
   | {
       kind: 'header';
@@ -136,6 +137,7 @@ function flattenDays(
     activity.set(day.key, summary);
     if (inlineMonths && day.key.slice(0, 7) !== month) {
       month = day.key.slice(0, 7);
+      items.push({ kind: 'month-edge', key: `e-${month}`, month });
       items.push({ kind: 'month', key: `m-${month}`, month });
     }
     items.push({
@@ -637,7 +639,7 @@ export function DiaryList({
 
   function isLastOfDay(index: number) {
     const next = items[index + 1];
-    return next == null || next.kind === 'header' || next.kind === 'month';
+    return next == null || next.kind === 'header' || next.kind === 'month-edge';
   }
 
   function handleViewableItemsChanged({
@@ -648,7 +650,11 @@ export function DiaryList({
     let top = viewableItems[0];
     for (const token of viewableItems) if (token.index < top.index) top = token;
     const item = top?.item;
-    if (item != null) setVisibleMonth(item.kind === 'month' ? item.month : item.dayKey.slice(0, 7));
+    if (item != null) {
+      setVisibleMonth(
+        item.kind === 'month' || item.kind === 'month-edge' ? item.month : item.dayKey.slice(0, 7),
+      );
+    }
   }
 
   function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
@@ -672,11 +678,13 @@ export function DiaryList({
           keyExtractor={(item) => item.key}
           renderItem={({ item, index }) => {
             switch (item.kind) {
+              case 'month-edge':
+                return <View />;
               case 'month':
                 // Keyed so a recycled slot remounts instead of animating from the previous month's state.
                 return (
                   <DiaryMonth
-                    className={cn(index > 0 && 'pt-6')}
+                    className={cn(index > 1 && 'pt-6')}
                     key={item.month}
                     month={item.month}
                     {...activityProps}
@@ -777,15 +785,17 @@ export function DiaryList({
           }
           ListFooterComponent={<DiaryFooter loading={hasNextPage && isFetchingNextPage} />}
           estimatedItemSize={36}
+          getFixedItemSize={(item) => (item.kind === 'month-edge' ? 0 : undefined)}
           getItemType={(item) => item.kind}
           onEndReached={hasNextPage ? onEndReached : undefined}
           onEndReachedThreshold={0.6}
           onViewableItemsChanged={handleViewableItemsChanged}
           recycleItems
-          // A month calendar is listed so its top pushes the last day of the
-          // previous month out. It never pins: a day header always follows it.
+          // The zero-height edge above each calendar ends the previous month's
+          // pinned day. The calendar itself is not sticky: web pins with CSS
+          // sticky and would hold the whole calendar under its own days.
           stickyHeaderIndices={items.flatMap((item, index) =>
-            item.kind === 'header' || item.kind === 'month' ? [index] : [],
+            item.kind === 'header' || item.kind === 'month-edge' ? [index] : [],
           )}
           refreshControl={<RefreshControl onRefresh={onRefresh} tab="diary" />}
         />
