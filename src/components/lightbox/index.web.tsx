@@ -1,33 +1,38 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
 import { useLightbox, useLightboxControls } from '@/components/lightbox/state';
 import { PresstableOpacity } from '@/components/presstable';
 import { RoundIconButton } from '@/components/round-icon-button';
-import { fadeIn, fadeOut } from '@/lib/motion';
+import { EASE_OUT, fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
+const ENTER_MS = 260;
 const EXIT_MS = 200;
 
-const surfaceIn = fadeIn(260);
+const surfaceIn = fadeIn(ENTER_MS);
 const surfaceOut = fadeOut(EXIT_MS);
 const closeIn = fadeIn(200).delay(120);
+
+const imageScale = {
+  '0%': { transform: [{ scale: 0.96 }] },
+  '100%': { transform: [{ scale: 1 }] },
+};
 
 export function Lightbox() {
   const { activeLightbox } = useLightbox();
   const { closeLightbox } = useLightboxControls();
   const foreground = useThemeColor('--color-foreground');
+  const reduceMotion = useReducedMotion();
 
   const [shown, setShown] = useState(activeLightbox);
   if (activeLightbox != null && activeLightbox !== shown) setShown(activeLightbox);
-  useEffect(() => {
-    if (activeLightbox != null) return;
-    const timer = setTimeout(() => setShown(null), EXIT_MS);
-    return () => clearTimeout(timer);
-  }, [activeLightbox]);
+  const backdropOut = fadeOut(EXIT_MS).withCallback(() => scheduleOnRN(setShown, null));
 
   const closedByPopRef = useRef(false);
   useEffect(() => {
@@ -61,7 +66,7 @@ export function Lightbox() {
   return (
     <Modal animationType="none" onRequestClose={closeLightbox} transparent visible>
       <View className="flex-1">
-        {open && image != null && (
+        {open && (
           <>
             <PresstableOpacity
               accessibilityLabel="Close image viewer"
@@ -71,10 +76,23 @@ export function Lightbox() {
             <AnimatedView
               className="absolute inset-0 bg-black"
               entering={surfaceIn}
-              exiting={surfaceOut}
+              exiting={backdropOut}
               style={{ pointerEvents: 'none' }}
             />
-            {/* Reanimated plays `exiting` only on the outermost removed view. */}
+          </>
+        )}
+        {/* docs/solutions/reanimated-web-keyframe-pins-position.md */}
+        <AnimatedView
+          className="absolute inset-0"
+          style={{
+            pointerEvents: 'none',
+            animationName: reduceMotion ? undefined : imageScale,
+            animationDuration: `${ENTER_MS}ms`,
+            animationTimingFunction: EASE_OUT,
+          }}
+        >
+          {open && image != null && (
+            // Reanimated plays `exiting` only on the outermost removed view.
             <AnimatedView
               className="absolute inset-0 items-center justify-center p-4"
               entering={surfaceIn}
@@ -95,18 +113,16 @@ export function Lightbox() {
                 )}
               </View>
             </AnimatedView>
-            <AnimatedView
-              className="absolute top-6 right-6"
-              entering={closeIn}
-              exiting={surfaceOut}
-            >
-              <RoundIconButton
-                icon={<Ionicons color={foreground} name="close" size={22} />}
-                label="Close image viewer"
-                onPress={closeLightbox}
-              />
-            </AnimatedView>
-          </>
+          )}
+        </AnimatedView>
+        {open && (
+          <AnimatedView className="absolute top-6 right-6" entering={closeIn} exiting={surfaceOut}>
+            <RoundIconButton
+              icon={<Ionicons color={foreground} name="close" size={22} />}
+              label="Close image viewer"
+              onPress={closeLightbox}
+            />
+          </AnimatedView>
         )}
       </View>
     </Modal>

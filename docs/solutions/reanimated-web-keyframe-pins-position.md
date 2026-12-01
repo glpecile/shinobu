@@ -52,6 +52,14 @@ Other custom-`Keyframe` entrances need the same scrutiny:
   reserved-height wrapper. That preserved the feed's height but did not make
   the snapshot safe while scrolling; it now uses `FadeIn` on web. See
   `firefox-calendar-cards-displaced-after-scroll.md`.
+- `components/scroll-to-top-fab.tsx` — the FAB's pinned `top`/`left` left it
+  offscreen after a window resize (right −256 px, bottom −76 px at 1000×800,
+  2026-11-30). Web now uses the eased `fadeIn`/`fadeOut` presets; native keeps
+  the keyframe.
+- `components/lightbox/index.web.tsx` — the image scale is a Reanimated CSS
+  animation on a parent layer that stays mounted through the exit. On the
+  fading view it shares `animation-name` with the layout animation, and the
+  exit clone kept the scaled size.
 
 ## Fix
 
