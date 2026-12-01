@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { AnimatedView } from '@/components/animated-view';
 import { SectionEnter } from '@/components/section-enter';
 import { Sheet } from '@/components/sheet';
+import { SheetHeader } from '@/components/sheet-header';
 import type { ProviderWriteOutcome } from '@/features/log-media/fan-out';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import type { ProviderId } from '@/lib/providers/types';
@@ -30,14 +31,6 @@ function Step({ children }: { children: ReactNode }) {
     >
       {children}
     </AnimatedView>
-  );
-}
-
-function Title({ children }: { children: ReactNode }) {
-  return (
-    <Text className="text-2xl font-display text-foreground web:text-balance" numberOfLines={3}>
-      {children}
-    </Text>
   );
 }
 
@@ -108,7 +101,7 @@ function Actions({ children }: { children: ReactNode }) {
 export const WriteSheet = {
   Step,
   Header: Sheet.Header,
-  Title,
+  Title: SheetHeader.Title,
   Description,
   Report,
   Error: WriteError,

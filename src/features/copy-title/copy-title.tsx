@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { PresstableOpacity } from '@/components/presstable';
 import { Sheet } from '@/components/sheet';
+import { SheetHeader } from '@/components/sheet-header';
 import { toast } from '@/lib/toast';
 import type { NormalizedMediaItem } from '@/types/media';
 
@@ -57,9 +58,7 @@ export function CopyTitleOptions({
   return (
     <>
       <Sheet.Header onClose={onClose}>
-        <Text className="text-2xl font-display text-foreground web:text-balance" numberOfLines={2}>
-          {subject.title}
-        </Text>
+        <SheetHeader.Title numberOfLines={2}>{subject.title}</SheetHeader.Title>
       </Sheet.Header>
       <View className="mt-5 gap-2">
         {copyChoices(subject).map((choice) => (
