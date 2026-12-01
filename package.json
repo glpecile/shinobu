@@ -110,7 +110,8 @@
     "typecheck": "bun check",
     "lint": "oxlint",
     "build:web": "expo export --platform web --clear --max-workers 2 && sed 's/__EXPO_ROUTER_HYDRATE__=true;/__EXPO_ROUTER_HYDRATE__=false;/' 'dist/+not-found.html' > dist/404.html && grep -q '__EXPO_ROUTER_HYDRATE__=false;' dist/404.html",
-    "deploy:web": "bun run build:web && wrangler deploy"
+    "deploy:web": "bun run build:web && wrangler deploy",
+    "skills:argent": "argent update -y && jq -r '.skills | keys[] | select(startswith(\"argent-\"))' skills-lock.json | grep -vxE 'argent-(android-emulator-setup|create-e2e|device-interact|ios-device-interact|ios-device-setup|ios-simulator-setup|lens|metro-debugger|native-profiler|qa-e2e|react-native-app-workflow|react-native-optimization|react-native-profiler|screen-recording|screenshot-diff|settings-permissions|test-ui-flow)' | xargs -r bunx skills remove -y"
   },
   "expo": {
     "doctor": {
