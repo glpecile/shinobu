@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { Text, View } from 'react-native';
@@ -8,8 +8,6 @@ import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
 import { validateLetterboxdUsername } from '@/state/queries/letterboxd';
 import { connectLetterboxd } from '@/state/session/letterboxd';
-
-type ConnectionStatus = 'idle' | 'checking' | 'not-found' | 'error';
 
 const usernameSchema = z.object({
   username: z
@@ -22,7 +20,12 @@ const usernameSchema = z.object({
 type UsernameForm = z.infer<typeof usernameSchema>;
 
 export function ConnectLetterboxdButton() {
-  const [status, setStatus] = useState<ConnectionStatus>('idle');
+  const check = useMutation({
+    mutationFn: validateLetterboxdUsername,
+    onSuccess: (exists, username) => {
+      if (exists) connectLetterboxd(username);
+    },
+  });
 
   const {
     control,
@@ -33,21 +36,7 @@ export function ConnectLetterboxdButton() {
     resolver: zodResolver(usernameSchema),
   });
 
-  const submit = handleSubmit(async (values) => {
-    const username = values.username.trim();
-    setStatus('checking');
-    try {
-      const exists = await validateLetterboxdUsername(username);
-      if (!exists) {
-        setStatus('not-found');
-        return;
-      }
-      connectLetterboxd(username);
-      setStatus('idle');
-    } catch {
-      setStatus('error');
-    }
-  });
+  const submit = handleSubmit((values) => check.mutate(values.username.trim()));
 
   return (
     <View className="w-full gap-3">
@@ -61,7 +50,7 @@ export function ConnectLetterboxdButton() {
         render={({ field }) => (
           <TextField
             accessibilityLabel="Letterboxd username"
-            editable={status !== 'checking'}
+            editable={!check.isPending}
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             onSubmitEditing={() => submit()}
@@ -76,12 +65,12 @@ export function ConnectLetterboxdButton() {
           {errors.username.message}
         </Text>
       )}
-      {status === 'not-found' && (
+      {check.data === false && (
         <Text className="text-accent font-sans text-xs" role="alert">
           No Letterboxd member with that username — check the spelling.
         </Text>
       )}
-      {status === 'error' && (
+      {check.isError && (
         <Text className="text-accent font-sans text-xs" role="alert">
           Could not reach Letterboxd. Try again.
         </Text>
@@ -89,7 +78,7 @@ export function ConnectLetterboxdButton() {
       <Button
         icon={<Button.Icon name="link-outline" />}
         label="Connect Letterboxd"
-        loading={status === 'checking'}
+        loading={check.isPending}
         loadingLabel="Checking…"
         onPress={() => void submit()}
       />
