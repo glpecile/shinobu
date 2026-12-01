@@ -173,8 +173,11 @@ export function useSuspenseTmdbStudioQuery(params: { tmdbId: number }) {
 export function useSuspenseTmdbStudioSearchQuery(params: { name: string }) {
   return useSuspenseQuery({
     queryKey: tmdbQueryKeys.studioSearch(params.name),
+    // `build:web` prerenders this route, also in a build without a token.
     queryFn: ({ signal }) =>
-      Effect.runPromise(searchCompany(tmdbDeps(), { query: params.name }), { signal }),
+      typeof window === 'undefined' && tmdbToken() === ''
+        ? Promise.resolve([])
+        : Effect.runPromise(searchCompany(tmdbDeps(), { query: params.name }), { signal }),
     staleTime: PERSON_STALE_TIME_MS,
     gcTime: PERSON_STALE_TIME_MS,
   });
