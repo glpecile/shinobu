@@ -243,13 +243,33 @@ export function useAniListIdByTmdbQuery(item: NormalizedMediaItem) {
   };
 }
 
+/**
+ * Spaces the bundled client id's lookup GETs to 8/s, under Simkl's 10 GET/s,
+ * since a cold diary page can ask for many at once. Cache hits skip it: it
+ * runs in the query functions only. Each wait starts once the previous GET
+ * leaves, so timers held up by a JS pause can't release a burst, and a query
+ * cancelled while it waits sends nothing.
+ */
+let simklQueue: Promise<unknown> = Promise.resolve();
+function simklSlot(signal: AbortSignal): Promise<void> {
+  const turn = simklQueue.then(() => signal.throwIfAborted());
+  simklQueue = turn.then(
+    () => new Promise((resolve) => setTimeout(resolve, 125)),
+    () => undefined,
+  );
+  return turn;
+}
+
 function simklLookupQuery(params: SimklLookupParams) {
   return {
     queryKey: mappingQueryKeys.simklLookup(params),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      Effect.runPromise(lookupSimklByExternalId(simklDeps(), params), { signal }).then(
-        (results) => results[0] ?? null,
-      ),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      await simklSlot(signal);
+      const results = await Effect.runPromise(lookupSimklByExternalId(simklDeps(), params), {
+        signal,
+      });
+      return results[0] ?? null;
+    },
     ...FOREVER,
   };
 }
@@ -706,8 +726,10 @@ export async function cachedSimklAnimeIds(
 function simklAnimeIdsQuery(simklId: number) {
   return {
     queryKey: mappingQueryKeys.simklAnimeIds(simklId),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      Effect.runPromise(getSimklAnimeIds(simklDeps(), { simklId }), { signal }),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      await simklSlot(signal);
+      return Effect.runPromise(getSimklAnimeIds(simklDeps(), { simklId }), { signal });
+    },
     // Simkl fills a new release's ids in over its first days.
     staleTime: EPISODE_MAP_STALE_MS,
     gcTime: EPISODE_MAP_STALE_MS,
