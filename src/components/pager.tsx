@@ -158,6 +158,9 @@ export function Pager<T extends string>({
             <View
               accessibilityElementsHidden={i !== index}
               importantForAccessibility={i === index ? 'auto' : 'no-hide-descendants'}
+              // react-native-web ignores the two props above; `inert` keeps
+              // Tab and screen readers out of the off-screen pages.
+              {...(isWeb && i !== index ? { inert: true } : {})}
               key={page}
               style={{ width: size.width, height: size.height }}
             >

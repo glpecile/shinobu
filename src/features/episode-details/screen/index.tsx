@@ -127,18 +127,21 @@ function EpisodePager({
           showsHorizontalScrollIndicator={false}
         >
           <View style={{ width: first * width }} />
-          {order.slice(first, last + 1).map((entry) => (
-            <View
-              accessibilityElementsHidden={entry.season !== season || entry.number !== number}
-              importantForAccessibility={
-                entry.season === season && entry.number === number ? 'auto' : 'no-hide-descendants'
-              }
-              key={`${entry.season}-${entry.number}`}
-              style={{ width, height }}
-            >
-              <EpisodePage item={item} number={entry.number} season={entry.season} />
-            </View>
-          ))}
+          {order.slice(first, last + 1).map((entry) => {
+            const hidden = entry.season !== season || entry.number !== number;
+            return (
+              <View
+                accessibilityElementsHidden={hidden}
+                importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+                // react-native-web ignores the two props above (see Pager).
+                {...(Platform.OS === 'web' && hidden ? { inert: true } : {})}
+                key={`${entry.season}-${entry.number}`}
+                style={{ width, height }}
+              >
+                <EpisodePage item={item} number={entry.number} season={entry.season} />
+              </View>
+            );
+          })}
           <View style={{ width: (order.length - 1 - last) * width }} />
         </GestureScrollView>
         <EpisodeNavigation
