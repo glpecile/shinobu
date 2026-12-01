@@ -1,13 +1,12 @@
 import { type ReactNode, useState } from 'react';
-import { Modal, ScrollView, View, type ViewInstance } from 'react-native';
+import { Modal, ScrollView, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
-import { PresstableOpacity } from '@/components/presstable';
 import { RailFadeColor } from '@/components/rail';
-import { hasCoarsePointer } from '@/lib/pointer';
+import { focusControlOnReveal, focusFieldOnReveal } from '@/lib/focus-on-reveal';
 import {
   DURATION,
   EASE_OUT,
@@ -25,27 +24,8 @@ export interface SheetProps {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
-  /** Focuses the first text field when the sheet opens. Desktop web only. */
+  /** Focuses the first text field on desktop web. Without it, the sheet focuses its first control. */
   autoFocus?: boolean;
-}
-
-/** Focuses the first field on `animationstart` because React `autoFocus` is dropped on entering web modals (docs/solutions/web-sheet-autofocus-dropped.md). */
-function focusFirstFieldOnReveal(view: ViewInstance | null) {
-  const overlay = view as unknown as HTMLElement | null;
-  if (overlay == null || hasCoarsePointer()) return;
-
-  function stop() {
-    overlay?.removeEventListener('animationstart', focusField);
-  }
-  function focusField() {
-    const field = overlay?.querySelector<HTMLElement>('input, textarea');
-    if (field == null) return stop();
-    field.focus();
-    if (document.activeElement === field) stop();
-  }
-
-  overlay.addEventListener('animationstart', focusField);
-  return stop;
 }
 
 const EXIT_MS = DURATION.exit;
@@ -104,7 +84,7 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
     <Modal animationType="none" onRequestClose={onClose} transparent visible>
       <View
         className="flex-1 justify-end"
-        ref={autoFocus && open ? focusFirstFieldOnReveal : undefined}
+        ref={open ? (autoFocus ? focusFieldOnReveal : focusControlOnReveal) : undefined}
       >
         {open && (
           <>
@@ -119,11 +99,10 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
               entering={reduceMotion ? fadingIn : panelEntering}
               exiting={reduceMotion ? fadingOut : panelExiting}
             >
-              <PresstableOpacity
-                accessibilityLabel="Close"
-                className="absolute inset-0"
-                onPress={onClose}
-              />
+              {/* A plain div, not a button: react-native-web's focus trap focuses any
+                  element with a tabindex, so a full-screen target would take focus on
+                  Tab wrap. The header's Close and Escape cover keyboards. */}
+              <div className="absolute inset-0" onClick={onClose} />
               <SheetCloseContext.Provider value={onClose}>
                 <SheetPanel reduceMotion={reduceMotion}>{children}</SheetPanel>
               </SheetCloseContext.Provider>

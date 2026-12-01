@@ -7,8 +7,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
 import { useLightbox, useLightboxControls } from '@/components/lightbox/state';
-import { PresstableOpacity } from '@/components/presstable';
 import { RoundIconButton } from '@/components/round-icon-button';
+import { focusControlOnReveal } from '@/lib/focus-on-reveal';
 import { EASE_OUT, fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
@@ -65,14 +65,11 @@ export function Lightbox() {
 
   return (
     <Modal animationType="none" onRequestClose={closeLightbox} transparent visible>
-      <View className="flex-1">
+      <View className="flex-1" ref={open ? focusControlOnReveal : undefined}>
         {open && (
           <>
-            <PresstableOpacity
-              accessibilityLabel="Close image viewer"
-              className="absolute inset-0"
-              onPress={closeLightbox}
-            />
+            {/* A plain div, for the same reason as the web Sheet's scrim. */}
+            <div className="absolute inset-0" onClick={closeLightbox} />
             <AnimatedView
               className="absolute inset-0 bg-black"
               entering={surfaceIn}

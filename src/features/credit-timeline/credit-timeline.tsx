@@ -479,7 +479,7 @@ export function CreditTimeline({
         )}
       />
       <TimelineScrollToTop
-        onPress={() => void listRef.current?.scrollToOffset({ offset: 0 })}
+        onPress={() => void listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion })}
         scrollY={scrollY}
       />
       {Platform.OS === 'web' && (

@@ -20,6 +20,11 @@ native hiding prop is either. Nothing warns: the props just vanish.
   own `Text`/`View` translate it to `accessibilityElementsHidden` and
   `importantForAccessibility="no-hide-descendants"`, so it covers native too
   (`components/toast-card.tsx` already does this).
+- Off-screen pages (2026-11-30): `aria-hidden` hides a page from screen readers
+  but keeps its Tab stops. On `/anime-seasons`, 76 controls on the neighbouring
+  season pages took focus. `Pager` passes `inert` on web, which RNW forwards.
+  The episode pager does not: on web a swipe moves its pages without a
+  momentum event, so the current page can't be known there.
 
 **Rule of thumb.** A native-only prop that changes what the user sees or hears
 needs a web counterpart that RNW forwards: a class, a `style` key or an `aria-*`
