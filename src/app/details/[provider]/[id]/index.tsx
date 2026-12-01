@@ -548,7 +548,9 @@ function DetailsScreen() {
     router.replace(routes.home);
   }
 
-  if (isLoading && item == null) {
+  // Hold the skeleton for the catalogue too: its display fields replace the
+  // provider's, and a late swap reflows the hero and every section under it.
+  if (item == null ? isLoading : mediaDetails.isPending) {
     return (
       <>
         <DetailsSkeleton backdrop={provider !== Provider.Hardcover} zoomPoster={zoomPoster} />
