@@ -77,6 +77,7 @@ import { haptics } from '@/lib/haptics';
 import { Provider } from '@/lib/providers/types';
 import { formatCalendarDate } from '@/lib/time/calendar-date';
 import { formatRelativeDay } from '@/lib/time/relative-day';
+import { useIsOnline } from '@/lib/online/use-is-online';
 import { applyPrimaryMetadata } from '@/lib/providers/merge-metadata';
 import { PROVIDERS } from '@/lib/providers/registry';
 import { ratingsLookup } from '@/lib/providers/simkl/reads';
@@ -513,6 +514,8 @@ function DetailsScreen() {
   const { item, isLoading, isError, refetch } = useResolvedMediaItem(id, mediaType);
   const retry = useMutation({ mutationFn: refetch });
   const mediaDetails = useMediaDetailsQuery(item);
+  const online = useIsOnline();
+  const [revealed, setRevealed] = useState(false);
   const anilistId = item?.externalIds.anilist;
   const connected = useConnectedProviders();
   const onAniList = item != null && PROVIDERS[Provider.AniList].mediaTypes.includes(item.type);
@@ -548,9 +551,10 @@ function DetailsScreen() {
     router.replace(routes.home);
   }
 
-  // Hold the skeleton for the catalogue too: its display fields replace the
-  // provider's, and a late swap reflows the hero and every section under it.
-  if (item == null ? isLoading : mediaDetails.isPending) {
+  // One-way: a fetch that resumes on reconnect must not swap shown content for the skeleton.
+  const holding = item == null ? isLoading : !revealed && online && mediaDetails.isLoading;
+  if (item != null && !holding && !revealed) setRevealed(true);
+  if (holding) {
     return (
       <>
         <DetailsSkeleton backdrop={provider !== Provider.Hardcover} zoomPoster={zoomPoster} />

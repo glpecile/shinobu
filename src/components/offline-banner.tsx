@@ -1,20 +1,15 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { onlineManager } from '@tanstack/react-query';
-import { useSyncExternalStore } from 'react';
 import { Text, View } from 'react-native';
 
 import { AnimatedView } from '@/components/animated-view';
 import { sectionFading } from '@/components/section-enter';
 import { DURATION, EASE_OUT } from '@/lib/motion';
+import { useIsOnline } from '@/lib/online/use-is-online';
 import { useThemeColor } from '@/lib/theme-color';
 
 /** Shown while the app counts as offline (`lib/online`). */
 export function OfflineBanner() {
-  const online = useSyncExternalStore(
-    onlineManager.subscribe,
-    () => onlineManager.isOnline(),
-    () => true,
-  );
+  const online = useIsOnline();
   const muted = useThemeColor('--color-muted');
   return (
     <View accessibilityLiveRegion="polite">
