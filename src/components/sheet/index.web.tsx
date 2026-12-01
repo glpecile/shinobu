@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import { Modal, ScrollView, View, type ViewInstance } from 'react-native';
+import { Modal, ScrollView, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { RailFadeColor } from '@/components/rail';
-import { hasCoarsePointer } from '@/lib/pointer';
+import { focusControlOnReveal, focusFieldOnReveal } from '@/lib/focus-on-reveal';
 import {
   DURATION,
   EASE_OUT,
@@ -25,41 +25,6 @@ export interface SheetProps {
   children: ReactNode;
   /** Focuses the first text field on desktop web. Without it, the sheet focuses its first control. */
   autoFocus?: boolean;
-}
-
-const FIELD = 'input, textarea';
-const CONTROL = '[tabindex="0"]';
-
-/**
- * Moves focus into the sheet on `animationstart`, because focus on a web modal
- * that is still entering is dropped (docs/solutions/web-sheet-autofocus-dropped.md).
- * Stops once focus lands, so a later child animation can't pull focus back.
- */
-function focusOnReveal(view: ViewInstance | null, selector: string) {
-  const overlay = view as unknown as HTMLElement | null;
-  if (overlay == null) return;
-
-  function stop() {
-    overlay?.removeEventListener('animationstart', focusTarget);
-  }
-  function focusTarget() {
-    const target = overlay?.querySelector<HTMLElement>(selector);
-    if (target == null) return stop();
-    target.focus();
-    if (document.activeElement === target) stop();
-  }
-
-  overlay.addEventListener('animationstart', focusTarget);
-  return stop;
-}
-
-/** A touch browser drops the keyboard for focus it didn't start, so it gets the first control. */
-function focusFieldOnReveal(view: ViewInstance | null) {
-  return focusOnReveal(view, hasCoarsePointer() ? CONTROL : FIELD);
-}
-
-function focusControlOnReveal(view: ViewInstance | null) {
-  return focusOnReveal(view, CONTROL);
 }
 
 const EXIT_MS = DURATION.exit;
@@ -137,14 +102,10 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
               entering={reduceMotion ? fadingIn : panelEntering}
               exiting={reduceMotion ? fadingOut : panelExiting}
             >
-              {/* Not a button: react-native-web's focus trap focuses any element
-                  with a tabindex, so a full-screen target would take focus on open
-                  and on Tab wrap. The header's Close and Escape cover keyboards. */}
-              <View
-                className="absolute inset-0"
-                onResponderRelease={onClose}
-                onStartShouldSetResponder={() => true}
-              />
+              {/* A plain div, not a button: react-native-web's focus trap focuses any
+                  element with a tabindex, so a full-screen target would take focus on
+                  Tab wrap. The header's Close and Escape cover keyboards. */}
+              <div className="absolute inset-0" onClick={onClose} />
               <SheetCloseContext.Provider value={onClose}>
                 <SheetPanel reduceMotion={reduceMotion}>{children}</SheetPanel>
               </SheetCloseContext.Provider>

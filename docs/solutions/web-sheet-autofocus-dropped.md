@@ -24,5 +24,5 @@ Focusing on layout or from an effect races the second step.
 `animationstart` in the bubble phase. That runs after Reanimated's handler on
 the target has revealed the element. It focuses the first `input`/`textarea` and
 unsubscribes once `document.activeElement` is that field
-(`src/components/sheet/index.web.tsx`). Touch browsers get the first control
-instead (`src/lib/pointer.ts`), and so does every sheet without `autoFocus`.
+(`src/lib/focus-on-reveal.ts`). Touch browsers get the first control
+instead (`src/lib/pointer.ts`), and so does a sheet without `autoFocus` or without a field.
