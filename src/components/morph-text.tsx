@@ -1,1 +1,1 @@
-export { MorphText, type MorphTextProps } from '@glpecile/norph';
+export { MorphText } from '@glpecile/norph';

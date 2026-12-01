@@ -2,7 +2,7 @@ import type { Provider, ProviderId } from '@/lib/providers/types';
 
 export type MediaType = 'TV' | 'MOVIE' | 'ANIME' | 'MANGA' | 'BOOK';
 
-export type ProgressUnit = 'episode' | 'chapter' | 'page';
+type ProgressUnit = 'episode' | 'chapter' | 'page';
 
 export type ReadingEvent = 'started' | 'progressed' | 'finished';
 

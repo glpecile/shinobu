@@ -3,12 +3,11 @@ import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ProviderSigninWebView, type CookiePair } from '@/components/provider-signin-webview';
+import { LETTERBOXD_BASE_URL, LETTERBOXD_SIGN_IN_URL } from '@/lib/providers/letterboxd/config';
 import {
-  LETTERBOXD_BASE_URL,
-  LETTERBOXD_SIGN_IN_URL,
   captureLoginFromCookies,
   type CapturedLetterboxdLogin,
-} from '@/lib/providers/letterboxd';
+} from '@/lib/providers/letterboxd/session-cookies';
 import { connectLetterboxdSession } from '@/state/session/letterboxd';
 
 /**

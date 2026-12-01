@@ -6,8 +6,9 @@ import {
   type WatchlistRemoveDeps,
 } from '@/features/watchlist-media/use-unwatchlist-media';
 import { findWatchlistRemoval } from '@/features/watchlist/find-watchlist-removal';
+import type { WatchlistInputs } from '@/features/watchlist/types';
 import { Provider, type ProviderId } from '@/lib/providers/types';
-import { watchlistQueryKeys, type WatchlistInputs } from '@/state/queries/watchlist';
+import { watchlistQueryKeys } from '@/state/queries/watchlist';
 import type { NormalizedMediaItem } from '@/types/media';
 
 export async function removeWatchedFromWatchlist(

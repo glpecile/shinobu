@@ -2,7 +2,7 @@ import type { AniListCurrentEntry } from '@/lib/providers/anilist/normalize';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
-export type UpNextFinale = 'midseason' | 'season' | 'series';
+type UpNextFinale = 'midseason' | 'season' | 'series';
 
 export interface UpNextEpisode {
   /** Absent for AniList (entry-relative 1..n, mapped via ani.zip) and Simkl anime (absolute AniDB numbering). */
@@ -38,7 +38,7 @@ export interface UpNextEpisodeEntry extends UpNextEntryBase {
   episodesBehind?: number;
 }
 
-export interface UpNextReleaseEntry extends UpNextEntryBase {
+interface UpNextReleaseEntry extends UpNextEntryBase {
   kind: 'release';
   release: UpNextRelease;
 }
@@ -51,7 +51,7 @@ export interface UpNextData {
   calendar: UpNextEntry[];
 }
 
-export interface UpNextPointer {
+interface UpNextPointer {
   /** Absent for Simkl anime (absolute AniDB numbering). */
   season?: number;
   number: number;

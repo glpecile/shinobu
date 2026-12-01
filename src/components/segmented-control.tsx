@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { DURATION, EASE_IN_OUT } from '@/lib/motion';
 
-export interface SegmentedOption<T extends string> {
+interface SegmentedOption<T extends string> {
   value: T;
   label: string;
   accessibilityLabel?: string;

@@ -45,7 +45,7 @@ function interpretWatchlistResponse(
 }
 
 /** Letterboxd sets watchlist membership explicitly. Unknown receipts leave the UI unchanged. */
-export function setLetterboxdWatchlist(
+function setLetterboxdWatchlist(
   deps: LetterboxdDeps,
   item: NormalizedMediaItem,
   inWatchlist: boolean,

@@ -3,12 +3,11 @@ import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ProviderSigninWebView, type CookiePair } from '@/components/provider-signin-webview';
+import { SERIALIZD_SIGN_IN_URL, SERIALIZD_WEB_ORIGIN } from '@/lib/providers/serializd/config';
 import {
   extractSerializdLogin,
-  SERIALIZD_SIGN_IN_URL,
-  SERIALIZD_WEB_ORIGIN,
   type CapturedSerializdLogin,
-} from '@/lib/providers/serializd';
+} from '@/lib/providers/serializd/session-cookies';
 import { validateSerializdToken } from '@/state/queries/serializd';
 import { connectSerializd } from '@/state/session/serializd';
 

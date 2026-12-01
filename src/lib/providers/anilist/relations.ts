@@ -55,7 +55,7 @@ interface RelationsResponse {
     | null;
 }
 
-export interface AnimeRelation {
+interface AnimeRelation {
   /** "Side story", "Sequel" — the enum, humanized, for the card's subtitle. */
   relation: string;
   item: NormalizedMediaItem;

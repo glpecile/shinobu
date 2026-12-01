@@ -15,7 +15,7 @@ import { isDateOnly, parseLocalInstant } from '@/lib/time/has-aired';
 const MS_PER_DAY = 24 * 60 * 60_000;
 
 /** Local midnight opening the calendar day `date` falls in. */
-export function startOfLocalDay(date: Date): Date {
+function startOfLocalDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
@@ -81,7 +81,7 @@ export function formatLocalTime(instant: string | null | undefined): string | nu
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /** Full local weekday name ("Saturday") — agenda day headers. */
-export function weekdayName(date: Date): string {
+function weekdayName(date: Date): string {
   return WEEKDAYS[date.getDay()] ?? '';
 }
 

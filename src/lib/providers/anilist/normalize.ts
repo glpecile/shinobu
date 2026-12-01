@@ -1,7 +1,7 @@
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
-export interface AniListMediaTitle {
+interface AniListMediaTitle {
   english?: string | null;
   romaji?: string | null;
   native?: string | null;
@@ -49,7 +49,7 @@ export interface AniListMedia {
 }
 
 /** `airingAt` is Unix seconds. */
-export interface AniListNextAiringEpisode {
+interface AniListNextAiringEpisode {
   episode: number;
   airingAt: number;
 }
@@ -66,7 +66,7 @@ export interface AniListListEntry {
   media: AniListMedia;
 }
 
-export function anilistTitle(media: AniListMedia): string {
+function anilistTitle(media: AniListMedia): string {
   const title = media.title;
   return title?.english ?? title?.romaji ?? title?.native ?? '';
 }

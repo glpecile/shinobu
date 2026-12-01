@@ -63,7 +63,7 @@ function sharesIdentity(candidate: RawCandidate, keys: ReadonlySet<string>): boo
 }
 
 /** Moves bare calendar release dates to 09:00 local wall-clock (DST-safe); returns null once that instant has passed. */
-export function releaseFireInstant(date: string, now: Date): string | null {
+function releaseFireInstant(date: string, now: Date): string | null {
   const day = parseLocalInstant(date);
   if (day == null) return null;
   const fire = isDateOnly(date)

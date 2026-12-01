@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { useEffect, useState } from 'react';
 import { NitroWebView, callback } from 'nitro-webview';
 
-import { LETTERBOXD_BASE_URL } from '@/lib/providers/letterboxd';
+import { LETTERBOXD_BASE_URL } from '@/lib/providers/letterboxd/config';
 import {
   handleLetterboxdMessage,
   registerLetterboxdWebView,

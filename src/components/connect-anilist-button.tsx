@@ -29,7 +29,7 @@ function redirectUriForThisDevice(): string {
   return SHINOBU_NATIVE_REDIRECT_URI;
 }
 
-export function useAniListConnect() {
+function useAniListConnect() {
   const storedClientId = useEnteredClientId(Provider.AniList);
   const [status, setStatus] = useState<ConnectionStatus>('idle');
 

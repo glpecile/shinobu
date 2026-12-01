@@ -1,15 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import {
-  subscribeWatchlistInputs,
-  watchlistQueryKeys,
-  type WatchlistInputs,
-} from '@/state/queries/watchlist';
+import { subscribeWatchlistInputs, watchlistQueryKeys } from '@/state/queries/watchlist';
 import { useMangaListQuery } from '@/state/queries/anilist';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { findWatchlistRemoval, type WatchlistRemovalTarget } from './find-watchlist-removal';
+import type { WatchlistInputs } from './types';
 
 /** Cache-only (never fetches); returns `null` when disabled, cold, or unheld. */
 export function useCachedWatchlistRemoval(

@@ -29,7 +29,7 @@ export function mediaKindLabel(item: NormalizedMediaItem): string {
   return item.type === 'ANIME' && item.isFilm === true ? 'Anime film' : TYPE_LABEL[item.type];
 }
 
-export function watchlistRowDetail(item: NormalizedMediaItem): string {
+function watchlistRowDetail(item: NormalizedMediaItem): string {
   const kind = mediaKindLabel(item);
   return item.year == null ? kind : `${item.year} · ${kind}`;
 }

@@ -88,7 +88,7 @@ export const simklQueryKeys = {
 };
 
 /** Writes invalidate the snapshot. Staleness covers edits made elsewhere. */
-export const SIMKL_WATCHING_STALE_MS = 15 * 60_000;
+const SIMKL_WATCHING_STALE_MS = 15 * 60_000;
 
 /**
  * The `watching` snapshot's query options — one definition shared by Up

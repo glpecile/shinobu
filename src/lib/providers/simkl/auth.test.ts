@@ -32,12 +32,11 @@ mock.module('expo-crypto', () => ({
 const {
   beginSimklAuthFlow,
   buildSimklAuthorizeUrl,
-  createSimklPkcePair,
-  deriveSimklCodeChallenge,
   exchangeSimklCode,
   getSimklAuthFlow,
   saveSimklAuthFlow,
 } = await import('./auth');
+const { deriveCodeChallenge } = await import('@/lib/providers/pkce');
 type SimklDeps = import('./deps').SimklDeps;
 
 interface RecordedCall {
@@ -71,20 +70,6 @@ function makeDeps(handler: (url: string, init?: RequestInit) => Response): {
 
 beforeEach(() => store.clear());
 
-describe('createSimklPkcePair / deriveSimklCodeChallenge', () => {
-  test('matches the RFC 7636 appendix B test vector', async () => {
-    const challenge = await deriveSimklCodeChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');
-    expect(challenge).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
-  });
-
-  test('generates an unreserved verifier in the 43-128 length window', async () => {
-    const { verifier } = await createSimklPkcePair();
-    expect(verifier.length).toBeGreaterThanOrEqual(43);
-    expect(verifier.length).toBeLessThanOrEqual(128);
-    expect(verifier).toMatch(/^[A-Za-z0-9\-._~]+$/);
-  });
-});
-
 describe('buildSimklAuthorizeUrl', () => {
   test('carries challenge + S256 + state + the registered redirect', () => {
     const url = new URL(
@@ -117,7 +102,7 @@ describe('beginSimklAuthFlow', () => {
     expect(flow).not.toBeNull();
     expect(url.searchParams.get('state')).toBe(flow!.state);
     expect(url.searchParams.get('code_challenge')).toBe(
-      await deriveSimklCodeChallenge(flow!.verifier),
+      await deriveCodeChallenge(flow!.verifier),
     );
   });
 });

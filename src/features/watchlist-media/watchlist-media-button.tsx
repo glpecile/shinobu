@@ -7,6 +7,7 @@ import {
   findWatchlistRemoval,
   type WatchlistRemovalTarget,
 } from '@/features/watchlist/find-watchlist-removal';
+import type { WatchlistInputs } from '@/features/watchlist/types';
 import { useIsWatchlisted } from '@/features/watchlist/use-is-watchlisted';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
@@ -14,7 +15,7 @@ import { HardcoverStatus } from '@/lib/providers/hardcover/reads';
 import { Provider } from '@/lib/providers/types';
 import { cachedMangaList, useAniListEntryStateQuery } from '@/state/queries/anilist';
 import { useHardcoverBookEntryQuery } from '@/state/queries/hardcover';
-import { watchlistQueryKeys, type WatchlistInputs } from '@/state/queries/watchlist';
+import { watchlistQueryKeys } from '@/state/queries/watchlist';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
 

@@ -1,6 +1,6 @@
 import type { HttpFetch } from '@/lib/http/types';
 
-export const ANIZIP_MAPPINGS_URL = 'https://api.ani.zip/mappings';
+const ANIZIP_MAPPINGS_URL = 'https://api.ani.zip/mappings';
 
 /**
  * Identity bridge for one anime across provider id spaces — the `mappings`

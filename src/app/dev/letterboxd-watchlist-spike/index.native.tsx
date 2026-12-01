@@ -6,7 +6,7 @@ import { Button } from '@/components/button';
 import { KeyboardAvoidingView } from '@/components/keyboard-avoiding-view';
 import { screenHeaderTopPadding } from '@/components/screen-header-spacing';
 import { cn } from '@/lib/cn';
-import { LETTERBOXD_BASE_URL } from '@/lib/providers/letterboxd';
+import { LETTERBOXD_BASE_URL } from '@/lib/providers/letterboxd/config';
 import {
   buildCaptureScript,
   captureReport,

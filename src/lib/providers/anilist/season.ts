@@ -61,7 +61,7 @@ export function parseAnimeSeasonWindow(
  * so the explorer opened from the row shares its cache entry.
  */
 export type AnimeFormatFilter = 'ALL' | 'TV' | 'MOVIE';
-export const ANIME_FORMAT_FILTERS: readonly AnimeFormatFilter[] = ['ALL', 'TV', 'MOVIE'];
+const ANIME_FORMAT_FILTERS: readonly AnimeFormatFilter[] = ['ALL', 'TV', 'MOVIE'];
 
 export function parseAnimeFormatFilter(param: string | undefined): AnimeFormatFilter {
   return ANIME_FORMAT_FILTERS.find((candidate) => candidate === param) ?? 'ALL';

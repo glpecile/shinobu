@@ -10,7 +10,7 @@ type ReconcileVariables = Pick<
   'item' | 'episodes' | 'entryEpisodes' | 'providers'
 >;
 
-export const logReconcileQueryKeys = {
+const logReconcileQueryKeys = {
   warm: (connected: readonly ProviderId[], variables: ReconcileVariables) =>
     ['log-reconcile', connected, variables] as const,
 };

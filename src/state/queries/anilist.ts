@@ -331,7 +331,7 @@ export function fetchSeasonalAnime(
 }
 
 /** AniList's catalogue `perPage` ceiling. */
-export const SEASONAL_PAGE_SIZE = 50;
+const SEASONAL_PAGE_SIZE = 50;
 
 /**
  * The seasons explorer's read: every page of one cour, behind `onEndReached`.

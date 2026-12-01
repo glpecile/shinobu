@@ -23,8 +23,6 @@ import {
   usableProviderIds,
 } from './trakt-migration';
 
-export { providerIsUsable, traktNeedsCredentials, usableProviderIds } from './trakt-migration';
-
 let cachedConnected: ProviderId[] | null = null;
 
 export const SERVER_CONNECTED_PROVIDERS: ProviderId[] = [];
@@ -116,7 +114,7 @@ export function currentUsableProviders(): readonly ProviderId[] {
   return isServer() ? SERVER_CONNECTED_PROVIDERS : usableProviderIds();
 }
 
-export function purgeProviderQueries(queryClient: QueryClient, id: ProviderId): void {
+function purgeProviderQueries(queryClient: QueryClient, id: ProviderId): void {
   // Drop the provider's cached reads with its session — every provider's
   // query-key root is its id. Reconnecting (possibly as a different account)
   // must not serve the old account's data; the AniList viewer id is even

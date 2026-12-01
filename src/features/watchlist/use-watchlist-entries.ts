@@ -1,9 +1,9 @@
 import { useHiddenItems, visibleByIds } from '@/state/prefs/hidden-items';
-import { useSuspenseWatchlistInputsQuery, type WatchlistInputs } from '@/state/queries/watchlist';
+import { useSuspenseWatchlistInputsQuery } from '@/state/queries/watchlist';
 import { useMangaListQuery } from '@/state/queries/anilist';
 
 import { computeWatchlist } from './compute';
-import type { WatchlistEntry } from './types';
+import type { WatchlistEntry, WatchlistInputs } from './types';
 
 export interface WatchlistResult {
   entries: WatchlistEntry[];
@@ -21,6 +21,6 @@ export function useSuspenseWatchlistQuery(): WatchlistResult {
   };
 }
 
-export function useVisibleWatchlistEntries(entries: WatchlistEntry[]): WatchlistEntry[] {
+function useVisibleWatchlistEntries(entries: WatchlistEntry[]): WatchlistEntry[] {
   return visibleByIds(entries, useHiddenItems(), (entry) => entry.sourceIds);
 }

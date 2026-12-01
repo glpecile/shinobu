@@ -1,7 +1,7 @@
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
-export type LogAction = 'log' | 'skip' | 'rewatch';
+type LogAction = 'log' | 'skip' | 'rewatch';
 
 export interface ProviderWatchRecord {
   provider: ProviderId;

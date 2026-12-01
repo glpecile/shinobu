@@ -147,7 +147,7 @@ export function PeopleSection({
   );
 }
 
-export function PeopleRailSkeleton() {
+function PeopleRailSkeleton() {
   const { fontScale } = useWindowDimensions();
   return (
     <View className="mt-8 pointer-fine:pb-3">

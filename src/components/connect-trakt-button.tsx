@@ -93,7 +93,7 @@ function CredentialInput({
   );
 }
 
-export function useTraktConnect() {
+function useTraktConnect() {
   const [credentials, saveCredentials, clearCredentials] = useProviderCredentials(Provider.Trakt);
   const [status, setStatus] = useState<ConnectionStatus>('idle');
 

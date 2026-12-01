@@ -36,16 +36,6 @@ import {
   type WatchlistWritePayload,
 } from './targets';
 
-export const WATCHLIST_ADAPTERS: Partial<Record<ProviderId, WriteAdapter<WatchlistWritePayload>>> =
-  {
-    trakt: ({ item }) => Effect.runPromise(addToTraktWatchlist(traktDeps(), item)),
-    anilist: ({ item }) => Effect.runPromise(planOnAniList(anilistDeps(), item)),
-    letterboxd: ({ item }) => Effect.runPromise(addToLetterboxdWatchlist(letterboxdDeps(), item)),
-    serializd: ({ item }) => Effect.runPromise(addToSerializdWatchlist(serializdDeps(), item)),
-    simkl: ({ item }) => Effect.runPromise(addToSimklWatchlist(simklDeps(), item)),
-    hardcover: ({ item }) => Effect.runPromise(addToHardcoverReadingList(hardcoverDeps(), item)),
-  };
-
 export type WatchlistMediaResult = ProviderWriteReport & {
   item: NormalizedMediaItem;
   manual: ProviderId[];
@@ -56,8 +46,15 @@ export interface WatchlistWriteDeps {
   refresh: (queryClient: QueryClient, options: RefreshOptions) => Promise<void>;
 }
 
-export const watchlistWriteDeps = (): WatchlistWriteDeps => ({
-  adapters: WATCHLIST_ADAPTERS,
+const watchlistWriteDeps = (): WatchlistWriteDeps => ({
+  adapters: {
+    trakt: ({ item }) => Effect.runPromise(addToTraktWatchlist(traktDeps(), item)),
+    anilist: ({ item }) => Effect.runPromise(planOnAniList(anilistDeps(), item)),
+    letterboxd: ({ item }) => Effect.runPromise(addToLetterboxdWatchlist(letterboxdDeps(), item)),
+    serializd: ({ item }) => Effect.runPromise(addToSerializdWatchlist(serializdDeps(), item)),
+    simkl: ({ item }) => Effect.runPromise(addToSimklWatchlist(simklDeps(), item)),
+    hardcover: ({ item }) => Effect.runPromise(addToHardcoverReadingList(hardcoverDeps(), item)),
+  },
   refresh: (queryClient, options) => refreshNotifications(createRefreshDeps(queryClient), options),
 });
 
