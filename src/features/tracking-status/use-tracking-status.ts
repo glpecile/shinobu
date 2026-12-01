@@ -87,7 +87,7 @@ async function runTrackingStatusWrite(
   });
   const { manual } = splitWriteTargets(enriched, connected, platform, 'tracking');
   if (targets.length === 0 && manual.length === 0) {
-    throw new Error(`No connected provider can change the status of "${enriched.title}"`);
+    throw new Error(`No connected provider can change the status of “${enriched.title}”`);
   }
 
   const report = await runProviderWrites(TRACKING_ADAPTERS, targets, {

@@ -96,7 +96,7 @@ export async function runWatchlistWrite(
 ): Promise<WatchlistMediaResult> {
   const plan = await planWatchlistWrite(queryClient, item, connected, variables);
   if (plan.targets.length === 0 && plan.manual.length === 0) {
-    throw new Error(`No connected provider can watchlist "${plan.item.title}"`);
+    throw new Error(`No connected provider can watchlist “${plan.item.title}”`);
   }
 
   const report = await runProviderWrites(deps.adapters, plan.targets, {
