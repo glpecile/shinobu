@@ -60,8 +60,8 @@ export function Lightbox() {
 
   if (shown == null) return null;
 
-  const image = shown.images[shown.index];
   const open = activeLightbox != null;
+  const image = shown.images[shown.index];
 
   return (
     <Modal animationType="none" onRequestClose={closeLightbox} transparent visible>
