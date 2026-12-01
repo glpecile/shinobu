@@ -49,6 +49,10 @@ export default function Root({ children }: { children: React.ReactNode }) {
                 -webkit-font-smoothing: antialiased;
                 -moz-osx-font-smoothing: grayscale;
               }
+              /* The accent tint that native text fields use for their selection. */
+              ::selection {
+                background-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
+              }
               /* A long press on a poster opens its actions sheet; iOS would also open its own image menu. */
               button, [role="button"] {
                 -webkit-touch-callout: none;
