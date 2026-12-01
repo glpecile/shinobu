@@ -10,8 +10,20 @@ stylesheet arrives. Keep those critical colors synchronized with the tokens.
 `components/boot-splash/index.web.tsx` releases the static overlay when fonts
 load (or fail): a 300ms fade with a 1 → 1.5 wordmark scale, adapted from
 Bluesky's `src/Splash.web.tsx`. Reduced motion uses a 120ms fade without scale.
-Completion removes the overlay; the existing four-second startup watchdog
-remains independent. The native counterpart hands off from the OS splash on
+Completion removes the overlay; the startup watchdog remains independent.
+
+## The watchdog counts from `load` (2026-12-01)
+
+The inline watchdog used to remove the overlay four seconds after the HTML
+parsed. On a slow connection (DevTools "Slow 4G", cache off) the 5.7 MB of
+JavaScript takes about 12 s, so the overlay left at about 5 s. A signed-in
+user then saw the signed-out prerender ("One log. Every tracker.") for about
+7 s. It reflowed twice as the fonts swapped in and swapped again when
+expo-font re-registered them, and then hydration replaced it with the feed.
+The watchdog now starts its 4 s on `window.load`, after every deferred
+script and preloaded font, whether or not the app ran. A second timer
+removes the overlay 30 s after parse, so a request that stalls `load` can't
+leave a black screen. The native counterpart hands off from the OS splash on
 layout and runs the same reveal with Reanimated, without changing native assets.
 
 Verified against the exported app in Chromium with startup JavaScript held:
@@ -79,7 +91,7 @@ Three layered pieces, all in this branch:
    causes — for the entire boot window, then `_layout.tsx` removes it
    (`document.getElementById("boot-loader")?.remove()`) in the same
    `useEffect` that already fires once `fontsLoaded` is true. A `setTimeout`
-   safety net in the same inline `<script>` force-removes it after 4s
+   safety net in the same inline `<script>` force-removes it 4s after `load`
    regardless, so a font-load error can never leave a user stuck on a
    black screen — that failure mode would be strictly worse than the
    original bug.

@@ -29,11 +29,11 @@ import { preAiringDisplay } from '@/features/log-media/release-gate';
 import { canonicalSeasonTitle } from './season-label';
 import type { NormalizedEpisode, NormalizedMediaItem } from '@/types/media';
 
-function SeasonsSkeleton() {
+function SeasonsSkeleton({ row }: { row: boolean }) {
   return (
     <View className="mt-8">
       <Skeleton className="h-7 w-32 rounded mb-4" />
-      <Skeleton className="h-17 rounded-lg" />
+      {row && <Skeleton className="h-17 rounded-lg" />}
     </View>
   );
 }
@@ -136,7 +136,7 @@ function AnimeDetailsList({
                 title: 'Episodes unavailable',
                 message: 'AniList didn’t respond — pull to refresh to try again.',
               }}
-              fallback={<SeasonsSkeleton />}
+              fallback={<SeasonsSkeleton row={labelled == null} />}
               resetKey={resetKey}
             >
               <AnimeSeasonsHeading mediaId={mediaId} />

@@ -27,7 +27,7 @@ const CAPTION_SCRIM_HEIGHT = 96;
 const NOTE_SCRIM_HEIGHT = 48;
 const MAX_COLUMNS = 8;
 const NO_SOURCES: readonly ProviderId[] = [];
-const WEB_SIDEBAR_WIDTH = 241;
+export const WEB_SIDEBAR_WIDTH = 241;
 
 export function useWallMetrics(): { columns: number; rowHeight: number } {
   const { width } = useWindowDimensions();

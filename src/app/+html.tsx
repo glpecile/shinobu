@@ -145,10 +145,14 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <script
           dangerouslySetInnerHTML={{
             __html: `
-              setTimeout(function () {
+              function removeBootLoader() {
                 var el = document.getElementById("boot-loader");
                 if (el) el.remove();
-              }, 4000);
+              }
+              window.addEventListener("load", function () {
+                setTimeout(removeBootLoader, 4000);
+              });
+              setTimeout(removeBootLoader, 30000);
             `,
           }}
         />

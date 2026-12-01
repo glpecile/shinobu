@@ -42,10 +42,13 @@ import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { WatchedMark } from '@/components/watched-mark';
 import { mediaKindLabel } from '@/features/media-layout/watchlist-rows';
 import { MediaToolbar } from '@/features/media-layout/media-toolbar';
+import { WEB_SIDEBAR_WIDTH } from '@/features/media-layout/poster-wall';
 import { cn } from '@/lib/cn';
 import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
 import { usePageEnterStyle } from '@/lib/page-transition';
+import { useWindowDimensions } from '@/lib/window-dimensions';
 import { routes } from '@/lib/routes';
+import { useSidebarCollapsed } from '@/state/prefs/sidebar';
 import { useWatchlistView } from '@/state/prefs/watchlist-view';
 import { usePrefetchMediaDetails } from '@/state/queries/media-details';
 import {
@@ -70,11 +73,24 @@ const ROW_BODY = 'flex-1 py-1.5 pr-6';
 const POSTER = 'w-9 h-13.5 rounded';
 const ROW_HEIGHT = 66;
 
+/** The collapsed web sidebar (app-shell `md:w-16`) plus its border. */
+const WEB_SIDEBAR_COLLAPSED_WIDTH = 65;
+
+/** The window less the web sidebar: the width the timeline lays out in. */
+function useContentWidth(): number {
+  const { width } = useWindowDimensions();
+  const collapsed = useSidebarCollapsed();
+  if (process.env.EXPO_OS !== 'web' || width < 768) return width;
+  return width - (collapsed ? WEB_SIDEBAR_COLLAPSED_WIDTH : WEB_SIDEBAR_WIDTH);
+}
+
 function usePosterColumns() {
-  const [width, setWidth] = useState(0);
+  const contentWidth = useContentWidth();
+  const [measured, setMeasured] = useState<number | null>(null);
+  const width = measured ?? contentWidth;
   return {
     columns: Math.max(2, Math.floor((Math.min(width, 896) - 48 + 12) / 172)),
-    onLayout: (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width),
+    onLayout: (event: LayoutChangeEvent) => setMeasured(event.nativeEvent.layout.width),
   };
 }
 
