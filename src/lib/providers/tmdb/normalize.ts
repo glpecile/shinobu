@@ -561,6 +561,7 @@ export interface TmdbTvResponse extends TmdbCreditBase {
   created_by?: TmdbPersonRef[];
   episode_run_time?: number[];
   number_of_episodes?: number | null;
+  seasons?: unknown[] | null;
   production_companies?: TmdbCompanyRef[];
   external_ids?: { imdb_id?: string | null } | null;
   aggregate_credits?: {
@@ -784,6 +785,7 @@ export function normalizeTvCatalogue(
       ...(raw.status != null
         ? { seriesEnded: raw.status === 'Ended' || raw.status === 'Canceled' }
         : {}),
+      ...(raw.seasons != null && raw.seasons.length > 0 ? { seasonCount: raw.seasons.length } : {}),
       ...catalogueExtras(raw, raw.episode_run_time?.[0], raw.number_of_episodes ?? undefined),
       ...imdbId(item, raw.external_ids?.imdb_id),
     },

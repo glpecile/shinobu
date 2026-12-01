@@ -32,11 +32,16 @@ import { preAiringDisplay } from '@/features/log-media/release-gate';
 import { DetailsList, type DetailsListProps } from './details-list';
 import type { PendingLog } from './season-accordion';
 
-function SeasonsSkeleton() {
+/**
+ * `rows` stand in for the season rows until they load, one per TMDB season.
+ * The rows render from the query as soon as it lands, while the boundary may
+ * still hold this skeleton, so pass 0 then or the real rows jump up.
+ */
+function SeasonsSkeleton({ rows }: { rows: number }) {
   return (
     <View className="mt-8">
       <Skeleton className="h-7 w-32 rounded mb-4" />
-      {Array.from({ length: 3 }).map((_, index) => (
+      {Array.from({ length: rows }).map((_, index) => (
         <Skeleton
           className={cn('h-17 rounded-lg', index > 0 && 'mt-3')}
           delay={staggerDelay(index)}
@@ -147,7 +152,7 @@ function ShowDetailsList({
                 title: 'Episodes unavailable',
                 message: 'Pull to refresh to try again.',
               }}
-              fallback={<SeasonsSkeleton />}
+              fallback={<SeasonsSkeleton rows={seasonsData == null ? (item.seasonCount ?? 3) : 0} />}
               resetKey={resetKey}
             >
               <SeasonsHeading source={source} />

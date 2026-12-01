@@ -103,6 +103,7 @@ export function applyPrimaryMetadata(
     ...(!isAnimeCour && item.totalEpisodes == null && primary.totalEpisodes != null
       ? { totalEpisodes: primary.totalEpisodes }
       : {}),
+    ...(primary.seasonCount != null ? { seasonCount: primary.seasonCount } : {}),
     externalIds: { ...primary.externalIds, ...item.externalIds },
   };
 }

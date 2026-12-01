@@ -69,6 +69,8 @@ export interface NormalizedMediaItem {
   currentProgress: number;
   progressUnit: ProgressUnit;
   totalEpisodes?: number;
+  /** TMDB's season count, specials included. Sizes the season list's placeholder rows. */
+  seasonCount?: number;
   /** Volume number of the matched `externalIds.anilist` entry for a bridged Hardcover book. */
   anilistVolume?: number;
   readingCredits?: { people: string[]; format?: string; volumes?: number; series?: string };
