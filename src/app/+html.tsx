@@ -53,6 +53,10 @@ export default function Root({ children }: { children: React.ReactNode }) {
               button, [role="button"] {
                 -webkit-touch-callout: none;
               }
+              /* iOS Safari zooms on a quick second tap, and steppers and toggles take quick taps. Panning and pinch zoom still work. */
+              a, button, input, select, textarea, [role="button"] {
+                touch-action: manipulation;
+              }
               #boot-loader {
                 background-color: #0a0a0a;
               }
