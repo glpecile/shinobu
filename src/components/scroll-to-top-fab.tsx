@@ -20,9 +20,10 @@ export function scrollToTopVisibility(offsetY: number): boolean | null {
 }
 
 const FAB_RISE = 8;
+const FAB_START_SCALE = 0.95;
 
 const fabEntering = new Keyframe({
-  0: { opacity: 0, transform: [{ scale: 0.85 }, { translateY: FAB_RISE }] },
+  0: { opacity: 0, transform: [{ scale: FAB_START_SCALE }, { translateY: FAB_RISE }] },
   100: {
     opacity: 1,
     transform: [{ scale: 1 }, { translateY: 0 }],
@@ -34,7 +35,7 @@ const fabExiting = new Keyframe({
   0: { opacity: 1, transform: [{ scale: 1 }, { translateY: 0 }] },
   100: {
     opacity: 0,
-    transform: [{ scale: 0.85 }, { translateY: FAB_RISE }],
+    transform: [{ scale: FAB_START_SCALE }, { translateY: FAB_RISE }],
     easing: KEYFRAME_EASE_EXIT,
   },
 }).duration(DURATION.exit);
@@ -57,13 +58,15 @@ export function ScrollToTopFab({
   className?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const reduceMotion = useReducedMotion();
+  // Web fades only: Reanimated runs a custom Keyframe linear there and pins its position
+  // (docs/solutions/reanimated-web-keyframe-pins-position.md).
+  const fadeOnly = useReducedMotion() || process.env.EXPO_OS === 'web';
   if (!visible) return null;
   return (
     <AnimatedView
       className={cn('absolute bottom-6 right-6', className)}
-      entering={reduceMotion ? fabFadingIn : fabEntering}
-      exiting={reduceMotion ? fabFadingOut : fabExiting}
+      entering={fadeOnly ? fabFadingIn : fabEntering}
+      exiting={fadeOnly ? fabFadingOut : fabExiting}
       style={style}
     >
       <Fab icon="arrow-up" label="Scroll to top" onPress={onPress} />
