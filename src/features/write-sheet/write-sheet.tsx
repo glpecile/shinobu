@@ -34,6 +34,10 @@ function Step({ children }: { children: ReactNode }) {
   );
 }
 
+function Title({ children }: { children: ReactNode }) {
+  return <SheetHeader.Title numberOfLines={0}>{children}</SheetHeader.Title>;
+}
+
 function Description({ children }: { children: ReactNode }) {
   return (
     <Text className="text-muted font-sans text-sm mt-2 leading-relaxed web:text-pretty">
@@ -101,7 +105,7 @@ function Actions({ children }: { children: ReactNode }) {
 export const WriteSheet = {
   Step,
   Header: Sheet.Header,
-  Title: SheetHeader.Title,
+  Title,
   Description,
   Report,
   Error: WriteError,
