@@ -65,6 +65,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@antithesishq/bombadil": "^0.8.0",
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@happy-dom/global-registrator": "^21.0.4",
@@ -105,6 +106,8 @@
     "web": "expo start --web",
     "dev:worker": "mkdir -p dist && wrangler dev",
     "test": "bun test --isolate",
+    "test:ui": "bun scripts/run-bombadil.ts",
+    "test:ui:demo": "bun scripts/run-bombadil.ts --spec tests/bombadil/up-next-demo.ts --route /up-next-demo",
     "check:links": "bun scripts/check-external-urls.ts",
     "release:bump": "bun scripts/bump-version.ts",
     "typecheck": "bun check",
