@@ -42,9 +42,11 @@ import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { WatchedMark } from '@/components/watched-mark';
 import { mediaKindLabel } from '@/features/media-layout/watchlist-rows';
 import { MediaToolbar } from '@/features/media-layout/media-toolbar';
+import { WEB_SIDEBAR_WIDTH } from '@/features/media-layout/poster-wall';
 import { cn } from '@/lib/cn';
 import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
 import { usePageEnterStyle } from '@/lib/page-transition';
+import { useWindowDimensions } from '@/lib/window-dimensions';
 import { routes } from '@/lib/routes';
 import { useWatchlistView } from '@/state/prefs/watchlist-view';
 import { usePrefetchMediaDetails } from '@/state/queries/media-details';
@@ -71,7 +73,15 @@ const POSTER = 'w-9 h-13.5 rounded';
 const ROW_HEIGHT = 66;
 
 function usePosterColumns() {
-  const [width, setWidth] = useState(0);
+  const windowWidth = useWindowDimensions().width;
+  const [measured, setWidth] = useState<number | null>(null);
+  // Until the first layout, the window less the web sidebar, so the first frame
+  // doesn't lay out two columns and then reflow.
+  const width =
+    measured ??
+    (process.env.EXPO_OS === 'web' && windowWidth >= 768
+      ? windowWidth - WEB_SIDEBAR_WIDTH
+      : windowWidth);
   return {
     columns: Math.max(2, Math.floor((Math.min(width, 896) - 48 + 12) / 172)),
     onLayout: (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width),
