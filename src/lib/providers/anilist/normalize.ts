@@ -268,7 +268,17 @@ export function normalizeListActivity(raw: AniListListActivity): NormalizedDiary
       ? new Date(raw.createdAt * 1000).toISOString()
       : new Date(0).toISOString();
   const item = normalizeAniListMedia(raw.media, watchedAt);
-  const episodes = item.isFilm === true ? [] : parseActivityProgress(raw.progress);
+  // AniList posts the write that reaches the last episode as a bare
+  // "completed", so the other providers' log of that episode can join it.
+  const episodes =
+    item.isFilm === true
+      ? []
+      : item.type === 'ANIME' &&
+          raw.progress == null &&
+          /^completed/i.test(raw.status) &&
+          item.totalEpisodes != null
+        ? [item.totalEpisodes]
+        : parseActivityProgress(raw.progress);
 
   return {
     id: `anilist-${raw.id}`,

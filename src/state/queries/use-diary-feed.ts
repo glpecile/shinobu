@@ -34,7 +34,7 @@ import {
   type DiarySlice,
 } from './diary-pages';
 import { letterboxdDeps, letterboxdQueryKeys } from './letterboxd';
-import { cachedAniZipIds } from './mapping';
+import { cachedAniZipIds, cachedSimklAnimeIds } from './mapping';
 import { serializdDeps } from './serializd';
 import type { ProviderFailure } from './settle';
 import { simklLibraryQuery, simklQueryKeys } from './simkl';
@@ -122,7 +122,13 @@ async function showTmdbIds(
       (anilistId) =>
         Effect.promise(async () => {
           const ids = await cachedAniZipIds(queryClient, { anilistId });
-          if (ids?.tmdb != null && aniZipTmdbKind(ids) === 'tv') found[anilistId] = ids.tmdb;
+          if (ids?.tmdb != null) {
+            if (aniZipTmdbKind(ids) === 'tv') found[anilistId] = ids.tmdb;
+            return;
+          }
+          // ani.zip lags a new release by days, so read Simkl as the log path does.
+          const simkl = await cachedSimklAnimeIds(queryClient, { anilist: anilistId });
+          if (simkl?.tmdb != null) found[anilistId] = simkl.tmdb;
         }),
       { concurrency: MAPPING_CONCURRENCY, discard: true },
     ),
