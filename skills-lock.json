@@ -64,14 +64,6 @@
       "skillPath": "packages/skills/skills/argent-lens/SKILL.md",
       "computedHash": "90a88bc49b6ccaf3294341d9188604a98cb63b0ccf417e8aecff068ec98cdbdb"
     },
-    "argent-macos-app-interact": {
-      "source": "software-mansion/argent",
-      "ref": "v0.35.0",
-      "commit": "b3cbe2e4a08242b5d2f3d37bb8c6eef53095282b",
-      "sourceType": "github",
-      "skillPath": "packages/skills/skills/argent-macos-app-interact/SKILL.md",
-      "computedHash": "8717e2f62dfd33a358c294fdded55e933f81532781565aef7b15f5f970fde276"
-    },
     "argent-metro-debugger": {
       "source": "software-mansion/argent",
       "ref": "v0.35.0",
@@ -151,14 +143,6 @@
       "sourceType": "github",
       "skillPath": "packages/skills/skills/argent-test-ui-flow/SKILL.md",
       "computedHash": "e9b600f7de1ff1b2086e12cbf7eec9e6557618bb024afbaa91c94389d32be241"
-    },
-    "argent-tv-interact": {
-      "source": "software-mansion/argent",
-      "ref": "v0.35.0",
-      "commit": "b3cbe2e4a08242b5d2f3d37bb8c6eef53095282b",
-      "sourceType": "github",
-      "skillPath": "packages/skills/skills/argent-tv-interact/SKILL.md",
-      "computedHash": "b1477da55e9cdc052fd3d41029b9fbe69a7abe216cfd390e47c810578521082b"
     },
     "ask-sonner": {
       "source": "emilkowalski/skills",
