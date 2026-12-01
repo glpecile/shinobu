@@ -158,6 +158,17 @@ describe('normalizeListActivity', () => {
     expect(entry?.episodes).toBeUndefined();
   });
 
+  test('a completed series activity carries its last episode', () => {
+    const entry = normalizeListActivity({
+      id: 5007,
+      status: 'completed',
+      progress: null,
+      createdAt: 1_752_000_150,
+      media: { ...SERIES, episodes: 12 },
+    });
+    expect(entry?.episodes).toEqual([12]);
+  });
+
   test('a reread-chapter activity (a manga rewatch) is a log, not bookkeeping', () => {
     const activity: AniListListActivity = {
       id: 5006,
