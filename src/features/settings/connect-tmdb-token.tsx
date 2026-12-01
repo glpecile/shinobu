@@ -1,6 +1,6 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
@@ -25,8 +25,6 @@ import {
   storedTmdbToken,
 } from '@/state/session/tmdb-token';
 
-type SaveStatus = 'idle' | 'checking' | 'invalid' | 'unreachable';
-
 const tokenSchema = z.object({
   token: z
     .string()
@@ -50,14 +48,8 @@ async function tokenWorks(token: string): Promise<boolean> {
   return response.ok;
 }
 
-const STATUS_MESSAGE: Record<Exclude<SaveStatus, 'idle' | 'checking'>, string> = {
-  invalid: 'TMDB rejected that token. Copy the API Read Access Token again.',
-  unreachable: 'Couldn’t reach TMDB to check that token. Try again in a moment.',
-};
-
 export function ConnectTmdbTokenSection() {
   const [saved, setSaved] = useState<string | null>(() => storedTmdbToken());
-  const [status, setStatus] = useState<SaveStatus>('idle');
   const queryClient = useQueryClient();
   const muted = useThemeColor('--color-muted');
 
@@ -76,30 +68,23 @@ export function ConnectTmdbTokenSection() {
     queryClient.removeQueries({ queryKey: tmdbQueryKeys.all });
   }
 
-  const submit = handleSubmit(async (values) => {
-    setStatus('checking');
-    let accepted: boolean;
-    try {
-      accepted = await tokenWorks(values.token);
-    } catch {
-      setStatus('unreachable');
-      return;
-    }
-    if (!accepted) {
-      setStatus('invalid');
-      return;
-    }
-    saveTmdbToken(values.token);
-    setSaved(values.token);
-    setStatus('idle');
-    reset({ token: '' });
-    dropTokenlessCaches();
+  const check = useMutation({
+    mutationFn: tokenWorks,
+    onSuccess: (accepted, token) => {
+      if (!accepted) return;
+      saveTmdbToken(token);
+      setSaved(token);
+      reset({ token: '' });
+      dropTokenlessCaches();
+    },
   });
+
+  const submit = handleSubmit((values) => check.mutate(values.token));
 
   function clear() {
     clearTmdbToken();
     setSaved(null);
-    setStatus('idle');
+    check.reset();
     reset({ token: '' });
     dropTokenlessCaches();
   }
@@ -185,7 +170,7 @@ export function ConnectTmdbTokenSection() {
               render={({ field }) => (
                 <TextField
                   accessibilityLabel="TMDB API Read Access Token"
-                  editable={status !== 'checking'}
+                  editable={!check.isPending}
                   onBlur={field.onBlur}
                   onChangeText={field.onChange}
                   onSubmitEditing={() => void submit()}
@@ -201,15 +186,20 @@ export function ConnectTmdbTokenSection() {
                 {errors.token.message}
               </Text>
             )}
-            {(status === 'invalid' || status === 'unreachable') && (
+            {check.data === false && (
               <Text className="text-accent font-sans text-xs" role="alert">
-                {STATUS_MESSAGE[status]}
+                TMDB rejected that token. Copy the API Read Access Token again.
+              </Text>
+            )}
+            {check.isError && (
+              <Text className="text-accent font-sans text-xs" role="alert">
+                Couldn’t reach TMDB to check that token. Try again in a moment.
               </Text>
             )}
             <Button
               icon={<Button.Icon name="checkmark" />}
               label="Save token"
-              loading={status === 'checking'}
+              loading={check.isPending}
               loadingLabel="Checking…"
               onPress={() => void submit()}
             />
