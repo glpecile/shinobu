@@ -1,6 +1,7 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import { Modal, View } from 'react-native';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
@@ -23,11 +24,8 @@ export function Lightbox() {
 
   const [shown, setShown] = useState(activeLightbox);
   if (activeLightbox != null && activeLightbox !== shown) setShown(activeLightbox);
-  useEffect(() => {
-    if (activeLightbox != null) return;
-    const timer = setTimeout(() => setShown(null), EXIT_MS);
-    return () => clearTimeout(timer);
-  }, [activeLightbox]);
+  // The Modal stays mounted until the exit fade ends, so the closing views have a parent.
+  const backdropOut = fadeOut(EXIT_MS).withCallback(() => scheduleOnRN(setShown, null));
 
   const closedByPopRef = useRef(false);
   useEffect(() => {
@@ -71,7 +69,7 @@ export function Lightbox() {
             <AnimatedView
               className="absolute inset-0 bg-black"
               entering={surfaceIn}
-              exiting={surfaceOut}
+              exiting={backdropOut}
               style={{ pointerEvents: 'none' }}
             />
             {/* Reanimated plays `exiting` only on the outermost removed view. */}

@@ -1,7 +1,8 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Modal, ScrollView, View, type ViewInstance } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
@@ -95,11 +96,9 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
   const reduceMotion = useReducedMotion();
 
   if (open && !mounted) setMounted(true);
-  useEffect(() => {
-    if (open) return;
-    const timer = setTimeout(() => setMounted(false), EXIT_MS);
-    return () => clearTimeout(timer);
-  }, [open]);
+  // The Modal stays mounted until the scrim's exit ends, so the closing views have a parent.
+  // A reopen during the exit sets `mounted` back on the next render.
+  const scrimOut = fadeOut(EXIT_MS).withCallback(() => scheduleOnRN(setMounted, false));
 
   if (!mounted) return null;
 
@@ -114,7 +113,7 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
             <AnimatedView
               className="absolute inset-0 bg-scrim"
               entering={fadingIn}
-              exiting={fadingOut}
+              exiting={scrimOut}
             />
             {/* `box-none` doesn't survive Reanimated `AnimatedView` on web, so the scrim close target lives inside this wrapper below the panel. */}
             <AnimatedView
