@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { AnimatedView } from '@/components/animated-view';
 import { SectionEnter } from '@/components/section-enter';
 import { Sheet } from '@/components/sheet';
+import { SheetHeader } from '@/components/sheet-header';
 import type { ProviderWriteOutcome } from '@/features/log-media/fan-out';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import type { ProviderId } from '@/lib/providers/types';
@@ -34,11 +35,15 @@ function Step({ children }: { children: ReactNode }) {
 }
 
 function Title({ children }: { children: ReactNode }) {
-  return <Text className="text-2xl font-display text-foreground">{children}</Text>;
+  return <SheetHeader.Title numberOfLines={0}>{children}</SheetHeader.Title>;
 }
 
 function Description({ children }: { children: ReactNode }) {
-  return <Text className="text-muted font-sans text-sm mt-2 leading-relaxed">{children}</Text>;
+  return (
+    <Text className="text-muted font-sans text-sm mt-2 leading-relaxed web:text-pretty">
+      {children}
+    </Text>
+  );
 }
 
 function Report({

@@ -1021,7 +1021,7 @@ function queueOffline(
       connected.includes(provider) && !isManualWriteTarget(provider, platform, 'log', userscript),
   );
   if (targets.length === 0) {
-    throw new Error(`No connected provider can log "${variables.item.title}"`);
+    throw new Error(`No connected provider can log “${variables.item.title}”`);
   }
   const waiting = targets.filter((provider) => canQueueLog(provider, platform));
   const saved = waiting.length > 0 && queuePendingLog(variables, waiting, 'unsent');
@@ -1088,7 +1088,7 @@ export function useLogMedia() {
             );
       if (plan.targets.length === 0) {
         if (replay == null || replayed == null) {
-          throw new Error(`No connected provider can log "${plan.item.title}"`);
+          throw new Error(`No connected provider can log “${plan.item.title}”`);
         }
         // Thrown, the record would block every log queued behind it.
         settleReplay(replay, replayed, []);

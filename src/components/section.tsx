@@ -12,11 +12,11 @@ function SectionHeader({ children }: { children: ReactNode }) {
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <Text className="font-display text-xl text-foreground">{children}</Text>;
+  return <Text className="font-display text-xl text-foreground web:text-balance">{children}</Text>;
 }
 
 function SectionCount({ children }: { children: ReactNode }) {
-  return <Text className="text-muted font-sans text-xs">{children}</Text>;
+  return <Text className="text-muted font-sans text-xs tabular-nums">{children}</Text>;
 }
 
 Section.Header = SectionHeader;

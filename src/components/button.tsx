@@ -22,9 +22,9 @@ export type ButtonVariant = 'log' | 'primary' | 'quiet' | 'ghost';
 export type ButtonSize = 'sm' | 'md';
 
 const CONTAINER: Record<ButtonVariant, { on: string; off: string }> = {
-  log: { on: 'bg-log', off: 'bg-log/40' },
+  log: { on: 'bg-log web:hover:opacity-85', off: 'bg-log/40' },
   primary: {
-    on: 'border border-foreground bg-foreground',
+    on: 'border border-foreground bg-foreground web:hover:opacity-85',
     off: 'border border-transparent bg-foreground/40',
   },
   quiet: {

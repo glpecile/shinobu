@@ -132,7 +132,7 @@ export async function runWatchlistRemove(
     incomplete,
   );
   if (plan.targets.length === 0 && plan.manual.length === 0 && plan.unknown.length === 0) {
-    throw new Error(`No connected provider can remove "${plan.item.title}"`);
+    throw new Error(`No connected provider can remove “${plan.item.title}”`);
   }
 
   const report = await runProviderWrites(deps.adapters, plan.targets, {

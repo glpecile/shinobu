@@ -59,8 +59,8 @@ component, not its classes.
 
 | Role | Component | Classes it applies |
 |---|---|---|
-| Sheet or notice title | `SheetHeader.Title`, `CenteredNotice.Title` | `font-display text-2xl text-foreground` |
-| Section title | `Section.Title` | `font-display text-xl text-foreground` |
+| Sheet or notice title | `SheetHeader.Title`, `CenteredNotice.Title` | `font-display text-2xl text-foreground web:text-balance` |
+| Section title | `Section.Title` | `font-display text-xl text-foreground web:text-balance` |
 | Compact header title | `ScrolledTitle.Bar` | `font-display text-lg text-foreground` |
 | Overline | `Eyebrow` | `font-sans-semibold text-xs uppercase tracking-wider` |
 | Field label | `FieldLabel` | `text-foreground font-sans-semibold text-sm` |

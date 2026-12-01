@@ -96,7 +96,7 @@ export function loginToSerializd(
     const detail =
       raw != null
         ? (raw.message ?? raw.error ?? `Serializd rejected the login (${response.status})`)
-        : `Serializd sign-in isn't reachable (${response.status}). On web this needs the Serializd proxy — locally run \`bun run dev:worker\` alongside \`bun web\`, or use the deployed build.`;
+        : `Serializd sign-in isn’t reachable (${response.status}). On web this needs the Serializd proxy — locally run \`bun run dev:worker\` alongside \`bun web\`, or use the deployed build.`;
     return yield* new ProviderDecodeError({ provider, detail });
   });
 }

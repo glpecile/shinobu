@@ -128,8 +128,8 @@ export function ListMembershipForm({
       </View>
       <WriteSheet.Description>
         {present
-          ? `Add to "${target.title}"?`
-          : `Remove from "${target.title}"? ${copy(target.provider).kept}`}
+          ? `Add to “${target.title}”?`
+          : `Remove from “${target.title}”? ${copy(target.provider).kept}`}
       </WriteSheet.Description>
       {!writable && (
         <WriteSheet.Description>
@@ -253,7 +253,7 @@ function ResultRows({
         <CenteredNotice className="min-h-80">
           <CenteredNotice.Icon name="search-outline" />
           <CenteredNotice.Title>No results</CenteredNotice.Title>
-          <CenteredNotice.Body>{`Nothing matched "${query}". Try another title.`}</CenteredNotice.Body>
+          <CenteredNotice.Body>{`Nothing matched “${query}”. Try another title.`}</CenteredNotice.Body>
         </CenteredNotice>
       }
     />

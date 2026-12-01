@@ -44,7 +44,7 @@ function CenteredNoticeTitle({ children }: { children: ReactNode }) {
   return (
     <Text
       accessibilityRole="header"
-      className="text-2xl font-display text-foreground text-center max-w-full web:wrap-anywhere"
+      className="text-2xl font-display text-foreground text-center max-w-full web:wrap-anywhere web:text-balance"
     >
       {children}
     </Text>
@@ -53,7 +53,7 @@ function CenteredNoticeTitle({ children }: { children: ReactNode }) {
 
 function CenteredNoticeBody({ children }: { children: ReactNode }) {
   return (
-    <Text className="text-base font-sans text-muted mt-3 text-center w-full max-w-xs leading-relaxed web:wrap-anywhere">
+    <Text className="text-base font-sans text-muted mt-3 text-center w-full max-w-xs leading-relaxed web:wrap-anywhere web:text-pretty">
       {children}
     </Text>
   );
