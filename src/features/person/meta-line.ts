@@ -2,7 +2,7 @@ import { formatCalendarDate } from '@/lib/time/calendar-date';
 import type { NormalizedPerson } from '@/types/media';
 
 /** Whole years from a bare YYYY-MM-DD date to until (compared in UTC). */
-export function yearsBetween(from: string, until: Date): number | null {
+function yearsBetween(from: string, until: Date): number | null {
   const [year, month, day] = from.split('-').map(Number);
   if (!year || !month || !day) return null;
   const hadBirthday =

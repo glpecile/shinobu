@@ -2,12 +2,9 @@ import { useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { currentPlatform } from '@/features/log-media/use-log-targets';
+import type { WatchlistInputs } from '@/features/watchlist/types';
 import { watchlistSourcesFor } from '@/features/watchlist/use-is-watchlisted';
-import {
-  subscribeWatchlistInputs,
-  watchlistQueryKeys,
-  type WatchlistInputs,
-} from '@/state/queries/watchlist';
+import { subscribeWatchlistInputs, watchlistQueryKeys } from '@/state/queries/watchlist';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
 

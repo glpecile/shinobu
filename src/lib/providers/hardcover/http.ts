@@ -60,7 +60,7 @@ function dropRefusedScopes(deps: HardcoverDeps, response: Response): Effect.Effe
 }
 
 /** Seconds from a `Retry-After` header, in ms. Absent when unreadable. */
-export function retryAfterMs(headers: Headers): number | undefined {
+function retryAfterMs(headers: Headers): number | undefined {
   const seconds = Number(headers.get('Retry-After'));
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
 }

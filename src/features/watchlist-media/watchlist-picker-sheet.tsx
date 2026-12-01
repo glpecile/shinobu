@@ -8,7 +8,7 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { Sheet } from '@/components/sheet';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
 import { findWatchlistRemoval } from '@/features/watchlist/find-watchlist-removal';
-import type { WatchlistEntry } from '@/features/watchlist/types';
+import type { WatchlistEntry, WatchlistInputs } from '@/features/watchlist/types';
 import { watchlistSourcesFor } from '@/features/watchlist/use-is-watchlisted';
 import type { WriteReportLike } from '@/features/write-sheet/is-clean-report';
 import { manualWriteReasons } from '@/features/write-sheet/manual-reasons';
@@ -24,7 +24,7 @@ import type { ProviderId } from '@/lib/providers/types';
 import { toast } from '@/lib/toast';
 import { cachedMangaList } from '@/state/queries/anilist';
 import type { ProviderFailure } from '@/state/queries/settle';
-import { watchlistQueryKeys, type WatchlistInputs } from '@/state/queries/watchlist';
+import { watchlistQueryKeys } from '@/state/queries/watchlist';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
 

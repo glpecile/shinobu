@@ -8,22 +8,11 @@ import { SIMKL_AUTHORIZE_URL, simklStandardParams } from './config';
 import type { SimklDeps } from './deps';
 import { simklHttp } from './http';
 
-export {
-  clearSimklAuthFlow,
-  getSimklAuthFlow,
-  saveSimklAuthFlow,
-  type SimklAuthFlow,
-} from './auth-flow';
+export { clearSimklAuthFlow, getSimklAuthFlow, saveSimklAuthFlow } from './auth-flow';
 
 const provider = Provider.Simkl;
 
 const STATE_LENGTH = 32;
-
-export {
-  createPkcePair as createSimklPkcePair,
-  deriveCodeChallenge as deriveSimklCodeChallenge,
-  type PkcePair as SimklPkcePair,
-} from '@/lib/providers/pkce';
 
 /**
  * `https://simkl.com/oauth/authorize?response_type=code&…` with the S256 PKCE

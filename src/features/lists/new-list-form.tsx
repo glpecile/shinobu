@@ -170,7 +170,7 @@ function SwitchRow({
   );
 }
 
-export function NewListForm({
+function NewListForm({
   providers,
   initialProvider,
   initialItems,

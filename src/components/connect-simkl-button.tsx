@@ -18,7 +18,7 @@ import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
 type ConnectionStatus = 'idle' | 'connecting' | 'error';
 
-export function useSimklConnect() {
+function useSimklConnect() {
   const storedClientId = useEnteredClientId(Provider.Simkl);
   const [status, setStatus] = useState<ConnectionStatus>('idle');
 

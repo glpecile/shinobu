@@ -3,8 +3,6 @@ import { useNavigation, useRouter } from 'expo-router';
 import { openedInNewTab } from './new-tab';
 import { createPushGuard } from './push-guard';
 
-export { PUSH_GUARD_MS, createPushGuard, type PushGuard } from './push-guard';
-
 /**
  * Module scope on purpose — the stack it guards is module scope too. A hook's
  * ref would reset with the component that held it, which is one of the holes

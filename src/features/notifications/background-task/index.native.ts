@@ -5,7 +5,7 @@ import * as TaskManager from 'expo-task-manager';
 import { createRefreshDeps, refreshNotifications } from '@/features/notifications/refresh';
 
 // expo-task-manager requires defineTask at module-evaluation time for headless background launches; imported for side effects from app/_layout.tsx.
-export const NOTIFICATIONS_BACKGROUND_TASK = 'shinobu-notifications-refresh';
+const NOTIFICATIONS_BACKGROUND_TASK = 'shinobu-notifications-refresh';
 
 const MINIMUM_INTERVAL_MINUTES = 720;
 

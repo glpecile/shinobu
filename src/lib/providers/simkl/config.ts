@@ -15,14 +15,14 @@ export const SIMKL_CDN_BASE_URL = 'https://data.simkl.in';
 /** The browser-facing authorize page (the API host only serves the token grant). */
 export const SIMKL_AUTHORIZE_URL = 'https://simkl.com/oauth/authorize';
 
-export const SIMKL_APP_NAME = 'shinobu';
+const SIMKL_APP_NAME = 'shinobu';
 
 /**
  * Mirrors package.json's `version`. A constant rather than a JSON import: the
  * oxlint `@/` alias rule bans `../` paths (package.json lives outside `src/`)
  * and this file must stay RN/bundler-agnostic.
  */
-export const SIMKL_APP_VERSION = '1.0.0';
+const SIMKL_APP_VERSION = '1.0.0';
 
 /**
  * App-owned public client id (PKCE — plan 0034 KTD-1, no secret exists).

@@ -13,7 +13,7 @@ export const FORMAT_OPTIONS = [
   accessibilityLabel?: string;
 }[];
 
-export interface CreditRole {
+interface CreditRole {
   role: string;
   detail: string;
 }

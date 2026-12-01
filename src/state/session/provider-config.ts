@@ -20,7 +20,7 @@ export function bundledElseEntered(bundled: string, entered: string | null): str
  * provider credentials; this registry is the source of truth and also reads
  * any in-app override the user has entered (todos/009, no env-file edits).
  */
-export const providerClientIds: Record<ProviderId, () => string> = {
+const providerClientIds: Record<ProviderId, () => string> = {
   trakt: () => getProviderClientId(Provider.Trakt) ?? traktClientId(),
   anilist: () => bundledElseEntered(anilistClientId(), getProviderClientId(Provider.AniList)),
   letterboxd: () => '',
@@ -44,7 +44,7 @@ export function getClientIdForProvider(id: ProviderId): string {
  * token exchange fail `invalid_client` (public reads still work, which hides
  * the mismatch until connect time).
  */
-export const providerClientSecrets: Record<ProviderId, () => string> = {
+const providerClientSecrets: Record<ProviderId, () => string> = {
   trakt: () =>
     getProviderClientId(Provider.Trakt) != null
       ? (getProviderClientSecret(Provider.Trakt) ?? '')

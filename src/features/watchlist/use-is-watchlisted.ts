@@ -2,15 +2,11 @@ import { useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
 import type { ProviderId } from '@/lib/providers/types';
-import {
-  subscribeWatchlistInputs,
-  watchlistQueryKeys,
-  type WatchlistInputs,
-} from '@/state/queries/watchlist';
+import { subscribeWatchlistInputs, watchlistQueryKeys } from '@/state/queries/watchlist';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { watchlistMergeKeys } from './compute';
-import type { WatchlistInput } from './types';
+import type { WatchlistInput, WatchlistInputs } from './types';
 
 const indexes = new WeakMap<readonly WatchlistInput[], Map<string, number[]>>();
 

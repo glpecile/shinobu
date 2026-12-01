@@ -18,7 +18,7 @@ import { cn } from '@/lib/cn';
 import { DURATION, EASE_OUT, fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor, type ThemeColorToken } from '@/lib/theme-color';
 
-export type ButtonVariant = 'log' | 'primary' | 'quiet' | 'ghost';
+type ButtonVariant = 'log' | 'primary' | 'quiet' | 'ghost';
 export type ButtonSize = 'sm' | 'md';
 
 const CONTAINER: Record<ButtonVariant, { on: string; off: string }> = {
@@ -157,7 +157,7 @@ const SHAPE: Record<ButtonShape, string> = {
   pill: 'rounded-full',
 };
 
-export type ButtonShape = 'rounded' | 'pill';
+type ButtonShape = 'rounded' | 'pill';
 
 export interface ButtonProps {
   label: string;

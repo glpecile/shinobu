@@ -9,7 +9,7 @@ import { serializdHttp } from './http';
  * layout Serializd's TMDB-keyed catalogue has no equivalent for) — a permanent,
  * un-writable skip (KTD6/Appendix), decided without a network round-trip.
  */
-export const YEAR_SEASON_THRESHOLD = 2000;
+const YEAR_SEASON_THRESHOLD = 2000;
 
 export function isYearBasedSeason(seasonNumber: number): boolean {
   return seasonNumber >= YEAR_SEASON_THRESHOLD;

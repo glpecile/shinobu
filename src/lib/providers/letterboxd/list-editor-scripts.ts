@@ -8,7 +8,7 @@ import type {
  * Resolves a `/film/…/` or `/tmdb/…/` path to its LID and canonical slug in the
  * signed-in page, refusing a redirect to a different film.
  */
-export const RESOLVE_FILM = `async function resolveFilm(filmPath) {
+const RESOLVE_FILM = `async function resolveFilm(filmPath) {
       var filmResponse = await fetch(filmPath, { credentials: 'include' });
       if (!filmResponse.ok) throw new Error('Could not resolve the film. Nothing was sent.');
       var filmPage = new DOMParser().parseFromString(await filmResponse.text(), 'text/html');

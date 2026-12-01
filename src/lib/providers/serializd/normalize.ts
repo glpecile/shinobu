@@ -45,7 +45,7 @@ function posterUrl(path?: string | null): string {
 }
 
 /** `"Season 2"` → `2`, `"Specials"` → `0`; undefined when no number is present. */
-export function parseSeasonNumber(seasonName?: string): number | undefined {
+function parseSeasonNumber(seasonName?: string): number | undefined {
   if (seasonName == null) return undefined;
   if (/special/i.test(seasonName)) return 0;
   const match = /\d+/.exec(seasonName);

@@ -10,7 +10,7 @@ export interface CardBadge {
   tone?: BadgeTone;
 }
 
-export const NEW_EPISODE_WINDOW_DAYS = 7;
+const NEW_EPISODE_WINDOW_DAYS = 7;
 
 export function isNewEpisode(entry: UpNextEntry, now: Date): boolean {
   const offset = localDayOffset(entryInstant(entry), now);

@@ -13,7 +13,7 @@ import type { NormalizedMediaItem } from '@/types/media';
 import { anilistDeps } from './anilist';
 import { mediaDetailsQuery } from './media-details';
 
-export const readingBridgeQueryKeys = {
+const readingBridgeQueryKeys = {
   search: (query: string) => ['mapping', 'anilist-reading-search', query] as const,
 };
 

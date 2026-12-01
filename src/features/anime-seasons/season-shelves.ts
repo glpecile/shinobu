@@ -9,7 +9,7 @@ export interface NextAiring {
   airingAt: string;
 }
 
-export const SEASON_SHELVES = ['watching', 'planned', 'seen', 'rest'] as const;
+const SEASON_SHELVES = ['watching', 'planned', 'seen', 'rest'] as const;
 export type SeasonShelf = (typeof SEASON_SHELVES)[number];
 
 export type LibraryStatus = 'watching' | 'planned' | undefined;

@@ -27,7 +27,7 @@ export interface SimklIds {
 }
 
 /** The `show`/`movie` object embedded in a `/sync/all-items` entry. */
-export interface SimklMediaSummary {
+interface SimklMediaSummary {
   title?: string | null;
   /** CDN path fragment (e.g. "12/127230752d75bc8c3a"), not a URL. */
   poster?: string | null;
@@ -38,14 +38,14 @@ export interface SimklMediaSummary {
   anime_type?: string | null;
 }
 
-export interface SimklAllItemsEpisode {
+interface SimklAllItemsEpisode {
   number: number;
   tvdb?: { season?: number; episode?: number } | null;
   /** ISO instant; present with `episode_watched_at=yes`. */
   watched_at?: string | null;
 }
 
-export interface SimklAllItemsSeason {
+interface SimklAllItemsSeason {
   number: number;
   episodes?: SimklAllItemsEpisode[];
 }
@@ -58,7 +58,7 @@ export interface SimklAllItemsSeason {
  * 0036 U8) — which is what lets a parked part-watched show reach Continue
  * Watching and keep its details-screen log button.
  */
-export interface SimklNextToWatchInfoRaw {
+interface SimklNextToWatchInfoRaw {
   title?: string | null;
   season?: number;
   episode?: number;
@@ -159,14 +159,14 @@ export interface SimklLibrary {
   anime: SimklLibraryEntry[];
 }
 
-export interface SimklCalendarEpisodeRaw {
+interface SimklCalendarEpisodeRaw {
   season?: number;
   episode?: number;
   title?: string | null;
   url?: string;
 }
 
-export interface SimklCalendarEntryRaw {
+interface SimklCalendarEntryRaw {
   simkl_id?: number;
   /** ISO UTC instant with trailing Z. */
   date?: string;
@@ -176,7 +176,7 @@ export interface SimklCalendarEntryRaw {
   episode?: SimklCalendarEpisodeRaw | null;
 }
 
-export interface SimklCalendarMetadataRaw {
+interface SimklCalendarMetadataRaw {
   title?: string;
   poster?: string | null;
   fanart?: string | null;
@@ -191,7 +191,7 @@ export interface SimklCalendarFile {
   metadata?: Record<string, SimklCalendarMetadataRaw | undefined>;
 }
 
-export type SimklFinaleType = 'midseason' | 'season' | 'series';
+type SimklFinaleType = 'midseason' | 'season' | 'series';
 
 /**
  * One dated airing/release from the CDN calendar, metadata joined in — the
@@ -269,7 +269,7 @@ export interface SimklActivitiesRaw {
   movies?: SimklActivityBucketRaw | null;
 }
 
-export interface SimklActivityBucket {
+interface SimklActivityBucket {
   all: string | null;
   removedFromList: string | null;
 }
@@ -305,13 +305,13 @@ export interface SimklUserSettings {
  * 2026-07-31: 200 image/webp) — no third-party proxy dependency. `_m` is the
  * 340-wide poster, comparable to TMDB's w342 used elsewhere.
  */
-export function simklPosterUrl(fragment: string | null | undefined): string {
+function simklPosterUrl(fragment: string | null | undefined): string {
   if (fragment == null || fragment === '') return '';
   return `https://simkl.in/posters/${fragment}_m.webp`;
 }
 
 /** `_mobile` is the 960×540 fanart — comparable to TMDB's w780 backdrop. */
-export function simklFanartUrl(fragment: string | null | undefined): string {
+function simklFanartUrl(fragment: string | null | undefined): string {
   if (fragment == null || fragment === '') return '';
   return `https://simkl.in/fanart/${fragment}_mobile.webp`;
 }

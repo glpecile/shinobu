@@ -4,9 +4,9 @@ import type { LetterboxdSession } from './deps';
  * The cookie whose value *is* the signed-in username — the presence marker for
  * a successful login (plan 0012 session-capture path).
  */
-export const LETTERBOXD_SIGNED_IN_COOKIE = 'letterboxd.signed.in.as';
+const LETTERBOXD_SIGNED_IN_COOKIE = 'letterboxd.signed.in.as';
 /** The CSRF token cookie, echoed back on every write as the `__csrf` field. */
-export const LETTERBOXD_CSRF_COOKIE = 'com.xk72.webparts.csrf';
+const LETTERBOXD_CSRF_COOKIE = 'com.xk72.webparts.csrf';
 
 /** The name/value shape the WebView's `getCookies` returns (extra fields ignored). */
 export interface CookiePair {

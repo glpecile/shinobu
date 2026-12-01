@@ -454,21 +454,21 @@ interface TmdbPersonRef {
   order?: number | null;
 }
 
-export interface TmdbMovieCastEntry extends TmdbPersonRef {
+interface TmdbMovieCastEntry extends TmdbPersonRef {
   character?: string | null;
 }
 
-export interface TmdbMovieCrewEntry extends TmdbPersonRef {
+interface TmdbMovieCrewEntry extends TmdbPersonRef {
   department?: string | null;
   job?: string | null;
 }
 
 /** `aggregate_credits` wraps per-season roles/jobs in arrays. */
-export interface TmdbAggregateCastEntry extends TmdbPersonRef {
+interface TmdbAggregateCastEntry extends TmdbPersonRef {
   roles?: Array<{ character?: string | null }>;
 }
 
-export interface TmdbAggregateCrewEntry extends TmdbPersonRef {
+interface TmdbAggregateCrewEntry extends TmdbPersonRef {
   department?: string | null;
   jobs?: Array<{ job?: string | null }>;
 }
@@ -904,7 +904,7 @@ export interface TmdbDiscoverResponse {
   results?: TmdbCreditBase[];
 }
 
-export interface StudioRow {
+interface StudioRow {
   title: string;
   items: NormalizedMediaItem[];
 }

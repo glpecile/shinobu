@@ -160,16 +160,6 @@ export function useTmdbStudioSearchQuery(params: { query: string; enabled: boole
   });
 }
 
-export function useSuspenseTmdbPersonSearchQuery(params: { name: string }) {
-  return useSuspenseQuery({
-    queryKey: tmdbQueryKeys.personSearch(params.name),
-    queryFn: ({ signal }) =>
-      Effect.runPromise(searchPerson(tmdbDeps(), { query: params.name }), { signal }),
-    staleTime: PERSON_STALE_TIME_MS,
-    gcTime: PERSON_STALE_TIME_MS,
-  });
-}
-
 export function useSuspenseTmdbStudioQuery(params: { tmdbId: number }) {
   return useSuspenseQuery({
     queryKey: tmdbQueryKeys.studio(params.tmdbId),

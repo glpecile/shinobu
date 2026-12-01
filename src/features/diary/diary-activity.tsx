@@ -52,7 +52,7 @@ const DAY_DATE_YEAR = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
-export function formatDayDate(dayKey: string, today: string): string {
+function formatDayDate(dayKey: string, today: string): string {
   if (dayKey === today) return 'Today';
   // The key is already the local day; formatting it as UTC midnight keeps it.
   const date = new Date(`${dayKey}T00:00:00Z`);

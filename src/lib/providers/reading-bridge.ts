@@ -51,7 +51,7 @@ interface ParsedTitle {
   edition: boolean;
 }
 
-export function parseBookTitle(title: string): ParsedTitle {
+function parseBookTitle(title: string): ParsedTitle {
   const tag = [...title.matchAll(FORMAT_TAG)][0]?.[1];
   const rest = title.replace(FORMAT_TAG, ' ').replace(/\s+/g, ' ').trim();
   const marker = VOLUME_MARKER.exec(rest) ?? PART_MARKER.exec(rest);

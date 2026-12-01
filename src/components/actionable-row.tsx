@@ -38,7 +38,7 @@ function RowActionsButton({
   );
 }
 
-export type RowAccessibility = Pick<
+type RowAccessibility = Pick<
   ComponentProps<typeof PresstableScale>,
   'accessibilityHint' | 'accessibilityLabel' | 'accessibilityRole' | 'accessibilityState'
 >;

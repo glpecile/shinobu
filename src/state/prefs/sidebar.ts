@@ -9,7 +9,7 @@ import { isServer, prefsStorage } from './storage';
  */
 const KEY = 'sidebarCollapsed';
 
-export function setSidebarCollapsed(collapsed: boolean): void {
+function setSidebarCollapsed(collapsed: boolean): void {
   if (collapsed) {
     prefsStorage.set(KEY, true);
   } else {

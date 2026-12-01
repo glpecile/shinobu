@@ -8,9 +8,9 @@ import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { useThemeColor, type ThemeColorToken } from '@/lib/theme-color';
 
-export type FabSize = 'sm' | 'md';
-export type FabShape = 'squircle' | 'circle';
-export type FabVariant = 'outline' | 'filled' | 'log';
+type FabSize = 'sm' | 'md';
+type FabShape = 'squircle' | 'circle';
+type FabVariant = 'outline' | 'filled' | 'log';
 
 const SIZE = {
   sm: { box: 'size-11', squircle: 'rounded-xl', icon: 20 },

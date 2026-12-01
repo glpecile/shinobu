@@ -71,7 +71,7 @@ function hasNextPage(html: string): boolean {
 }
 
 /** Each summary owns its preview films; sidebar art and description links aren't lists. */
-export function parseListsPage(html: string, fetchedAt: string): LetterboxdListsPage {
+function parseListsPage(html: string, fetchedAt: string): LetterboxdListsPage {
   const articles =
     html.match(/<article\b[^>]*class="[^"]*\blist-summary\b[^"]*"[^>]*>[\s\S]*?<\/article>/g) ?? [];
   const lists: LetterboxdList[] = [];
@@ -100,7 +100,7 @@ export function parseListsPage(html: string, fetchedAt: string): LetterboxdLists
 }
 
 /** List grids share watchlist poster attributes, but may also have unrelated sidebar posters. */
-export function parseListFilmsPage(html: string, fetchedAt: string): LetterboxdListFilmsPage {
+function parseListFilmsPage(html: string, fetchedAt: string): LetterboxdListFilmsPage {
   const title = text(
     /<h1\b[^>]*class="[^"]*\btitle-1\b[^"]*"[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '',
   );

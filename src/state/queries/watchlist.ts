@@ -54,8 +54,6 @@ export function subscribeWatchlistInputs(queryClient: QueryClient, onStoreChange
  */
 export const WATCHLIST_STALE_MS = 15 * 60_000;
 
-export type { WatchlistInput, WatchlistInputs };
-
 /** Serializd has no read leg until its watchlist membership shape is verified. */
 const WATCHLIST_READ_PROVIDERS: readonly ProviderId[] = [
   Provider.Trakt,

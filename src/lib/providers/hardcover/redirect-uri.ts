@@ -8,7 +8,7 @@ import { SHINOBU_NATIVE_REDIRECT_URI, SHINOBU_WEB_DOMAIN } from '@/lib/config';
  * redirects byte for byte, and the registration holds exactly
  * `shinobu://redirect` and `https://shinobu.glpecile.xyz/?oauth=hardcover`.
  */
-export const HARDCOVER_OAUTH_MARKER_PARAM = 'oauth';
+const HARDCOVER_OAUTH_MARKER_PARAM = 'oauth';
 // oxlint-disable-next-line shinobu/no-provider-literals -- registered redirect URI marker; it must match byte-for-byte.
 export const HARDCOVER_OAUTH_MARKER_VALUE = 'hardcover';
 

@@ -152,7 +152,7 @@ export function normalizeMovie(raw: TraktMovie, nowIso: string): NormalizedMedia
   };
 }
 
-export function normalizeShow(raw: TraktShow, nowIso: string): NormalizedMediaItem {
+function normalizeShow(raw: TraktShow, nowIso: string): NormalizedMediaItem {
   return {
     id: `trakt-${raw.ids.trakt}`,
     title: raw.title,
@@ -240,7 +240,7 @@ export function normalizeSearchResult(
 }
 
 /** From `/movies|shows/:id/people?extended=images`. */
-export interface TraktPerson {
+interface TraktPerson {
   name: string;
   ids: TraktIds;
   images?: { headshot?: string[] };
@@ -362,7 +362,7 @@ export function normalizeStudio(raw: TraktStudio): NormalizedStudio {
   };
 }
 
-export interface TraktSeasonEpisode {
+interface TraktSeasonEpisode {
   season: number;
   number: number;
   title?: string;
@@ -427,14 +427,14 @@ export function normalizeSeason(raw: TraktShowSeason): NormalizedSeason {
  * the show's `next_episode` pointer (plan 0019 KTD-1), which is what Up Next
  * is computed from.
  */
-export interface TraktProgressEpisode {
+interface TraktProgressEpisode {
   number: number;
   completed: number | boolean;
   /** ISO instant of the latest play; absent/null when never watched. */
   last_watched_at?: string | null;
 }
 
-export interface TraktProgressSeason {
+interface TraktProgressSeason {
   number: number;
   episodes?: TraktProgressEpisode[];
 }
@@ -447,7 +447,7 @@ export interface TraktProgressSeason {
  * watch, and it points at an upcoming episode when the user is caught up on
  * everything aired — that case is exactly what the Calendar section surfaces.
  */
-export interface TraktNextEpisodeRaw {
+interface TraktNextEpisodeRaw {
   season: number;
   number: number;
   title?: string | null;
@@ -464,7 +464,7 @@ export interface TraktShowProgress {
   next_episode?: TraktNextEpisodeRaw | null;
 }
 
-export interface TraktNextEpisode {
+interface TraktNextEpisode {
   season: number;
   number: number;
   title?: string;
@@ -568,7 +568,7 @@ export function normalizeWatchedMovie(raw: TraktWatchedMovie): NormalizedMediaIt
 }
 
 /** One episode inside a `/sync/history` episode row (its own ids + numbering). */
-export interface TraktHistoryEpisode {
+interface TraktHistoryEpisode {
   season: number;
   number: number;
   title?: string;
@@ -628,7 +628,7 @@ export function normalizeHistoryItem(raw: TraktHistoryItem): NormalizedDiaryEntr
  * whose numbering or air date it only partly knows, and one such row must cost
  * its own entry, never the whole section (plan 0030 U3).
  */
-export interface TraktCalendarEpisodeRaw {
+interface TraktCalendarEpisodeRaw {
   season?: number | null;
   number?: number | null;
   title?: string | null;
