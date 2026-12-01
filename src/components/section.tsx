@@ -12,7 +12,7 @@ function SectionHeader({ children }: { children: ReactNode }) {
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <Text className="font-display text-xl text-foreground">{children}</Text>;
+  return <Text className="font-display text-xl text-foreground web:text-balance">{children}</Text>;
 }
 
 function SectionCount({ children }: { children: ReactNode }) {

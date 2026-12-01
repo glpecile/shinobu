@@ -28,7 +28,7 @@ function SheetEyebrow({
 
 function Title({ children, numberOfLines = 3 }: { children: ReactNode; numberOfLines?: number }) {
   return (
-    <Text className="text-2xl font-display text-foreground" numberOfLines={numberOfLines}>
+    <Text className="text-2xl font-display text-foreground web:text-balance" numberOfLines={numberOfLines}>
       {children}
     </Text>
   );

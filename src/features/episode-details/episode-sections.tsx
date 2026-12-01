@@ -87,7 +87,7 @@ export function EpisodeHeading({
       </Eyebrow>
       <Text
         accessibilityRole="link"
-        className={cn('text-3xl font-display text-foreground mt-1', centered && 'text-center')}
+        className={cn('text-3xl font-display text-foreground mt-1 web:text-balance', centered && 'text-center')}
         onPress={goToSeries}
       >
         {episode.title}

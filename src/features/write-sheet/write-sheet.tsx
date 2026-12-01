@@ -34,11 +34,19 @@ function Step({ children }: { children: ReactNode }) {
 }
 
 function Title({ children }: { children: ReactNode }) {
-  return <Text className="text-2xl font-display text-foreground">{children}</Text>;
+  return (
+    <Text className="text-2xl font-display text-foreground web:text-balance" numberOfLines={3}>
+      {children}
+    </Text>
+  );
 }
 
 function Description({ children }: { children: ReactNode }) {
-  return <Text className="text-muted font-sans text-sm mt-2 leading-relaxed">{children}</Text>;
+  return (
+    <Text className="text-muted font-sans text-sm mt-2 leading-relaxed web:text-pretty">
+      {children}
+    </Text>
+  );
 }
 
 function Report({
