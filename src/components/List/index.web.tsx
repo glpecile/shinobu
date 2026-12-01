@@ -1,6 +1,7 @@
 import { LegendList, type LegendListProps, type LegendListRef } from '@legendapp/list/react-native';
 import { AnimatedLegendList, type AnimatedLegendListProps } from '@legendapp/list/reanimated';
 import { Activity, type ReactElement, type Ref } from 'react';
+import { StyleSheet } from 'react-native';
 import { useIsFocused } from 'expo-router';
 
 export type ListProps<T> = Omit<LegendListProps<T>, 'refScrollView'> & {
@@ -15,6 +16,7 @@ export type { LegendListRef } from '@legendapp/list/react-native';
  * native-only scroll/keyboard props leak as unknown DOM attributes unless
  * stripped (docs/solutions/web-list-strips-native-scroll-props.md), and
  * vertical lists need explicit flex sizing to avoid mounting at height 0.
+ * Isolates its stacking context.
  */
 export function List<T>({
   keyboardShouldPersistTaps: _keyboardShouldPersistTaps,
@@ -37,11 +39,11 @@ export function List<T>({
         showsVerticalScrollIndicator={
           props.showsVerticalScrollIndicator ?? (props.horizontal ? false : undefined)
         }
-        style={
-          props.horizontal || scrollEnabled === false
-            ? style
-            : [{ flexGrow: 1, flexShrink: 1 }, style]
-        }
+        style={{
+          isolation: 'isolate',
+          ...(!(props.horizontal || scrollEnabled === false) ? { flexGrow: 1, flexShrink: 1 } : {}),
+          ...StyleSheet.flatten(style),
+        }}
         {...(itemLayoutAnimation != null ? { itemLayoutAnimation } : {})}
         onStartReachedThreshold={onStartReachedThreshold}
         recycleItems={recycleItems}
