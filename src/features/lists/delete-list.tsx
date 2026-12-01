@@ -47,7 +47,7 @@ function DeleteConfirm({
       <WriteSheet.Header>
         <WriteSheet.Title>Delete list?</WriteSheet.Title>
       </WriteSheet.Header>
-      <WriteSheet.Description>{`This deletes "${title}" on Hardcover for good. Its books stay in your library.`}</WriteSheet.Description>
+      <WriteSheet.Description>{`This deletes “${title}” on Hardcover for good. Its books stay in your library.`}</WriteSheet.Description>
       {mutation.isError && <WriteSheet.Error>{mutation.error.message}</WriteSheet.Error>}
       <WriteSheet.Actions>
         <Button

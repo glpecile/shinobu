@@ -331,7 +331,7 @@ export function NewListForm({
         <CenteredNotice>
           <CenteredNotice.Icon name="checkmark-circle-outline" />
           <CenteredNotice.Title>List created</CenteredNotice.Title>
-          <CenteredNotice.Body>{`"${unlisted.name}" isn’t public, so it opens on Letterboxd rather than here.`}</CenteredNotice.Body>
+          <CenteredNotice.Body>{`“${unlisted.name}” isn’t public, so it opens on Letterboxd rather than here.`}</CenteredNotice.Body>
           <View className="mt-6 items-center gap-3">
             <Button
               icon={<Button.Icon name="open-outline" />}
