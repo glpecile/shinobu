@@ -32,22 +32,24 @@ import { preAiringDisplay } from '@/features/log-media/release-gate';
 import { DetailsList, type DetailsListProps } from './details-list';
 import type { PendingLog } from './season-accordion';
 
-/**
- * `rows` stand in for the season rows until they load, one per TMDB season.
- * The rows render from the query as soon as it lands, while the boundary may
- * still hold this skeleton, so pass 0 then or the real rows jump up.
- */
+/** About one screen of drawn rows; a spacer holds the height of the rest. */
+const MAX_DRAWN_ROWS = 10;
+/** A season row: `h-17` plus the `mt-3` above it. */
+const ROW_PITCH = 80;
+
 function SeasonsSkeleton({ rows }: { rows: number }) {
+  const drawn = Math.min(rows, MAX_DRAWN_ROWS);
   return (
     <View className="mt-8">
       <Skeleton className="h-7 w-32 rounded mb-4" />
-      {Array.from({ length: rows }).map((_, index) => (
+      {Array.from({ length: drawn }).map((_, index) => (
         <Skeleton
           className={cn('h-17 rounded-lg', index > 0 && 'mt-3')}
           delay={staggerDelay(index)}
           key={index}
         />
       ))}
+      {rows > drawn && <View style={{ height: (rows - drawn) * ROW_PITCH }} />}
     </View>
   );
 }
@@ -152,7 +154,9 @@ function ShowDetailsList({
                 title: 'Episodes unavailable',
                 message: 'Pull to refresh to try again.',
               }}
-              fallback={<SeasonsSkeleton rows={seasonsData == null ? (item.seasonCount ?? 3) : 0} />}
+              fallback={
+                <SeasonsSkeleton rows={seasonsData == null ? (item.seasonCount ?? 3) : 0} />
+              }
               resetKey={resetKey}
             >
               <SeasonsHeading source={source} />

@@ -29,7 +29,6 @@ import { preAiringDisplay } from '@/features/log-media/release-gate';
 import { canonicalSeasonTitle } from './season-label';
 import type { NormalizedEpisode, NormalizedMediaItem } from '@/types/media';
 
-/** `row` stands in for the season row and leaves once it loads, like the TV skeleton's rows. */
 function SeasonsSkeleton({ row }: { row: boolean }) {
   return (
     <View className="mt-8">
