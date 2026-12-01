@@ -5,7 +5,6 @@ import { Modal, View } from 'react-native';
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
 import { useLightbox, useLightboxControls } from '@/components/lightbox/state';
-import { PresstableOpacity } from '@/components/presstable';
 import { RoundIconButton } from '@/components/round-icon-button';
 import { fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
@@ -63,10 +62,11 @@ export function Lightbox() {
       <View className="flex-1">
         {open && image != null && (
           <>
-            <PresstableOpacity
-              accessibilityLabel="Close image viewer"
+            {/* Not a button, for the same reason as the web Sheet's scrim. */}
+            <View
               className="absolute inset-0"
-              onPress={closeLightbox}
+              onResponderRelease={closeLightbox}
+              onStartShouldSetResponder={() => true}
             />
             <AnimatedView
               className="absolute inset-0 bg-black"

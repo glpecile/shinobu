@@ -4,7 +4,6 @@ import { useWindowDimensions } from '@/lib/window-dimensions';
 import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
-import { PresstableOpacity } from '@/components/presstable';
 import { RailFadeColor } from '@/components/rail';
 import { hasCoarsePointer } from '@/lib/pointer';
 import {
@@ -24,27 +23,43 @@ export interface SheetProps {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
-  /** Focuses the first text field when the sheet opens. Desktop web only. */
+  /** Focuses the first text field on desktop web. Without it, the sheet focuses its first control. */
   autoFocus?: boolean;
 }
 
-/** Focuses the first field on `animationstart` because React `autoFocus` is dropped on entering web modals (docs/solutions/web-sheet-autofocus-dropped.md). */
-function focusFirstFieldOnReveal(view: ViewInstance | null) {
+const FIELD = 'input, textarea';
+const CONTROL = '[tabindex="0"]';
+
+/**
+ * Moves focus into the sheet on `animationstart`, because focus on a web modal
+ * that is still entering is dropped (docs/solutions/web-sheet-autofocus-dropped.md).
+ * Stops once focus lands, so a later child animation can't pull focus back.
+ */
+function focusOnReveal(view: ViewInstance | null, selector: string) {
   const overlay = view as unknown as HTMLElement | null;
-  if (overlay == null || hasCoarsePointer()) return;
+  if (overlay == null) return;
 
   function stop() {
-    overlay?.removeEventListener('animationstart', focusField);
+    overlay?.removeEventListener('animationstart', focusTarget);
   }
-  function focusField() {
-    const field = overlay?.querySelector<HTMLElement>('input, textarea');
-    if (field == null) return stop();
-    field.focus();
-    if (document.activeElement === field) stop();
+  function focusTarget() {
+    const target = overlay?.querySelector<HTMLElement>(selector);
+    if (target == null) return stop();
+    target.focus();
+    if (document.activeElement === target) stop();
   }
 
-  overlay.addEventListener('animationstart', focusField);
+  overlay.addEventListener('animationstart', focusTarget);
   return stop;
+}
+
+/** A touch browser drops the keyboard for focus it didn't start, so it gets the first control. */
+function focusFieldOnReveal(view: ViewInstance | null) {
+  return focusOnReveal(view, hasCoarsePointer() ? CONTROL : FIELD);
+}
+
+function focusControlOnReveal(view: ViewInstance | null) {
+  return focusOnReveal(view, CONTROL);
 }
 
 const EXIT_MS = DURATION.exit;
@@ -107,7 +122,7 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
     <Modal animationType="none" onRequestClose={onClose} transparent visible>
       <View
         className="flex-1 justify-end"
-        ref={autoFocus && open ? focusFirstFieldOnReveal : undefined}
+        ref={open ? (autoFocus ? focusFieldOnReveal : focusControlOnReveal) : undefined}
       >
         {open && (
           <>
@@ -122,10 +137,13 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
               entering={reduceMotion ? fadingIn : panelEntering}
               exiting={reduceMotion ? fadingOut : panelExiting}
             >
-              <PresstableOpacity
-                accessibilityLabel="Close"
+              {/* Not a button: react-native-web's focus trap focuses any element
+                  with a tabindex, so a full-screen target would take focus on open
+                  and on Tab wrap. The header's Close and Escape cover keyboards. */}
+              <View
                 className="absolute inset-0"
-                onPress={onClose}
+                onResponderRelease={onClose}
+                onStartShouldSetResponder={() => true}
               />
               <SheetCloseContext.Provider value={onClose}>
                 <SheetPanel reduceMotion={reduceMotion}>{children}</SheetPanel>
