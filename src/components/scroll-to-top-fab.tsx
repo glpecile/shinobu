@@ -58,8 +58,7 @@ export function ScrollToTopFab({
   className?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  // Web fades only: Reanimated runs a custom Keyframe linear there and pins its position
-  // (docs/solutions/reanimated-web-keyframe-pins-position.md).
+  // docs/solutions/reanimated-web-keyframe-pins-position.md
   const fadeOnly = useReducedMotion() || process.env.EXPO_OS === 'web';
   if (!visible) return null;
   return (

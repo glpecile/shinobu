@@ -32,7 +32,6 @@ export function Lightbox() {
 
   const [shown, setShown] = useState(activeLightbox);
   if (activeLightbox != null && activeLightbox !== shown) setShown(activeLightbox);
-  // The Modal stays mounted until the exit fade ends, so the closing views have a parent.
   const backdropOut = fadeOut(EXIT_MS).withCallback(() => scheduleOnRN(setShown, null));
 
   const closedByPopRef = useRef(false);
@@ -82,9 +81,7 @@ export function Lightbox() {
             />
           </>
         )}
-        {/* The scale runs on a layer that outlives the image's exit. On the fading view it
-            would share `animation-name` with the layout animation, and the exit clone would
-            keep the scaled size (docs/solutions/reanimated-web-keyframe-pins-position.md). */}
+        {/* docs/solutions/reanimated-web-keyframe-pins-position.md */}
         <AnimatedView
           className="absolute inset-0"
           style={{

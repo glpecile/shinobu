@@ -96,8 +96,6 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
   const reduceMotion = useReducedMotion();
 
   if (open && !mounted) setMounted(true);
-  // The Modal stays mounted until the scrim's exit ends, so the closing views have a parent.
-  // A reopen during the exit sets `mounted` back on the next render.
   const scrimOut = fadeOut(EXIT_MS).withCallback(() => scheduleOnRN(setMounted, false));
 
   if (!mounted) return null;
