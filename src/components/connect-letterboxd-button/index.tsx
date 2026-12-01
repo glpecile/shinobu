@@ -36,7 +36,7 @@ export function ConnectLetterboxdButton() {
     resolver: zodResolver(usernameSchema),
   });
 
-  const submit = handleSubmit((values) => check.mutate(values.username.trim()));
+  const submit = handleSubmit((values) => check.mutate(values.username));
 
   return (
     <View className="w-full gap-3">
