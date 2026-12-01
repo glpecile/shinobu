@@ -61,12 +61,12 @@ export function Lightbox() {
   if (shown == null) return null;
 
   const image = shown.images[shown.index];
-  const visible = activeLightbox != null && image != null;
+  const open = activeLightbox != null;
 
   return (
     <Modal animationType="none" onRequestClose={closeLightbox} transparent visible>
       <View className="flex-1">
-        {visible && (
+        {open && (
           <>
             <PresstableOpacity
               accessibilityLabel="Close image viewer"
@@ -91,7 +91,7 @@ export function Lightbox() {
             animationTimingFunction: EASE_OUT,
           }}
         >
-          {visible && (
+          {open && image != null && (
             // Reanimated plays `exiting` only on the outermost removed view.
             <AnimatedView
               className="absolute inset-0 items-center justify-center p-4"
@@ -115,7 +115,7 @@ export function Lightbox() {
             </AnimatedView>
           )}
         </AnimatedView>
-        {visible && (
+        {open && (
           <AnimatedView className="absolute top-6 right-6" entering={closeIn} exiting={surfaceOut}>
             <RoundIconButton
               icon={<Ionicons color={foreground} name="close" size={22} />}
