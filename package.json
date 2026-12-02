@@ -112,7 +112,7 @@
     "release:bump": "bun scripts/bump-version.ts",
     "typecheck": "bun check",
     "lint": "oxlint",
-    "build:web": "expo export --platform web --clear --max-workers 2 && sed 's/__EXPO_ROUTER_HYDRATE__=true;/__EXPO_ROUTER_HYDRATE__=false;/' 'dist/+not-found.html' > dist/404.html && grep -q '__EXPO_ROUTER_HYDRATE__=false;' dist/404.html",
+    "build:web": "expo export --platform web --clear --max-workers 2 && sed 's/__EXPO_ROUTER_HYDRATE__=true;/__EXPO_ROUTER_HYDRATE__=false;/' 'dist/+not-found.html' > dist/404.html && grep -q '__EXPO_ROUTER_HYDRATE__=false;' dist/404.html && find dist -name '*.html' -exec perl -pi -e 's/__EXPO_ROUTER_HYDRATE__=true;/__EXPO_ROUTER_HYDRATE__=!location.search;/' {} + && grep -q '__EXPO_ROUTER_HYDRATE__=!location.search;' dist/index.html && ! grep -rlq '__EXPO_ROUTER_HYDRATE__=true;' dist",
     "deploy:web": "bun run build:web && wrangler deploy",
     "skills:argent": "bun scripts/update-argent-skills.ts"
   },
