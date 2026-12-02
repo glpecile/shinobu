@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, jest, mock, test } from 'bun:test';
 
 type NetworkState = { isConnected?: boolean };
 type AppStateStatus = 'active' | 'background' | 'inactive' | 'unknown';
@@ -47,44 +47,20 @@ function setAppState(next: AppStateStatus) {
 }
 
 describe('watchConnectivity', () => {
-  let pendingTimers: Map<number, () => void>;
-  let nextTimerId: number;
-  let setTimeoutSpy: ReturnType<typeof spyOn>;
-  let clearTimeoutSpy: ReturnType<typeof spyOn>;
-
   beforeEach(() => {
     currentAppState = 'active';
     networkListener = null;
     appStateListener = null;
     nextProbe = async () => ({ isConnected: true });
     onlineManager.setOnline(true);
-
-    pendingTimers = new Map();
-    nextTimerId = 1;
-    setTimeoutSpy = spyOn(globalThis, 'setTimeout').mockImplementation(((callback: () => void) => {
-      const id = nextTimerId++;
-      pendingTimers.set(id, callback);
-      return id;
-    }) as typeof setTimeout);
-    clearTimeoutSpy = spyOn(globalThis, 'clearTimeout').mockImplementation(((id?: number) => {
-      if (id != null) pendingTimers.delete(id);
-    }) as typeof clearTimeout);
+    jest.useFakeTimers();
   });
 
   afterEach(() => {
-    // Uninstall the listener installed by watchConnectivity() so timers/listeners don't leak across tests.
     onlineManager.setEventListener(() => () => {});
     onlineManager.setOnline(true);
-    setTimeoutSpy.mockRestore();
-    clearTimeoutSpy.mockRestore();
+    jest.useRealTimers();
   });
-
-  function runTimers() {
-    for (const [id, fn] of Array.from(pendingTimers)) {
-      pendingTimers.delete(id);
-      fn();
-    }
-  }
 
   test('ignores background onLost and keeps online state across resume when connected', async () => {
     const transitions: boolean[] = [];
@@ -95,13 +71,13 @@ describe('watchConnectivity', () => {
 
       setAppState('background');
       networkListener?.({ isConnected: false });
-      runTimers();
+      jest.advanceTimersByTime(500);
       expect(onlineManager.isOnline()).toBe(true);
 
       nextProbe = async () => ({ isConnected: true });
       setAppState('active');
       await flush();
-      runTimers();
+      jest.advanceTimersByTime(500);
 
       expect(onlineManager.isOnline()).toBe(true);
       expect(transitions).toEqual([]);
@@ -114,17 +90,17 @@ describe('watchConnectivity', () => {
     watchConnectivity();
     await flush();
 
-    // Brief drop (e.g. Wi-Fi to cellular handoff) followed by reconnect before the debounce fires.
     networkListener?.({ isConnected: false });
+    jest.advanceTimersByTime(499);
     expect(onlineManager.isOnline()).toBe(true);
     networkListener?.({ isConnected: true });
-    runTimers();
+    jest.advanceTimersByTime(1);
     expect(onlineManager.isOnline()).toBe(true);
 
-    // Sustained disconnect flips offline after debounce, and reconnect flips back immediately.
     networkListener?.({ isConnected: false });
+    jest.advanceTimersByTime(499);
     expect(onlineManager.isOnline()).toBe(true);
-    runTimers();
+    jest.advanceTimersByTime(1);
     expect(onlineManager.isOnline()).toBe(false);
 
     networkListener?.({ isConnected: true });
@@ -137,7 +113,6 @@ describe('watchConnectivity', () => {
     await flush();
     expect(onlineManager.isOnline()).toBe(false);
 
-    // Reconnect in background is held until the app returns to the foreground.
     setAppState('background');
     networkListener?.({ isConnected: true });
     expect(onlineManager.isOnline()).toBe(false);
@@ -163,7 +138,7 @@ describe('watchConnectivity', () => {
     networkListener?.({ isConnected: true });
     resolveProbe({ isConnected: false });
     await flush();
-    runTimers();
+    jest.advanceTimersByTime(500);
 
     expect(onlineManager.isOnline()).toBe(true);
   });
