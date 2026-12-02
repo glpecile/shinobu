@@ -33,6 +33,8 @@ export const tmdbQueryKeys = {
   personRoot: () => [...tmdbQueryKeys.all, 'person'] as const,
   person: (tmdbId: number) => [...tmdbQueryKeys.personRoot(), tmdbId] as const,
   personSearch: (name: string) => [...tmdbQueryKeys.all, 'person-search', name] as const,
+  personByName: (name: string) => [...tmdbQueryKeys.all, 'person-by-name', name] as const,
+  personByImdb: (imdbId: string) => [...tmdbQueryKeys.all, 'person-by-imdb', imdbId] as const,
   studioRoot: () => [...tmdbQueryKeys.all, 'studio'] as const,
   studio: (tmdbId: number) => [...tmdbQueryKeys.studioRoot(), tmdbId] as const,
   studioSearch: (name: string) => [...tmdbQueryKeys.all, 'studio-search', name] as const,
@@ -171,13 +173,13 @@ export function useSuspenseTmdbStudioQuery(params: { tmdbId: number }) {
 }
 
 export function useSuspenseTmdbStudioSearchQuery(params: { name: string }) {
+  const name = params.name.trim();
   return useSuspenseQuery({
-    queryKey: tmdbQueryKeys.studioSearch(params.name),
-    // `build:web` prerenders this route, also in a build without a token.
+    queryKey: tmdbQueryKeys.studioSearch(name),
     queryFn: ({ signal }) =>
-      typeof window === 'undefined' && tmdbToken() === ''
+      typeof window === 'undefined'
         ? Promise.resolve([])
-        : Effect.runPromise(searchCompany(tmdbDeps(), { query: params.name }), { signal }),
+        : Effect.runPromise(searchCompany(tmdbDeps(), { query: name }), { signal }),
     staleTime: PERSON_STALE_TIME_MS,
     gcTime: PERSON_STALE_TIME_MS,
   });

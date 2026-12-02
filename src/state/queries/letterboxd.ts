@@ -193,7 +193,7 @@ function retryListRead(failureCount: number, error: Error) {
   return (
     failureCount < 1 &&
     isRetryable(error) &&
-    !(error instanceof ProviderNetworkError && [403, 404, 502].includes(error.status ?? 0))
+    !(error instanceof ProviderNetworkError && [403, 502].includes(error.status ?? 0))
   );
 }
 

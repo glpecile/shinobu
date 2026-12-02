@@ -5,7 +5,7 @@ import { getAniListStaff } from '@/lib/providers/anilist/reads';
 import { getPersonByName } from '@/lib/providers/person-details';
 import { getPersonByImdbId } from '@/lib/providers/tmdb/reads';
 import { anilistDeps, anilistQueryKeys } from '@/state/queries/anilist';
-import { tmdbDeps } from '@/state/queries/tmdb';
+import { tmdbDeps, tmdbQueryKeys } from '@/state/queries/tmdb';
 import { tmdbToken } from '@/state/session/tmdb-token';
 
 /** Same budget as `tmdb.ts`' person reads — a filmography barely churns. */
@@ -19,15 +19,17 @@ const PERSON_STALE_TIME_MS = 24 * 60 * 60 * 1000;
 export function useSuspensePersonByNameQuery(params: { name: string }) {
   const name = params.name.trim();
   return useSuspenseQuery({
-    queryKey: ['person-by-name', name],
+    queryKey: tmdbQueryKeys.personByName(name),
     queryFn: ({ signal }) =>
-      Effect.runPromise(
-        getPersonByName(
-          { tmdb: tmdbToken() === '' ? null : tmdbDeps(), anilist: anilistDeps() },
-          { name },
-        ),
-        { signal },
-      ),
+      typeof window === 'undefined'
+        ? Promise.resolve(null)
+        : Effect.runPromise(
+            getPersonByName(
+              { tmdb: tmdbToken() === '' ? null : tmdbDeps(), anilist: anilistDeps() },
+              { name },
+            ),
+            { signal },
+          ),
     staleTime: PERSON_STALE_TIME_MS,
     gcTime: PERSON_STALE_TIME_MS,
   });
@@ -50,7 +52,7 @@ export function useSuspenseAniListStaffQuery(params: { id: number }) {
  */
 export function useSuspenseImdbPersonQuery(params: { imdbId: string }) {
   return useSuspenseQuery({
-    queryKey: ['person-by-imdb', params.imdbId],
+    queryKey: tmdbQueryKeys.personByImdb(params.imdbId),
     queryFn: ({ signal }) => Effect.runPromise(getPersonByImdbId(tmdbDeps(), params), { signal }),
     staleTime: PERSON_STALE_TIME_MS,
     gcTime: PERSON_STALE_TIME_MS,

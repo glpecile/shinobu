@@ -31,3 +31,13 @@ state.
   clock and time zone, and its fades read a CSS variable. Neither exists in
   the prerender. They mount after hydration, gated on `useHydrated()`
   (`@/lib/hydrated`).
+- **A query string the prerender never saw.** Each page is prerendered once,
+  for its bare path. `/search?q=naruto`, `/search?scope=studios`,
+  `/anime-seasons?season=SPRING&year=2024` and `/lists/letterboxd?kind=liked`
+  are served that same HTML, but the client's first render reads the query and
+  draws something else. Seen 2026-12-01 by a Bombadil run that reloaded
+  `/search?q=…`. After `expo export`, `build:web` runs `scripts/post-export-web.ts`
+  to write `404.html` with `=false;` and rewrite the flag in every other HTML page
+  to `__EXPO_ROUTER_HYDRATE__=!location.search;`: a URL with a query renders on the
+  client, like the 404 shell, and a bare URL still hydrates. The script fails the
+  build if `+not-found.html` or `index.html` lacks the expected flag.

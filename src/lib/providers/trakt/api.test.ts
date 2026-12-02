@@ -102,6 +102,23 @@ test.each(['trakt', 'tmdb'] as const)(
   10_000,
 );
 
+test.each(['trakt', 'tmdb'] as const)(
+  '%s attaches the HTTP status on non-ok ProviderNetworkError responses',
+  async (provider) => {
+    const { deps } = raceDeps();
+    deps.fetch = async () => new Response(null, { status: 404 });
+    const error = await Effect.runPromise(
+      Effect.flip(
+        provider === 'trakt'
+          ? traktAuthedRequest(deps, '/missing')
+          : tmdbRequest({ fetch: deps.fetch, token: 'test' }, '/missing'),
+      ),
+    );
+    expect(error._tag).toBe('ProviderNetworkError');
+    if (error._tag === 'ProviderNetworkError') expect(error.status).toBe(404);
+  },
+);
+
 describe('traktAuthedRequest refresh coalescing', () => {
   test('cancelling one waiter does not cancel the shared token grant', async () => {
     const { deps, tokens, refreshCalls } = raceDeps();

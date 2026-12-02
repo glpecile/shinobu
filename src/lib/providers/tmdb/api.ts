@@ -44,6 +44,7 @@ export function tmdbRequest<A>(deps: TmdbDeps, path: string): Effect.Effect<A, P
     if (!response.ok) {
       return yield* new ProviderNetworkError({
         provider: 'tmdb',
+        status: response.status,
         cause: new Error(`TMDB responded ${response.status} for ${path}`),
       });
     }

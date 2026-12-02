@@ -63,6 +63,7 @@ export function traktHttp<A>(
       const upgradeUrl = response.headers.get('X-Upgrade-URL');
       return yield* new ProviderNetworkError({
         provider: Provider.Trakt,
+        status: response.status,
         cause: new Error(
           `Trakt account limit exceeded for ${path}${limit != null ? ` (limit ${limit})` : ''}${
             upgradeUrl != null ? ` — upgrade at ${upgradeUrl}` : ''
@@ -73,6 +74,7 @@ export function traktHttp<A>(
     if (!response.ok) {
       return yield* new ProviderNetworkError({
         provider: Provider.Trakt,
+        status: response.status,
         cause: new Error(`Trakt responded ${response.status} for ${path}`),
       });
     }
