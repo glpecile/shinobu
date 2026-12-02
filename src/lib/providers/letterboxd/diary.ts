@@ -165,6 +165,7 @@ export function getDiary(
     if (!response.ok) {
       return yield* new ProviderNetworkError({
         provider: Provider.Letterboxd,
+        status: response.status,
         cause: new Error(`Letterboxd responded ${response.status} for /${username}/rss/`),
       });
     }

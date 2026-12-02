@@ -33,7 +33,6 @@ export const tmdbQueryKeys = {
   personRoot: () => [...tmdbQueryKeys.all, 'person'] as const,
   person: (tmdbId: number) => [...tmdbQueryKeys.personRoot(), tmdbId] as const,
   personSearch: (name: string) => [...tmdbQueryKeys.all, 'person-search', name] as const,
-  /** Under `all` so saving or clearing a token drops it, though AniList can answer it too. */
   personByName: (name: string) => [...tmdbQueryKeys.all, 'person-by-name', name] as const,
   personByImdb: (imdbId: string) => [...tmdbQueryKeys.all, 'person-by-imdb', imdbId] as const,
   studioRoot: () => [...tmdbQueryKeys.all, 'studio'] as const,
@@ -177,7 +176,6 @@ export function useSuspenseTmdbStudioSearchQuery(params: { name: string }) {
   const name = params.name.trim();
   return useSuspenseQuery({
     queryKey: tmdbQueryKeys.studioSearch(name),
-    // `build:web` prerenders this route for the literal `[name]`, a page never served.
     queryFn: ({ signal }) =>
       typeof window === 'undefined'
         ? Promise.resolve([])

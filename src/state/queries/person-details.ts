@@ -20,7 +20,6 @@ export function useSuspensePersonByNameQuery(params: { name: string }) {
   const name = params.name.trim();
   return useSuspenseQuery({
     queryKey: tmdbQueryKeys.personByName(name),
-    // `build:web` prerenders this route for the literal `[name]`, a page never served.
     queryFn: ({ signal }) =>
       typeof window === 'undefined'
         ? Promise.resolve(null)

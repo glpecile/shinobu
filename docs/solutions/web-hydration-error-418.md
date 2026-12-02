@@ -36,7 +36,8 @@ state.
   `/anime-seasons?season=SPRING&year=2024` and `/lists/letterboxd?kind=liked`
   are served that same HTML, but the client's first render reads the query and
   draws something else. Seen 2026-12-01 by a Bombadil run that reloaded
-  `/search?q=…`. After writing `404.html`, `build:web` rewrites the flag in
-  every page to `__EXPO_ROUTER_HYDRATE__=!location.search;`: a URL with a
-  query renders on the client, like the 404 shell, and a bare URL still
-  hydrates. The build fails if any page still sets the flag to `true`.
+  `/search?q=…`. After `expo export`, `build:web` runs `scripts/post-export-web.ts`
+  to write `404.html` with `=false;` and rewrite the flag in every other HTML page
+  to `__EXPO_ROUTER_HYDRATE__=!location.search;`: a URL with a query renders on the
+  client, like the 404 shell, and a bare URL still hydrates. The script fails the
+  build if `+not-found.html` or `index.html` lacks the expected flag.

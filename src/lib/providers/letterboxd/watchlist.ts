@@ -129,6 +129,7 @@ export function getWatchlistPage(
     if (!response.ok) {
       return yield* new ProviderNetworkError({
         provider: Provider.Letterboxd,
+        status: response.status,
         cause: new Error(`Letterboxd responded ${response.status} for ${path}`),
       });
     }
@@ -174,6 +175,7 @@ export function checkUsernameExists(
     if (!response.ok) {
       return yield* new ProviderNetworkError({
         provider: Provider.Letterboxd,
+        status: response.status,
         cause: new Error(`Letterboxd responded ${response.status} validating username`),
       });
     }

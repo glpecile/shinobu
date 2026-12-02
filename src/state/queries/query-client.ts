@@ -31,7 +31,6 @@ function errorLabel(error: unknown): string {
 export function isRetryable(error: unknown): boolean {
   if (error instanceof ProviderNetworkError) {
     if (error.retryable === false) return false;
-    // A missing resource stays missing.
     if (error.status === 404 || error.status === 410) return false;
   }
   return !NEVER_RETRY.test(errorLabel(error));

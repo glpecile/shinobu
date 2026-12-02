@@ -350,7 +350,6 @@ async function resolveMedia(env: OgEnv, provider: MediaProvider, id: string): Pr
       return letterboxdFilm(id);
     case 'trakt':
     case 'hardcover':
-      // Trakt and Hardcover reads need the user's own credentials, which only their browser holds.
       return null;
   }
 }
@@ -390,7 +389,6 @@ export async function resolveCard(source: CardSource, env: OgEnv): Promise<Card 
           return tmdbId == null ? null : tmdbPerson(env, String(tmdbId));
         }
         case 'hardcover':
-          // Hardcover reads need the user's own token, which only their browser holds.
           return null;
         case 'anilist': {
           const data = await anilist<{
@@ -429,7 +427,6 @@ export async function resolveCard(source: CardSource, env: OgEnv): Promise<Card 
     case 'letterboxdList':
       return letterboxdList(source.owner, source.slug);
     case 'hardcoverList':
-      // Hardcover reads need the user's own token, which only their browser holds.
       return null;
     case 'serializdList': {
       const raw = await read<{
