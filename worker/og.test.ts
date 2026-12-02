@@ -35,6 +35,22 @@ test('reads a card source only from the app routes it knows, with ids it can saf
     eyebrow: 'Person',
     name: 'Hayao Miyazaki',
   });
+  expect(parseCardPath('/details/hardcover/books-dune')).toEqual({
+    kind: 'media',
+    provider: 'hardcover',
+    id: 'books-dune',
+  });
+  expect(parseCardPath('/person/imdb/nm0000093')).toEqual({
+    kind: 'person',
+    provider: 'imdb',
+    id: 'nm0000093',
+  });
+  expect(parseCardPath('/person/hardcover/authors-frank-herbert')).toEqual({
+    kind: 'person',
+    provider: 'hardcover',
+    id: 'authors-frank-herbert',
+  });
+  expect(parseCardPath('/lists/hardcover/12')).toEqual({ kind: 'hardcoverList', id: '12' });
   expect(parseCardPath('/studio/tmdb/3')).toEqual({ kind: 'studio', id: '3' });
   expect(parseCardPath('/lists/serializd/100')).toEqual({ kind: 'serializdList', id: '100' });
   expect(parseCardPath('/lists/letterboxd/official/letterboxds-top-500-films')).toEqual({
@@ -50,6 +66,8 @@ test('reads a card source only from the app routes it knows, with ids it can saf
     '/details/simkl/1/x/y',
     '/episode/tmdb/tv-1',
     '/person/tmdb/abc',
+    '/person/imdb/tt0137523',
+    '/person/hardcover/frank-herbert',
     '/studio/lookup/%E0%A4%A',
     '/lists/letterboxd/a/../b',
     '/search',

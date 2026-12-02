@@ -22,15 +22,17 @@ export interface OgEnv {
   EXPO_PUBLIC_SIMKL_CLIENT_ID?: string;
 }
 
-type MediaProvider = 'tmdb' | 'serializd' | 'imdb' | 'anilist' | 'simkl' | 'letterboxd' | 'trakt';
+type MediaProvider =
+  'tmdb' | 'serializd' | 'imdb' | 'anilist' | 'simkl' | 'letterboxd' | 'trakt' | 'hardcover';
 
 export type CardSource =
   | { kind: 'media'; provider: MediaProvider; id: string; episode?: string }
-  | { kind: 'person'; provider: 'tmdb' | 'anilist'; id: string }
+  | { kind: 'person'; provider: 'tmdb' | 'anilist' | 'imdb' | 'hardcover'; id: string }
   | { kind: 'studio'; id: string }
   | { kind: 'name'; eyebrow: 'Person' | 'Studio'; name: string }
   | { kind: 'letterboxdList'; owner: string; slug: string }
-  | { kind: 'serializdList'; id: string };
+  | { kind: 'serializdList'; id: string }
+  | { kind: 'hardcoverList'; id: string };
 
 // anilist/http.ts would pull Effect into the Worker for one constant.
 const ANILIST_GRAPHQL_URL = 'https://graphql.anilist.co';
@@ -44,6 +46,7 @@ const MEDIA_ID: Record<MediaProvider, RegExp> = {
   simkl: NUMBER,
   letterboxd: SLUG,
   trakt: NUMBER,
+  hardcover: /^(?=.{1,200}$)(?:[1-9][0-9]{0,14}|books-[a-z0-9]+(?:-[a-z0-9]+)*)$/,
 };
 
 function mediaSource(
@@ -91,26 +94,40 @@ export function parseCardPath(pathname: string): CardSource | null {
     }
     case 'person':
       if (parts.length !== 3) return null;
-      if (a === 'lookup') return nameSource('Person', b);
-      return (a === 'tmdb' || a === 'anilist') && NUMBER.test(b)
-        ? { kind: 'person', provider: a, id: b }
-        : null;
+      switch (a) {
+        case 'lookup':
+          return nameSource('Person', b);
+        case 'tmdb':
+        case 'anilist':
+          return NUMBER.test(b) ? { kind: 'person', provider: a, id: b } : null;
+        case 'imdb':
+          return /^nm[0-9]{1,12}$/.test(b) ? { kind: 'person', provider: a, id: b } : null;
+        case 'hardcover':
+          return NUMBER.test(b) || (b.startsWith('authors-') && SLUG.test(b))
+            ? { kind: 'person', provider: a, id: b }
+            : null;
+        default:
+          return null;
+      }
     case 'studio':
       if (parts.length !== 3) return null;
       if (a === 'lookup') return nameSource('Studio', b);
       return a === 'tmdb' && NUMBER.test(b) ? { kind: 'studio', id: b } : null;
     case 'lists':
-      if (a === 'serializd' && parts.length === 3 && NUMBER.test(b))
-        return { kind: 'serializdList', id: b };
-      if (
-        a === 'letterboxd' &&
-        parts.length === 4 &&
-        /^[A-Za-z0-9_-]{1,39}$/.test(b) &&
-        /^[a-z0-9-]{1,200}$/.test(c)
-      ) {
-        return { kind: 'letterboxdList', owner: b, slug: c };
+      switch (a) {
+        case 'serializd':
+          return parts.length === 3 && NUMBER.test(b) ? { kind: 'serializdList', id: b } : null;
+        case 'hardcover':
+          return parts.length === 3 && NUMBER.test(b) ? { kind: 'hardcoverList', id: b } : null;
+        case 'letterboxd':
+          return parts.length === 4 &&
+            /^[A-Za-z0-9_-]{1,39}$/.test(b) &&
+            /^[a-z0-9-]{1,200}$/.test(c)
+            ? { kind: 'letterboxdList', owner: b, slug: c }
+            : null;
+        default:
+          return null;
       }
-      return null;
     default:
       return null;
   }
@@ -332,9 +349,26 @@ async function resolveMedia(env: OgEnv, provider: MediaProvider, id: string): Pr
     case 'letterboxd':
       return letterboxdFilm(id);
     case 'trakt':
-      // Trakt reads need the user's own client id, which only their browser holds.
+    case 'hardcover':
+      // Trakt and Hardcover reads need the user's own credentials, which only their browser holds.
       return null;
   }
+}
+
+async function tmdbPerson(env: OgEnv, id: string): Promise<Card | null> {
+  const raw = await tmdb<{
+    name: string;
+    biography?: string;
+    profile_path?: string | null;
+    known_for_department?: string;
+  }>(env, `/person/${id}`);
+  if (!raw) return null;
+  return {
+    title: raw.name,
+    eyebrow: raw.known_for_department || 'Person',
+    description: raw.biography || undefined,
+    posters: compact([tmdbImageUrl(raw.profile_path, 'w342')]) as string[],
+  };
 }
 
 export async function resolveCard(source: CardSource, env: OgEnv): Promise<Card | null> {
@@ -343,41 +377,42 @@ export async function resolveCard(source: CardSource, env: OgEnv): Promise<Card 
       const card = await resolveMedia(env, source.provider, source.id);
       return card && source.episode ? { ...card, eyebrow: source.episode } : card;
     }
-    case 'person': {
-      if (source.provider === 'tmdb') {
-        const raw = await tmdb<{
-          name: string;
-          biography?: string;
-          profile_path?: string | null;
-          known_for_department?: string;
-        }>(env, `/person/${source.id}`);
-        if (!raw) return null;
-        return {
-          title: raw.name,
-          eyebrow: raw.known_for_department || 'Person',
-          description: raw.biography || undefined,
-          posters: compact([tmdbImageUrl(raw.profile_path, 'w342')]) as string[],
-        };
+    case 'person':
+      switch (source.provider) {
+        case 'tmdb':
+          return tmdbPerson(env, source.id);
+        case 'imdb': {
+          const found = await tmdb<{ person_results: Array<{ id: number }> }>(
+            env,
+            `/find/${source.id}?external_source=imdb_id`,
+          );
+          const tmdbId = found?.person_results?.[0]?.id;
+          return tmdbId == null ? null : tmdbPerson(env, String(tmdbId));
+        }
+        case 'hardcover':
+          // Hardcover reads need the user's own token, which only their browser holds.
+          return null;
+        case 'anilist': {
+          const data = await anilist<{
+            Staff: {
+              name: { full: string };
+              description: string | null;
+              image: { large: string | null };
+              primaryOccupations: string[];
+            } | null;
+          }>(
+            'query($id:Int){Staff(id:$id){name{full}description(asHtml:false)image{large}primaryOccupations}}',
+            source.id,
+          );
+          if (!data?.Staff) return null;
+          return {
+            title: data.Staff.name.full,
+            eyebrow: data.Staff.primaryOccupations.slice(0, 2).join(' · ') || 'Person',
+            description: plainText(data.Staff.description),
+            posters: compact([data.Staff.image.large]) as string[],
+          };
+        }
       }
-      const data = await anilist<{
-        Staff: {
-          name: { full: string };
-          description: string | null;
-          image: { large: string | null };
-          primaryOccupations: string[];
-        } | null;
-      }>(
-        'query($id:Int){Staff(id:$id){name{full}description(asHtml:false)image{large}primaryOccupations}}',
-        source.id,
-      );
-      if (!data?.Staff) return null;
-      return {
-        title: data.Staff.name.full,
-        eyebrow: data.Staff.primaryOccupations.slice(0, 2).join(' · ') || 'Person',
-        description: plainText(data.Staff.description),
-        posters: compact([data.Staff.image.large]) as string[],
-      };
-    }
     case 'studio': {
       const raw = await tmdb<{ name: string; description?: string }>(env, `/company/${source.id}`);
       return raw
@@ -393,6 +428,9 @@ export async function resolveCard(source: CardSource, env: OgEnv): Promise<Card 
       return { title: source.name, eyebrow: source.eyebrow, posters: [] };
     case 'letterboxdList':
       return letterboxdList(source.owner, source.slug);
+    case 'hardcoverList':
+      // Hardcover reads need the user's own token, which only their browser holds.
+      return null;
     case 'serializdList': {
       const raw = await read<{
         listName: string;
