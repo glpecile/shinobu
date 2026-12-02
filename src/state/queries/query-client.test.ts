@@ -45,6 +45,12 @@ describe('retry classification', () => {
     );
     expect(isRetryable(rejection)).toBe(false);
     expect(retryCountFor(rejection)).toBe(0);
+    const notFound = await reject(
+      Effect.fail(
+        new ProviderNetworkError({ provider: 'serializd', status: 404, cause: new Error('404') }),
+      ),
+    );
+    expect(retryCountFor(notFound)).toBe(0);
   });
 
   test('transient network errors get an extra retry over other failures', async () => {
