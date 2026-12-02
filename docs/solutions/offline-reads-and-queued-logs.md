@@ -24,6 +24,14 @@ window's events.
 - `components/offline-banner.tsx` shows on Home and Diary while the app
   counts as offline. It reads the same `onlineManager` state that pauses
   reads, so on web it shows only after the window's `offline` event.
+- Background `expo-network` events are ignored and connectivity is re-probed
+  via `getNetworkStateAsync()` on `AppState` `'active'`, with a 500 ms debounce
+  before flipping offline (and 0 ms when coming back online or on an offline
+  cold start). On Android, Doze and background network restrictions fire
+  `ConnectivityManager.NetworkCallback.onLost` immediately while backgrounded
+  and `expo-network` delays `onAvailable` by 250 ms (`DELAY_MS`), which
+  otherwise mounted `OfflineBanner` offscreen, shifted the feed down on resume
+  before snapping it back up, and triggered a spurious `refetchOnReconnect`.
 - No mutation enters the persisted snapshot (`shouldDehydrateMutation` in
   `persist.ts`). `networkMode: 'always'` does not make this redundant: a
   mutation that waits in its `scope` is paused too, and a restored one has no
