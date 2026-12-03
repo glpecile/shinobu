@@ -15,6 +15,21 @@ import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 import type { NormalizedMediaItem } from '@/types/media';
 
+/** What a screen reader hears for a watched mark. A series with one episode seen is not "watched". */
+export function watchedLabel(item: NormalizedMediaItem): string {
+  switch (item.type) {
+    case 'MOVIE':
+      return 'Watched';
+    case 'ANIME':
+      return item.isFilm === true ? 'Watched' : 'Series watch history';
+    case 'TV':
+      return 'Series watch history';
+    case 'MANGA':
+    case 'BOOK':
+      return 'Reading history';
+  }
+}
+
 export function WatchedMark({
   item,
   state,
@@ -48,9 +63,7 @@ export function WatchedMark({
       {!inProgress && (
         <AnimatedView
           // A parent row reads its children's labels even through aria-hidden.
-          accessibilityLabel={
-            !watched ? undefined : item.type === 'TV' ? 'Series watch history' : 'Watched'
-          }
+          accessibilityLabel={watched ? watchedLabel(item) : undefined}
           aria-hidden={!watched}
           className={cn(
             'w-4 items-end',
