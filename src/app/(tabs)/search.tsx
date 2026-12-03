@@ -33,6 +33,7 @@ import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { SearchField } from '@/components/search-field';
 import { Poster } from '@/components/poster';
 import { SuspenseSection } from '@/components/suspense-section';
+import { WatchedMark, watchedLabel } from '@/components/watched-mark';
 import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import {
@@ -64,6 +65,11 @@ import {
 } from '@/state/queries/tmdb';
 import { SEARCH_MIN_QUERY_LENGTH, useTraktSearchQuery } from '@/state/queries/trakt';
 import { usePrefetchMediaDetails } from '@/state/queries/media-details';
+import {
+  type ProgressLibraries,
+  useItemProgress,
+  useProgressLibraries,
+} from '@/state/queries/media-progress';
 import { useConnectedProviders } from '@/state/session';
 import { getClientIdForProvider } from '@/state/session/provider-config';
 import { useTmdbToken } from '@/state/session/tmdb-token';
@@ -126,18 +132,26 @@ function resultMeta(item: NormalizedMediaItem): string {
 function SearchResultRow({
   item,
   byline,
+  libraries,
   onPress,
   onActions,
 }: {
   item: NormalizedMediaItem;
   byline?: string;
+  libraries: ProgressLibraries;
   onPress: (item: NormalizedMediaItem) => void;
   onActions: (item: NormalizedMediaItem) => void;
 }) {
+  const progress = useItemProgress([item], libraries).progress[0];
   return (
     <ActionableRow
       accessibility={{
-        accessibilityLabel: [item.title, byline, resultMeta(item)]
+        accessibilityLabel: [
+          item.title,
+          byline,
+          resultMeta(item),
+          progress.watched ? watchedLabel(item) : null,
+        ]
           .filter((part) => part != null && part !== '')
           .join(', '),
         accessibilityRole: 'button',
@@ -165,6 +179,7 @@ function SearchResultRow({
       }
       onActions={onActions}
       onPress={() => onPress(item)}
+      trailing={<WatchedMark item={item} state={progress} />}
     />
   );
 }
@@ -513,6 +528,9 @@ function SearchScreen() {
           },
         ];
   const rows = sections.flatMap((section) => section.rows);
+  const libraries = useProgressLibraries(
+    rows.flatMap((row) => (row.kind === 'result' ? [row.item] : [])),
+  );
   const fetching = searchable && sections.some((section) => section.search.isFetching);
 
   const state = !searchable
@@ -658,6 +676,7 @@ function SearchScreen() {
                     }
                     data={rows}
                     estimatedItemSize={92}
+                    extraData={libraries}
                     getItemType={(row) => row.kind}
                     keyExtractor={(row) => row.key}
                     keyboardShouldPersistTaps="handled"
@@ -668,6 +687,7 @@ function SearchScreen() {
                         <SearchResultRow
                           byline={row.byline}
                           item={row.item}
+                          libraries={libraries}
                           onActions={openActions}
                           onPress={openDetails}
                         />
