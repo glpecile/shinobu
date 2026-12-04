@@ -39,11 +39,11 @@
           },
           {
             "group": ["../*", "../**"],
-            "message": "Cross-directory imports use the @/ alias, not relative ../ paths (AGENTS.md: Import Alias)."
+            "message": "Cross-directory imports use the @/ alias, not relative ../ paths."
           },
           {
             "group": ["@legendapp/list", "@legendapp/list/*"],
-            "message": "Never import @legendapp/list directly - go through the components/List wrapper (AGENTS.md: Long Lists)."
+            "message": "Never import @legendapp/list directly - go through the components/List wrapper."
           },
           {
             "group": ["pressto", "pressto/*"],
@@ -89,7 +89,7 @@
           },
           {
             "group": ["effect-rx", "effect-rx/*", "@effect-rx/*"],
-            "message": "Do not adopt effect-rx. TanStack Query owns caching/invalidation/React state; Effect stays contained in lib/providers + lib/http and runs at the boundary via Effect.runPromise (AGENTS.md: Tech Stack \u2192 Effect)."
+            "message": "Do not adopt effect-rx. TanStack Query owns caching/invalidation/React state; Effect stays contained in lib/providers + lib/http and runs at the boundary via Effect.runPromise."
           },
           {
             "group": ["react-native-reanimated"],
@@ -105,17 +105,27 @@
           },
           {
             "name": "react-native",
+            "importNames": ["Modal"],
+            "message": "Use Sheet from @/components/sheet. Its web build is the Modal fallback, and native gets the bottom sheet."
+          },
+          {
+            "name": "react-native",
+            "importNames": ["TextInput"],
+            "message": "Use TextField or SearchField from @/components. They own the 16px input size, the theme colors and the clear button."
+          },
+          {
+            "name": "react-native",
             "importNames": ["useWindowDimensions"],
             "message": "Import useWindowDimensions from @/lib/window-dimensions. It hydrates at the web prerender's 0 × 0, so a width branch can't throw React's hydration error #418."
           },
           {
             "name": "cn",
-            "message": "Import { cn } from @/lib/cn \u2014 the wrapper is the one swap point for the class-name composer (DESIGN.md)."
+            "message": "Import { cn } from @/lib/cn \u2014 the wrapper is the one swap point for the class-name composer."
           },
           {
             "name": "react-native",
             "importNames": ["FlatList", "VirtualizedList", "SectionList"],
-            "message": "Use the components/List wrapper (Legend List), never raw FlatList (AGENTS.md: Long Lists)."
+            "message": "Use the components/List wrapper (Legend List), never raw FlatList."
           },
           {
             "name": "expo-image",
@@ -169,7 +179,7 @@
           {
             "name": "uniwind",
             "importNames": ["useCSSVariable"],
-            "message": "Import { useThemeColor } from @/lib/theme-color \u2014 the web build is a static export and reading a CSS variable in JS there resolves to nothing at prerender time, which React then never repaints (DESIGN.md). A colour that gets composed rather than painted is the one exception; say so in a comment and disable this rule on the line."
+            "message": "Import { useThemeColor } from @/lib/theme-color \u2014 the web build is a static export and reading a CSS variable in JS there resolves to nothing at prerender time, which React then never repaints. A colour that gets composed rather than painted is the one exception; say so in a comment and disable this rule on the line."
           },
           {
             "name": "react-native",
@@ -278,7 +288,11 @@
         "src/components/spinner.tsx",
         "src/components/zoomable-image/index.tsx",
         "src/lib/cn.ts",
-        "src/lib/open-external-url/index.ts"
+        "src/lib/open-external-url/index.ts",
+        "src/components/search-field.tsx",
+        "src/components/lightbox/index.web.tsx",
+        "src/components/provider-signin-webview/index.native.tsx",
+        "src/app/dev/**"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -287,7 +301,7 @@
             "patterns": [
               {
                 "group": ["../*", "../**"],
-                "message": "Cross-directory imports use the @/ alias, not relative ../ paths (AGENTS.md: Import Alias)."
+                "message": "Cross-directory imports use the @/ alias, not relative ../ paths."
               }
             ]
           }
@@ -308,7 +322,7 @@
             "patterns": [
               {
                 "group": ["../*", "../**"],
-                "message": "Cross-directory imports use the @/ alias, not relative ../ paths (AGENTS.md: Import Alias)."
+                "message": "Cross-directory imports use the @/ alias, not relative ../ paths."
               }
             ]
           }
@@ -324,7 +338,7 @@
             "patterns": [
               {
                 "group": ["../*", "../**"],
-                "message": "Cross-directory imports use the @/ alias, not relative ../ paths (AGENTS.md: Import Alias)."
+                "message": "Cross-directory imports use the @/ alias, not relative ../ paths."
               }
             ]
           }
@@ -365,7 +379,8 @@
         "shinobu/immediate-disclosures": "error",
         "shinobu/known-classes": "error",
         "shinobu/effect-boundary": "error",
-        "shinobu/react-compiler-bailout": "error"
+        "shinobu/react-compiler-bailout": "error",
+        "shinobu/prefer-switch": "error"
       }
     },
     {
