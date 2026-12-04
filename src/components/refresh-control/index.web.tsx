@@ -1,9 +1,9 @@
-import { type ComponentProps, type ComponentRef, useRef, useTransition } from 'react';
+import { type ComponentProps, type ComponentRef, useRef } from 'react';
 import { View } from 'react-native';
 import type { RefreshControl as GestureRefreshControl } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { setTabRefreshing, useTabDoubleTap } from '@/lib/navigation/tab-double-tap';
+import { runTabRefresh, useTabDoubleTap } from '@/lib/navigation/tab-double-tap';
 
 type RefreshControlProps = Omit<
   ComponentProps<typeof GestureRefreshControl>,
@@ -15,7 +15,6 @@ type RefreshControlProps = Omit<
 };
 
 export function RefreshControl({ onRefresh, tab, children, style }: RefreshControlProps) {
-  const [refreshing, startRefresh] = useTransition();
   const reduceMotion = useReducedMotion();
   const ref = useRef<ComponentRef<typeof View>>(null);
   function refresh() {
@@ -23,12 +22,7 @@ export function RefreshControl({ onRefresh, tab, children, style }: RefreshContr
     const wrapsScroller = children != null;
     const scroller = wrapsScroller ? node?.lastElementChild : node?.parentElement;
     scroller?.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-    if (refreshing || tab == null) return;
-    startRefresh(async () => {
-      setTabRefreshing(tab, true);
-      await onRefresh().catch(() => undefined);
-      setTabRefreshing(tab, false);
-    });
+    if (tab != null) void runTabRefresh(tab, onRefresh);
   }
   useTabDoubleTap(tab, refresh);
   return (

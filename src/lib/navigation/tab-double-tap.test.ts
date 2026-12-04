@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 
-import { emitTabPress, onTabDoubleTap, TAB_DOUBLE_TAP_MS } from './tab-double-tap';
+import {
+  emitTabPress,
+  isTabRefreshing,
+  onTabDoubleTap,
+  runTabRefresh,
+  TAB_DOUBLE_TAP_MS,
+} from './tab-double-tap';
 
 /**
  * Each test uses its own tab name: the press window is module state (one
@@ -48,5 +54,31 @@ describe('emitTabPress', () => {
     emitTabPress('triple', 200);
     stop();
     expect(seen).toEqual(['triple']);
+  });
+});
+
+describe('runTabRefresh', () => {
+  test('a refresh that throws still clears the tab', async () => {
+    await runTabRefresh('throws', () => {
+      throw new Error('offline');
+    });
+    expect(isTabRefreshing('throws')).toBe(false);
+  });
+
+  test('a second refresh of a running tab does not start', async () => {
+    let calls = 0;
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const first = runTabRefresh('busy', () => {
+      calls += 1;
+      return promise;
+    });
+    await runTabRefresh('busy', async () => {
+      calls += 1;
+    });
+    expect(isTabRefreshing('busy')).toBe(true);
+    resolve();
+    await first;
+    expect(calls).toBe(1);
+    expect(isTabRefreshing('busy')).toBe(false);
   });
 });

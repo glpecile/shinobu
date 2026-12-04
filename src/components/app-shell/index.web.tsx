@@ -10,13 +10,13 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { Spinner } from '@/components/spinner';
+import { useDelayedBusy } from '@/components/use-delayed-busy';
 import { cn } from '@/lib/cn';
 import { emitTabReselect, useTabRefreshing } from '@/lib/navigation/tab-double-tap';
 import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
 import { CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { routes } from '@/lib/routes';
-import { useThemeColor } from '@/lib/theme-color';
 import { toggleSidebarCollapsed, useSidebarCollapsed } from '@/state/prefs/sidebar';
 
 const RAIL_WIDTH = 64;
@@ -70,18 +70,29 @@ function onNavItemPress(item: NavItem, active: boolean, pushRoute: (href: string
   else pushRoute(item.href);
 }
 
-function NavIcon({ item, active, size }: { item: NavItem; active: boolean; size: number }) {
-  const refreshing = useTabRefreshing(tabFor(item));
-  const spinnerColor = useThemeColor('--color-accent-on-tonal');
-  if (refreshing) return <Spinner accessibilityLabel="Refreshing" color={spinnerColor} />;
-  return (
-    <Ionicons
-      color={active ? COLOR.accentOnTonal : COLOR.foreground}
-      name={item.icon}
-      size={size}
-      style={iconColorTransition}
-    />
-  );
+function useNavRefreshing(item: NavItem): boolean {
+  return useDelayedBusy(useTabRefreshing(tabFor(item)));
+}
+
+function NavIcon({
+  item,
+  active,
+  refreshing,
+  size,
+}: {
+  item: NavItem;
+  active: boolean;
+  refreshing: boolean;
+  size: number;
+}) {
+  const reduceMotion = useReducedMotion();
+  const color = active ? COLOR.accentOnTonal : COLOR.foreground;
+  if (refreshing) {
+    return (
+      <Spinner animating={!reduceMotion} color={color} hidesWhenStopped={false} size={size} />
+    );
+  }
+  return <Ionicons color={color} name={item.icon} size={size} style={iconColorTransition} />;
 }
 
 function preventMouseFocus(event: MouseEvent<HTMLElement>): void {
@@ -199,16 +210,17 @@ function SidebarItem({
   animate: boolean;
   onPress: () => void;
 }) {
+  const refreshing = useNavRefreshing(item);
   return (
     <PresstableOpacity
-      accessibilityLabel={item.label}
+      accessibilityLabel={refreshing ? `${item.label}, refreshing` : item.label}
       aria-current={active ? 'page' : undefined}
       className="h-11 flex-row items-center rounded-xl"
       onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
       onPress={onPress}
     >
       <View className="items-center justify-center" style={{ width: ICON_COL }}>
-        <NavIcon active={active} item={item} size={22} />
+        <NavIcon active={active} item={item} refreshing={refreshing} size={22} />
       </View>
       <RevealLabel
         className="font-sans-semibold text-base text-foreground"
@@ -217,6 +229,33 @@ function SidebarItem({
       >
         {item.label}
       </RevealLabel>
+    </PresstableOpacity>
+  );
+}
+
+function BottomBarItem({
+  item,
+  active,
+  onPress,
+}: {
+  item: NavItem;
+  active: boolean;
+  onPress: () => void;
+}) {
+  const refreshing = useNavRefreshing(item);
+  return (
+    <PresstableOpacity
+      accessibilityLabel={refreshing ? `${item.label}, refreshing` : item.label}
+      accessibilityRole="button"
+      aria-current={active ? 'page' : undefined}
+      className="flex-1 items-center justify-center gap-1"
+      onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
+      onPress={onPress}
+    >
+      <View className="h-8 w-16 items-center justify-center">
+        <NavIcon active={active} item={item} refreshing={refreshing} size={23} />
+      </View>
+      <Text className="text-xs font-sans text-foreground">{item.label}</Text>
     </PresstableOpacity>
   );
 }
@@ -326,20 +365,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (
-              <PresstableOpacity
-                accessibilityLabel={item.label}
-                accessibilityRole="button"
-                aria-current={active ? 'page' : undefined}
-                className="flex-1 items-center justify-center gap-1"
+              <BottomBarItem
+                active={active}
+                item={item}
                 key={item.href}
-                onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
                 onPress={() => onNavItemPress(item, active, pushRoute)}
-              >
-                <View className="h-8 w-16 items-center justify-center">
-                  <NavIcon active={active} item={item} size={23} />
-                </View>
-                <Text className="text-xs font-sans text-foreground">{item.label}</Text>
-              </PresstableOpacity>
+              />
             );
           })}
         </View>

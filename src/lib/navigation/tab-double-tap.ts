@@ -34,10 +34,24 @@ export function emitTabReselect(tab: string): void {
 const refreshingTabs = new Set<string>();
 const refreshingListeners = new Set<() => void>();
 
-export function setTabRefreshing(tab: string, refreshing: boolean): void {
-  if (refreshing) refreshingTabs.add(tab);
-  else refreshingTabs.delete(tab);
+function notifyRefreshing(): void {
   for (const listener of refreshingListeners) listener();
+}
+
+/** Runs one refresh of `tab` at a time; a second call while it runs does nothing. Never rejects. */
+export async function runTabRefresh(tab: string, refresh: () => Promise<unknown>): Promise<void> {
+  if (refreshingTabs.has(tab)) return;
+  refreshingTabs.add(tab);
+  notifyRefreshing();
+  await Promise.resolve()
+    .then(refresh)
+    .catch(() => undefined);
+  refreshingTabs.delete(tab);
+  notifyRefreshing();
+}
+
+export function isTabRefreshing(tab: string): boolean {
+  return refreshingTabs.has(tab);
 }
 
 function subscribeRefreshing(onChange: () => void): () => void {
@@ -51,7 +65,7 @@ function subscribeRefreshing(onChange: () => void): () => void {
 export function useTabRefreshing(tab: string): boolean {
   return useSyncExternalStore(
     subscribeRefreshing,
-    () => refreshingTabs.has(tab),
+    () => isTabRefreshing(tab),
     () => false,
   );
 }
