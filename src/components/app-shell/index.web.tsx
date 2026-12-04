@@ -10,6 +10,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { cn } from '@/lib/cn';
+import { emitTabReselect } from '@/lib/navigation/tab-double-tap';
 import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
 import { CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
@@ -59,7 +60,8 @@ function onNavItemPress(item: NavItem, active: boolean, pushRoute: (href: string
     emitSearchFocusRequest();
     return;
   }
-  if (!active) pushRoute(item.href);
+  if (active) emitTabReselect(item.href === routes.home ? 'index' : item.href.slice(1));
+  else pushRoute(item.href);
 }
 
 function preventMouseFocus(event: MouseEvent<HTMLElement>): void {

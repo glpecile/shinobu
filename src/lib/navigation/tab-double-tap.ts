@@ -23,6 +23,11 @@ export function emitTabPress(tab: string, now: number = Date.now()): void {
   // starts a fresh pair rather than firing a second refresh on top of the
   // in-flight one.
   lastPressAt.delete(tab);
+  emitTabReselect(tab);
+}
+
+/** Web nav calls this on a press of the active tab. */
+export function emitTabReselect(tab: string): void {
   for (const listener of listeners) listener(tab);
 }
 
