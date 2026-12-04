@@ -143,11 +143,8 @@ Android releases build from a tag on free GitHub-hosted runners, without EAS. `b
 
 ## Docs
 
-- [`AGENTS.md`](AGENTS.md) lists the conventions the code follows, and [`DESIGN.md`](DESIGN.md) the visual ones.
-- [`plan.md`](plan.md) covers the product vision and architecture.
-- [`docs/plans/`](docs/plans/) has one plan per feature, written before the build.
-- [`docs/solutions/`](docs/solutions/) has one file per solved bug or non-obvious platform behavior.
-- [`docs/brainstorms/`](docs/brainstorms/) holds raw notes.
+- [`AGENTS.md`](AGENTS.md) holds the few rules no check enforces. `bun lint`, `bun typecheck` and `bun run test` enforce the rest.
+- [`docs/releasing.md`](docs/releasing.md) is the release runbook.
 
 ## License
 

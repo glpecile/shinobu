@@ -12,7 +12,7 @@ import type {
 import { isDateOnly } from '@/lib/time/has-aired';
 import { movieCrewRank } from '@/lib/providers/movie-crew-rank';
 
-/** Raw Trakt payload shapes — these never escape lib/providers (AGENTS.md Data Contract). */
+/** Raw Trakt payload shapes — these never escape lib/providers. */
 
 export interface TraktIds {
   trakt?: number;

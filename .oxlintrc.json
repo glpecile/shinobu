@@ -39,11 +39,11 @@
           },
           {
             "group": ["../*", "../**"],
-            "message": "Cross-directory imports use the @/ alias, not relative ../ paths (AGENTS.md: Import Alias)."
+            "message": "Cross-directory imports use the @/ alias, not relative ../ paths."
           },
           {
             "group": ["@legendapp/list", "@legendapp/list/*"],
-            "message": "Never import @legendapp/list directly - go through the components/List wrapper (AGENTS.md: Long Lists)."
+            "message": "Never import @legendapp/list directly - go through the components/List wrapper."
           },
           {
             "group": ["pressto", "pressto/*"],
@@ -89,7 +89,7 @@
           },
           {
             "group": ["effect-rx", "effect-rx/*", "@effect-rx/*"],
-            "message": "Do not adopt effect-rx. TanStack Query owns caching/invalidation/React state; Effect stays contained in lib/providers + lib/http and runs at the boundary via Effect.runPromise (AGENTS.md: Tech Stack \u2192 Effect)."
+            "message": "Do not adopt effect-rx. TanStack Query owns caching/invalidation/React state; Effect stays contained in lib/providers + lib/http and runs at the boundary via Effect.runPromise."
           },
           {
             "group": ["react-native-reanimated"],
@@ -105,17 +105,27 @@
           },
           {
             "name": "react-native",
+            "importNames": ["Modal"],
+            "message": "Use Sheet from @/components/sheet. Its web build is the Modal fallback, and native gets the bottom sheet."
+          },
+          {
+            "name": "react-native",
+            "importNames": ["TextInput"],
+            "message": "Use TextField or SearchField from @/components. They own the 16px input size, the theme colors and the clear button."
+          },
+          {
+            "name": "react-native",
             "importNames": ["useWindowDimensions"],
             "message": "Import useWindowDimensions from @/lib/window-dimensions. It hydrates at the web prerender's 0 × 0, so a width branch can't throw React's hydration error #418."
           },
           {
             "name": "cn",
-            "message": "Import { cn } from @/lib/cn \u2014 the wrapper is the one swap point for the class-name composer (DESIGN.md)."
+            "message": "Import { cn } from @/lib/cn \u2014 the wrapper is the one swap point for the class-name composer."
           },
           {
             "name": "react-native",
             "importNames": ["FlatList", "VirtualizedList", "SectionList"],
-            "message": "Use the components/List wrapper (Legend List), never raw FlatList (AGENTS.md: Long Lists)."
+            "message": "Use the components/List wrapper (Legend List), never raw FlatList."
           },
           {
             "name": "expo-image",
@@ -154,7 +164,7 @@
           },
           {
             "name": "expo-router/head",
-            "message": "Import Head from @/components/head \u2014 expo-router/head throws on iOS unless Handoff's `origin` is configured; the wrapper is web-only (docs/solutions/expo-router-head-ios-handoff.md)."
+            "message": "Import Head from @/components/head \u2014 expo-router/head throws on iOS unless Handoff's `origin` is configured; the wrapper is web-only."
           },
           {
             "name": "expo-web-browser",
@@ -164,12 +174,12 @@
           {
             "name": "uniwind",
             "importNames": ["withUniwind"],
-            "message": "Import { withUniwind } from @/lib/with-uniwind \u2014 uniwind's own passes an omitted className to styleq as undefined and crashes the web build (docs/solutions/uniwind-classname-undefined-throws.md)."
+            "message": "Import { withUniwind } from @/lib/with-uniwind \u2014 uniwind's own passes an omitted className to styleq as undefined and crashes the web build."
           },
           {
             "name": "uniwind",
             "importNames": ["useCSSVariable"],
-            "message": "Import { useThemeColor } from @/lib/theme-color \u2014 the web build is a static export and reading a CSS variable in JS there resolves to nothing at prerender time, which React then never repaints (DESIGN.md). A colour that gets composed rather than painted is the one exception; say so in a comment and disable this rule on the line."
+            "message": "Import { useThemeColor } from @/lib/theme-color \u2014 the web build is a static export and reading a CSS variable in JS there resolves to nothing at prerender time, which React then never repaints. A colour that gets composed rather than painted is the one exception; say so in a comment and disable this rule on the line."
           },
           {
             "name": "react-native",
@@ -287,7 +297,7 @@
             "patterns": [
               {
                 "group": ["../*", "../**"],
-                "message": "Cross-directory imports use the @/ alias, not relative ../ paths (AGENTS.md: Import Alias)."
+                "message": "Cross-directory imports use the @/ alias, not relative ../ paths."
               }
             ]
           }
@@ -308,7 +318,7 @@
             "patterns": [
               {
                 "group": ["../*", "../**"],
-                "message": "Cross-directory imports use the @/ alias, not relative ../ paths (AGENTS.md: Import Alias)."
+                "message": "Cross-directory imports use the @/ alias, not relative ../ paths."
               }
             ]
           }
@@ -324,7 +334,7 @@
             "patterns": [
               {
                 "group": ["../*", "../**"],
-                "message": "Cross-directory imports use the @/ alias, not relative ../ paths (AGENTS.md: Import Alias)."
+                "message": "Cross-directory imports use the @/ alias, not relative ../ paths."
               }
             ]
           }
@@ -365,7 +375,8 @@
         "shinobu/immediate-disclosures": "error",
         "shinobu/known-classes": "error",
         "shinobu/effect-boundary": "error",
-        "shinobu/react-compiler-bailout": "error"
+        "shinobu/react-compiler-bailout": "error",
+        "shinobu/prefer-switch": "error"
       }
     },
     {

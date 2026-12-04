@@ -690,7 +690,7 @@ export interface UpNextResult extends UpNextData {
  * Both Up Next sections, computed from cached inputs against the caller's
  * `now` — clock state the caller refreshes (`UpNextSection`), so an airing
  * moves sections without a refetch. Suspense variant — mount it under a `SuspenseSection` like every other feed
- * row (AGENTS.md "Loading & Error States").
+ * row.
  */
 export function useSuspenseUpNextQuery(now: Date): UpNextResult {
   const queryClient = useQueryClient();

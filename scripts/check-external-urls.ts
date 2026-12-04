@@ -52,7 +52,6 @@ export const URL_CHECKS: UrlCheck[] = [
     expect: [200, 400],
   },
   {
-    // GET returns 404 with the "Use POST" hint even when POST returns 403 during outages (docs/solutions/anilist-api-outage-403.md).
     name: 'AniList GraphQL endpoint',
     url: ANILIST_GRAPHQL_URL,
     expect: [404],
@@ -141,7 +140,7 @@ if (import.meta.main) {
   if (rotted > 0) {
     console.error(
       `\n${rotted} external URL(s) look dead or moved. Update the constants ` +
-        'in src/lib/providers and record the migration in docs/solutions/.',
+        'in src/lib/providers.',
     );
     process.exit(1);
   }

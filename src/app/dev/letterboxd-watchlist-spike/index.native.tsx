@@ -1,4 +1,5 @@
 import { useState } from 'react';
+// oxlint-disable-next-line no-restricted-imports
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import { NitroWebView, callback } from 'nitro-webview';
 

@@ -169,6 +169,18 @@ describe('normalizeListActivity', () => {
     expect(entry?.episodes).toEqual([12]);
   });
 
+  test('a completed manga activity carries no chapter, since its total counts chapters', () => {
+    const entry = normalizeListActivity({
+      id: 5008,
+      status: 'completed',
+      progress: null,
+      createdAt: 1_752_000_150,
+      media: MANGA,
+    });
+    expect(entry?.item.type).toBe('MANGA');
+    expect(entry?.episodes).toBeUndefined();
+  });
+
   test('a reread-chapter activity (a manga rewatch) is a log, not bookkeeping', () => {
     const activity: AniListListActivity = {
       id: 5006,
