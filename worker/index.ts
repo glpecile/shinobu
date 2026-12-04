@@ -1,11 +1,4 @@
-import { handleLetterboxdProxy, isLetterboxdProxyRequest } from './letterboxd-proxy';
-import {
-  handleLetterboxdWriteSpike,
-  isLetterboxdWriteSpikeRequest,
-} from './letterboxd-write-spike';
-import { handleSerializdProxy, isSerializdProxyRequest } from './serializd-proxy';
-import { handleFourchanProxy, isFourchanProxyRequest } from './fourchan-proxy';
-import { handleRedditProxy, isRedditProxyRequest } from './reddit-proxy';
+import { routeApiRequest } from './api';
 import { withPageMeta, type OgEnv } from './og';
 import { handleOgImage, isOgImageRequest } from './og-image';
 
@@ -17,21 +10,8 @@ export interface Env extends OgEnv {
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
-    if (isFourchanProxyRequest(url)) {
-      return handleFourchanProxy(request);
-    }
-    if (isRedditProxyRequest(url)) {
-      return handleRedditProxy(request);
-    }
-    if (isLetterboxdWriteSpikeRequest(url)) {
-      return handleLetterboxdWriteSpike(request);
-    }
-    if (isSerializdProxyRequest(url)) {
-      return handleSerializdProxy(request);
-    }
-    if (isLetterboxdProxyRequest(url)) {
-      return handleLetterboxdProxy(request);
-    }
+    const apiResponse = routeApiRequest(request, url);
+    if (apiResponse != null) return apiResponse;
     if (isOgImageRequest(url)) {
       return handleOgImage(request, env, ctx);
     }

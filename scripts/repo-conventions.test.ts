@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
@@ -11,13 +11,11 @@ test('platform variants live in a directory, not a suffixed file', () => {
 });
 
 test('the Worker proxies are the four approved exceptions', () => {
-  expect(readdirSync('worker')
-      .filter((file) => file.endsWith('-proxy.ts'))
-      .toSorted()).toEqual([
-    'fourchan-proxy.ts',
-    'letterboxd-proxy.ts',
-    'reddit-proxy.ts',
-    'serializd-proxy.ts',
+  expect([...new Bun.Glob('**/*-proxy.ts').scanSync({ cwd: 'worker' })].toSorted()).toEqual([
+    'api/fourchan-proxy.ts',
+    'api/letterboxd-proxy.ts',
+    'api/reddit-proxy.ts',
+    'api/serializd-proxy.ts',
   ]);
 });
 

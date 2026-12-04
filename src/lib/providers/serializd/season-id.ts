@@ -1,8 +1,10 @@
 import * as Effect from 'effect/Effect';
+import * as Schema from 'effect/Schema';
 
+import { serializdRoutes } from '@/lib/http/worker-api/serializd';
 import { ProviderNetworkError, type ProviderError } from '@/lib/providers/errors';
 import type { SerializdDeps } from './deps';
-import { serializdHttp } from './http';
+import { decodeSerializdJson, serializdHttp } from './http';
 
 /**
  * Season numbers ≥ 2000 are almost always calendar years (a year-based season
@@ -15,10 +17,9 @@ export function isYearBasedSeason(seasonNumber: number): boolean {
   return seasonNumber >= YEAR_SEASON_THRESHOLD;
 }
 
-interface RawSeasonResponse {
-  /** `null` when Serializd hasn't ingested this season yet (transient, KTD6). */
-  seasonId?: number | null;
-}
+const SeasonResponse = Schema.Struct({
+  seasonId: Schema.optional(Schema.NullOr(Schema.Number)),
+});
 
 /**
  * `GET /show/{tmdbId}/season/{n}` → the Serializd `seasonId` a write keys on,
@@ -31,16 +32,17 @@ export function resolveSeasonId(
   params: { tmdbId: number; seasonNumber: number },
 ): Effect.Effect<number | null, ProviderError> {
   return Effect.gen(function* () {
-    const raw = yield* serializdHttp<RawSeasonResponse>(
+    const raw = yield* serializdHttp(
       deps,
-      `/show/${params.tmdbId}/season/${params.seasonNumber}`,
+      serializdRoutes.season.request(params.tmdbId, params.seasonNumber),
     ).pipe(
+      Effect.flatMap(decodeSerializdJson(SeasonResponse, 'unrecognized season details')),
       // A 404 for an as-yet-unlisted season is a miss, not an error — the show
       // exists, the season just isn't ingested. Any other error propagates.
       Effect.catch((error) =>
         error instanceof ProviderNetworkError &&
         / 404 /.test(String((error.cause as Error | undefined)?.message ?? ''))
-          ? Effect.succeed<RawSeasonResponse>({ seasonId: null })
+          ? Effect.succeed({ seasonId: null })
           : Effect.fail(error),
       ),
     );

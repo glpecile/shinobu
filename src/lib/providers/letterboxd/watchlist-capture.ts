@@ -1,7 +1,7 @@
 /**
  * U6 — the Letterboxd watchlist endpoint capture (plan 0031 R7/R37, KTD-6).
  *
- * A **standing harness**, like `worker/letterboxd-write-spike.ts`: it exists so
+ * A **standing harness**, like `worker/api/letterboxd-write-spike.ts`: it exists so
  * the watchlist adapter is written against an *observed* request rather than a
  * guessed one. R37 bans guessing here for a specific reason — the site's own
  * control reads "Add to watchlist" / "In watchlist", so the endpoint is plausibly
