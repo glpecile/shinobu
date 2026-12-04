@@ -33,7 +33,7 @@ import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { SearchField } from '@/components/search-field';
 import { Poster } from '@/components/poster';
 import { SuspenseSection } from '@/components/suspense-section';
-import { WatchedMark, watchedLabel } from '@/components/watched-mark';
+import { WatchedMark } from '@/components/watched-mark';
 import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import {
@@ -55,6 +55,7 @@ import { animeSeasonAt } from '@/lib/providers/anilist/season';
 import { Provider } from '@/lib/providers/types';
 import { cn } from '@/lib/cn';
 import { routes } from '@/lib/routes';
+import { watchedLabel } from '@/lib/watched-label';
 import { useThemeColor } from '@/lib/theme-color';
 import { useAniListSearchQuery, useAniListStaffSearchQuery } from '@/state/queries/anilist';
 import { useHardcoverBookSearchQuery } from '@/state/queries/hardcover';

@@ -48,10 +48,12 @@ mock.module('react-native-mmkv', () => ({
 let routes: Array<[match: string, body: unknown, status?: number]> = [];
 let pendingResponse: { promise: Promise<Response>; started: () => void } | undefined;
 const requestedUrls: string[] = [];
+const requestedAt: number[] = [];
 mock.module('@/lib/http/client', () => ({
   httpFetch: async (input: RequestInfo | URL): Promise<Response> => {
     const url = String(input);
     requestedUrls.push(url);
+    requestedAt.push(performance.now());
     if (pendingResponse != null) {
       pendingResponse.started();
       return pendingResponse.promise;
@@ -98,6 +100,7 @@ afterAll(() => {
 
 const {
   cachedAniZipIds,
+  cachedSimklAnimeIds,
   cachedSeasonLayout,
   cachedTmdbMovieIdByTitle,
   cachedTraktLookup,
@@ -525,6 +528,19 @@ describe('useAniListIdByTmdbQuery', () => {
       unsubscribe();
       client.clear();
     }
+  });
+});
+
+describe('cachedSimklAnimeIds', () => {
+  test('lookups for a cold diary page leave at most 8 a second, under the 10 GET/s Simkl allows', async () => {
+    const client = freshClient();
+    requestedAt.length = 0;
+    await Promise.all(
+      [1, 2, 3].map((anilist) => cachedSimklAnimeIds(client, { anilist: 900_000 + anilist })),
+    );
+    const gaps = requestedAt.slice(1).map((at, index) => at - requestedAt[index]);
+    expect(gaps).toHaveLength(2);
+    for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(120);
   });
 });
 
