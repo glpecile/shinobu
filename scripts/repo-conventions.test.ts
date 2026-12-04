@@ -13,7 +13,7 @@ test('platform variants live in a directory, not a suffixed file', () => {
 });
 
 test('the Worker proxies are the four approved exceptions', () => {
-  // Adding a proxy needs the owner's approval first (AGENTS.md: Web and CORS).
+  // A provider without CORS is native-only on web; a new proxy needs the owner's approval first.
   expect(readdirSync('worker')
       .filter((file) => file.endsWith('-proxy.ts'))
       .toSorted()).toEqual([

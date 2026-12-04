@@ -164,7 +164,7 @@
           },
           {
             "name": "expo-router/head",
-            "message": "Import Head from @/components/head \u2014 expo-router/head throws on iOS unless Handoff's `origin` is configured; the wrapper is web-only (docs/solutions/expo-router-head-ios-handoff.md)."
+            "message": "Import Head from @/components/head \u2014 expo-router/head throws on iOS unless Handoff's `origin` is configured; the wrapper is web-only."
           },
           {
             "name": "expo-web-browser",
@@ -174,7 +174,7 @@
           {
             "name": "uniwind",
             "importNames": ["withUniwind"],
-            "message": "Import { withUniwind } from @/lib/with-uniwind \u2014 uniwind's own passes an omitted className to styleq as undefined and crashes the web build (docs/solutions/uniwind-classname-undefined-throws.md)."
+            "message": "Import { withUniwind } from @/lib/with-uniwind \u2014 uniwind's own passes an omitted className to styleq as undefined and crashes the web build."
           },
           {
             "name": "uniwind",
