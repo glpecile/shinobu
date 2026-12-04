@@ -4,7 +4,7 @@ import { isDateOnly, parseLocalInstant } from '@/lib/time/has-aired';
  * Relative-day labels for upcoming releases (plan 0019 KTD-10) — "Today",
  * "Tomorrow", "In 3 days". Values parse through `parseLocalInstant`, so an air
  * instant is bucketed by the *user's* calendar day, never the origin
- * timezone's (AGENTS.md "Up Next & Timezones").
+ * timezone's.
  *
  * Everything here works in local calendar days: an instant 40 minutes from now
  * that crosses local midnight is "Tomorrow", not "In 1 day"-worth of elapsed

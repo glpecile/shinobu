@@ -5,7 +5,7 @@ import type { ErrorSourceId } from './types';
 /**
  * Tagged error vocabulary shared by every provider adapter. Each error carries
  * the `provider` it came from so the fan-out (`useLogMedia`) can surface
- * per-provider partial failure — never a collapsed boolean/throw (AGENTS.md).
+ * per-provider partial failure — never a collapsed boolean/throw.
  * Adapters map raw transport failures into one of these before anything above
  * `lib/providers/` sees them.
  */

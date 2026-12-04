@@ -91,7 +91,7 @@ function SettingsScreen() {
                   }}
                 >
                   <SettingsRail.Lead>
-                    {/* The 忍 kanji uses the OS font on purpose (AGENTS.md). */}
+                    {/* The 忍 kanji uses the OS font on purpose. */}
                     <Text className="text-accent text-xl">忍</Text>
                   </SettingsRail.Lead>
                   <SettingsRail.Text>

@@ -32,7 +32,7 @@ export default defineRule({
         context.report({
           node,
           message:
-            'Effect stays behind the query layer: call a promise function from `state/queries/*` instead (AGENTS.md, Tech stack).',
+            'Effect stays behind the query layer: call a promise function from `state/queries/*` instead.',
         });
       },
     };
