@@ -89,8 +89,9 @@ bun run deploy:web
 # build:web = expo export, then dist/404.html from dist/+not-found.html with the hydrate flag off
 ```
 
-Auth is `wrangler login`'s OAuth token (already set up locally); no secrets
-needed for this static-only deploy.
+Auth is `wrangler login`'s OAuth token (already set up locally). The deploy
+fails until the Worker has the runtime secrets that `wrangler.jsonc` lists
+under `secrets.required` (see `og-images-on-workers.md`).
 
 ## Automatic deploys on push (Cloudflare Workers Builds)
 
@@ -109,6 +110,9 @@ changes do not update this dashboard setting):
 - **Deploy command:** `npx wrangler deploy`
 - **Version command** (non-prod branches): `npx wrangler versions upload`
 - **Root directory:** `/`, **Production branch:** `main`
+
+The deploy and version commands both fail until the Worker has every secret in
+`wrangler.jsonc`'s `secrets.required`. Build variables do not count.
 
 ### Gotcha: `expo: not found` — use a runner, not the bare binary
 
