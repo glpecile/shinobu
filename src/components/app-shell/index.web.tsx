@@ -74,25 +74,19 @@ function useNavRefreshing(item: NavItem): boolean {
   return useDelayedBusy(useTabRefreshing(tabFor(item)));
 }
 
-function NavIcon({
-  item,
-  active,
-  refreshing,
-  size,
-}: {
-  item: NavItem;
-  active: boolean;
-  refreshing: boolean;
-  size: number;
-}) {
+function NavIcon({ item, active, size }: { item: NavItem; active: boolean; size: number }) {
+  const refreshing = useNavRefreshing(item);
   const reduceMotion = useReducedMotion();
   const color = active ? COLOR.accentOnTonal : COLOR.foreground;
-  if (refreshing) {
-    return (
-      <Spinner animating={!reduceMotion} color={color} hidesWhenStopped={false} size={size} />
-    );
-  }
-  return <Ionicons color={color} name={item.icon} size={size} style={iconColorTransition} />;
+  if (refreshing && !reduceMotion) return <Spinner color={color} size={size} />;
+  return (
+    <Ionicons
+      color={color}
+      name={item.icon}
+      size={size}
+      style={[iconColorTransition, refreshing && { opacity: 0.4 }]}
+    />
+  );
 }
 
 function preventMouseFocus(event: MouseEvent<HTMLElement>): void {
@@ -104,6 +98,13 @@ function preventMouseFocus(event: MouseEvent<HTMLElement>): void {
  * JS-resolved colors bake fallback values into exported HTML that hydration
  * never patches (docs/solutions/web-prerender-bakes-js-resolved-colors.md).
  */
+const visuallyHidden = {
+  height: 1,
+  overflow: 'hidden',
+  position: 'absolute',
+  width: 1,
+} as const;
+
 const COLOR = {
   accentOnTonal: 'var(--color-accent-on-tonal)',
   foreground: 'var(--color-foreground)',
@@ -210,17 +211,16 @@ function SidebarItem({
   animate: boolean;
   onPress: () => void;
 }) {
-  const refreshing = useNavRefreshing(item);
   return (
     <PresstableOpacity
-      accessibilityLabel={refreshing ? `${item.label}, refreshing` : item.label}
+      accessibilityLabel={item.label}
       aria-current={active ? 'page' : undefined}
       className="h-11 flex-row items-center rounded-xl"
       onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
       onPress={onPress}
     >
       <View className="items-center justify-center" style={{ width: ICON_COL }}>
-        <NavIcon active={active} item={item} refreshing={refreshing} size={22} />
+        <NavIcon active={active} item={item} size={22} />
       </View>
       <RevealLabel
         className="font-sans-semibold text-base text-foreground"
@@ -233,33 +233,6 @@ function SidebarItem({
   );
 }
 
-function BottomBarItem({
-  item,
-  active,
-  onPress,
-}: {
-  item: NavItem;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const refreshing = useNavRefreshing(item);
-  return (
-    <PresstableOpacity
-      accessibilityLabel={refreshing ? `${item.label}, refreshing` : item.label}
-      accessibilityRole="button"
-      aria-current={active ? 'page' : undefined}
-      className="flex-1 items-center justify-center gap-1"
-      onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
-      onPress={onPress}
-    >
-      <View className="h-8 w-16 items-center justify-center">
-        <NavIcon active={active} item={item} refreshing={refreshing} size={23} />
-      </View>
-      <Text className="text-xs font-sans text-foreground">{item.label}</Text>
-    </PresstableOpacity>
-  );
-}
-
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -268,6 +241,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const reduceMotion = useReducedMotion();
   const [navAnimated, setNavAnimated] = useState(true);
   const activeIndex = NAV_ITEMS.findIndex((item) => isActive(pathname, item.href));
+  const activeRefreshing = useDelayedBusy(
+    useTabRefreshing(activeIndex >= 0 ? tabFor(NAV_ITEMS[activeIndex]) : ''),
+  );
   const [lastNavIndex, setLastNavIndex] = useState(activeIndex);
   if (activeIndex >= 0 && activeIndex !== lastNavIndex) setLastNavIndex(activeIndex);
   const pillStyle = {
@@ -365,12 +341,20 @@ export function AppShell({ children }: { children: ReactNode }) {
           {NAV_ITEMS.map((item) => {
             const active = isActive(pathname, item.href);
             return (
-              <BottomBarItem
-                active={active}
-                item={item}
+              <PresstableOpacity
+                accessibilityLabel={item.label}
+                accessibilityRole="button"
+                aria-current={active ? 'page' : undefined}
+                className="flex-1 items-center justify-center gap-1"
                 key={item.href}
+                onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
                 onPress={() => onNavItemPress(item, active, pushRoute)}
-              />
+              >
+                <View className="h-8 w-16 items-center justify-center">
+                  <NavIcon active={active} item={item} size={23} />
+                </View>
+                <Text className="text-xs font-sans text-foreground">{item.label}</Text>
+              </PresstableOpacity>
             );
           })}
         </View>
@@ -404,6 +388,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SidebarToggle collapsed={collapsed} animate={animated} onToggle={userToggleSidebar} />
         </View>
       </View>
+      <Text accessibilityLiveRegion="polite" style={visuallyHidden}>
+        {activeRefreshing ? 'Refreshing' : ''}
+      </Text>
       <View className="flex-1 overflow-hidden">{children}</View>
     </View>
   );

@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { type ComponentProps, type ComponentRef, useRef } from 'react';
 import { View } from 'react-native';
 import type { RefreshControl as GestureRefreshControl } from 'react-native-gesture-handler';
@@ -22,7 +23,7 @@ export function RefreshControl({ onRefresh, tab, children, style }: RefreshContr
     const wrapsScroller = children != null;
     const scroller = wrapsScroller ? node?.lastElementChild : node?.parentElement;
     scroller?.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-    if (tab != null) void runTabRefresh(tab, onRefresh);
+    if (tab != null && onlineManager.isOnline()) void runTabRefresh(tab, onRefresh);
   }
   useTabDoubleTap(tab, refresh);
   return (
