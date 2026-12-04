@@ -9,8 +9,10 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
+import { Spinner } from '@/components/spinner';
+import { useDelayedBusy } from '@/components/use-delayed-busy';
 import { cn } from '@/lib/cn';
-import { emitTabReselect } from '@/lib/navigation/tab-double-tap';
+import { emitTabReselect, useTabRefreshing } from '@/lib/navigation/tab-double-tap';
 import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
 import { CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
@@ -26,7 +28,7 @@ const opacityTransition = {
 } as const;
 const iconColorTransition = {
   transitionDuration: `${DURATION.color}ms`,
-  transitionProperty: 'color',
+  transitionProperty: ['color', 'opacity'],
   transitionTimingFunction: CSS_EASE_OUT,
 } as TextStyle;
 
@@ -45,6 +47,10 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Search', href: routes.search, icon: 'search-outline' },
 ];
 
+function tabFor(item: NavItem): string {
+  return item.href === routes.home ? 'index' : item.href.slice(1);
+}
+
 function isActive(pathname: string, href: string): boolean {
   if (href === routes.home) return pathname === routes.home;
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -60,13 +66,39 @@ function onNavItemPress(item: NavItem, active: boolean, pushRoute: (href: string
     emitSearchFocusRequest();
     return;
   }
-  if (active) emitTabReselect(item.href === routes.home ? 'index' : item.href.slice(1));
+  if (active) emitTabReselect(tabFor(item));
   else pushRoute(item.href);
+}
+
+function useNavRefreshing(item: NavItem): boolean {
+  return useDelayedBusy(useTabRefreshing(tabFor(item)));
+}
+
+function NavIcon({ item, active, size }: { item: NavItem; active: boolean; size: number }) {
+  const refreshing = useNavRefreshing(item);
+  const reduceMotion = useReducedMotion();
+  const color = active ? COLOR.accentOnTonal : COLOR.foreground;
+  if (refreshing && !reduceMotion) return <Spinner color={color} size={size} />;
+  return (
+    <Ionicons
+      color={color}
+      name={item.icon}
+      size={size}
+      style={[iconColorTransition, refreshing && { opacity: 0.6 }]}
+    />
+  );
 }
 
 function preventMouseFocus(event: MouseEvent<HTMLElement>): void {
   event.preventDefault();
 }
+
+const visuallyHidden = {
+  height: 1,
+  overflow: 'hidden',
+  position: 'absolute',
+  width: 1,
+} as const;
 
 /**
  * `var()` rather than `useCSSVariable`: static web prerender has no DOM, so
@@ -179,8 +211,6 @@ function SidebarItem({
   animate: boolean;
   onPress: () => void;
 }) {
-  const color = active ? COLOR.accentOnTonal : COLOR.foreground;
-
   return (
     <PresstableOpacity
       accessibilityLabel={item.label}
@@ -190,7 +220,7 @@ function SidebarItem({
       onPress={onPress}
     >
       <View className="items-center justify-center" style={{ width: ICON_COL }}>
-        <Ionicons color={color} name={item.icon} size={22} style={iconColorTransition} />
+        <NavIcon active={active} item={item} size={22} />
       </View>
       <RevealLabel
         className="font-sans-semibold text-base text-foreground"
@@ -211,6 +241,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const reduceMotion = useReducedMotion();
   const [navAnimated, setNavAnimated] = useState(true);
   const activeIndex = NAV_ITEMS.findIndex((item) => isActive(pathname, item.href));
+  const activeTab = activeIndex >= 0 ? tabFor(NAV_ITEMS[activeIndex]) : '';
+  const activeRefreshing = useTabRefreshing(activeTab);
+  const [announcement, setAnnouncement] = useState({ tab: activeTab, text: '' });
+  if (announcement.tab !== activeTab) setAnnouncement({ tab: activeTab, text: '' });
+  else if (activeRefreshing && announcement.text !== 'Refreshing')
+    setAnnouncement({ tab: activeTab, text: 'Refreshing' });
+  else if (!activeRefreshing && announcement.text === 'Refreshing')
+    setAnnouncement({ tab: activeTab, text: 'Refreshed' });
   const [lastNavIndex, setLastNavIndex] = useState(activeIndex);
   if (activeIndex >= 0 && activeIndex !== lastNavIndex) setLastNavIndex(activeIndex);
   const pillStyle = {
@@ -318,12 +356,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onPress={() => onNavItemPress(item, active, pushRoute)}
               >
                 <View className="h-8 w-16 items-center justify-center">
-                  <Ionicons
-                    color={active ? COLOR.accentOnTonal : COLOR.foreground}
-                    name={item.icon}
-                    size={23}
-                    style={iconColorTransition}
-                  />
+                  <NavIcon active={active} item={item} size={23} />
                 </View>
                 <Text className="text-xs font-sans text-foreground">{item.label}</Text>
               </PresstableOpacity>
@@ -360,6 +393,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SidebarToggle collapsed={collapsed} animate={animated} onToggle={userToggleSidebar} />
         </View>
       </View>
+      <Text accessibilityLiveRegion="polite" style={visuallyHidden}>
+        {announcement.text}
+      </Text>
       <View className="flex-1 overflow-hidden">{children}</View>
     </View>
   );

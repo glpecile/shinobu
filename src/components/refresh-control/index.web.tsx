@@ -1,50 +1,33 @@
-import { type ComponentProps, type ComponentRef, useRef, useTransition } from 'react';
+import { onlineManager } from '@tanstack/react-query';
+import { type ComponentProps, type ComponentRef, useRef } from 'react';
 import { View } from 'react-native';
 import type { RefreshControl as GestureRefreshControl } from 'react-native-gesture-handler';
-import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
+import { useReducedMotion } from 'react-native-reanimated';
 
-import { useTabDoubleTap } from '@/lib/navigation/tab-double-tap';
-
-import { MARK_BOX, PULL_TRIGGER, RefreshMark } from './refresh-mark';
+import { runTabRefresh, useTabDoubleTap } from '@/lib/navigation/tab-double-tap';
 
 type RefreshControlProps = Omit<
   ComponentProps<typeof GestureRefreshControl>,
   'onRefresh' | 'refreshing'
 > & {
   onRefresh: () => Promise<unknown>;
-  /** Pressing this tab again in the web nav scrolls to the top and runs the same refresh. */
+  /** Pressing this tab again in the web nav scrolls to the top and runs the same refresh; the nav item shows a spinner. */
   tab?: string;
 };
 
 export function RefreshControl({ onRefresh, tab, children, style }: RefreshControlProps) {
-  const [refreshing, startRefresh] = useTransition();
   const reduceMotion = useReducedMotion();
-  const fullPull = useSharedValue(PULL_TRIGGER);
   const ref = useRef<ComponentRef<typeof View>>(null);
   function refresh() {
     const node = ref.current as unknown as HTMLElement | null;
     const wrapsScroller = children != null;
     const scroller = wrapsScroller ? node?.lastElementChild : node?.parentElement;
     scroller?.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-    if (refreshing) return;
-    // Swallowed here: a rejected async transition would reach the error boundary.
-    startRefresh(async () => {
-      await onRefresh().catch(() => undefined);
-    });
+    if (tab != null && onlineManager.isOnline()) void runTabRefresh(tab, onRefresh);
   }
   useTabDoubleTap(tab, refresh);
   return (
     <View ref={ref} style={style}>
-      {refreshing && (
-        <View
-          aria-label="Refreshing"
-          className="items-center justify-center"
-          role="progressbar"
-          style={{ height: MARK_BOX }}
-        >
-          <RefreshMark gap={fullPull} refreshing />
-        </View>
-      )}
       {children}
     </View>
   );
