@@ -19,8 +19,9 @@ the typed `/movies`, `/tv`, or `/anime` detail read with `extended=full` for
 the description. Anime details also supply the English title as `en_title`.
 
 Workers Builds variables only reach the build. The metadata reader needs
-`EXPO_PUBLIC_TMDB_TOKEN` and `EXPO_PUBLIC_SIMKL_CLIENT_ID` in the Worker's
-runtime Variables and Secrets too; otherwise those links use the site card.
+`EXPO_PUBLIC_TMDB_TOKEN` and `EXPO_PUBLIC_SIMKL_CLIENT_ID` as Worker secrets
+(`wrangler secret put`). A dashboard Variable does not hold: `wrangler deploy`
+deletes it. Without them every link uses the site card.
 
 ## Render PNG cards from precompiled WASM
 
