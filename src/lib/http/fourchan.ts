@@ -2,9 +2,10 @@ import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 
 import type { HttpFetch } from '@/lib/http/types';
+import { fourchanCatalog, type DiscussionBoard } from '@/lib/http/worker-api/discussions';
 import type { NormalizedMediaItem } from '@/types/media';
 
-export type DiscussionBoard = 'a' | 'tv' | 'co';
+export type { DiscussionBoard } from '@/lib/http/worker-api/discussions';
 
 const catalogSchema = Schema.Array(
   Schema.Struct({
@@ -97,9 +98,12 @@ export const getDiscussionCatalog = Effect.fn('getDiscussionCatalog')(function* 
   board: DiscussionBoard,
 ) {
   const body = yield* Effect.tryPromise({
-    try: async (signal) => {
-      const baseUrl = process.env.EXPO_OS === 'web' ? '/api/fourchan' : 'https://a.4cdn.org';
-      const response = await fetch(`${baseUrl}/${board}/catalog.json`, { signal });
+    try: async (signal): Promise<unknown> => {
+      const url =
+        process.env.EXPO_OS === 'web'
+          ? fourchanCatalog.path(board)
+          : `https://a.4cdn.org/${board}/catalog.json`;
+      const response = await fetch(url, { signal });
       if (!response.ok) throw new Error(`4chan catalog: ${response.status}`);
       return response.json();
     },

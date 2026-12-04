@@ -2,12 +2,13 @@ import * as DateTime from 'effect/DateTime';
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 
+import { serializdRoutes } from '@/lib/http/worker-api/serializd';
 import { ProviderAuthError, ProviderDecodeError } from '@/lib/providers/errors';
 import { animeEffectiveMovieTvType } from '@/lib/providers/routing';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps } from './deps';
-import { serializdHttp } from './http';
+import { decodeSerializdJson, serializdHttp } from './http';
 
 export type SerializdListKind = 'created' | 'liked';
 
@@ -132,17 +133,9 @@ export const getSerializdListsPage = Effect.fn('serializd.getListsPage')(functio
       detail: 'invalid lists address',
     });
   }
-  const path = `/user/${encodeURIComponent(params.username)}/${params.kind === 'liked' ? 'liked_lists?sort_by=liked_on_desc' : 'lists?sort_by=date_created_desc'}&page=${params.page}`;
-  const raw = yield* serializdHttp<unknown>(deps, path, { auth: deps.session != null });
-  const page = yield* Schema.decodeUnknownEffect(RawIndex)(raw).pipe(
-    Effect.mapError(
-      () =>
-        new ProviderDecodeError({
-          provider: Provider.Serializd,
-          detail: 'unrecognized lists page',
-        }),
-    ),
-  );
+  const request = serializdRoutes.userLists.request(params.username, params.kind, params.page);
+  const raw = yield* serializdHttp(deps, request, { auth: deps.session != null });
+  const page = yield* decodeSerializdJson(RawIndex, 'unrecognized lists page')(raw);
   const fetchedAt = DateTime.formatIso(yield* DateTime.now);
   return {
     lists: page.lists.map((list) => normalizeList(list, fetchedAt)),
@@ -160,13 +153,10 @@ export const getSerializdList = Effect.fn('serializd.getList')(function* (
       provider: Provider.Serializd,
       detail: 'invalid list address',
     });
-  const raw = yield* serializdHttp<unknown>(deps, `/list/${id}`, { auth: deps.session != null });
-  const list = yield* Schema.decodeUnknownEffect(RawList)(raw).pipe(
-    Effect.mapError(
-      () =>
-        new ProviderDecodeError({ provider: Provider.Serializd, detail: 'unrecognized list page' }),
-    ),
-  );
+  const raw = yield* serializdHttp(deps, serializdRoutes.list.request(id), {
+    auth: deps.session != null,
+  });
+  const list = yield* decodeSerializdJson(RawList, 'unrecognized list page')(raw);
   const fetchedAt = DateTime.formatIso(yield* DateTime.now);
   return {
     ...normalizeList(list, fetchedAt),
@@ -204,18 +194,12 @@ const saveSerializdEditor = Effect.fn('serializd.saveEditor')(function* (
   raw: unknown,
   edit: (editor: typeof Editor.Type) => Partial<Pick<typeof Editor.Type, 'listName' | 'listItems'>>,
 ) {
-  const current = yield* Schema.decodeUnknownEffect(Editor)(raw).pipe(
-    Effect.mapError(
-      () =>
-        new ProviderDecodeError({
-          provider: Provider.Serializd,
-          detail: 'Serializd did not return the full editor settings. Open the list on Serializd.',
-        }),
-    ),
-  );
+  const current = yield* decodeSerializdJson(
+    Editor,
+    'Serializd did not return the full editor settings. Open the list on Serializd.',
+  )(raw);
   const editor = { ...current, ...edit(current) };
-  yield* serializdHttp(deps, '/list/edit', {
-    method: 'POST',
+  yield* serializdHttp(deps, serializdRoutes.editList.request(), {
     auth: true,
     body: {
       list_id: listId,
@@ -250,16 +234,10 @@ export const renameSerializdList = Effect.fn('serializd.renameList')(function* (
       provider: Provider.Serializd,
       detail: 'Give the list a name.',
     });
-  const raw = yield* serializdHttp<unknown>(deps, `/list/${params.id}`, { auth: true });
-  const list = yield* Schema.decodeUnknownEffect(RawList)(raw).pipe(
-    Effect.mapError(
-      () =>
-        new ProviderDecodeError({
-          provider: Provider.Serializd,
-          detail: 'Could not read the list before editing.',
-        }),
-    ),
-  );
+  const raw = yield* serializdHttp(deps, serializdRoutes.list.request(params.id), {
+    auth: true,
+  });
+  const list = yield* decodeSerializdJson(RawList, 'Could not read the list before editing.')(raw);
   if (
     String(list.listId) !== params.id ||
     list.owner.username.toLowerCase() !== params.username.toLowerCase()
@@ -325,8 +303,7 @@ export const createSerializdList = Effect.fn('serializd.createList')(function* (
       provider: Provider.Serializd,
       detail: 'Only shows can be added to a Serializd list.',
     });
-  const raw = yield* serializdHttp<unknown>(deps, '/list/create', {
-    method: 'POST',
+  const raw = yield* serializdHttp(deps, serializdRoutes.createList.request(), {
     auth: true,
     body: {
       list_name: name,
@@ -344,15 +321,10 @@ export const createSerializdList = Effect.fn('serializd.createList')(function* (
       banner_image_path: '',
     },
   });
-  const receipt = yield* Schema.decodeUnknownEffect(Schema.Struct({ listId: Id }))(raw).pipe(
-    Effect.mapError(
-      () =>
-        new ProviderDecodeError({
-          provider: Provider.Serializd,
-          detail: 'Serializd did not confirm the new list. Check your lists before retrying.',
-        }),
-    ),
-  );
+  const receipt = yield* decodeSerializdJson(
+    Schema.Struct({ listId: Id }),
+    'Serializd did not confirm the new list. Check your lists before retrying.',
+  )(raw);
   const created = yield* getSerializdList(deps, String(receipt.listId));
   if (created.owner.toLowerCase() !== params.username.toLowerCase())
     return yield* new ProviderDecodeError({
@@ -384,16 +356,10 @@ export const setSerializdListMembership = Effect.fn('serializd.setListMembership
       provider: Provider.Serializd,
       detail: 'Choose a show to edit this list.',
     });
-  const raw = yield* serializdHttp<unknown>(deps, `/list/${params.id}`, { auth: true });
-  const list = yield* Schema.decodeUnknownEffect(RawList)(raw).pipe(
-    Effect.mapError(
-      () =>
-        new ProviderDecodeError({
-          provider: Provider.Serializd,
-          detail: 'Could not read the list before editing.',
-        }),
-    ),
-  );
+  const raw = yield* serializdHttp(deps, serializdRoutes.list.request(params.id), {
+    auth: true,
+  });
+  const list = yield* decodeSerializdJson(RawList, 'Could not read the list before editing.')(raw);
   if (
     String(list.listId) !== params.id ||
     list.owner.username.toLowerCase() !== params.username.toLowerCase()
@@ -413,8 +379,7 @@ export const setSerializdListMembership = Effect.fn('serializd.setListMembership
           'Could not check membership in the incomplete list. Add this show on Serializd to avoid a duplicate.',
       });
     if (index < 0)
-      yield* serializdHttp(deps, '/list/add_item', {
-        method: 'POST',
+      yield* serializdHttp(deps, serializdRoutes.addListItem.request(), {
         auth: true,
         body: { list_id: list.listId, show_id: params.item.externalIds.tmdb },
       });

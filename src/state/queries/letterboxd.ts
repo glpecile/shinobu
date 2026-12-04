@@ -414,7 +414,7 @@ const TAGS_GC_MS = 24 * 60 * 60_000;
  * The tags this member already uses, most-used first — the suggestion source
  * behind the log sheet's tag picker. Disabled until Letterboxd is connected;
  * on web the read runs through the Worker proxy's third allowlist rule
- * (plan 0018 contract unchanged — `worker/letterboxd-proxy.ts`).
+ * (plan 0018 contract unchanged — `worker/api/letterboxd-proxy.ts`).
  *
  * Suggestions are an enhancement, never a dependency: a failed or unparseable
  * read resolves to `[]` at this boundary (no chips) rather than surfacing an

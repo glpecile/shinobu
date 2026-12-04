@@ -1,11 +1,13 @@
 import * as Effect from 'effect/Effect';
+import * as Schema from 'effect/Schema';
 
+import { serializdRoutes } from '@/lib/http/worker-api/serializd';
 import { ProviderAuthError, type ProviderError } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry } from '@/types/media';
 import type { SerializdDeps } from './deps';
-import { serializdHttp } from './http';
-import { normalizeDiaryReview, type SerializdDiaryReview } from './normalize';
+import { decodeSerializdJson, serializdHttp } from './http';
+import { DiaryReview, normalizeDiaryReview, type SerializdDiaryReview } from './normalize';
 import { isYearBasedSeason } from './season-id';
 
 const provider = Provider.Serializd;
@@ -18,11 +20,10 @@ export interface SerializdDiaryPage {
   readTo?: string;
 }
 
-interface RawDiaryResponse {
-  reviews?: SerializdDiaryReview[];
-  totalPages?: number;
-  totalReviews?: number;
-}
+const DiaryResponse = Schema.Struct({
+  reviews: Schema.optional(Schema.NullOr(Schema.Array(DiaryReview))),
+  totalPages: Schema.optional(Schema.NullOr(Schema.Number)),
+});
 
 /**
  * The next page param from a loaded page (R11): pages are 1-indexed, so page
@@ -66,14 +67,13 @@ function oldestBackdate(reviews: readonly SerializdDiaryReview[]): number {
 function diaryPage(
   deps: SerializdDeps,
   page: number,
-): Effect.Effect<RawDiaryResponse, ProviderError> {
+): Effect.Effect<typeof DiaryResponse.Type, ProviderError> {
   const username = deps.session?.username;
   if (username == null || username === '') {
     return Effect.fail(new ProviderAuthError({ provider, refreshFailed: true }));
   }
-  return serializdHttp<RawDiaryResponse>(
-    deps,
-    `/user/${encodeURIComponent(username)}/diary?page=${page}`,
+  return serializdHttp(deps, serializdRoutes.diary.request(username, page)).pipe(
+    Effect.flatMap(decodeSerializdJson(DiaryResponse, 'unrecognized diary page')),
   );
 }
 

@@ -1,12 +1,11 @@
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 
-import { ProviderDecodeError } from '@/lib/providers/errors';
-import { Provider } from '@/lib/providers/types';
+import { serializdRoutes } from '@/lib/http/worker-api/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps } from './deps';
 import { validateAuthToken } from './auth';
-import { serializdHttp } from './http';
+import { decodeSerializdJson, serializdHttp } from './http';
 
 const Id = Schema.Int.check(Schema.isGreaterThan(0));
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
@@ -57,16 +56,10 @@ export const getSerializdUpcoming = Effect.fn('serializd.getUpcoming')(function*
 ) {
   // This endpoint returns editorial shows with 200 even for a revoked bearer.
   yield* validateAuthToken(deps, deps.session?.accessToken ?? '');
-  const raw = yield* serializdHttp<unknown>(deps, '/search/upcoming_episodes_v3', { auth: true });
-  const page = yield* Schema.decodeUnknownEffect(RawPage)(raw).pipe(
-    Effect.mapError(
-      () =>
-        new ProviderDecodeError({
-          provider: Provider.Serializd,
-          detail: 'unrecognized upcoming episodes',
-        }),
-    ),
-  );
+  const raw = yield* serializdHttp(deps, serializdRoutes.upcomingEpisodes.request(), {
+    auth: true,
+  });
+  const page = yield* decodeSerializdJson(RawPage, 'unrecognized upcoming episodes')(raw);
   const fetchedAt = new Date().toISOString();
   return page.items.map((entry): SerializdUpcomingEpisode => ({
     item: {

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import { serializdRoutes } from '@/lib/http/worker-api/serializd';
+
 import { handleSerializdProxy, isSerializdProxyRequest } from './serializd-proxy';
 
 const ORIGIN = 'https://shinobu.glpecile.xyz';
@@ -68,6 +70,24 @@ describe('allowlist', () => {
       expect(upstream.captured.map(({ url }) => url)).toEqual([
         `https://serializd.onrender.com/api/${path.slice('/api/serializd/'.length)}`,
       ]);
+    }
+  });
+
+  test('forwards requests built by the app contract with their method and query', async () => {
+    for (const { path, method } of [
+      serializdRoutes.season.request(1396, 0),
+      serializdRoutes.userLists.request('member', 'liked', 2),
+      serializdRoutes.userShows.request('member', 'paused_shows_page', 1),
+      serializdRoutes.editList.request(),
+    ]) {
+      const upstream = capturingUpstream(Response.json({ ok: true }));
+      const response = await handleSerializdProxy(
+        proxyRequest(`/api/serializd${path}`, { method }),
+        upstream.fetch,
+      );
+      expect(response.status).toBe(200);
+      expect(upstream.captured[0]?.url).toBe(`https://serializd.onrender.com/api${path}`);
+      expect(upstream.captured[0]?.init?.method).toBe(method);
     }
   });
 
@@ -214,10 +234,7 @@ describe('request hardening', () => {
   });
 
   test('forwards the app headers + Authorization only — never Cookie or other client headers', async () => {
-    for (const path of [
-      '/api/serializd/episode_log/add',
-      '/api/serializd/watchlist_v2',
-    ]) {
+    for (const path of ['/api/serializd/episode_log/add', '/api/serializd/watchlist_v2']) {
       const upstream = capturingUpstream(Response.json({ ok: true }));
       await handleSerializdProxy(
         proxyRequest(path, {
@@ -283,10 +300,7 @@ describe('response relay', () => {
   });
 
   test('emits no Access-Control-Allow-Origin (AE3: no CORS-bypass relay)', async () => {
-    for (const path of [
-      '/api/serializd/show/1396',
-      '/api/serializd/watchlist_v2',
-    ]) {
+    for (const path of ['/api/serializd/show/1396', '/api/serializd/watchlist_v2']) {
       const upstream = capturingUpstream(Response.json({ ok: true }));
       const res = await handleSerializdProxy(
         proxyRequest(

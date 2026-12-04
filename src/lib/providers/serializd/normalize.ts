@@ -1,3 +1,5 @@
+import * as Schema from 'effect/Schema';
+
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry } from '@/types/media';
 
@@ -8,35 +10,34 @@ import type { NormalizedDiaryEntry } from '@/types/media';
  * (the field the server pages by) and `dateAdded` is when the log was created.
  * `episodeNumber` is absent on season-level entries.
  */
-export interface SerializdDiaryReview {
-  /** Some clients name the review id `reviewId`, some `id` (Appendix note). */
-  reviewId?: number | string;
-  id?: number | string;
-  showId: number;
-  seasonId?: number;
-  seasonName?: string;
-  episodeNumber?: number;
-  /** ISO instant the log was created. */
-  dateAdded: string;
-  /** ISO instant the user watched (may be backdated) — the display instant and page-order key. */
-  backdate?: string;
-  rating?: number;
-  like?: boolean;
-  reviewText?: string;
-  isRewatched?: boolean;
-  isLogged?: boolean;
-  showName?: string;
-  showBannerImage?: string | null;
-  /** Match seasonId; the first entry need not be the logged season. */
-  showSeasons?: ReadonlyArray<{
-    id: number;
-    seasonNumber?: number | null;
-    name?: string | null;
-    posterPath?: string | null;
-  }> | null;
-  /** Legacy top-level TMDB poster path (`/abc.jpg`). */
-  posterPath?: string;
-}
+export const DiaryReview = Schema.Struct({
+  reviewId: Schema.optional(Schema.NullOr(Schema.Union([Schema.Number, Schema.String]))),
+  id: Schema.optional(Schema.NullOr(Schema.Union([Schema.Number, Schema.String]))),
+  showId: Schema.Number,
+  seasonId: Schema.optional(Schema.NullOr(Schema.Number)),
+  seasonName: Schema.optional(Schema.NullOr(Schema.String)),
+  episodeNumber: Schema.optional(Schema.NullOr(Schema.Number)),
+  dateAdded: Schema.String,
+  backdate: Schema.optional(Schema.NullOr(Schema.String)),
+  like: Schema.optional(Schema.NullOr(Schema.Boolean)),
+  showName: Schema.optional(Schema.NullOr(Schema.String)),
+  showBannerImage: Schema.optional(Schema.NullOr(Schema.String)),
+  showSeasons: Schema.optional(
+    Schema.NullOr(
+      Schema.Array(
+        Schema.Struct({
+          id: Schema.Number,
+          seasonNumber: Schema.optional(Schema.NullOr(Schema.Number)),
+          name: Schema.optional(Schema.NullOr(Schema.String)),
+          posterPath: Schema.optional(Schema.NullOr(Schema.String)),
+        }),
+      ),
+    ),
+  ),
+  posterPath: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
+export type SerializdDiaryReview = typeof DiaryReview.Type;
 
 /** TMDB poster path → a CDN url; '' when absent so metadata can recover it. */
 function posterUrl(path?: string | null): string {

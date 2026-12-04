@@ -1,3 +1,4 @@
+import { matchSerializdRoute, serializdRoutes } from '@/lib/http/worker-api/serializd';
 import {
   SERIALIZD_APP_HEADERS,
   SERIALIZD_UPSTREAM_BASE_URL,
@@ -10,71 +11,22 @@ import {
  * credentials.
  */
 
-const PROXY_PREFIX = `${SERIALIZD_WEB_PROXY_BASE_URL}/`;
+const PROXY_PREFIX = SERIALIZD_WEB_PROXY_BASE_URL;
 const MAX_BODY_BYTES = 64 * 1024;
 // The full editor retains up to 500 rich entries, including their notes.
 const MAX_LIST_EDIT_BYTES = 1024 * 1024;
 const UPSTREAM_TIMEOUT_MS = 30_000;
 
-type Method = 'GET' | 'POST';
 type UpstreamFetch = (input: string, init?: RequestInit) => Promise<Response>;
-
-// One encoded path segment: no raw or encoded slash/backslash, never "." or "..".
-const SEGMENT = String.raw`(?:[A-Za-z0-9_.~-]|%(?!2[Ff]|5[Cc]|2[Ee])[0-9A-Fa-f]{2})+`;
-const ID = '[1-9][0-9]{0,14}';
-
-function exact(pattern: string): (path: string) => boolean {
-  const regex = new RegExp(`^${pattern}$`);
-  return (path) => regex.test(path);
-}
-
-/** First match wins. Each exact path specifies one method and any allowed query keys. */
-const RULES: Array<{
-  match: (path: string) => boolean;
-  method: Method;
-  query?: readonly string[];
-}> = [
-  { match: (p) => p === 'login', method: 'POST' },
-  { match: (p) => p === 'validateauthtoken', method: 'POST' },
-  { match: (p) => p === 'watched_v2', method: 'POST' },
-  { match: (p) => p === 'watched/remove_v2', method: 'POST' },
-  { match: (p) => p === 'show/reviews/add', method: 'POST' },
-  { match: (p) => p === 'episode_log/add' || p === 'episode_log/remove', method: 'POST' },
-  { match: (p) => p === 'watchlist_v2', method: 'POST' },
-  { match: exact('(?:paused_shows|dropped_shows|currently_watching)(?:/remove)?'), method: 'POST' },
-  {
-    match: (p) => p === 'list/add_item' || p === 'list/edit' || p === 'list/create',
-    method: 'POST',
-  },
-  { match: (p) => /^list\/[1-9][0-9]{0,14}$/.test(p), method: 'GET' },
-  // Coming Soon (plan 0114). Exact match: `search/` holds user search too.
-  { match: (p) => p === 'search/upcoming_episodes_v3', method: 'GET' },
-  { match: exact(`show/${ID}`), method: 'GET' },
-  // Season 0 is specials.
-  { match: exact(`show/${ID}/season/(?:0|${ID})`), method: 'GET' },
-  { match: exact(`user/${SEGMENT}/diary`), method: 'GET', query: ['page'] },
-  {
-    match: exact(`user/${SEGMENT}/(?:lists|liked_lists)`),
-    method: 'GET',
-    query: ['sort_by', 'page'],
-  },
-  {
-    match: exact(
-      `user/${SEGMENT}/(?:watchedpage_v2|currently_watching_page|paused_shows_page|dropped_shows_page)/${ID}`,
-    ),
-    method: 'GET',
-    query: ['sort_by'],
-  },
-];
 
 /** Reject traversal, protocol-relative, and absolute-URL sub-paths outright. */
 function isUnsafePath(path: string): boolean {
   return (
-    path === '' ||
+    path === '/' ||
     path.includes('..') ||
     path.includes('//') ||
     path.includes('\\') ||
-    /^[a-z]+:/i.test(path)
+    /^[a-z]+:/i.test(path.slice(1))
   );
 }
 
@@ -96,7 +48,7 @@ function jsonError(status: number, message: string): Response {
 }
 
 export function isSerializdProxyRequest(url: URL): boolean {
-  return url.pathname.startsWith(PROXY_PREFIX);
+  return url.pathname.startsWith(`${PROXY_PREFIX}/`);
 }
 
 /** Relay an allowlisted Serializd request through the Worker. */
@@ -110,17 +62,16 @@ export async function handleSerializdProxy(
 
   if (isUnsafePath(subPath)) return jsonError(404, 'not found');
 
-  const rule = RULES.find((entry) => entry.match(subPath));
+  const rule = matchSerializdRoute(subPath);
   if (rule == null) return jsonError(404, 'not found');
   if (rule.method !== method) return jsonError(405, 'method not allowed');
-  const allowedQuery = rule.query ?? [];
-  if ([...url.searchParams.keys()].some((key) => !allowedQuery.includes(key))) {
+  if ([...url.searchParams.keys()].some((key) => !rule.query.includes(key))) {
     return jsonError(400, 'query not allowed');
   }
 
   let body: ArrayBuffer | undefined;
   if (method === 'POST') {
-    const limit = subPath === 'list/edit' ? MAX_LIST_EDIT_BYTES : MAX_BODY_BYTES;
+    const limit = rule === serializdRoutes.editList ? MAX_LIST_EDIT_BYTES : MAX_BODY_BYTES;
     // Reject a declared oversize body unread; the byteLength check below still
     // runs because Content-Length can be absent or wrong.
     const declared = Number(request.headers.get('Content-Length') ?? NaN);
@@ -138,7 +89,7 @@ export async function handleSerializdProxy(
     ...(authorization != null ? { Authorization: authorization } : {}),
   };
 
-  const upstreamUrl = `${SERIALIZD_UPSTREAM_BASE_URL}/${subPath}${url.search}`;
+  const upstreamUrl = `${SERIALIZD_UPSTREAM_BASE_URL}${subPath}${url.search}`;
 
   let upstream: Response;
   try {

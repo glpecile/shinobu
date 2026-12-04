@@ -48,3 +48,15 @@ describe('resolveSeasonId', () => {
     expect(seasonId).toBeNull();
   });
 });
+
+test('rejects a malformed season identity as a provider decode error', async () => {
+  const effect = resolveSeasonId(
+    {
+      baseUrl: 'https://serializd.test',
+      fetch: async () => Response.json({ seasonId: '555' }),
+    },
+    { tmdbId: 1396, seasonNumber: 1 },
+  );
+  const error = await Effect.runPromise(Effect.flip(effect));
+  expect(error._tag).toBe('ProviderDecodeError');
+});

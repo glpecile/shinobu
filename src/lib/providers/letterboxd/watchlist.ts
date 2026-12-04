@@ -97,7 +97,7 @@ function watchlistPath(username: string, page: number): string {
  *
  * The web transport relays this through the Worker proxy, whose watchlist rule
  * accepts the `page/N/` suffix (plan 0024 U9; every other proxy invariant
- * unchanged — see `worker/letterboxd-proxy.ts`).
+ * unchanged — see `worker/api/letterboxd-proxy.ts`).
  */
 export function getWatchlistPage(
   deps: LetterboxdDeps,

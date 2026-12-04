@@ -1,5 +1,6 @@
 import * as Effect from 'effect/Effect';
 
+import { serializdRoutes } from '@/lib/http/worker-api/serializd';
 import type { ProviderError } from '@/lib/providers/errors';
 import type { ProviderWriteResult } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
@@ -53,8 +54,7 @@ function addDiaryEntry(
     liked: boolean;
   },
 ): Effect.Effect<unknown, ProviderError> {
-  return serializdHttp(deps, '/show/reviews/add', {
-    method: 'POST',
+  return serializdHttp(deps, serializdRoutes.addReview.request(), {
     auth: true,
     body: {
       show_id: params.showId,
@@ -132,8 +132,7 @@ export function logToSerializd(
 
       // Watched first, then the diary entry (R8). A diary failure after a
       // successful watched call propagates as an error — NOT reported as ok.
-      yield* serializdHttp(deps, '/episode_log/add', {
-        method: 'POST',
+      yield* serializdHttp(deps, serializdRoutes.addEpisodeLog.request(), {
         auth: true,
         body: {
           episode_numbers: numbers,
@@ -200,8 +199,7 @@ export function addToSerializdWatchlist(
     const seasonIds = yield* watchlistSeasonIds(deps, tmdbId);
     if (seasonIds.length === 0) return skip(NO_ELIGIBLE_SEASON);
 
-    yield* serializdHttp(deps, '/watchlist_v2', {
-      method: 'POST',
+    yield* serializdHttp(deps, serializdRoutes.updateWatchlist.request(), {
       auth: true,
       body: { show_id: tmdbId, season_ids: seasonIds },
     });
