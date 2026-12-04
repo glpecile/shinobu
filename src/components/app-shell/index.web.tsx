@@ -36,14 +36,13 @@ interface NavItem {
   label: string;
   href: string;
   icon: IoniconName;
-  tab: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Home', href: routes.home, icon: 'home-outline', tab: 'index' },
-  { label: 'Diary', href: routes.diary, icon: 'reader-outline', tab: 'diary' },
-  { label: 'Settings', href: routes.settings, icon: 'settings-outline', tab: 'settings' },
-  { label: 'Search', href: routes.search, icon: 'search-outline', tab: 'search' },
+  { label: 'Home', href: routes.home, icon: 'home-outline' },
+  { label: 'Diary', href: routes.diary, icon: 'reader-outline' },
+  { label: 'Settings', href: routes.settings, icon: 'settings-outline' },
+  { label: 'Search', href: routes.search, icon: 'search-outline' },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -61,7 +60,7 @@ function onNavItemPress(item: NavItem, active: boolean, pushRoute: (href: string
     emitSearchFocusRequest();
     return;
   }
-  if (active) emitTabReselect(item.tab);
+  if (active) emitTabReselect(item.href === routes.home ? 'index' : item.href.slice(1));
   else pushRoute(item.href);
 }
 
