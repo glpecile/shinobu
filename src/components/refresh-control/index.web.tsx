@@ -16,7 +16,6 @@ type RefreshControlProps = Omit<
   tab?: string;
 };
 
-/** RNW clones this around its ScrollView, so the scroller is the last child. */
 export function RefreshControl({ onRefresh, tab, children, style }: RefreshControlProps) {
   const [refreshing, startRefresh] = useTransition();
   const fullPull = useSharedValue(PULL_TRIGGER);

@@ -26,7 +26,7 @@ export function emitTabPress(tab: string, now: number = Date.now()): void {
   emitTabReselect(tab);
 }
 
-/** Web nav calls this on a press of the active tab: one press refreshes, as on X. */
+/** Web nav calls this on a press of the active tab. */
 export function emitTabReselect(tab: string): void {
   for (const listener of listeners) listener(tab);
 }
