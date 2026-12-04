@@ -28,7 +28,7 @@ const opacityTransition = {
 } as const;
 const iconColorTransition = {
   transitionDuration: `${DURATION.color}ms`,
-  transitionProperty: 'color',
+  transitionProperty: ['color', 'opacity'],
   transitionTimingFunction: CSS_EASE_OUT,
 } as TextStyle;
 
@@ -84,7 +84,7 @@ function NavIcon({ item, active, size }: { item: NavItem; active: boolean; size:
       color={color}
       name={item.icon}
       size={size}
-      style={[iconColorTransition, refreshing && { opacity: 0.4 }]}
+      style={[iconColorTransition, refreshing && { opacity: 0.6 }]}
     />
   );
 }
@@ -93,11 +93,6 @@ function preventMouseFocus(event: MouseEvent<HTMLElement>): void {
   event.preventDefault();
 }
 
-/**
- * `var()` rather than `useCSSVariable`: static web prerender has no DOM, so
- * JS-resolved colors bake fallback values into exported HTML that hydration
- * never patches (docs/solutions/web-prerender-bakes-js-resolved-colors.md).
- */
 const visuallyHidden = {
   height: 1,
   overflow: 'hidden',
@@ -105,6 +100,11 @@ const visuallyHidden = {
   width: 1,
 } as const;
 
+/**
+ * `var()` rather than `useCSSVariable`: static web prerender has no DOM, so
+ * JS-resolved colors bake fallback values into exported HTML that hydration
+ * never patches (docs/solutions/web-prerender-bakes-js-resolved-colors.md).
+ */
 const COLOR = {
   accentOnTonal: 'var(--color-accent-on-tonal)',
   foreground: 'var(--color-foreground)',
@@ -244,6 +244,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const activeRefreshing = useDelayedBusy(
     useTabRefreshing(activeIndex >= 0 ? tabFor(NAV_ITEMS[activeIndex]) : ''),
   );
+  const [announcement, setAnnouncement] = useState('');
+  if (activeRefreshing && announcement !== 'Refreshing') setAnnouncement('Refreshing');
+  if (!activeRefreshing && announcement === 'Refreshing') setAnnouncement('Refreshed');
   const [lastNavIndex, setLastNavIndex] = useState(activeIndex);
   if (activeIndex >= 0 && activeIndex !== lastNavIndex) setLastNavIndex(activeIndex);
   const pillStyle = {
@@ -389,7 +392,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </View>
       </View>
       <Text accessibilityLiveRegion="polite" style={visuallyHidden}>
-        {activeRefreshing ? 'Refreshing' : ''}
+        {announcement}
       </Text>
       <View className="flex-1 overflow-hidden">{children}</View>
     </View>
