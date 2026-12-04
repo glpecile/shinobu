@@ -26,7 +26,6 @@ export function RefreshControl({ onRefresh, tab, children, style }: RefreshContr
     if (refreshing || tab == null) return;
     startRefresh(async () => {
       setTabRefreshing(tab, true);
-      // Swallowed here: a rejected async transition would reach the error boundary.
       await onRefresh().catch(() => undefined);
       setTabRefreshing(tab, false);
     });
