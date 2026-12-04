@@ -1,6 +1,10 @@
+import { SHINOBU_WEB_DOMAIN } from '@/lib/config';
 import { routes } from '@/lib/routes';
 
-/** Only media and person pages, never provider sign-in, profiles, reviews or list pages. */
+/**
+ * Only provider media and person pages, never sign-in, profiles, reviews or list pages.
+ * Shinobu's own web links keep their path, limited to the App Link prefixes in `app.json`.
+ */
 export function mediaLinkRoute(path: string): string | null {
   try {
     let url = new URL(path);
@@ -10,15 +14,21 @@ export function mediaLinkRoute(path: string): string | null {
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password || url.port) {
       return null;
     }
+    if (url.origin === SHINOBU_WEB_DOMAIN) {
+      return /^\/(?:details|episode|person|studio|lists)\//.test(url.pathname)
+        ? `${url.pathname}${url.search}`
+        : null;
+    }
     const host = url.hostname.replace(/^www\./, '');
     if (host === 'letterboxd.com') {
       const slug = /^\/film\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/.exec(url.pathname)?.[1];
       return slug == null ? null : routes.details(`letterboxd-${slug}`);
     }
     if (host === 'imdb.com' || host === 'm.imdb.com') {
-      const person = /^\/name\/(nm[0-9]+)\/?$/.exec(url.pathname)?.[1];
+      const imdbPath = url.pathname.replace(/^\/[a-z]{2}(?:-[a-z]{2})?(?=\/(?:name|title)\/)/, '');
+      const person = /^\/name\/(nm[0-9]+)\/?$/.exec(imdbPath)?.[1];
       if (person != null) return routes.imdbPerson(person);
-      const imdb = /^\/title\/(tt[0-9]+)\/?$/.exec(url.pathname)?.[1];
+      const imdb = /^\/title\/(tt[0-9]+)\/?$/.exec(imdbPath)?.[1];
       return imdb == null ? null : routes.details(`imdb-${imdb}`);
     }
     if (host === 'anilist.co') {
