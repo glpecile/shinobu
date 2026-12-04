@@ -15,6 +15,7 @@ import noProviderLiterals from './rules/no-provider-literals.ts';
 
 import noTemplateClassnames from './rules/no-template-classnames.ts';
 import noUnguardedPush from './rules/no-unguarded-push.ts';
+import preferSwitch from './rules/prefer-switch.ts';
 
 export default definePlugin({
   meta: { name: 'shinobu' },
@@ -33,5 +34,6 @@ export default definePlugin({
     'no-provider-literals': noProviderLiterals,
     'effect-boundary': effectBoundary,
     'react-compiler-bailout': reactCompilerBailout,
+    'prefer-switch': preferSwitch,
   },
 });
