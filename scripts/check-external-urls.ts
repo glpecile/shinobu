@@ -52,7 +52,6 @@ export const URL_CHECKS: UrlCheck[] = [
     expect: [200, 400],
   },
   {
-    // GET returns 404 with the "Use POST" hint even when POST returns 403 during outages.
     name: 'AniList GraphQL endpoint',
     url: ANILIST_GRAPHQL_URL,
     expect: [404],

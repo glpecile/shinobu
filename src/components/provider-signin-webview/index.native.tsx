@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+// oxlint-disable-next-line no-restricted-imports
 import { Modal, Platform, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { useReducedMotion } from 'react-native-reanimated';

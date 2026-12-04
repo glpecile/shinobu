@@ -4,7 +4,7 @@ import {
   QueryClientProvider,
   QueryObserver,
 } from '@tanstack/react-query';
-import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, jest, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 
@@ -47,13 +47,13 @@ mock.module('react-native-mmkv', () => ({
 
 let routes: Array<[match: string, body: unknown, status?: number]> = [];
 let pendingResponse: { promise: Promise<Response>; started: () => void } | undefined;
+let onFetch: (() => void) | undefined;
 const requestedUrls: string[] = [];
-const requestedAt: number[] = [];
 mock.module('@/lib/http/client', () => ({
   httpFetch: async (input: RequestInfo | URL): Promise<Response> => {
     const url = String(input);
     requestedUrls.push(url);
-    requestedAt.push(performance.now());
+    onFetch?.();
     if (pendingResponse != null) {
       pendingResponse.started();
       return pendingResponse.promise;
@@ -117,6 +117,7 @@ beforeEach(() => {
   store.clear();
   routes = [];
   pendingResponse = undefined;
+  onFetch = undefined;
   requestedUrls.length = 0;
   // Trakt credentials are BYO-only after detachment (plan 0034 R12) — the
   // stored client id is the whole gate; `store.clear()` above already wiped
@@ -135,6 +136,21 @@ function freshClient() {
 
 function calledHost(host: string): boolean {
   return requestedUrls.some((url) => url.includes(host));
+}
+
+function waitForFetchCount(count: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (requestedUrls.length >= count) {
+      resolve();
+      return;
+    }
+    onFetch = () => {
+      if (requestedUrls.length >= count) {
+        onFetch = undefined;
+        resolve();
+      }
+    };
+  });
 }
 
 describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
@@ -534,13 +550,36 @@ describe('useAniListIdByTmdbQuery', () => {
 describe('cachedSimklAnimeIds', () => {
   test('lookups for a cold diary page leave at most 8 a second, under the 10 GET/s Simkl allows', async () => {
     const client = freshClient();
-    requestedAt.length = 0;
-    await Promise.all(
-      [1, 2, 3].map((anilist) => cachedSimklAnimeIds(client, { anilist: 900_000 + anilist })),
-    );
-    const gaps = requestedAt.slice(1).map((at, index) => at - requestedAt[index]);
-    expect(gaps).toHaveLength(2);
-    for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(120);
+    routes = [['api.simkl.com/search/id', []]];
+    jest.useFakeTimers();
+    try {
+      const pending = Promise.all(
+        [1, 2, 3].map((anilist) => cachedSimklAnimeIds(client, { anilist: 900_000 + anilist })),
+      );
+      await waitForFetchCount(1);
+      expect(requestedUrls).toHaveLength(1);
+
+      jest.advanceTimersByTime(124);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      expect(requestedUrls).toHaveLength(1);
+
+      jest.advanceTimersByTime(1);
+      await waitForFetchCount(2);
+      expect(requestedUrls).toHaveLength(2);
+
+      jest.advanceTimersByTime(124);
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      expect(requestedUrls).toHaveLength(2);
+
+      jest.advanceTimersByTime(1);
+      await pending;
+      expect(requestedUrls).toHaveLength(3);
+    } finally {
+      onFetch = undefined;
+      jest.advanceTimersByTime(125);
+      jest.useRealTimers();
+      client.clear();
+    }
   });
 });
 

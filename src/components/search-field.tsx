@@ -1,5 +1,6 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { useRef, useState, type RefObject } from 'react';
+// oxlint-disable-next-line no-restricted-imports
 import { TextInput, type TextInputInstance, View } from 'react-native';
 
 import { AnimatedView } from '@/components/animated-view';

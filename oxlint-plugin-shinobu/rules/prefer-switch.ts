@@ -1,26 +1,40 @@
-import { defineRule } from '@oxlint/plugins';
+import { defineRule, type ESTree } from '@oxlint/plugins';
 
-type Node = { type: string; [key: string]: unknown };
-
-// The source text of the side of `x === 'a'` that is not a literal, or null when
-// the test is not one equality against a literal.
-function discriminant(test: Node, source: (node: Node) => string): string | null {
-  if (test.type === 'LogicalExpression' && test.operator === '||') {
-    const left = discriminant(test.left as Node, source);
-    return left != null && left === discriminant(test.right as Node, source) ? left : null;
+function isPath(node: ESTree.Expression | ESTree.PrivateIdentifier): boolean {
+  if (node.type === 'Identifier' || node.type === 'ThisExpression') return true;
+  if (node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier') {
+    return isPath(node.object);
   }
-  if (test.type !== 'BinaryExpression' || test.operator !== '===')
-    return null;
-  // A case is a literal or an enum-like member such as `Provider.Trakt`.
-  const isCase = (node: Node) =>
-    node.type === 'Literal' ||
-    (node.type === 'MemberExpression' && (node.object as Node).type === 'Identifier');
-  const [left, right] = [test.left as Node, test.right as Node];
-  if (right.type === 'Literal') return source(left);
-  if (left.type === 'Literal') return source(right);
-  if (isCase(right)) return source(left);
-  if (isCase(left)) return source(right);
-  return null;
+  return false;
+}
+
+function isEnumMember(node: ESTree.Expression | ESTree.PrivateIdentifier): boolean {
+  return (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    node.object.type === 'Identifier' &&
+    /^[A-Z]/.test(node.object.name) &&
+    node.property.type === 'Identifier'
+  );
+}
+
+function discriminant(test: ESTree.Expression, source: (node: ESTree.Node) => string): string | null {
+  if (test.type === 'LogicalExpression' && test.operator === '||') {
+    const left = discriminant(test.left, source);
+    return left != null && left === discriminant(test.right, source) ? left : null;
+  }
+  if (test.type !== 'BinaryExpression' || test.operator !== '===') return null;
+  const subject =
+    test.right.type === 'Literal' && test.left.type !== 'Literal'
+      ? test.left
+      : test.left.type === 'Literal' && test.right.type !== 'Literal'
+        ? test.right
+        : isEnumMember(test.right) && !isEnumMember(test.left)
+          ? test.left
+          : isEnumMember(test.left) && !isEnumMember(test.right)
+            ? test.right
+            : null;
+  return subject != null && isPath(subject) ? source(subject) : null;
 }
 
 export default defineRule({
@@ -30,19 +44,25 @@ export default defineRule({
     schema: [],
   },
   create(context) {
-    const source = (node: Node) => context.sourceCode.getText(node as never);
+    const source = (node: ESTree.Node) => context.sourceCode.getText(node);
     return {
       IfStatement(node) {
-        const parent = (node as unknown as { parent?: Node }).parent;
-        if (parent?.type === 'IfStatement' && parent.alternate === node) return;
-        const value = discriminant(node.test as unknown as Node, source);
+        const value = discriminant(node.test, source);
         if (value == null) return;
+        const parent = node.parent;
+        if (
+          parent.type === 'IfStatement' &&
+          parent.alternate === node &&
+          discriminant(parent.test, source) === value
+        ) {
+          return;
+        }
         let cases = 1;
-        let next = node.alternate as unknown as Node | null;
+        let next = node.alternate;
         while (next?.type === 'IfStatement') {
-          if (discriminant(next.test as Node, source) !== value) return;
+          if (discriminant(next.test, source) !== value) break;
           cases += 1;
-          next = next.alternate as Node | null;
+          next = next.alternate;
         }
         if (cases < 3) return;
         context.report({

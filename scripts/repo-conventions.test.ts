@@ -5,15 +5,12 @@ const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 
 
 test('platform variants live in a directory, not a suffixed file', () => {
-  // Expo Router routes can't be directories, so src/app keeps its suffixed layouts.
   const suffixed = [...new Bun.Glob('src/**/*.{web,ios,android,native}.{ts,tsx}').scanSync()]
-    .filter((path) => !path.startsWith('src/app/') && !/\/index\.\w+\.tsx?$/.test(path))
-    .filter((path) => !/\.test\.tsx?$/.test(path));
+    .filter((path) => !path.startsWith('src/app/') && !/\/index\.\w+\.tsx?$/.test(path));
   expect(suffixed).toEqual([]);
 });
 
 test('the Worker proxies are the four approved exceptions', () => {
-  // A provider without CORS is native-only on web; a new proxy needs the owner's approval first.
   expect(readdirSync('worker')
       .filter((file) => file.endsWith('-proxy.ts'))
       .toSorted()).toEqual([

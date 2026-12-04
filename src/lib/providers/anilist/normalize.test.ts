@@ -177,7 +177,8 @@ describe('normalizeListActivity', () => {
       createdAt: 1_752_000_150,
       media: MANGA,
     });
-    expect(entry?.episodes ?? []).toEqual([]);
+    expect(entry?.item.type).toBe('MANGA');
+    expect(entry?.episodes).toBeUndefined();
   });
 
   test('a reread-chapter activity (a manga rewatch) is a log, not bookkeeping', () => {

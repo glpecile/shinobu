@@ -1,6 +1,6 @@
 import type { NormalizedMediaItem } from '@/types/media';
 
-/** What a screen reader hears for a watched mark. A series with one episode seen is not "watched". */
+/** What a screen reader hears for a watched mark. */
 export function watchedLabel(item: NormalizedMediaItem): string {
   switch (item.type) {
     case 'MOVIE':

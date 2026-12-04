@@ -288,11 +288,7 @@
         "src/components/spinner.tsx",
         "src/components/zoomable-image/index.tsx",
         "src/lib/cn.ts",
-        "src/lib/open-external-url/index.ts",
-        "src/components/search-field.tsx",
-        "src/components/lightbox/index.web.tsx",
-        "src/components/provider-signin-webview/index.native.tsx",
-        "src/app/dev/**"
+        "src/lib/open-external-url/index.ts"
       ],
       "rules": {
         "no-restricted-imports": [

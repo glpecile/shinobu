@@ -3,7 +3,7 @@
  * it for. `tokens.test.ts` keeps the two in sync. A new role is a token in
  * both blocks of `global.css` and an entry here.
  */
-export const THEME_COLOR_ROLES = {
+const THEME_COLOR_ROLES = {
   '--color-background': 'The screen behind everything.',
   '--color-surface': 'Anything raised on background: cards, fields, sheets, poster placeholders.',
   '--color-foreground': 'Body text and glyphs.',
@@ -41,4 +41,6 @@ export const THEME_COLOR_ROLES = {
 
 export type ThemeColorToken = keyof typeof THEME_COLOR_ROLES;
 
-export const THEME_COLOR_TOKENS = Object.keys(THEME_COLOR_ROLES) as ThemeColorToken[];
+export const THEME_COLOR_TOKENS: readonly ThemeColorToken[] = Object.keys(
+  THEME_COLOR_ROLES,
+) as ThemeColorToken[];
