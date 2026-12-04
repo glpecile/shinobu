@@ -10,6 +10,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { cn } from '@/lib/cn';
+import { emitTabReselect } from '@/lib/navigation/tab-double-tap';
 import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
 import { CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
@@ -35,13 +36,14 @@ interface NavItem {
   label: string;
   href: string;
   icon: IoniconName;
+  tab: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Home', href: routes.home, icon: 'home-outline' },
-  { label: 'Diary', href: routes.diary, icon: 'reader-outline' },
-  { label: 'Settings', href: routes.settings, icon: 'settings-outline' },
-  { label: 'Search', href: routes.search, icon: 'search-outline' },
+  { label: 'Home', href: routes.home, icon: 'home-outline', tab: 'index' },
+  { label: 'Diary', href: routes.diary, icon: 'reader-outline', tab: 'diary' },
+  { label: 'Settings', href: routes.settings, icon: 'settings-outline', tab: 'settings' },
+  { label: 'Search', href: routes.search, icon: 'search-outline', tab: 'search' },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -59,7 +61,8 @@ function onNavItemPress(item: NavItem, active: boolean, pushRoute: (href: string
     emitSearchFocusRequest();
     return;
   }
-  if (!active) pushRoute(item.href);
+  if (active) emitTabReselect(item.tab);
+  else pushRoute(item.href);
 }
 
 function preventMouseFocus(event: MouseEvent<HTMLElement>): void {
