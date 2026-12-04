@@ -3,8 +3,6 @@ import { View } from 'react-native';
 import type { RefreshControl as GestureRefreshControl } from 'react-native-gesture-handler';
 import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
 
-import { AnimatedView } from '@/components/animated-view';
-import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useTabDoubleTap } from '@/lib/navigation/tab-double-tap';
 
 import { MARK_BOX, PULL_TRIGGER, RefreshMark } from './refresh-mark';
@@ -37,21 +35,16 @@ export function RefreshControl({ onRefresh, tab, children, style }: RefreshContr
   useTabDoubleTap(tab, refresh);
   return (
     <View ref={ref} style={style}>
-      <AnimatedView
-        aria-busy={refreshing}
-        aria-hidden={!refreshing}
-        aria-label="Refreshing"
-        className="items-center justify-center overflow-hidden"
-        role="progressbar"
-        style={{
-          height: refreshing ? MARK_BOX : 0,
-          transitionDuration: reduceMotion ? 0 : DURATION.toggle,
-          transitionProperty: 'height',
-          transitionTimingFunction: EASE_OUT,
-        }}
-      >
-        {refreshing && <RefreshMark gap={fullPull} refreshing />}
-      </AnimatedView>
+      {refreshing && (
+        <View
+          aria-label="Refreshing"
+          className="items-center justify-center"
+          role="progressbar"
+          style={{ height: MARK_BOX }}
+        >
+          <RefreshMark gap={fullPull} refreshing />
+        </View>
+      )}
       {children}
     </View>
   );
