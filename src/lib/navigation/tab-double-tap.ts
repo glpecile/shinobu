@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 /** Detect a second press on the same tab so the caller can refresh it. */
 
@@ -29,6 +29,31 @@ export function emitTabPress(tab: string, now: number = Date.now()): void {
 /** Web nav calls this on a press of the active tab. */
 export function emitTabReselect(tab: string): void {
   for (const listener of listeners) listener(tab);
+}
+
+const refreshingTabs = new Set<string>();
+const refreshingListeners = new Set<() => void>();
+
+export function setTabRefreshing(tab: string, refreshing: boolean): void {
+  if (refreshing) refreshingTabs.add(tab);
+  else refreshingTabs.delete(tab);
+  for (const listener of refreshingListeners) listener();
+}
+
+function subscribeRefreshing(onChange: () => void): () => void {
+  refreshingListeners.add(onChange);
+  return () => {
+    refreshingListeners.delete(onChange);
+  };
+}
+
+/** True while a reselect refresh of `tab` runs. */
+export function useTabRefreshing(tab: string): boolean {
+  return useSyncExternalStore(
+    subscribeRefreshing,
+    () => refreshingTabs.has(tab),
+    () => false,
+  );
 }
 
 /**

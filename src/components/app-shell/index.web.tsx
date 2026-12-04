@@ -9,12 +9,14 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
+import { Spinner } from '@/components/spinner';
 import { cn } from '@/lib/cn';
-import { emitTabReselect } from '@/lib/navigation/tab-double-tap';
+import { emitTabReselect, useTabRefreshing } from '@/lib/navigation/tab-double-tap';
 import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
 import { CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { routes } from '@/lib/routes';
+import { useThemeColor } from '@/lib/theme-color';
 import { toggleSidebarCollapsed, useSidebarCollapsed } from '@/state/prefs/sidebar';
 
 const RAIL_WIDTH = 64;
@@ -45,6 +47,10 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Search', href: routes.search, icon: 'search-outline' },
 ];
 
+function tabFor(item: NavItem): string {
+  return item.href === routes.home ? 'index' : item.href.slice(1);
+}
+
 function isActive(pathname: string, href: string): boolean {
   if (href === routes.home) return pathname === routes.home;
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -60,8 +66,22 @@ function onNavItemPress(item: NavItem, active: boolean, pushRoute: (href: string
     emitSearchFocusRequest();
     return;
   }
-  if (active) emitTabReselect(item.href === routes.home ? 'index' : item.href.slice(1));
+  if (active) emitTabReselect(tabFor(item));
   else pushRoute(item.href);
+}
+
+function NavIcon({ item, active, size }: { item: NavItem; active: boolean; size: number }) {
+  const refreshing = useTabRefreshing(tabFor(item));
+  const spinnerColor = useThemeColor('--color-accent-on-tonal');
+  if (refreshing) return <Spinner accessibilityLabel="Refreshing" color={spinnerColor} />;
+  return (
+    <Ionicons
+      color={active ? COLOR.accentOnTonal : COLOR.foreground}
+      name={item.icon}
+      size={size}
+      style={iconColorTransition}
+    />
+  );
 }
 
 function preventMouseFocus(event: MouseEvent<HTMLElement>): void {
@@ -179,8 +199,6 @@ function SidebarItem({
   animate: boolean;
   onPress: () => void;
 }) {
-  const color = active ? COLOR.accentOnTonal : COLOR.foreground;
-
   return (
     <PresstableOpacity
       accessibilityLabel={item.label}
@@ -190,7 +208,7 @@ function SidebarItem({
       onPress={onPress}
     >
       <View className="items-center justify-center" style={{ width: ICON_COL }}>
-        <Ionicons color={color} name={item.icon} size={22} style={iconColorTransition} />
+        <NavIcon active={active} item={item} size={22} />
       </View>
       <RevealLabel
         className="font-sans-semibold text-base text-foreground"
@@ -318,12 +336,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onPress={() => onNavItemPress(item, active, pushRoute)}
               >
                 <View className="h-8 w-16 items-center justify-center">
-                  <Ionicons
-                    color={active ? COLOR.accentOnTonal : COLOR.foreground}
-                    name={item.icon}
-                    size={23}
-                    style={iconColorTransition}
-                  />
+                  <NavIcon active={active} item={item} size={23} />
                 </View>
                 <Text className="text-xs font-sans text-foreground">{item.label}</Text>
               </PresstableOpacity>
