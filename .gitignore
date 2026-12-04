@@ -56,3 +56,7 @@ opencode.json
 # Screen-recording QA evidence; saved flows in `.argent/flows/` are committed.
 .argent/recordings/
 .argent/secrets.env
+
+# Stryker
+.stryker-tmp/
+reports/
