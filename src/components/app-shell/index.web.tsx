@@ -241,12 +241,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const reduceMotion = useReducedMotion();
   const [navAnimated, setNavAnimated] = useState(true);
   const activeIndex = NAV_ITEMS.findIndex((item) => isActive(pathname, item.href));
-  const activeRefreshing = useDelayedBusy(
-    useTabRefreshing(activeIndex >= 0 ? tabFor(NAV_ITEMS[activeIndex]) : ''),
-  );
-  const [announcement, setAnnouncement] = useState('');
-  if (activeRefreshing && announcement !== 'Refreshing') setAnnouncement('Refreshing');
-  if (!activeRefreshing && announcement === 'Refreshing') setAnnouncement('Refreshed');
+  const activeTab = activeIndex >= 0 ? tabFor(NAV_ITEMS[activeIndex]) : '';
+  const activeRefreshing = useTabRefreshing(activeTab);
+  const [announcement, setAnnouncement] = useState({ tab: activeTab, text: '' });
+  if (announcement.tab !== activeTab) setAnnouncement({ tab: activeTab, text: '' });
+  else if (activeRefreshing && announcement.text !== 'Refreshing')
+    setAnnouncement({ tab: activeTab, text: 'Refreshing' });
+  else if (!activeRefreshing && announcement.text === 'Refreshing')
+    setAnnouncement({ tab: activeTab, text: 'Refreshed' });
   const [lastNavIndex, setLastNavIndex] = useState(activeIndex);
   if (activeIndex >= 0 && activeIndex !== lastNavIndex) setLastNavIndex(activeIndex);
   const pillStyle = {
@@ -392,7 +394,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </View>
       </View>
       <Text accessibilityLiveRegion="polite" style={visuallyHidden}>
-        {announcement}
+        {announcement.text}
       </Text>
       <View className="flex-1 overflow-hidden">{children}</View>
     </View>
