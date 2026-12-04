@@ -12,6 +12,8 @@ describe('incoming media links', () => {
     ['https://hardcover.app/books/no-longer-human', '/details/hardcover/books-no-longer-human'],
     ['https://hardcover.app/authors/osamu-dazai', '/person/hardcover/authors-osamu-dazai'],
     ['https://www.imdb.com/name/nm0000001/?ref_=share', '/person/imdb/nm0000001'],
+    ['https://www.imdb.com/es/name/nm3122113/', '/person/imdb/nm3122113'],
+    ['https://shinobu.glpecile.xyz/details/tmdb/movie-30017', '/details/tmdb/movie-30017'],
     [
       'shinobu://open?url=https%3A%2F%2Fletterboxd.com%2Ffilm%2Falien%2F',
       '/details/letterboxd/alien',
@@ -29,6 +31,9 @@ describe('incoming media links', () => {
     'https://letterboxd.com/film/alien/json/',
     'https://letterboxd.com/gian/film/alien/',
     'https://anilist.co/user/1/',
+    'https://www.imdb.com/list/ls000/title/tt0078748/',
+    'https://shinobu.glpecile.xyz/redirect?code=abc',
+    'https://shinobu.glpecile.xyz.evil.example/details/tmdb/movie-1',
     'https://anilist.co/anime/9007199254740993',
     'shinobu://open?url=javascript%3Aalert(1)',
     'shinobu://open?url=not-a-url',

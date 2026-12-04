@@ -101,6 +101,38 @@
       "intentFilters": [
         {
           "action": "VIEW",
+          "autoVerify": true,
+          "category": ["BROWSABLE", "DEFAULT"],
+          "data": [
+            {
+              "scheme": "https",
+              "host": "shinobu.glpecile.xyz",
+              "pathPrefix": "/details/"
+            },
+            {
+              "scheme": "https",
+              "host": "shinobu.glpecile.xyz",
+              "pathPrefix": "/episode/"
+            },
+            {
+              "scheme": "https",
+              "host": "shinobu.glpecile.xyz",
+              "pathPrefix": "/person/"
+            },
+            {
+              "scheme": "https",
+              "host": "shinobu.glpecile.xyz",
+              "pathPrefix": "/studio/"
+            },
+            {
+              "scheme": "https",
+              "host": "shinobu.glpecile.xyz",
+              "pathPrefix": "/lists/"
+            }
+          ]
+        },
+        {
+          "action": "VIEW",
           "category": ["BROWSABLE", "DEFAULT"],
           "data": [
             {
@@ -148,6 +180,18 @@
               "scheme": "https",
               "host": "m.imdb.com",
               "pathPrefix": "/name/"
+            },
+            {
+              "pathPattern": "/../title/tt.*"
+            },
+            {
+              "pathPattern": "/../name/nm.*"
+            },
+            {
+              "pathPattern": "/..-../title/tt.*"
+            },
+            {
+              "pathPattern": "/..-../name/nm.*"
             }
           ]
         },

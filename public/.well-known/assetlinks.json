@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "xyz.glpecile.shinobu",
+      "sha256_cert_fingerprints": [
+        "3D:7E:42:FC:7F:E9:0B:99:10:96:51:C1:03:A2:85:1B:50:2B:EB:9C:23:B6:30:BF:0D:89:85:69:12:FC:E2:AC"
+      ]
+    }
+  }
+]

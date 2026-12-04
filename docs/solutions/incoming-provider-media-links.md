@@ -66,3 +66,21 @@ The Android filters need `bun android:clean`, not hot reload. After installing,
 test both a cold and a warm launch with a supported HTTPS link and the explicit
 scheme. Check View on still opens the external page and OAuth still returns to
 `shinobu://redirect`.
+
+## Shinobu's own links
+
+`shinobu.glpecile.xyz` has an `autoVerify` filter. Android 12 and later verify
+this host independently and open matching links in the app by default.
+Android 11 and earlier require every declared web host to verify, so the
+third-party provider hosts prevent automatic verification there.
+[Android App Links verification](https://developer.android.com/training/app-links/verify-applinks)
+
+Android fetches `/.well-known/assetlinks.json`, served from `public/`, and
+matches the app's signing certificate against the SHA-256 fingerprint.
+Read that fingerprint from a release APK with `apksigner verify --print-certs`.
+Builds signed with a different key use Android's standard unverified link
+handling. The router keeps the path and query for the supported prefixes.
+
+IMDb uses locale prefixes such as `/es/name/nm3122113/`. The manifest matches
+two-letter language codes and language-region pairs before IMDb ID paths.
+`mediaLinkRoute` strips the locale prefix when it resolves these links.
