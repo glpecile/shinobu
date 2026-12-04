@@ -1,6 +1,6 @@
 import { httpFetch } from '@/lib/http/client';
 import type { HttpFetch } from '@/lib/http/types';
-import { SERIALIZD_WEB_PROXY_BASE_URL } from './config';
+import { SERIALIZD_WEB_PROXY_BASE_URL } from '@/lib/providers/serializd/config';
 
 /**
  * Web transport (KTD4/R13): hit the same-origin `/api/serializd` proxy with

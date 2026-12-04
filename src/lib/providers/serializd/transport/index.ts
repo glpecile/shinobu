@@ -1,7 +1,7 @@
 import { httpFetch } from '@/lib/http/client';
 import type { HttpFetch } from '@/lib/http/types';
-import { SERIALIZD_UPSTREAM_BASE_URL } from './config';
-import { withSerializdAppHeaders } from './transport-headers';
+import { SERIALIZD_UPSTREAM_BASE_URL } from '@/lib/providers/serializd/config';
+import { withSerializdAppHeaders } from '@/lib/providers/serializd/transport-headers';
 
 /**
  * Native transport (KTD4): reach the upstream host directly over nitro-fetch,

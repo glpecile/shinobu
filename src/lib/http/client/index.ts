@@ -1,8 +1,8 @@
 import { fetch as nitroFetch } from 'react-native-nitro-fetch';
 
-import { fetchWithLaunchReplay } from './launch-replay';
-export { endLaunchReplay } from './launch-replay';
-import type { HttpFetch } from './types';
+import { fetchWithLaunchReplay } from '@/lib/http/launch-replay';
+export { endLaunchReplay } from '@/lib/http/launch-replay';
+import type { HttpFetch } from '@/lib/http/types';
 
 // Nitro-fetch is WHATWG-compatible (Cronet/URLSession under the hood) but its
 // TS types name Nitro-specific Request/Response classes; the runtime shapes
