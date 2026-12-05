@@ -10,7 +10,7 @@
  * queue.submit('1:false', 3, run) // → shares the outcome of the one run sent for the writes waiting on '1:false', and that run has rank 5
  * queue.submit(null, 0, run) // → always its own run: a null key never folds
  * queue.submit('1:false', 3, run) // → a run starts at least 5 s after the last one settled, at most 35 s when other keys keep restarting the window
- * queue.submit('1:false', 3, run) // → resolves with the outcome of the successful rank 5 run of the same burst; `run` never runs
+ * queue.submit('1:false', 3, run) // → resolves with the outcome of the successful rank 5 run of the same burst; `run` never runs, unless a successful '1:true' write (resets '1:false') ran after the rank 5 run
  * ```
  *
  * Why does a write for progress 3 wait, or vanish, behind progress 5? AniList
@@ -44,7 +44,9 @@
  * C4. For every burst of writes to one non-null key, the queue never sends a
  * lower rank after a higher rank was sent successfully in that burst. The lower
  * write's callers resolve with that higher run's outcome. Decision by Gian
- * (GitHub glpecile), 2026-12-05: AniList must not lose logs.
+ * (GitHub glpecile), 2026-12-05: AniList must not lose logs. Exception, also
+ * Decision by Gian (GitHub glpecile), 2026-12-05: a write that resets that key
+ * (a rewatch of the same entry) and succeeded after the higher run lifts the ban.
  *
  * How the oracle knows. The driver runs the real queue on a discrete-event clock
  * and fake runs. At one instant, submits go first, run completions second, queue
@@ -105,6 +107,9 @@ const sub = (
   out,
 });
 const K = "1:false";
+
+const resetOf = (key: Key): string | undefined =>
+  key?.endsWith(":true") ? key.replace(/:true$/, ":false") : undefined;
 
 const resolve = (history: History): Plan => {
   let at = 0;
@@ -202,7 +207,7 @@ async function drive(
       push(s.at, 0, () => {
         observe("submit", { i, seq: ++stamp, time: now } satisfies SubmitObs);
         queue
-          .submit(s.key, s.rank, () => runFn(i))
+          .submit(s.key, s.rank, () => runFn(i), resetOf(s.key))
           .then(
             (run) =>
               observe("settled", {
@@ -257,7 +262,7 @@ interface CallerRec {
   rank: number;
   at: number;
   seq?: number;
-  settled: Array<{ kind: "value" | "error"; run: number }>;
+  settled: Array<{ kind: "value" | "error"; run: number; seq: number }>;
 }
 interface Analysis {
   callers: CallerRec[];
@@ -300,7 +305,7 @@ function analyze(plan: Plan, trace: ReadonlyArray<Observation>): Analysis {
       if (run) run.done = { seq: o.seq, time: o.time, kind: o.kind };
     } else if (checkpoint === "settled") {
       const o = value as SettledObs;
-      callers[o.i]!.settled.push({ kind: o.kind, run: o.run });
+      callers[o.i]!.settled.push({ kind: o.kind, run: o.run, seq: o.seq });
     } else if (checkpoint === "escaped")
       escaped.push((value as { message: string }).message);
   }
@@ -388,6 +393,17 @@ function reachedStates(a: Analysis): string[] {
       }
     }
     const waiting = waitingAt(a, r);
+    if (r.key !== null && r.done?.kind === "value") {
+      for (const s of a.callers) {
+        if (
+          s.key === r.key &&
+          s.rank < r.rank &&
+          s.seq !== undefined &&
+          resetBetween(a, r.key, r.done.seq, s.seq)
+        )
+          out.add("rewatch-resets-burst");
+      }
+    }
     if (r.key !== null) {
       const ranks = waiting.filter((c) => c.key === r.key).map((c) => c.rank);
       if (new Set(ranks).size >= 2) out.add("fold-group");
@@ -423,7 +439,22 @@ function reachedStates(a: Analysis): string[] {
   return [...out];
 }
 
+const resetBetween = (
+  a: Analysis,
+  key: Key,
+  afterSeq: number,
+  beforeSeq: number,
+): boolean =>
+  a.runs.some(
+    (z) =>
+      z.done?.kind === "value" &&
+      resetOf(z.key) === key &&
+      z.done.seq > afterSeq &&
+      z.done.seq < beforeSeq,
+  );
+
 const statesList = [
+  "rewatch-resets-burst",
   "sync-throw-run",
   "write-after-sync-throw",
   "fold-group",
@@ -521,6 +552,15 @@ const histories = {
       name: "lower in later burst",
       enters: ["lower-in-later-burst"],
       build: (): History => [sub(0, K, 5, 500, "ok"), sub(6000, K, 3, 0, "ok")],
+    },
+    {
+      name: "rewatch resets the burst",
+      enters: ["rewatch-resets-burst"],
+      build: (): History => [
+        sub(0, K, 5, 0, "ok"),
+        sub(2000, "1:true", 1, 0, "ok"),
+        sub(6000, K, 2, 0, "ok"),
+      ],
     },
     {
       name: "submit 4999 after settle",
@@ -682,7 +722,8 @@ function checkC4(
         earlier.key === later.key &&
         earlier.done?.kind === "value" &&
         earlier.rank > later.rank &&
-        a.burst[earlier.id] === a.burst[later.id]
+        a.burst[earlier.id] === a.burst[later.id] &&
+        !resetBetween(a, later.key, earlier.done.seq, later.startSeq)
       ) {
         return bad(
           "C4",
@@ -707,13 +748,26 @@ function checkC4(
         `submit ${c.i} got the outcome of run ${given.id}, sent in an earlier burst`,
       );
     }
+    const settledSeq = c.settled[0]?.seq ?? Infinity;
+    if (
+      given?.done !== undefined &&
+      given.startSeq < c.seq &&
+      resetBetween(a, c.key, given.done.seq, settledSeq)
+    ) {
+      return bad(
+        "C4",
+        "carrier",
+        `submit ${c.i} (rank ${c.rank}) got run ${given.id}, skipped after a reset of its key`,
+      );
+    }
     const higher = a.runs.find(
       (r) =>
         r.key === c.key &&
         r.done?.kind === "value" &&
         r.rank > c.rank &&
         r.startSeq < c.seq! &&
-        a.burst[r.id] === a.burst[c.i],
+        a.burst[r.id] === a.burst[c.i] &&
+        !resetBetween(a, r.key, r.done.seq, settledSeq),
     );
     if (higher === undefined) continue;
     const id = a.carrier[c.i];
@@ -888,8 +942,8 @@ oracleProperty<History, Analysis, Plan>({
 oracleProperty<History, Analysis, Plan>({
   id: "anilist-write-queue/C4 never lowers progress in a burst",
   law: law(
-    "For every burst of writes to one non-null key, the queue never sends a lower rank after a higher rank was sent successfully in that burst; the lower write's callers resolve with the higher run's outcome instead.",
-    "Decision by Gian (GitHub glpecile), 2026-12-05: AniList must not lose logs (progress 3 after progress 5 erases episodes 4 and 5).",
+    "For every burst of writes to one non-null key, the queue never sends a lower rank after a higher rank for that key was sent successfully in the same burst, unless a write that resets that key (a rewatch of the same entry) succeeded after it; such a lower write's callers resolve with the higher run's outcome.",
+    "Decision by Gian (GitHub glpecile), 2026-12-05: AniList must not lose logs (progress 3 after progress 5 erases episodes 4 and 5). Exception, Decision by Gian (GitHub glpecile), 2026-12-05: a rewatch of the same entry resets the key.",
     "A burst is the memory of this law: across bursts the planner's AniList read decides (planLogWrite). After a failed higher run the lower write may be sent or share the failure.",
   ),
   owns: ["src/features/log-media/anilist-write-queue.ts"],
@@ -905,6 +959,24 @@ oracleProperty<History, Analysis, Plan>({
       "C4",
       "fold tie",
       renameRuns((id) => (id === 0 ? 2 : id === 2 ? 0 : id)),
+    ),
+    calibration(
+      "a lower rank is skipped after a rewatch reset its key",
+      "C4",
+      "rewatch resets the burst",
+      (t) =>
+        edit((checkpoint, v) => {
+          if (checkpoint === "settled" && v.i === 2) v.run = 0;
+          return v;
+        })(
+          t.filter(
+            (o) =>
+              !(
+                (o.checkpoint === "start" || o.checkpoint === "done") &&
+                (o.value as StartObs).id === 2
+              ),
+          ),
+        ),
     ),
     calibration(
       "a higher run succeeds before the lower one is sent",

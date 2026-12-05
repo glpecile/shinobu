@@ -169,6 +169,8 @@ const LOG_ADAPTERS: Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>>
             ...(rewatch === true ? { rewatch: true } : {}),
           }),
         ).then(okResult),
+      // A rewatch restarts the entry's counter, so it lifts the ban on lower progress.
+      rewatch === true && progress != null && mediaId != null ? `${mediaId}:false` : undefined,
     );
   },
   // Use the signed-in WebView or userscript for Letterboxd diary writes. The public relay only

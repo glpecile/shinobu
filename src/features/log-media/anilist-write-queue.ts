@@ -4,7 +4,8 @@
  * progress is a single overwritten counter per entry. Coalesce queued writes
  * per entry instead of retrying on 429 (docs/solutions/anilist-rate-limit-retry-storm.md).
  * Within a burst, a write is never sent with a lower rank than one already sent
- * successfully for its key: its callers share that earlier outcome instead.
+ * successfully for its key: its callers share that earlier outcome instead,
+ * unless a later successful write named that key in `resets` (a rewatch).
  */
 
 const FOLD_WINDOW_MS = 5_000;
@@ -26,6 +27,7 @@ const REAL_CLOCK: FoldClock = {
 interface Waiter<T> {
   key: string | null;
   rank: number;
+  resets?: string;
   run: () => Promise<T>;
   resolve: (value: T) => void;
   reject: (error: unknown) => void;
@@ -35,9 +37,15 @@ export interface AniListWriteQueue {
   /**
    * Serializes AniList writes. Waiting calls with the same non-null `key`
    * collapse into the highest `rank` (all callers share its outcome); `null`
-   * never folds (e.g. film rewatches, where `repeat` increments).
+   * never folds (e.g. film rewatches, where `repeat` increments). When a run
+   * succeeds, the memory of the key named in `resets` is dropped.
    */
-  submit: <T>(key: string | null, rank: number, run: () => Promise<T>) => Promise<T>;
+  submit: <T>(
+    key: string | null,
+    rank: number,
+    run: () => Promise<T>,
+    resets?: string,
+  ) => Promise<T>;
 }
 
 export function createAniListWriteQueue(clock: FoldClock = REAL_CLOCK): AniListWriteQueue {
@@ -77,7 +85,10 @@ export function createAniListWriteQueue(clock: FoldClock = REAL_CLOCK): AniListW
         if (winner.key != null && winner.rank > (sent.get(winner.key)?.rank ?? -Infinity)) {
           sent.set(winner.key, { rank: winner.rank, value });
         }
-        for (const waiter of batch) waiter.resolve(value);
+        for (const waiter of batch) {
+          if (waiter.resets !== undefined) sent.delete(waiter.resets);
+          waiter.resolve(value);
+        }
         settle();
       },
       (error: unknown) => {
@@ -109,9 +120,9 @@ export function createAniListWriteQueue(clock: FoldClock = REAL_CLOCK): AniListW
   }
 
   return {
-    submit(key, rank, run) {
+    submit(key, rank, run, resets) {
       return new Promise((resolve, reject) => {
-        pending.push({ key, rank, run, resolve, reject } as unknown as Waiter<unknown>);
+        pending.push({ key, rank, resets, run, resolve, reject } as unknown as Waiter<unknown>);
         if (settling && clock.now() - holdStartedAt < MAX_HOLD_MS) restartWindow();
         drain();
       });
