@@ -196,7 +196,7 @@ describe('request hardening', () => {
     }
   });
 
-  test('accepts a body of exactly 64 KB with an honest Content-Length', async () => {
+  test('accepts a body of exactly 64 KB whatever its Content-Length says', async () => {
     const body = 'x'.repeat(64 * 1024);
     for (const headers of [{}, { 'Content-Length': String(body.length) }, { 'Content-Length': '2' }] as Record<string, string>[]) {
       const upstream = capturingUpstream(Response.json({}));
