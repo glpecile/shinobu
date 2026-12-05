@@ -1,0 +1,1700 @@
+{
+  "fetchedAt": "2026-12-05",
+  "franchises": [
+    {
+      "name": "The Apothecary Diaries",
+      "tmdb": 220542,
+      "layout": [
+        {
+          "season": 0,
+          "episodeCount": 59
+        },
+        {
+          "season": 1,
+          "episodeCount": 60
+        }
+      ],
+      "cours": [
+        {
+          "anilist": 161645,
+          "tvdb": 431162,
+          "mal": 54492,
+          "episodes": 24,
+          "prequel": null,
+          "later": [
+            170508,
+            176301
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 1,
+                "number": 1,
+                "absolute": 1
+              }
+            ],
+            [
+              2,
+              {
+                "season": 1,
+                "number": 2,
+                "absolute": 2
+              }
+            ],
+            [
+              3,
+              {
+                "season": 1,
+                "number": 3,
+                "absolute": 3
+              }
+            ],
+            [
+              4,
+              {
+                "season": 1,
+                "number": 4,
+                "absolute": 4
+              }
+            ],
+            [
+              5,
+              {
+                "season": 1,
+                "number": 5,
+                "absolute": 5
+              }
+            ],
+            [
+              6,
+              {
+                "season": 1,
+                "number": 6,
+                "absolute": 6
+              }
+            ],
+            [
+              7,
+              {
+                "season": 1,
+                "number": 7,
+                "absolute": 7
+              }
+            ],
+            [
+              8,
+              {
+                "season": 1,
+                "number": 8,
+                "absolute": 8
+              }
+            ],
+            [
+              9,
+              {
+                "season": 1,
+                "number": 9,
+                "absolute": 9
+              }
+            ],
+            [
+              10,
+              {
+                "season": 1,
+                "number": 10,
+                "absolute": 10
+              }
+            ],
+            [
+              11,
+              {
+                "season": 1,
+                "number": 11,
+                "absolute": 11
+              }
+            ],
+            [
+              12,
+              {
+                "season": 1,
+                "number": 12,
+                "absolute": 12
+              }
+            ],
+            [
+              13,
+              {
+                "season": 1,
+                "number": 13,
+                "absolute": 13
+              }
+            ],
+            [
+              14,
+              {
+                "season": 1,
+                "number": 14,
+                "absolute": 14
+              }
+            ],
+            [
+              15,
+              {
+                "season": 1,
+                "number": 15,
+                "absolute": 15
+              }
+            ],
+            [
+              16,
+              {
+                "season": 1,
+                "number": 16,
+                "absolute": 16
+              }
+            ],
+            [
+              17,
+              {
+                "season": 1,
+                "number": 17,
+                "absolute": 17
+              }
+            ],
+            [
+              18,
+              {
+                "season": 1,
+                "number": 18,
+                "absolute": 18
+              }
+            ],
+            [
+              19,
+              {
+                "season": 1,
+                "number": 19,
+                "absolute": 19
+              }
+            ],
+            [
+              20,
+              {
+                "season": 1,
+                "number": 20,
+                "absolute": 20
+              }
+            ],
+            [
+              21,
+              {
+                "season": 1,
+                "number": 21,
+                "absolute": 21
+              }
+            ],
+            [
+              22,
+              {
+                "season": 1,
+                "number": 22,
+                "absolute": 22
+              }
+            ],
+            [
+              23,
+              {
+                "season": 1,
+                "number": 23,
+                "absolute": 23
+              }
+            ],
+            [
+              24,
+              {
+                "season": 1,
+                "number": 24,
+                "absolute": 24
+              }
+            ]
+          ]
+        },
+        {
+          "anilist": 176301,
+          "tvdb": 431162,
+          "mal": 58514,
+          "episodes": 24,
+          "prequel": {
+            "id": 161645,
+            "episodes": 24
+          },
+          "later": [
+            186148,
+            195516
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 2,
+                "number": 1,
+                "absolute": 25
+              }
+            ],
+            [
+              2,
+              {
+                "season": 2,
+                "number": 2,
+                "absolute": 26
+              }
+            ],
+            [
+              3,
+              {
+                "season": 2,
+                "number": 3,
+                "absolute": 27
+              }
+            ],
+            [
+              4,
+              {
+                "season": 2,
+                "number": 4,
+                "absolute": 28
+              }
+            ],
+            [
+              5,
+              {
+                "season": 2,
+                "number": 5,
+                "absolute": 29
+              }
+            ],
+            [
+              6,
+              {
+                "season": 2,
+                "number": 6,
+                "absolute": 30
+              }
+            ],
+            [
+              7,
+              {
+                "season": 2,
+                "number": 7,
+                "absolute": 31
+              }
+            ],
+            [
+              8,
+              {
+                "season": 2,
+                "number": 8,
+                "absolute": 32
+              }
+            ],
+            [
+              9,
+              {
+                "season": 2,
+                "number": 9,
+                "absolute": 33
+              }
+            ],
+            [
+              10,
+              {
+                "season": 2,
+                "number": 10,
+                "absolute": 34
+              }
+            ],
+            [
+              11,
+              {
+                "season": 2,
+                "number": 11,
+                "absolute": 35
+              }
+            ],
+            [
+              12,
+              {
+                "season": 2,
+                "number": 12,
+                "absolute": 36
+              }
+            ],
+            [
+              13,
+              {
+                "season": 2,
+                "number": 13,
+                "absolute": 37
+              }
+            ],
+            [
+              14,
+              {
+                "season": 2,
+                "number": 14,
+                "absolute": 38
+              }
+            ],
+            [
+              15,
+              {
+                "season": 2,
+                "number": 15,
+                "absolute": 39
+              }
+            ],
+            [
+              16,
+              {
+                "season": 2,
+                "number": 16,
+                "absolute": 40
+              }
+            ],
+            [
+              17,
+              {
+                "season": 2,
+                "number": 17,
+                "absolute": 41
+              }
+            ],
+            [
+              18,
+              {
+                "season": 2,
+                "number": 18,
+                "absolute": 42
+              }
+            ],
+            [
+              19,
+              {
+                "season": 2,
+                "number": 19,
+                "absolute": 43
+              }
+            ],
+            [
+              20,
+              {
+                "season": 2,
+                "number": 20,
+                "absolute": 44
+              }
+            ],
+            [
+              21,
+              {
+                "season": 2,
+                "number": 21,
+                "absolute": 45
+              }
+            ],
+            [
+              22,
+              {
+                "season": 2,
+                "number": 22,
+                "absolute": 46
+              }
+            ],
+            [
+              23,
+              {
+                "season": 2,
+                "number": 23,
+                "absolute": 47
+              }
+            ],
+            [
+              24,
+              {
+                "season": 2,
+                "number": 24,
+                "absolute": 48
+              }
+            ]
+          ]
+        },
+        {
+          "anilist": 195516,
+          "tvdb": 431162,
+          "mal": 61987,
+          "episodes": 12,
+          "prequel": {
+            "id": 176301,
+            "episodes": 24
+          },
+          "later": [
+            200927,
+            218532
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 3,
+                "number": 1,
+                "absolute": 49
+              }
+            ],
+            [
+              2,
+              {
+                "season": 3,
+                "number": 2,
+                "absolute": 50
+              }
+            ],
+            [
+              3,
+              {
+                "season": 3,
+                "number": 3,
+                "absolute": 51
+              }
+            ],
+            [
+              4,
+              {
+                "season": 3,
+                "number": 4,
+                "absolute": 52
+              }
+            ],
+            [
+              5,
+              {
+                "season": 3,
+                "number": 5,
+                "absolute": 53
+              }
+            ],
+            [
+              6,
+              {
+                "season": 3,
+                "number": 6,
+                "absolute": 54
+              }
+            ],
+            [
+              7,
+              {
+                "season": 3,
+                "number": 7,
+                "absolute": 55
+              }
+            ],
+            [
+              8,
+              {
+                "season": 3,
+                "number": 8,
+                "absolute": 56
+              }
+            ],
+            [
+              9,
+              {
+                "season": 3,
+                "number": 9,
+                "absolute": 57
+              }
+            ],
+            [
+              10,
+              {
+                "season": 3,
+                "number": 10,
+                "absolute": 58
+              }
+            ],
+            [
+              11,
+              {
+                "season": 3,
+                "number": 11,
+                "absolute": 59
+              }
+            ],
+            [
+              12,
+              {
+                "season": 3,
+                "number": 12,
+                "absolute": 60
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Frieren",
+      "tmdb": 209867,
+      "layout": [
+        {
+          "season": 0,
+          "episodeCount": 26
+        },
+        {
+          "season": 1,
+          "episodeCount": 38
+        }
+      ],
+      "cours": [
+        {
+          "anilist": 154587,
+          "tvdb": 424536,
+          "mal": 52991,
+          "episodes": 28,
+          "prequel": null,
+          "later": [
+            170068,
+            182255,
+            189513
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 1,
+                "number": 1,
+                "absolute": 1
+              }
+            ],
+            [
+              2,
+              {
+                "season": 1,
+                "number": 2,
+                "absolute": 2
+              }
+            ],
+            [
+              3,
+              {
+                "season": 1,
+                "number": 3,
+                "absolute": 3
+              }
+            ],
+            [
+              4,
+              {
+                "season": 1,
+                "number": 4,
+                "absolute": 4
+              }
+            ],
+            [
+              5,
+              {
+                "season": 1,
+                "number": 5,
+                "absolute": 5
+              }
+            ],
+            [
+              6,
+              {
+                "season": 1,
+                "number": 6,
+                "absolute": 6
+              }
+            ],
+            [
+              7,
+              {
+                "season": 1,
+                "number": 7,
+                "absolute": 7
+              }
+            ],
+            [
+              8,
+              {
+                "season": 1,
+                "number": 8,
+                "absolute": 8
+              }
+            ],
+            [
+              9,
+              {
+                "season": 1,
+                "number": 9,
+                "absolute": 9
+              }
+            ],
+            [
+              10,
+              {
+                "season": 1,
+                "number": 10,
+                "absolute": 10
+              }
+            ],
+            [
+              11,
+              {
+                "season": 1,
+                "number": 11,
+                "absolute": 11
+              }
+            ],
+            [
+              12,
+              {
+                "season": 1,
+                "number": 12,
+                "absolute": 12
+              }
+            ],
+            [
+              13,
+              {
+                "season": 1,
+                "number": 13,
+                "absolute": 13
+              }
+            ],
+            [
+              14,
+              {
+                "season": 1,
+                "number": 14,
+                "absolute": 14
+              }
+            ],
+            [
+              15,
+              {
+                "season": 1,
+                "number": 15,
+                "absolute": 15
+              }
+            ],
+            [
+              16,
+              {
+                "season": 1,
+                "number": 16,
+                "absolute": 16
+              }
+            ],
+            [
+              17,
+              {
+                "season": 1,
+                "number": 17,
+                "absolute": 17
+              }
+            ],
+            [
+              18,
+              {
+                "season": 1,
+                "number": 18,
+                "absolute": 18
+              }
+            ],
+            [
+              19,
+              {
+                "season": 1,
+                "number": 19,
+                "absolute": 19
+              }
+            ],
+            [
+              20,
+              {
+                "season": 1,
+                "number": 20,
+                "absolute": 20
+              }
+            ],
+            [
+              21,
+              {
+                "season": 1,
+                "number": 21,
+                "absolute": 21
+              }
+            ],
+            [
+              22,
+              {
+                "season": 1,
+                "number": 22,
+                "absolute": 22
+              }
+            ],
+            [
+              23,
+              {
+                "season": 1,
+                "number": 23,
+                "absolute": 23
+              }
+            ],
+            [
+              24,
+              {
+                "season": 1,
+                "number": 24,
+                "absolute": 24
+              }
+            ],
+            [
+              25,
+              {
+                "season": 1,
+                "number": 25,
+                "absolute": 25
+              }
+            ],
+            [
+              26,
+              {
+                "season": 1,
+                "number": 26,
+                "absolute": 26
+              }
+            ],
+            [
+              27,
+              {
+                "season": 1,
+                "number": 27,
+                "absolute": 27
+              }
+            ],
+            [
+              28,
+              {
+                "season": 1,
+                "number": 28,
+                "absolute": 28
+              }
+            ]
+          ]
+        },
+        {
+          "anilist": 182255,
+          "tvdb": 424536,
+          "mal": 59978,
+          "episodes": 10,
+          "prequel": {
+            "id": 154587,
+            "episodes": 28
+          },
+          "later": [
+            206425,
+            209939
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 2,
+                "number": 1,
+                "absolute": 29
+              }
+            ],
+            [
+              2,
+              {
+                "season": 2,
+                "number": 2,
+                "absolute": 30
+              }
+            ],
+            [
+              3,
+              {
+                "season": 2,
+                "number": 3,
+                "absolute": 31
+              }
+            ],
+            [
+              4,
+              {
+                "season": 2,
+                "number": 4,
+                "absolute": 32
+              }
+            ],
+            [
+              5,
+              {
+                "season": 2,
+                "number": 5,
+                "absolute": 33
+              }
+            ],
+            [
+              6,
+              {
+                "season": 2,
+                "number": 6,
+                "absolute": 34
+              }
+            ],
+            [
+              7,
+              {
+                "season": 2,
+                "number": 7,
+                "absolute": 35
+              }
+            ],
+            [
+              8,
+              {
+                "season": 2,
+                "number": 8,
+                "absolute": 36
+              }
+            ],
+            [
+              9,
+              {
+                "season": 2,
+                "number": 9,
+                "absolute": 37
+              }
+            ],
+            [
+              10,
+              {
+                "season": 2,
+                "number": 10,
+                "absolute": 38
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dan Da Dan",
+      "tmdb": 240411,
+      "layout": [
+        {
+          "season": 1,
+          "episodeCount": 24
+        }
+      ],
+      "cours": [
+        {
+          "anilist": 171018,
+          "tvdb": 432832,
+          "mal": 57334,
+          "episodes": 12,
+          "prequel": null,
+          "later": [
+            185660
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 1,
+                "number": 1,
+                "absolute": 1
+              }
+            ],
+            [
+              2,
+              {
+                "season": 1,
+                "number": 2,
+                "absolute": 2
+              }
+            ],
+            [
+              3,
+              {
+                "season": 1,
+                "number": 3,
+                "absolute": 3
+              }
+            ],
+            [
+              4,
+              {
+                "season": 1,
+                "number": 4,
+                "absolute": 4
+              }
+            ],
+            [
+              5,
+              {
+                "season": 1,
+                "number": 5,
+                "absolute": 5
+              }
+            ],
+            [
+              6,
+              {
+                "season": 1,
+                "number": 6,
+                "absolute": 6
+              }
+            ],
+            [
+              7,
+              {
+                "season": 1,
+                "number": 7,
+                "absolute": 7
+              }
+            ],
+            [
+              8,
+              {
+                "season": 1,
+                "number": 8,
+                "absolute": 8
+              }
+            ],
+            [
+              9,
+              {
+                "season": 1,
+                "number": 9,
+                "absolute": 9
+              }
+            ],
+            [
+              10,
+              {
+                "season": 1,
+                "number": 10,
+                "absolute": 10
+              }
+            ],
+            [
+              11,
+              {
+                "season": 1,
+                "number": 11,
+                "absolute": 11
+              }
+            ],
+            [
+              12,
+              {
+                "season": 1,
+                "number": 12,
+                "absolute": 12
+              }
+            ]
+          ]
+        },
+        {
+          "anilist": 185660,
+          "tvdb": 432832,
+          "mal": 60543,
+          "episodes": 12,
+          "prequel": {
+            "id": 171018,
+            "episodes": 12
+          },
+          "later": [
+            198966
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 2,
+                "number": 1,
+                "absolute": 13
+              }
+            ],
+            [
+              2,
+              {
+                "season": 2,
+                "number": 2,
+                "absolute": 14
+              }
+            ],
+            [
+              3,
+              {
+                "season": 2,
+                "number": 3,
+                "absolute": 15
+              }
+            ],
+            [
+              4,
+              {
+                "season": 2,
+                "number": 4,
+                "absolute": 16
+              }
+            ],
+            [
+              5,
+              {
+                "season": 2,
+                "number": 5,
+                "absolute": 17
+              }
+            ],
+            [
+              6,
+              {
+                "season": 2,
+                "number": 6,
+                "absolute": 18
+              }
+            ],
+            [
+              7,
+              {
+                "season": 2,
+                "number": 7,
+                "absolute": 19
+              }
+            ],
+            [
+              8,
+              {
+                "season": 2,
+                "number": 8,
+                "absolute": 20
+              }
+            ],
+            [
+              9,
+              {
+                "season": 2,
+                "number": 9,
+                "absolute": 21
+              }
+            ],
+            [
+              10,
+              {
+                "season": 2,
+                "number": 10,
+                "absolute": 22
+              }
+            ],
+            [
+              11,
+              {
+                "season": 2,
+                "number": 11,
+                "absolute": 23
+              }
+            ],
+            [
+              12,
+              {
+                "season": 2,
+                "number": 12,
+                "absolute": 24
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cyberpunk: Edgerunners",
+      "tmdb": 105248,
+      "layout": [
+        {
+          "season": 1,
+          "episodeCount": 10
+        },
+        {
+          "season": 2,
+          "episodeCount": 10
+        }
+      ],
+      "cours": [
+        {
+          "anilist": 120377,
+          "tvdb": 384541,
+          "mal": 42310,
+          "episodes": 10,
+          "prequel": null,
+          "later": [
+            195539
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 1,
+                "number": 1,
+                "absolute": 1
+              }
+            ],
+            [
+              2,
+              {
+                "season": 1,
+                "number": 2,
+                "absolute": 2
+              }
+            ],
+            [
+              3,
+              {
+                "season": 1,
+                "number": 3,
+                "absolute": 3
+              }
+            ],
+            [
+              4,
+              {
+                "season": 1,
+                "number": 4,
+                "absolute": 4
+              }
+            ],
+            [
+              5,
+              {
+                "season": 1,
+                "number": 5,
+                "absolute": 5
+              }
+            ],
+            [
+              6,
+              {
+                "season": 1,
+                "number": 6,
+                "absolute": 6
+              }
+            ],
+            [
+              7,
+              {
+                "season": 1,
+                "number": 7,
+                "absolute": 7
+              }
+            ],
+            [
+              8,
+              {
+                "season": 1,
+                "number": 8,
+                "absolute": 8
+              }
+            ],
+            [
+              9,
+              {
+                "season": 1,
+                "number": 9,
+                "absolute": 9
+              }
+            ],
+            [
+              10,
+              {
+                "season": 1,
+                "number": 10,
+                "absolute": 10
+              }
+            ]
+          ]
+        },
+        {
+          "anilist": 195539,
+          "tvdb": 384541,
+          "mal": 61990,
+          "episodes": 10,
+          "prequel": null,
+          "later": [
+            120377
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 2,
+                "number": 1,
+                "absolute": 11
+              }
+            ],
+            [
+              2,
+              {
+                "season": 2,
+                "number": 2,
+                "absolute": 12
+              }
+            ],
+            [
+              3,
+              {
+                "season": 2,
+                "number": 3,
+                "absolute": 13
+              }
+            ],
+            [
+              4,
+              {
+                "season": 2,
+                "number": 4,
+                "absolute": 14
+              }
+            ],
+            [
+              5,
+              {
+                "season": 2,
+                "number": 5,
+                "absolute": 15
+              }
+            ],
+            [
+              6,
+              {
+                "season": 2,
+                "number": 6,
+                "absolute": 16
+              }
+            ],
+            [
+              7,
+              {
+                "season": 2,
+                "number": 7,
+                "absolute": 17
+              }
+            ],
+            [
+              8,
+              {
+                "season": 2,
+                "number": 8,
+                "absolute": 18
+              }
+            ],
+            [
+              9,
+              {
+                "season": 2,
+                "number": 9,
+                "absolute": 19
+              }
+            ],
+            [
+              10,
+              {
+                "season": 2,
+                "number": 10,
+                "absolute": 20
+              }
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Mushoku Tensei",
+      "tmdb": 94664,
+      "layout": [
+        {
+          "season": 0,
+          "episodeCount": 3
+        },
+        {
+          "season": 1,
+          "episodeCount": 23
+        },
+        {
+          "season": 2,
+          "episodeCount": 24
+        },
+        {
+          "season": 3,
+          "episodeCount": 14
+        }
+      ],
+      "cours": [
+        {
+          "anilist": 146065,
+          "tvdb": 371310,
+          "mal": 51179,
+          "episodes": 13,
+          "prequel": {
+            "id": 127720,
+            "episodes": 12
+          },
+          "later": [
+            166873
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 2,
+                "number": 1,
+                "absolute": 26
+              }
+            ],
+            [
+              2,
+              {
+                "season": 2,
+                "number": 2,
+                "absolute": 27
+              }
+            ],
+            [
+              3,
+              {
+                "season": 2,
+                "number": 3,
+                "absolute": 28
+              }
+            ],
+            [
+              4,
+              {
+                "season": 2,
+                "number": 4,
+                "absolute": 29
+              }
+            ],
+            [
+              5,
+              {
+                "season": 2,
+                "number": 5,
+                "absolute": 30
+              }
+            ],
+            [
+              6,
+              {
+                "season": 2,
+                "number": 6,
+                "absolute": 31
+              }
+            ],
+            [
+              7,
+              {
+                "season": 2,
+                "number": 7,
+                "absolute": 32
+              }
+            ],
+            [
+              8,
+              {
+                "season": 2,
+                "number": 8,
+                "absolute": 33
+              }
+            ],
+            [
+              9,
+              {
+                "season": 2,
+                "number": 9,
+                "absolute": 34
+              }
+            ],
+            [
+              10,
+              {
+                "season": 2,
+                "number": 10,
+                "absolute": 35
+              }
+            ],
+            [
+              11,
+              {
+                "season": 2,
+                "number": 11,
+                "absolute": 36
+              }
+            ],
+            [
+              12,
+              {
+                "season": 2,
+                "number": 12,
+                "absolute": 37
+              }
+            ]
+          ]
+        },
+        {
+          "anilist": 166873,
+          "tvdb": 371310,
+          "mal": 55888,
+          "episodes": 12,
+          "prequel": {
+            "id": 146065,
+            "episodes": 13
+          },
+          "later": [
+            178789
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 2,
+                "number": 13,
+                "absolute": 38
+              }
+            ],
+            [
+              2,
+              {
+                "season": 2,
+                "number": 14,
+                "absolute": 39
+              }
+            ],
+            [
+              3,
+              {
+                "season": 2,
+                "number": 15,
+                "absolute": 40
+              }
+            ],
+            [
+              4,
+              {
+                "season": 2,
+                "number": 16,
+                "absolute": 41
+              }
+            ],
+            [
+              5,
+              {
+                "season": 2,
+                "number": 17,
+                "absolute": 42
+              }
+            ],
+            [
+              6,
+              {
+                "season": 2,
+                "number": 18,
+                "absolute": 43
+              }
+            ],
+            [
+              7,
+              {
+                "season": 2,
+                "number": 19,
+                "absolute": 44
+              }
+            ],
+            [
+              8,
+              {
+                "season": 2,
+                "number": 20,
+                "absolute": 45
+              }
+            ],
+            [
+              9,
+              {
+                "season": 2,
+                "number": 21,
+                "absolute": 46
+              }
+            ],
+            [
+              10,
+              {
+                "season": 2,
+                "number": 22,
+                "absolute": 47
+              }
+            ],
+            [
+              11,
+              {
+                "season": 2,
+                "number": 23,
+                "absolute": 48
+              }
+            ],
+            [
+              12,
+              {
+                "season": 2,
+                "number": 24,
+                "absolute": 49
+              }
+            ]
+          ]
+        },
+        {
+          "anilist": 178789,
+          "tvdb": 371310,
+          "mal": 59193,
+          "episodes": 14,
+          "prequel": {
+            "id": 166873,
+            "episodes": 12
+          },
+          "later": [
+            217434
+          ],
+          "map": [
+            [
+              1,
+              {
+                "season": 3,
+                "number": 1,
+                "absolute": 50
+              }
+            ],
+            [
+              2,
+              {
+                "season": 3,
+                "number": 2,
+                "absolute": 51
+              }
+            ],
+            [
+              3,
+              {
+                "season": 3,
+                "number": 3,
+                "absolute": 52
+              }
+            ],
+            [
+              4,
+              {
+                "season": 3,
+                "number": 4,
+                "absolute": 53
+              }
+            ],
+            [
+              5,
+              {
+                "season": 3,
+                "number": 5,
+                "absolute": 54
+              }
+            ],
+            [
+              6,
+              {
+                "season": 3,
+                "number": 6,
+                "absolute": 55
+              }
+            ],
+            [
+              7,
+              {
+                "season": 3,
+                "number": 7,
+                "absolute": 56
+              }
+            ],
+            [
+              8,
+              {
+                "season": 3,
+                "number": 8,
+                "absolute": 57
+              }
+            ],
+            [
+              9,
+              {
+                "season": 3,
+                "number": 9,
+                "absolute": 58
+              }
+            ],
+            [
+              10,
+              {
+                "season": 3,
+                "number": 10,
+                "absolute": 59
+              }
+            ],
+            [
+              11,
+              {
+                "season": 3,
+                "number": 11,
+                "absolute": 60
+              }
+            ],
+            [
+              12,
+              {
+                "season": 3,
+                "number": 12,
+                "absolute": 61
+              }
+            ],
+            [
+              13,
+              {
+                "season": 3,
+                "number": 13,
+                "absolute": 62
+              }
+            ],
+            [
+              14,
+              {
+                "season": 3,
+                "number": 14,
+                "absolute": 63
+              }
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
