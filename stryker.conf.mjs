@@ -15,6 +15,5 @@ export default {
   ],
   ignorePatterns: ['/.*/', 'android', 'ios', 'dist', 'docs', 'reports'],
   clearTextReporter: { logTests: false },
-  reporters: ['clear-text', 'progress', 'html', 'json'],
-  thresholds: { high: 80, low: 60, break: null },
+  reporters: ['clear-text', 'progress', 'html'],
 };
