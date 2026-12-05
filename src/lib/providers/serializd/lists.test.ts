@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 import type { ProviderError } from '@/lib/providers/errors';
 
@@ -8,6 +8,8 @@ import {
   getSerializdList,
   renameSerializdList,
   getSerializdListsPage,
+  serializdListUrl,
+  serializdListsUrl,
   setSerializdListMembership,
 } from './lists';
 
@@ -364,4 +366,470 @@ test('rename keeps every editor setting and entry, and refuses a partial list', 
     else expect((await Effect.runPromise(Effect.flip(rename)))._tag).toBe('ProviderDecodeError');
     expect(writes).toBe(complete ? 1 : 0);
   }
+});
+
+type Call = {
+  method: string;
+  url: string;
+  auth: string | null;
+  body?: unknown;
+};
+
+function recording(respond: (call: Call) => unknown, session = deps({}).session) {
+  const calls: Call[] = [];
+  const d: SerializdDeps = {
+    ...deps({}),
+    session,
+    fetch: async (url, init) => {
+      const call: Call = {
+        method: init?.method ?? 'GET',
+        url: String(url),
+        auth: new Headers(init?.headers).get('Authorization'),
+        ...(init?.body != null ? { body: JSON.parse(String(init.body)) } : {}),
+      };
+      calls.push(call);
+      return Response.json(respond(call));
+    },
+  };
+  return { d, calls };
+}
+
+const failure = (effect: Effect.Effect<unknown, ProviderError>) =>
+  Effect.runPromise(Effect.flip(effect));
+
+const editorSettings = {
+  listDescription: 'My favourites',
+  listCollaborators: [{ username: 'friend' }],
+  isPrivate: false,
+  isRanked: true,
+  allowsComments: false,
+  bannerImagePath: null,
+};
+const editable = { ...list, ...editorSettings, numberOfItems: 1 };
+
+test('list URLs accept only plain usernames and numeric ids', () => {
+  expect(serializdListsUrl('gian.p-1_')).toBe('https://www.serializd.com/user/gian.p-1_/lists');
+  expect(serializdListUrl('7')).toBe('https://www.serializd.com/list/7');
+  expect(serializdListUrl('123')).toBe('https://www.serializd.com/list/123');
+  for (const bad of ['gian/x', 'a'.repeat(101), 'a..b', '']) {
+    expect(serializdListsUrl(bad)).toBeNull();
+  }
+  for (const bad of ['a42', '042', '42a', '1'.repeat(16)]) expect(serializdListUrl(bad)).toBeNull();
+});
+
+test('a bare show entry has the default subtitle and no coordinates or cover', async () => {
+  const bare = { showId: 1396, showName: 'Breaking Bad' };
+  const result = await Effect.runPromise(
+    getSerializdList(deps({ ...list, numberOfItems: 1, listItems: [bare] }), '42'),
+  );
+  expect(result.entries).toStrictEqual([
+    {
+      id: '1396//',
+      subtitle: 'Series',
+      item: {
+        id: 'tmdb-tv-1396',
+        title: 'Breaking Bad',
+        coverImage: '',
+        type: 'TV',
+        currentProgress: 0,
+        progressUnit: 'episode',
+        lastUpdated: expect.any(String),
+        externalIds: { tmdb: 1396 },
+      },
+    },
+  ]);
+});
+
+test('a list preview shows only its first five entries', async () => {
+  const items = Array.from({ length: 6 }, (_, index) => ({
+    ...show,
+    showId: index + 1,
+  }));
+  const result = await Effect.runPromise(
+    getSerializdList(deps({ ...list, numberOfItems: 6, listItems: items }), '42'),
+  );
+  expect(result.previews.map((item) => item.externalIds.tmdb)).toEqual([1, 2, 3, 4, 5]);
+  expect(result.entries).toHaveLength(6);
+});
+
+test('reads send the bearer token only when signed in', async () => {
+  for (const session of [deps({}).session, null]) {
+    const { d, calls } = recording(
+      (call) => (call.url.includes('/user/') ? { lists: [], totalPages: 0 } : list),
+      session,
+    );
+    await Effect.runPromise(getSerializdList(d, '42'));
+    await Effect.runPromise(
+      getSerializdListsPage(d, { username: 'gian', kind: 'created', page: 1 }),
+    );
+    const auth = session == null ? null : 'Bearer tok';
+    expect(calls.map(({ url, auth }) => ({ url, auth }))).toEqual([
+      { url: 'https://api.test/list/42', auth },
+      {
+        url: 'https://api.test/user/gian/lists?sort_by=date_created_desc&page=1',
+        auth,
+      },
+    ]);
+  }
+});
+
+test('malformed list items and owners fail the decode', async () => {
+  for (const listItems of [
+    [{ ...show, showId: 0 }],
+    [{ showId: 1396 }],
+    [{ ...show, season: { seasonNumber: -1 } }],
+    [{ ...show, episode: { name: 'Pilot' } }],
+  ]) {
+    const error = await failure(getSerializdList(deps({ ...list, listItems }), '42'));
+    expect(error._tag).toBe('ProviderDecodeError');
+  }
+  const error = await failure(
+    getSerializdList(deps({ ...list, owner: { username: 'a..b' } }), '42'),
+  );
+  expect(error._tag).toBe('ProviderDecodeError');
+});
+
+test('writes refuse a missing session or another account before any request', async () => {
+  const item = (await Effect.runPromise(getSerializdList(deps(list), '42'))).entries[0].item;
+  const draft = {
+    name: 'Pilots',
+    description: '',
+    isPrivate: false,
+    isRanked: false,
+    allowsComments: false,
+    items: [item],
+  };
+  for (const session of [null, { accessToken: 'tok', username: 'someone-else' }]) {
+    const { d, calls } = recording(() => list, session);
+    for (const write of [
+      renameSerializdList(d, { id: '42', username: 'gian', name: 'New' }),
+      createSerializdList(d, { ...draft, username: 'gian' }),
+      setSerializdListMembership(d, {
+        id: '42',
+        username: 'gian',
+        item,
+        present: true,
+      }),
+    ] as Effect.Effect<unknown, ProviderError>[]) {
+      expect(await failure(write)).toMatchObject({
+        _tag: 'ProviderAuthError',
+        provider: 'serializd',
+        refreshFailed: true,
+      });
+    }
+    expect(calls).toEqual([]);
+  }
+});
+
+test('rename refuses a blank name or a bad id before any request', async () => {
+  const { d, calls } = recording(() => editable);
+  for (const params of [
+    { id: '42', name: ' ' },
+    { id: '42/x', name: 'New' },
+  ]) {
+    expect(await failure(renameSerializdList(d, { ...params, username: 'gian' }))).toMatchObject({
+      _tag: 'ProviderDecodeError',
+      detail: 'Give the list a name.',
+    });
+  }
+  expect(calls).toEqual([]);
+});
+
+test('rename reads and saves with the bearer token, then confirms the new name', async () => {
+  let current = editable;
+  const { d, calls } = recording((call) => {
+    if (call.method === 'POST') current = { ...current, listName: 'New' };
+    return call.method === 'POST' ? {} : current;
+  });
+  await Effect.runPromise(renameSerializdList(d, { id: '42', username: 'GIAN', name: 'New' }));
+  expect(calls.map(({ method, url, auth }) => [method, url, auth])).toEqual([
+    ['GET', 'https://api.test/list/42', 'Bearer tok'],
+    ['POST', 'https://api.test/list/edit', 'Bearer tok'],
+    ['GET', 'https://api.test/list/42', 'Bearer tok'],
+  ]);
+  expect(calls[1].body).toMatchObject({
+    list_name: 'New',
+    list_collaborators: ['friend'],
+    is_private: false,
+    is_ranked: true,
+    allows_comments: false,
+  });
+});
+
+test('rename explains each refusal', async () => {
+  const cases: [unknown, string][] = [
+    [{ message: 'nope' }, 'Could not read the list before editing.'],
+    [{ ...editable, listId: 43 }, 'You can only edit your own lists.'],
+    [{ ...editable, owner: { username: 'someone-else' } }, 'You can only edit your own lists.'],
+    [
+      { ...editable, numberOfItems: 2 },
+      'Serializd returned only part of this list. Rename it on Serializd to keep the other entries safe.',
+    ],
+    ...[
+      { ...list, numberOfItems: 1 },
+      { ...editable, listDescription: undefined },
+      { ...editable, listCollaborators: [{}] },
+      { ...editable, listItems: [{ ...show, description: 5 }] },
+    ].map((payload): [unknown, string] => [
+      payload,
+      'Serializd did not return the full editor settings. Open the list on Serializd.',
+    ]),
+  ];
+  for (const [payload, detail] of cases) {
+    const { d, calls } = recording(() => payload);
+    expect(
+      await failure(renameSerializdList(d, { id: '42', username: 'gian', name: 'New' })),
+    ).toMatchObject({
+      _tag: 'ProviderDecodeError',
+      provider: 'serializd',
+      detail,
+    });
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  }
+});
+
+test('rename fails when the read-back keeps the old name or comes back partial', async () => {
+  for (const readBack of [editable, { ...editable, listName: 'New', numberOfItems: 2 }]) {
+    let saved = false;
+    const { d } = recording((call) => {
+      if (call.method === 'POST') saved = true;
+      return saved ? readBack : editable;
+    });
+    expect(
+      await failure(renameSerializdList(d, { id: '42', username: 'gian', name: 'New' })),
+    ).toMatchObject({
+      detail: 'Could not confirm the new name. Open Serializd before retrying.',
+    });
+  }
+});
+
+describe('createSerializdList', () => {
+  const tv = {
+    id: 'tmdb-tv-1',
+    title: 'A',
+    coverImage: '',
+    type: 'TV',
+    currentProgress: 0,
+    progressUnit: 'episode',
+    lastUpdated: '',
+    externalIds: { tmdb: 1 },
+  } as const;
+  const draft = {
+    username: 'gian',
+    name: 'Pilots',
+    description: ' Firsts ',
+    isPrivate: false,
+    isRanked: false,
+    allowsComments: false,
+    items: [tv],
+  };
+
+  function server(receipt: unknown = { listId: 42 }) {
+    return recording((call) =>
+      call.method === 'POST' ? receipt : { ...list, numberOfItems: 1, listItems: [show] },
+    );
+  }
+
+  test('posts with the bearer token, trims the description, and reads the new list back', async () => {
+    const { d, calls } = server();
+    await Effect.runPromise(createSerializdList(d, draft));
+    expect(calls.map(({ method, url, auth }) => [method, url, auth])).toEqual([
+      ['POST', 'https://api.test/list/create', 'Bearer tok'],
+      ['GET', 'https://api.test/list/42', 'Bearer tok'],
+    ]);
+    expect(calls[0].body).toMatchObject({ list_description: 'Firsts' });
+  });
+
+  test('accepts an anime series and exactly 500 shows', async () => {
+    const anime = { ...tv, type: 'ANIME' as const, externalIds: { tmdb: 2 } };
+    const { d, calls } = server();
+    await Effect.runPromise(createSerializdList(d, { ...draft, items: [anime] }));
+    await Effect.runPromise(
+      createSerializdList(d, {
+        ...draft,
+        items: Array.from({ length: 500 }, () => tv),
+      }),
+    );
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(2);
+  });
+
+  test('explains each refusal before any request', async () => {
+    const { d, calls } = server();
+    const cases: [Partial<typeof draft>, string][] = [
+      [{ name: ' ' }, 'Give the list a name.'],
+      [
+        { items: Array.from({ length: 501 }, () => tv) },
+        'Serializd lists need between 1 and 500 shows.',
+      ],
+      [{ items: [] }, 'Serializd lists need between 1 and 500 shows.'],
+      [
+        { items: [tv, { ...tv, type: 'MOVIE' }] } as Partial<typeof draft>,
+        'Only shows can be added to a Serializd list.',
+      ],
+      [
+        { items: [{ ...tv, type: 'ANIME', isFilm: true }] } as unknown as Partial<typeof draft>,
+        'Only shows can be added to a Serializd list.',
+      ],
+    ];
+    for (const [change, detail] of cases) {
+      expect(await failure(createSerializdList(d, { ...draft, ...change }))).toMatchObject({
+        _tag: 'ProviderDecodeError',
+        detail,
+      });
+    }
+    expect(calls).toEqual([]);
+  });
+
+  test('explains an unconfirmed or foreign new list', async () => {
+    expect(await failure(createSerializdList(server({}).d, draft))).toMatchObject({
+      detail: 'Serializd did not confirm the new list. Check your lists before retrying.',
+    });
+    const { d } = recording((call) =>
+      call.method === 'POST' ? { listId: 42 } : { ...list, owner: { username: 'other' } },
+    );
+    expect(await failure(createSerializdList(d, draft))).toMatchObject({
+      detail: 'Serializd returned a different list. Check your lists before retrying.',
+    });
+  });
+});
+
+describe('setSerializdListMembership', () => {
+  const item = {
+    id: 'tmdb-tv-1396',
+    title: 'Breaking Bad',
+    coverImage: '',
+    type: 'TV',
+    currentProgress: 0,
+    progressUnit: 'episode',
+    lastUpdated: '',
+    externalIds: { tmdb: 1396 },
+  } as const;
+  const other = { ...show, showId: 7 };
+
+  function server(initial: unknown, afterWrite: unknown = initial) {
+    let written = false;
+    const recorder = recording((call) => {
+      if (call.method === 'POST') written = true;
+      return call.method === 'POST' ? {} : written ? afterWrite : initial;
+    });
+    const set = (present: boolean) =>
+      setSerializdListMembership(recorder.d, {
+        id: '42',
+        username: 'gian',
+        item,
+        present,
+      });
+    return { ...recorder, set };
+  }
+
+  test('refuses a bad id or a non-show before any request', async () => {
+    const { d, calls } = recording(() => list);
+    for (const params of [
+      { id: 'x', item },
+      { id: '42', item: { ...item, type: 'MOVIE' as const } },
+      { id: '42', item: { ...item, externalIds: {} } },
+    ]) {
+      expect(
+        await failure(
+          setSerializdListMembership(d, {
+            ...params,
+            username: 'gian',
+            present: true,
+          }),
+        ),
+      ).toMatchObject({
+        _tag: 'ProviderDecodeError',
+        detail: 'Choose a show to edit this list.',
+      });
+    }
+    expect(calls).toEqual([]);
+  });
+
+  test('adds with the bearer token on every request', async () => {
+    const { set, calls } = server(
+      { ...list, numberOfItems: 0, listItems: [] },
+      { ...list, numberOfItems: 1 },
+    );
+    await Effect.runPromise(set(true));
+    expect(calls.map(({ method, url, auth }) => [method, url, auth])).toEqual([
+      ['GET', 'https://api.test/list/42', 'Bearer tok'],
+      ['POST', 'https://api.test/list/add_item', 'Bearer tok'],
+      ['GET', 'https://api.test/list/42', 'Bearer tok'],
+    ]);
+  });
+
+  test('a show already in a partial list counts as present without a write', async () => {
+    const { set, calls } = server({
+      ...list,
+      numberOfItems: 3,
+      listItems: [show, other],
+    });
+    expect((await Effect.runPromise(set(true))).complete).toBe(false);
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  test('removing an absent show from a complete list writes nothing', async () => {
+    const { set, calls } = server({ ...editable, listItems: [other] });
+    await Effect.runPromise(set(false));
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+  });
+
+  test('removes the first entry through the editor', async () => {
+    const { set, calls } = server(
+      { ...editable, numberOfItems: 2, listItems: [show, other] },
+      { ...editable, listItems: [other] },
+    );
+    await Effect.runPromise(set(false));
+    expect(calls[1]).toMatchObject({
+      method: 'POST',
+      url: 'https://api.test/list/edit',
+      auth: 'Bearer tok',
+      body: { list_items: [{ show_id: 7, position: 0 }] },
+    });
+  });
+
+  test('explains each refusal', async () => {
+    const partial = { ...editable, numberOfItems: 3, listItems: [other] };
+    const cases: [boolean, unknown, unknown, string][] = [
+      [true, { message: 'nope' }, undefined, 'Could not read the list before editing.'],
+      [true, { ...list, listId: 43 }, undefined, 'You can only edit your own lists.'],
+      [
+        true,
+        { ...list, owner: { username: 'someone-else' } },
+        undefined,
+        'You can only edit your own lists.',
+      ],
+      [
+        true,
+        partial,
+        undefined,
+        'Could not check membership in the incomplete list. Add this show on Serializd to avoid a duplicate.',
+      ],
+      [
+        false,
+        { ...partial, listItems: [show] },
+        undefined,
+        'Serializd returned only part of this list. Remove this item on Serializd to keep the other entries safe.',
+      ],
+      [
+        false,
+        partial,
+        undefined,
+        'Could not locate this entry in the incomplete list. Open Serializd before retrying.',
+      ],
+      [
+        false,
+        { ...editable, numberOfItems: 2, listItems: [show, other] },
+        { ...editable, numberOfItems: 2, listItems: [other] },
+        'Could not confirm the change. Open Serializd before retrying.',
+      ],
+    ];
+    for (const [present, initial, afterWrite, detail] of cases) {
+      const { set } = server(initial, afterWrite ?? initial);
+      expect(await failure(set(present))).toMatchObject({
+        _tag: 'ProviderDecodeError',
+        detail,
+      });
+    }
+  });
 });

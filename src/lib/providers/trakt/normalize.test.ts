@@ -6,12 +6,15 @@ import {
   normalizeCastEntry,
   normalizeCrew,
   normalizeHistoryItem,
+  normalizeMediaImages,
   normalizeMovie,
   normalizeSearchResult,
   normalizeSeason,
+  normalizeStudio,
   normalizeWatchedMovie,
   normalizeWatchedProgress,
   normalizeWatchedShow,
+  normalizeWatchlistRow,
   orderSeasons,
   type TraktCastEntry,
   type TraktCrewEntry,
@@ -649,5 +652,374 @@ describe('normalizeCalendarMovieRow', () => {
         NOW_ISO,
       ),
     ).toBeNull();
+  });
+});
+
+describe('normalized items carry no undefined keys', () => {
+  const NOW = '2026-07-10T12:00:00.000Z';
+
+  test('a full movie payload maps every field', () => {
+    expect(
+      normalizeMovie(
+        {
+          title: 'Dune',
+          year: 2021,
+          overview: 'Spice.',
+          runtime: 155,
+          genres: ['science-fiction'],
+          released: '2021-10-22',
+          ids: { trakt: 7, tmdb: 438631, tvdb: 1, imdb: 'tt1160419', slug: 'dune' },
+          images: {
+            poster: ['https://walter.trakt.tv/movies/7/poster.jpg'],
+            fanart: ['walter.trakt.tv/movies/7/fanart.jpg'],
+          },
+        },
+        NOW,
+      ),
+    ).toStrictEqual({
+      id: 'trakt-7',
+      title: 'Dune',
+      coverImage: 'https://walter.trakt.tv/movies/7/poster.jpg',
+      backdropImage: 'https://walter.trakt.tv/movies/7/fanart.jpg',
+      overview: 'Spice.',
+      year: 2021,
+      runtime: 155,
+      genres: ['science-fiction'],
+      releaseDate: '2021-10-22',
+      type: 'MOVIE',
+      currentProgress: 0,
+      progressUnit: 'episode',
+      lastUpdated: NOW,
+      externalIds: { trakt: 7, tmdb: 438631, tvdb: 1, imdb: 'tt1160419' },
+    });
+  });
+
+  test('a bare movie payload leaves optional fields absent', () => {
+    expect(
+      normalizeMovie({ title: 'Dune', ids: { trakt: 7 }, images: { fanart: [] } }, NOW),
+    ).toStrictEqual({
+      id: 'trakt-7',
+      title: 'Dune',
+      coverImage: '',
+      type: 'MOVIE',
+      currentProgress: 0,
+      progressUnit: 'episode',
+      lastUpdated: NOW,
+      externalIds: { trakt: 7 },
+    });
+  });
+
+  test('a bare show leaves totalEpisodes absent', () => {
+    expect(
+      normalizeSearchResult({ type: 'show', show: { title: 'Mushishi', ids: {} } }, NOW),
+    ).toStrictEqual({
+      id: 'trakt-undefined',
+      title: 'Mushishi',
+      coverImage: '',
+      type: 'TV',
+      currentProgress: 0,
+      progressUnit: 'episode',
+      lastUpdated: NOW,
+      externalIds: {},
+    });
+  });
+
+  test('a watched show without seasons has no progress and keeps its own instant', () => {
+    expect(
+      normalizeWatchedShow({
+        plays: 0,
+        last_watched_at: '2026-07-01T20:00:00.000Z',
+        last_updated_at: '2026-07-02T20:00:00.000Z',
+        show: { title: 'Mushishi', ids: { trakt: 9 } },
+      }),
+    ).toStrictEqual({
+      id: 'trakt-9',
+      title: 'Mushishi',
+      coverImage: '',
+      type: 'TV',
+      currentProgress: 0,
+      progressUnit: 'episode',
+      lastUpdated: '2026-07-01T20:00:00.000Z',
+      externalIds: { trakt: 9 },
+    });
+  });
+});
+
+describe('normalizeMediaImages', () => {
+  test('prefixes scheme-less paths and keeps full URLs as they are', () => {
+    expect(
+      normalizeMediaImages({
+        images: { poster: ['https://cdn/p.jpg', 'second.jpg'], fanart: ['walter.trakt.tv/f.jpg'] },
+      }),
+    ).toStrictEqual({
+      coverImage: 'https://cdn/p.jpg',
+      backdropImage: 'https://walter.trakt.tv/f.jpg',
+    });
+  });
+
+  test('no images or an empty fanart list leaves the backdrop absent', () => {
+    expect(normalizeMediaImages({})).toStrictEqual({ coverImage: '' });
+    expect(normalizeMediaImages({ images: { fanart: [] } })).toStrictEqual({ coverImage: '' });
+  });
+});
+
+describe('normalizeWatchlistRow', () => {
+  const NOW = '2026-07-10T12:00:00.000Z';
+  const movie: TraktMovie = { title: 'Dune', ids: { trakt: 7 } };
+  const show: TraktShow = { title: 'Mushishi', ids: { trakt: 9 } };
+
+  test('stamps the row with its listed_at, falling back to now', () => {
+    const listed = '2026-01-01T00:00:00.000Z';
+    expect(normalizeWatchlistRow({ type: 'movie', movie, listed_at: listed }, NOW)).toMatchObject({
+      id: 'trakt-7',
+      type: 'MOVIE',
+      lastUpdated: listed,
+    });
+    expect(normalizeWatchlistRow({ type: 'show', show, listed_at: listed }, NOW)).toMatchObject({
+      id: 'trakt-9',
+      type: 'TV',
+      lastUpdated: listed,
+    });
+    expect(normalizeWatchlistRow({ type: 'movie', movie, listed_at: '' }, NOW)?.lastUpdated).toBe(
+      NOW,
+    );
+    expect(normalizeWatchlistRow({ type: 'movie', movie }, NOW)?.lastUpdated).toBe(NOW);
+  });
+
+  test('a row whose type does not match its payload drops out', () => {
+    expect(normalizeWatchlistRow({ type: 'movie', show }, NOW)).toBeNull();
+    expect(normalizeWatchlistRow({ type: 'show', movie }, NOW)).toBeNull();
+    expect(normalizeWatchlistRow({ type: 'season', movie, show }, NOW)).toBeNull();
+  });
+});
+
+describe('normalizeSearchResult unmodeled rows', () => {
+  test('an episode row drops even when it embeds a show', () => {
+    expect(
+      normalizeSearchResult(
+        { type: 'episode', show: { title: 'Mushishi', ids: { trakt: 9 } } },
+        '2026-07-10T12:00:00.000Z',
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('normalizeCastEntry ids', () => {
+  test('carries the TMDB id and defaults a missing character to empty', () => {
+    expect(
+      normalizeCastEntry({ person: { name: 'Ginko', ids: { slug: 'ginko', tmdb: 5 } } }),
+    ).toStrictEqual({
+      id: 'trakt-person-ginko',
+      name: 'Ginko',
+      character: '',
+      headshot: '',
+      tmdbId: 5,
+    });
+  });
+
+  test('leaves tmdbId absent when Trakt has none', () => {
+    expect(normalizeCastEntry({ character: 'Ginko', person: person(1, 'Joe') })).toStrictEqual({
+      id: 'trakt-person-1',
+      name: 'Joe',
+      character: 'Ginko',
+      headshot: '',
+    });
+  });
+});
+
+describe('normalizeCrew department order', () => {
+  const credit = (id: number, job: string) => [{ jobs: [job], person: person(id, `P${id}`) }];
+
+  test('a movie bills unranked jobs in department order, unknown departments last', () => {
+    const crew = normalizeCrew(
+      {
+        unknown: credit(10, 'Caterer'),
+        'visual effects': credit(9, 'VFX Supervisor'),
+        'costume & wardrobe': credit(8, 'Seamstress'),
+        art: credit(7, 'Set Decorator'),
+        sound: credit(6, 'Foley Artist'),
+        camera: credit(5, 'Grip'),
+        editing: credit(4, 'Colorist'),
+        production: credit(3, 'Producer'),
+        writing: credit(2, 'Novel'),
+        directing: credit(1, 'Assistant Director'),
+      },
+      'MOVIE',
+    );
+    expect(crew.map((member) => member.id)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `trakt-person-${index + 1}`),
+    );
+  });
+
+  test('a series bills directors ahead of production', () => {
+    const crew = normalizeCrew(
+      { production: credit(2, 'Producer'), directing: credit(1, 'Director') },
+      'TV',
+    );
+    expect(crew.map((member) => member.id)).toEqual(['trakt-person-1', 'trakt-person-2']);
+  });
+
+  test('no crew, an empty department, and job-less credits', () => {
+    expect(normalizeCrew(undefined, 'MOVIE')).toEqual([]);
+    expect(
+      normalizeCrew(
+        {
+          directing: undefined,
+          camera: [{ person: person(1, 'Ann') }],
+          writing: [{ job: 'Writer', person: { name: 'Ann', ids: { trakt: 1, tmdb: 11 } } }],
+          sound: [{ person: person(2, 'Bo') }],
+        },
+        'TV',
+      ),
+    ).toStrictEqual([
+      { id: 'trakt-person-1', name: 'Ann', job: 'Writer', headshot: '', tmdbId: 11 },
+      { id: 'trakt-person-2', name: 'Bo', job: '', headshot: '' },
+    ]);
+  });
+});
+
+describe('normalizeStudio', () => {
+  test('ids the studio by trakt id, else slug, and carries the TMDB id', () => {
+    expect(
+      normalizeStudio({ name: 'A24', ids: { trakt: 5, slug: 'a24', tmdb: 41077 } }),
+    ).toStrictEqual({ id: 'trakt-studio-5', name: 'A24', tmdbId: 41077 });
+    expect(normalizeStudio({ name: 'A24', ids: { slug: 'a24' } })).toStrictEqual({
+      id: 'trakt-studio-a24',
+      name: 'A24',
+    });
+  });
+});
+
+describe('normalizeSeason optional episode fields', () => {
+  test('drops empty or missing overview, air date and runtime', () => {
+    expect(
+      normalizeSeason({
+        number: 1,
+        ids: {},
+        episodes: [
+          { season: 1, number: 1, title: 'A', overview: 'Plot.', first_aired: null },
+          { season: 1, number: 2, title: 'B', overview: '', first_aired: '' },
+          { season: 1, number: 3, title: 'C' },
+        ],
+      }).episodes,
+    ).toStrictEqual([
+      { number: 1, title: 'A', overview: 'Plot.' },
+      { number: 2, title: 'B' },
+      { number: 3, title: 'C' },
+    ]);
+  });
+
+  test('a season without episodes has none', () => {
+    expect(normalizeSeason({ number: 1, ids: {} }).episodes).toEqual([]);
+  });
+});
+
+describe('normalizeWatchedProgress sparse payloads', () => {
+  test('only a real last_watched_at is recorded, and no aired count stays absent', () => {
+    expect(
+      normalizeWatchedProgress({
+        seasons: [
+          { number: 2 },
+          {
+            number: 1,
+            episodes: [
+              { number: 1, completed: true, last_watched_at: '' },
+              { number: 2, completed: true, last_watched_at: null },
+              { number: 3, completed: true },
+            ],
+          },
+        ],
+      }),
+    ).toStrictEqual({
+      watchedKeys: new Set(['1-1', '1-2', '1-3']),
+      lastWatchedAt: {},
+      airedEpisodes: [
+        { season: 1, number: 1 },
+        { season: 1, number: 2 },
+        { season: 1, number: 3 },
+      ],
+    });
+  });
+
+  test('a next episode drops a blank title and runtime and nulls a blank air date', () => {
+    for (const title of [null, '']) {
+      expect(
+        normalizeWatchedProgress({
+          next_episode: { season: 1, number: 2, title, first_aired: '', runtime: null },
+        }).nextEpisode,
+      ).toStrictEqual({ season: 1, number: 2, firstAired: null });
+    }
+    expect(
+      normalizeWatchedProgress({ next_episode: { season: 1, number: 2 } }).nextEpisode?.firstAired,
+    ).toBeNull();
+  });
+});
+
+describe('normalizeHistoryItem payload checks', () => {
+  const movie: TraktMovie = { title: 'Dune', ids: { trakt: 7 } };
+  const show: TraktShow = { title: 'Mushishi', ids: { trakt: 9 } };
+  const episode = { season: 1, number: 2 };
+  const row = (extra: Partial<TraktHistoryItem>): TraktHistoryItem => ({
+    id: 1,
+    watched_at: '2026-07-20T18:30:00.000Z',
+    type: 'movie',
+    ...extra,
+  });
+
+  test('drops rows missing the payload their type needs', () => {
+    expect(normalizeHistoryItem(row({ type: 'movie', show, episode }))).toBeNull();
+    expect(normalizeHistoryItem(row({ type: 'show', movie, show, episode }))).toBeNull();
+    expect(normalizeHistoryItem(row({ type: 'episode', movie, episode }))).toBeNull();
+    expect(normalizeHistoryItem(row({ type: 'episode', show }))).toBeNull();
+  });
+
+  test('a movie row ignores a stray episode payload', () => {
+    expect(normalizeHistoryItem(row({ type: 'episode', movie, show, episode }))?.item.id).toBe(
+      'trakt-9',
+    );
+  });
+});
+
+describe('normalizeCalendarShowRow guards', () => {
+  const airing = '2026-07-29T01:00:00.000Z';
+  const episode = { season: 1, number: 1 };
+
+  test('drops shows without a usable title or ids, and specials', () => {
+    for (const show of [
+      { ids: { trakt: 1 } },
+      { title: '', ids: { trakt: 1 } },
+      { title: 'No ids' },
+    ] as TraktShow[]) {
+      expect(normalizeCalendarShowRow({ first_aired: airing, episode, show }, NOW_ISO)).toBeNull();
+    }
+    expect(
+      normalizeCalendarShowRow(
+        { first_aired: airing, episode: { season: 0, number: 1 }, show: CALENDAR_SHOW },
+        NOW_ISO,
+      ),
+    ).toBeNull();
+  });
+
+  test('a null episode title stays absent', () => {
+    expect(
+      normalizeCalendarShowRow(
+        { first_aired: airing, episode: { ...episode, title: null }, show: CALENDAR_SHOW },
+        NOW_ISO,
+      )?.episode,
+    ).toStrictEqual({ season: 1, number: 1, firstAired: airing });
+  });
+});
+
+describe('normalizeCalendarMovieRow guards', () => {
+  test('drops movies without a usable title or ids', () => {
+    for (const movie of [
+      { ids: { trakt: 1 } },
+      { title: '', ids: { trakt: 1 } },
+      { title: 'No ids' },
+    ] as TraktMovie[]) {
+      expect(
+        normalizeCalendarMovieRow({ released: '2026-07-31', movie }, 'theatrical', NOW_ISO),
+      ).toBeNull();
+    }
   });
 });
