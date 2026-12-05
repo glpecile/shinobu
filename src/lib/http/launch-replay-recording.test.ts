@@ -1,8 +1,11 @@
-import { expect, mock, spyOn, test } from 'bun:test';
+import { afterEach, expect, mock, spyOn, test } from 'bun:test';
 
 const START = 1_000_000;
 let now = START;
 spyOn(Date, 'now').mockImplementation(() => now);
+afterEach(() => {
+  now = START;
+});
 const timers: Array<{ run: () => void; delay: number }> = [];
 spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, delay: number) => {
   timers.push({ run, delay });
@@ -107,7 +110,6 @@ test('records only within the first ten seconds and claims only within the first
   await fetchWithLaunchReplay(capture, tmdb(7));
   expect(new Headers(sent[0].headers).get('prefetchKey')).toBe(replayFor(tmdb(6))!.key);
   expect(new Headers(sent[1].headers).get('prefetchKey')).toBeNull();
-  now = START;
 });
 
 test('keeps at most twenty launch reads', async () => {
