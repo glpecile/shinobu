@@ -556,6 +556,105 @@ describe('planLogWrite — entry → canonical translation (plan 0027 U3)', () =
   );
 });
 
+const courTable = (season: number, offset: number): AniZipEpisodeMap =>
+  new Map(
+    Array.from({ length: 24 }, (_, index) => [
+      index + 1,
+      { season, number: index + 1, absolute: offset + index + 1 },
+    ]),
+  );
+
+describe('a later cour that TMDB files under season 1', () => {
+  beforeEach(() => {
+    courIds = new Map([
+      [161645, { anilist: 161645, tvdb: 431162, tmdb: 220542, mal: 54492 }],
+      [176301, { anilist: 176301, tvdb: 431162, tmdb: 220542, mal: 58514 }],
+    ]);
+    courMaps = new Map([
+      [161645, courTable(1, 0)],
+      [176301, courTable(2, 24)],
+    ]);
+    laterCours = new Map([[161645, [176301]]]);
+  });
+
+  test.each([
+    { from: 'the cour’s own page', anilist: 176301 },
+    { from: 'the TMDB show', anilist: 161645 },
+  ])('S1E29 from $from logs episode 5 of the second cour', async ({ anilist }) => {
+    const item = animeSeries({
+      id: `anilist-${anilist}`,
+      title: 'The Apothecary Diaries',
+      totalEpisodes: 24,
+      externalIds: { anilist, tmdb: 220542, tvdb: 431162 },
+    });
+    const queryClient = client();
+    seedAniList(queryClient, 176301, { status: 'CURRENT', progress: 4 });
+
+    const plan = await planLogWrite(queryClient, { item, episodes: [{ season: 1, number: 29 }] }, [
+      'anilist',
+      'serializd',
+    ]);
+
+    expect(plan.variables.item.externalIds.anilist).toBe(176301);
+    expect(plan.variables.entryEpisodes).toEqual([5]);
+    expect(plan.variables.episodes).toEqual([{ season: 1, number: 29 }]);
+  });
+
+  test('a season-one log with no AniList or Simkl connected never fetches the episode map', async () => {
+    const item = animeSeries({ externalIds: { anilist: 161645, tmdb: 220542, tvdb: 431162 } });
+
+    await planLogWrite(client(), { item, episodes: [{ season: 1, number: 29 }] }, ['trakt']);
+
+    expect(mappingCalls).toEqual([]);
+  });
+
+  test('the cour’s own page keeps its Simkl and MAL ids when ani.zip has no MAL id', async () => {
+    courIds.set(176301, { anilist: 176301, tvdb: 431162, tmdb: 220542 });
+    const item = animeSeries({
+      id: 'anilist-176301',
+      externalIds: { anilist: 176301, tmdb: 220542, tvdb: 431162, mal: 58514, simkl: 9 },
+    });
+
+    const plan = await planLogWrite(client(), { item, episodes: [{ season: 1, number: 29 }] }, [
+      'simkl',
+    ]);
+
+    expect(plan.variables.item.externalIds).toEqual(item.externalIds);
+    expect(plan.mappingSkips.has('simkl')).toBe(false);
+  });
+
+  test('a TMDB show whose own entry owns the batch takes the MAL id from ani.zip', async () => {
+    courMaps.set(161645, courTable(2, 0));
+    const item = animeSeries({
+      type: 'TV',
+      externalIds: { anilist: 161645, tmdb: 220542, tvdb: 431162 },
+    });
+
+    const plan = await planLogWrite(client(), { item, episodes: [{ season: 2, number: 5 }] }, [
+      'simkl',
+    ]);
+
+    expect(plan.variables.item.externalIds.mal).toBe(54492);
+    expect(plan.mappingSkips.has('simkl')).toBe(false);
+  });
+
+  test('a first-cour episode keeps the show’s own entry and ids', async () => {
+    const item = animeSeries({
+      id: 'anilist-161645',
+      externalIds: { anilist: 161645, tmdb: 220542, tvdb: 431162, simkl: 1 },
+    });
+    const queryClient = client();
+    seedAniList(queryClient, 161645, { status: 'CURRENT', progress: 4 });
+
+    const plan = await planLogWrite(queryClient, { item, episodes: [{ season: 1, number: 5 }] }, [
+      'anilist',
+    ]);
+
+    expect(plan.variables.item.externalIds).toEqual(item.externalIds);
+    expect(plan.variables.entryEpisodes).toEqual([5]);
+  });
+});
+
 describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
   test('an entry-domain anime log hands Simkl the entry numbers with no map fetch', async () => {
     const queryClient = client();
