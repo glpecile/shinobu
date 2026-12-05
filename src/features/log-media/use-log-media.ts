@@ -480,11 +480,22 @@ async function resolveLogPlan(
 
   const laterSeason = canonicalInput?.some((episode) => episode.season !== 1) === true;
 
-  // A later season logged from a TMDB/Trakt show logs to that cour's own
-  // AniList and Simkl entry, as the cour's AniList page would.
+  // A canonical batch logs to the AniList and Simkl entry of the cour that
+  // owns it, as that cour's AniList page would.
+  const anilistInput = item.externalIds.anilist;
+  const found =
+    entryInput == null &&
+    anilistInput != null &&
+    canonicalInput != null &&
+    (laterSeason || connected.includes(Provider.AniList) || connected.includes(Provider.Simkl))
+      ? await canonicalCourEntry(queryClient, anilistInput, canonicalInput)
+      : null;
   const cour =
-    entryInput == null && item.isFilm !== true && item.externalIds.anilist != null && laterSeason
-      ? await canonicalCourEntry(queryClient, item.externalIds.anilist, canonicalInput)
+    found != null &&
+    (laterSeason ||
+      found.anilist !== anilistInput ||
+      found.entry.some((number, index) => number !== canonicalInput?.[index].number))
+      ? found
       : null;
   if (cour != null) {
     // The show's Simkl and MAL ids name its first cour.
@@ -492,11 +503,13 @@ async function resolveLogPlan(
     item = {
       ...item,
       type: 'ANIME',
-      externalIds: {
-        ...ids,
-        anilist: cour.anilist,
-        ...(cour.mal != null ? { mal: cour.mal } : {}),
-      },
+      externalIds:
+        cour.anilist === anilistInput
+          ? {
+              ...item.externalIds,
+              ...(item.externalIds.mal == null && cour.mal != null ? { mal: cour.mal } : {}),
+            }
+          : { ...ids, anilist: cour.anilist, ...(cour.mal != null ? { mal: cour.mal } : {}) },
     };
   }
 
@@ -517,8 +530,7 @@ async function resolveLogPlan(
     targets.includes(Provider.Simkl) &&
     entryInput == null &&
     item.externalIds.anilist != null &&
-    laterSeason &&
-    ((item.type === 'TV' && cour == null) || (cour != null && cour.mal == null))
+    (cour == null ? laterSeason && item.type === 'TV' : item.externalIds.mal == null)
   ) {
     mappingSkips.set(
       Provider.Simkl,
