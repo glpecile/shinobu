@@ -129,8 +129,13 @@
           },
           {
             "name": "expo-image",
-            "importNames": ["Image"],
-            "message": "Import Image from @/components/image \u2014 className on raw expo-image is silently dropped on native (uniwind needs the withUniwind wrapper)."
+            "importNames": ["Image", "ImageBackground"],
+            "message": "Import Image from @/components/image \u2014 className on raw expo-image is silently dropped on native (uniwind needs the withUniwind wrapper). For a background, put that Image behind the content with absoluteFill."
+          },
+          {
+            "name": "react-native",
+            "importNames": ["Image", "ImageBackground"],
+            "message": "Import Image from @/components/image. It owns the memory-disk cache, the default transition and className on native. For a background, put that Image behind the content with absoluteFill."
           },
           {
             "name": "react-native",
