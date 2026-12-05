@@ -164,7 +164,14 @@ setProviderSession('serializd', { accessToken: 'tok', username: 'glp' });
 setProviderSession('letterboxd', { accessToken: '', username: 'glptest' });
 
 type P = 'trakt' | 'anilist' | 'simkl' | 'serializd' | 'letterboxd' | 'hardcover';
-const PROVIDERS: readonly P[] = ['trakt', 'anilist', 'simkl', 'serializd', 'letterboxd', 'hardcover'];
+const PROVIDERS: readonly P[] = [
+  'trakt',
+  'anilist',
+  'simkl',
+  'serializd',
+  'letterboxd',
+  'hardcover',
+];
 const SUPPORTS: Record<P, readonly string[]> = {
   trakt: ['TV', 'MOVIE'],
   anilist: ['ANIME', 'MANGA'],
@@ -175,7 +182,12 @@ const SUPPORTS: Record<P, readonly string[]> = {
 };
 const PROVES_ABSENCE: readonly P[] = ['trakt', 'anilist', 'serializd'];
 
-const base = { coverImage: '', currentProgress: 0, progressUnit: 'episode', lastUpdated: '' } as const;
+const base = {
+  coverImage: '',
+  currentProgress: 0,
+  progressUnit: 'episode',
+  lastUpdated: '',
+} as const;
 type Item = Parameters<typeof planLogWrite>[1]['item'];
 interface ItemCase {
   item: Item;
@@ -358,7 +370,8 @@ const answerOf = (plan: Plan, tracker: P): boolean | null => {
   if (read === 'absent') return false;
   if (read === 'unprovable') return plan.kind === 'first' ? false : null;
   if (plan.failed.includes(tracker)) return null;
-  if (tracker === 'trakt' && isFilm(plan.item)) return plan.has.trakt && namesWatchedFilm(plan.item);
+  if (tracker === 'trakt' && isFilm(plan.item))
+    return plan.has.trakt && namesWatchedFilm(plan.item);
   return plan.has[tracker];
 };
 
@@ -397,37 +410,35 @@ const model = (plan: Plan) => {
   };
 };
 
-const resolver =
-  (failures: Failures) =>
-  (h: History): Plan => {
-    const routed = routedFor(h.item, h.connected, h.platform);
-    const retried = h.kind !== 'first';
-    let selected = retried ? routed.filter((tracker) => h.roles[tracker] !== 'out') : [];
-    if (retried && selected.length === 0) selected = routed.slice(0, 1);
-    const roles = { ...h.roles };
-    for (const tracker of selected) if (roles[tracker] === 'out') roles[tracker] = 'plain';
-    for (const tracker of PROVIDERS) if (!selected.includes(tracker)) roles[tracker] = 'out';
-    const failed: P[] = failures === 'none' ? [] : PROVIDERS.filter((tracker) => h.fail[tracker]);
-    if (failures === 'some') {
-      const readable = (retried ? selected : routed).filter(
-        (tracker) => readOf(h.item, tracker) === 'real',
-      );
-      const forced = readable[h.pick % Math.max(readable.length, 1)];
-      if (forced != null && !failed.includes(forced)) failed.push(forced);
-    }
-    return {
-      kind: h.kind,
-      item: h.item,
-      platform: h.platform,
-      routed: retried ? selected : routed,
-      has: h.has,
-      failed,
-      selected,
-      shape: h.shape,
-      rewatch: h.rewatch,
-      roles,
-    };
+const resolver = (failures: Failures, h: History): Plan => {
+  const routed = routedFor(h.item, h.connected, h.platform);
+  const retried = h.kind !== 'first';
+  let selected = retried ? routed.filter((tracker) => h.roles[tracker] !== 'out') : [];
+  if (retried && selected.length === 0) selected = routed.slice(0, 1);
+  const roles = { ...h.roles };
+  for (const tracker of selected) if (roles[tracker] === 'out') roles[tracker] = 'plain';
+  for (const tracker of PROVIDERS) if (!selected.includes(tracker)) roles[tracker] = 'out';
+  const failed: P[] = failures === 'none' ? [] : PROVIDERS.filter((tracker) => h.fail[tracker]);
+  if (failures === 'some') {
+    const readable = (retried ? selected : routed).filter(
+      (tracker) => readOf(h.item, tracker) === 'real',
+    );
+    const forced = readable[h.pick % Math.max(readable.length, 1)];
+    if (forced != null && !failed.includes(forced)) failed.push(forced);
+  }
+  return {
+    kind: h.kind,
+    item: h.item,
+    platform: h.platform,
+    routed: retried ? selected : routed,
+    has: h.has,
+    failed,
+    selected,
+    shape: h.shape,
+    rewatch: h.rewatch,
+    roles,
   };
+};
 
 interface Seen {
   targets: P[];
@@ -439,7 +450,7 @@ interface Seen {
   outcomes: P[];
 }
 
-const drive = async (plan: Plan, connected: P[] = plan.routed): Promise<Seen> => {
+const drive = async (plan: Plan): Promise<Seen> => {
   process.env.EXPO_OS = plan.platform;
   world.has = { ...plan.has };
   world.fail = new Set(plan.failed);
@@ -474,14 +485,16 @@ const drive = async (plan: Plan, connected: P[] = plan.routed): Promise<Seen> =>
     const real = { has: world.has, fail: world.fail };
     world.has = Object.fromEntries(PROVIDERS.map((tracker) => [tracker, !plan.has[tracker]]));
     world.fail = new Set();
-    await planLogWrite(queryClient, { ...intent, item } as Variables, connected).catch(() => undefined);
+    await planLogWrite(queryClient, { ...intent, item } as Variables, plan.routed).catch(
+      () => undefined,
+    );
     world.has = real.has;
     world.fail = real.fail;
   }
   const written = await planLogWrite(
     queryClient,
     { ...intent, item, ...retryFields } as Variables,
-    connected,
+    plan.routed,
   );
   const sent: P[] = [];
   const recording = Object.fromEntries(
@@ -515,10 +528,14 @@ const drive = async (plan: Plan, connected: P[] = plan.routed): Promise<Seen> =>
 
 const sorted = <T extends string>(list: readonly T[]): T[] => [...list].sort();
 const entriesOf = (seen: Seen) => sorted([...seen.skipped, ...seen.outcomes]);
-const property = (kinds: readonly Kind[], failures: Failures, check: (seen: Seen, plan: Plan) => void) =>
+const property = (
+  kinds: readonly Kind[],
+  failures: Failures,
+  check: (seen: Seen, plan: Plan) => void,
+) =>
   fc.assert(
     fc.asyncProperty(historyArbitrary(kinds), async (history) => {
-      const plan = resolver(failures)(history);
+      const plan = resolver(failures, history);
       check(await drive(plan), plan);
     }),
     { numRuns: 100, seed: 1 },
@@ -529,6 +546,26 @@ const checkFirst = (seen: Seen, plan: Plan) => {
   expect(sorted(seen.skipped)).toEqual(sorted(expected.skipped));
   expect(sorted(seen.writeTargets)).toEqual(sorted(expected.writeTargets));
   expect(seen.rewatch).toBe(expected.rewatch);
+};
+
+const checkAnswered = (seen: Seen, plan: Plan) => {
+  if (model(plan).first.answered > 0) checkFirst(seen, plan);
+};
+const checkRetry = (seen: Seen, plan: Plan) => {
+  const expected = model(plan).retry;
+  expect(seen.rewatch).toBe(expected.rewatch);
+  expect(sorted(seen.skipped)).toEqual(sorted(expected.skipped));
+  expect(sorted(seen.sent)).toEqual(sorted(expected.sent));
+};
+const checkReplay = (seen: Seen, plan: Plan) => {
+  const unread = model(plan).replayUnread;
+  expect(sorted(seen.unread.filter((tracker) => unread.includes(tracker)))).toEqual(sorted(unread));
+  expect(seen.sent.filter((tracker) => unread.includes(tracker))).toEqual([]);
+};
+const checkTargets = (seen: Seen, plan: Plan) => {
+  const { targets } = model(plan);
+  expect(sorted(seen.targets)).toEqual(sorted(targets));
+  expect(entriesOf(seen)).toEqual(sorted(targets));
 };
 
 interface Scene {
@@ -544,7 +581,7 @@ interface Scene {
   unanswered?: P[];
   plain?: P[];
 }
-const run = (s: Scene): Promise<Seen> => {
+const planOfScene = (s: Scene): Plan => {
   const kind = s.kind ?? 'first';
   const flag = (list: P[] | undefined) => (tracker: P) => list?.includes(tracker) ?? false;
   const roleOf = (tracker: P): Role =>
@@ -557,22 +594,20 @@ const run = (s: Scene): Promise<Seen> => {
           : 'out';
   const roles = Object.fromEntries(PROVIDERS.map((t) => [t, roleOf(t)])) as Record<P, Role>;
   const selected = kind === 'first' ? [] : s.connected.filter((t) => roles[t] !== 'out');
-  return drive(
-    {
-      kind,
-      item: s.item,
-      platform: s.platform ?? 'ios',
-      routed: kind === 'first' ? s.connected : selected,
-      has: Object.fromEntries(PROVIDERS.map((t) => [t, flag(s.has)(t)])) as Record<P, boolean>,
-      failed: s.fail ?? [],
-      selected,
-      shape: s.shape ?? 0,
-      rewatch: s.rewatch ?? false,
-      roles,
-    },
-    kind === 'first' ? s.connected : selected,
-  );
+  return {
+    kind,
+    item: s.item,
+    platform: s.platform ?? 'ios',
+    routed: kind === 'first' ? s.connected : selected,
+    has: Object.fromEntries(PROVIDERS.map((t) => [t, flag(s.has)(t)])) as Record<P, boolean>,
+    failed: s.fail ?? [],
+    selected,
+    shape: s.shape ?? 0,
+    rewatch: s.rewatch ?? false,
+    roles,
+  };
 };
+const run = (s: Scene): Promise<Seen> => drive(planOfScene(s));
 
 const FILM: P[] = ['trakt', 'anilist'];
 const TV: P[] = ['trakt', 'serializd'];
@@ -580,7 +615,15 @@ const LIST: P[] = ['anilist', 'trakt', 'simkl'];
 const TL: P[] = ['trakt', 'letterboxd'];
 
 type Opts = Omit<Scene, 'item' | 'connected'>;
-type FirstRow = [name: string, item: ItemName, connected: P[], opts: Opts, skipped: P[], rewatch: boolean, write: P[]];
+type FirstRow = [
+  name: string,
+  item: ItemName,
+  connected: P[],
+  opts: Opts,
+  skipped: P[],
+  rewatch: boolean,
+  write: P[],
+];
 const firstRows = (rows: FirstRow[]) =>
   test.each(rows)('%s', async (_name, item, connected, opts, skipped, rewatch, write) => {
     const seen = await run({ item, connected, ...opts });
@@ -593,72 +636,376 @@ describe('A1: a tracker whose watch-state read fails has no say in first watch v
   test('property', () => property(['first'], 'some', checkFirst));
 
   firstRows([
-    ['anilist is down, trakt has the film: rewatch to both, nothing skipped', 'animeFilm', FILM, { has: ['trakt'], fail: ['anilist'] }, [], true, FILM],
-    ['anilist is down, trakt lacks the film: first watch to both', 'animeFilm', FILM, { fail: ['anilist'] }, [], false, FILM],
-    ['anilist is down and nobody else answers: first watch, still written', 'manga', ['anilist'], { has: ['anilist'], fail: ['anilist'] }, [], false, ['anilist']],
-    ['letterboxd is down beside simkl and a holder: rewatch to all three', 'movie', ['simkl', 'trakt', 'letterboxd'], { has: ['trakt'], fail: ['letterboxd'] }, [], true, ['simkl', 'trakt', 'letterboxd']],
+    [
+      'anilist is down, trakt has the film: rewatch to both, nothing skipped',
+      'animeFilm',
+      FILM,
+      { has: ['trakt'], fail: ['anilist'] },
+      [],
+      true,
+      FILM,
+    ],
+    [
+      'anilist is down, trakt lacks the film: first watch to both',
+      'animeFilm',
+      FILM,
+      { fail: ['anilist'] },
+      [],
+      false,
+      FILM,
+    ],
+    [
+      'anilist is down and nobody else answers: first watch, still written',
+      'manga',
+      ['anilist'],
+      { has: ['anilist'], fail: ['anilist'] },
+      [],
+      false,
+      ['anilist'],
+    ],
+    [
+      'letterboxd is down beside simkl and a holder: rewatch to all three',
+      'movie',
+      ['simkl', 'trakt', 'letterboxd'],
+      { has: ['trakt'], fail: ['letterboxd'] },
+      [],
+      true,
+      ['simkl', 'trakt', 'letterboxd'],
+    ],
   ]);
 });
 
 describe('A2: the answering trackers decide first watch vs. rewatch (reconcileLogTargets)', () => {
-  test('property', () =>
-    property(['first'], 'none', (seen, plan) => {
-      if (model(plan).first.answered > 0) checkFirst(seen, plan);
-    }));
+  test('property', () => property(['first'], 'none', checkAnswered));
 
   firstRows([
     ['both film trackers have it: rewatch', 'animeFilm', FILM, { has: FILM }, [], true, FILM],
-    ['only trakt has the film: anilist logs, trakt skips', 'animeFilm', FILM, { has: ['trakt'] }, ['trakt'], false, ['anilist']],
-    ['simkl logs beside a rewatching tracker', 'movie', ['simkl', 'trakt'], { has: ['trakt'] }, [], true, ['simkl', 'trakt']],
-    ['film named by trakt id only: letterboxd has nothing to ask, trakt skips', 'movieTraktOnly', TL, { has: TL }, ['trakt'], false, ['letterboxd']],
-    ['film named by tmdb id only: both have it, rewatch', 'movieTmdbOnly', TL, { has: TL }, [], true, TL],
-    ['film named by imdb id only: letterboxd has nothing to ask, trakt skips', 'movieImdbOnly', TL, { has: TL }, ['trakt'], false, ['letterboxd']],
-    ['film that no id names on trakt: trakt lacks it, letterboxd skips', 'movieOther', TL, { has: TL }, ['letterboxd'], false, ['trakt']],
-    ['a completed film list and trakt: rewatch', 'animeFilm', FILM, { has: FILM, shape: 0 }, [], true, FILM],
-    ['a repeating film list and trakt: rewatch', 'animeFilm', FILM, { has: FILM, shape: 1 }, [], true, FILM],
-    ['a planned film list lacks the watch', 'animeFilm', FILM, { has: ['trakt'], shape: 1 }, ['trakt'], false, ['anilist']],
-    ['a started film list lacks the watch', 'animeFilm', FILM, { has: ['trakt'], shape: 2 }, ['trakt'], false, ['anilist']],
-    ['a completed entry list has the watch', 'animeOnly', LIST, { has: ['anilist'], shape: 0 }, [], true, ['anilist', 'simkl']],
-    ['an entry list caught up exactly has the watch', 'animeOnly', LIST, { has: ['anilist'], shape: 1 }, [], true, ['anilist', 'simkl']],
-    ['an entry list that is ahead has the watch', 'animeOnly', LIST, { has: ['anilist'], shape: 2 }, [], true, ['anilist', 'simkl']],
-    ['a planned entry list lacks the watch', 'animeOnly', LIST, { shape: 1 }, [], false, ['anilist', 'simkl']],
-    ['an entry list one episode behind lacks the watch', 'animeOnly', LIST, { shape: 2 }, [], false, ['anilist', 'simkl']],
-    ['a series caught up on anilist and trakt: rewatch', 'animeSeries', LIST, { has: ['anilist', 'trakt'], shape: 1 }, [], true, LIST],
-    ['a series behind on anilist, trakt has it: trakt skips', 'animeSeries', LIST, { has: ['trakt'], shape: 2 }, ['trakt'], false, ['anilist', 'simkl']],
-    ['a book volume on anilist is silent beside a hardcover that lacks it', 'bookVolume', ['anilist', 'hardcover'], { has: ['anilist'] }, [], false, ['anilist', 'hardcover']],
-    ['a show with no trakt id cannot prove a watch: serializd skips', 'tvNoTrakt', TV, { has: TV }, ['serializd'], false, ['trakt']],
-    ['a show with no tmdb id: serializd has nothing to ask, trakt skips', 'tvNoTmdb', TV, { has: TV }, ['trakt'], false, ['serializd']],
-    ['an anime with no anilist id: anilist has nothing to ask, trakt skips', 'animeNoAnilist', ['anilist', 'trakt'], { has: ['anilist', 'trakt'] }, ['trakt'], false, ['anilist']],
+    [
+      'only trakt has the film: anilist logs, trakt skips',
+      'animeFilm',
+      FILM,
+      { has: ['trakt'] },
+      ['trakt'],
+      false,
+      ['anilist'],
+    ],
+    [
+      'simkl logs beside a rewatching tracker',
+      'movie',
+      ['simkl', 'trakt'],
+      { has: ['trakt'] },
+      [],
+      true,
+      ['simkl', 'trakt'],
+    ],
+    [
+      'film named by trakt id only: letterboxd has nothing to ask, trakt skips',
+      'movieTraktOnly',
+      TL,
+      { has: TL },
+      ['trakt'],
+      false,
+      ['letterboxd'],
+    ],
+    [
+      'film named by tmdb id only: both have it, rewatch',
+      'movieTmdbOnly',
+      TL,
+      { has: TL },
+      [],
+      true,
+      TL,
+    ],
+    [
+      'film named by imdb id only: letterboxd has nothing to ask, trakt skips',
+      'movieImdbOnly',
+      TL,
+      { has: TL },
+      ['trakt'],
+      false,
+      ['letterboxd'],
+    ],
+    [
+      'film that no id names on trakt: trakt lacks it, letterboxd skips',
+      'movieOther',
+      TL,
+      { has: TL },
+      ['letterboxd'],
+      false,
+      ['trakt'],
+    ],
+    [
+      'a completed film list and trakt: rewatch',
+      'animeFilm',
+      FILM,
+      { has: FILM, shape: 0 },
+      [],
+      true,
+      FILM,
+    ],
+    [
+      'a repeating film list and trakt: rewatch',
+      'animeFilm',
+      FILM,
+      { has: FILM, shape: 1 },
+      [],
+      true,
+      FILM,
+    ],
+    [
+      'a planned film list lacks the watch',
+      'animeFilm',
+      FILM,
+      { has: ['trakt'], shape: 1 },
+      ['trakt'],
+      false,
+      ['anilist'],
+    ],
+    [
+      'a started film list lacks the watch',
+      'animeFilm',
+      FILM,
+      { has: ['trakt'], shape: 2 },
+      ['trakt'],
+      false,
+      ['anilist'],
+    ],
+    [
+      'a completed entry list has the watch',
+      'animeOnly',
+      LIST,
+      { has: ['anilist'], shape: 0 },
+      [],
+      true,
+      ['anilist', 'simkl'],
+    ],
+    [
+      'an entry list caught up exactly has the watch',
+      'animeOnly',
+      LIST,
+      { has: ['anilist'], shape: 1 },
+      [],
+      true,
+      ['anilist', 'simkl'],
+    ],
+    [
+      'an entry list that is ahead has the watch',
+      'animeOnly',
+      LIST,
+      { has: ['anilist'], shape: 2 },
+      [],
+      true,
+      ['anilist', 'simkl'],
+    ],
+    [
+      'a planned entry list lacks the watch',
+      'animeOnly',
+      LIST,
+      { shape: 1 },
+      [],
+      false,
+      ['anilist', 'simkl'],
+    ],
+    [
+      'an entry list one episode behind lacks the watch',
+      'animeOnly',
+      LIST,
+      { shape: 2 },
+      [],
+      false,
+      ['anilist', 'simkl'],
+    ],
+    [
+      'a series caught up on anilist and trakt: rewatch',
+      'animeSeries',
+      LIST,
+      { has: ['anilist', 'trakt'], shape: 1 },
+      [],
+      true,
+      LIST,
+    ],
+    [
+      'a series behind on anilist, trakt has it: trakt skips',
+      'animeSeries',
+      LIST,
+      { has: ['trakt'], shape: 2 },
+      ['trakt'],
+      false,
+      ['anilist', 'simkl'],
+    ],
+    [
+      'a book volume on anilist is silent beside a hardcover that lacks it',
+      'bookVolume',
+      ['anilist', 'hardcover'],
+      { has: ['anilist'] },
+      [],
+      false,
+      ['anilist', 'hardcover'],
+    ],
+    [
+      'a show with no trakt id cannot prove a watch: serializd skips',
+      'tvNoTrakt',
+      TV,
+      { has: TV },
+      ['serializd'],
+      false,
+      ['trakt'],
+    ],
+    [
+      'a show with no tmdb id: serializd has nothing to ask, trakt skips',
+      'tvNoTmdb',
+      TV,
+      { has: TV },
+      ['trakt'],
+      false,
+      ['serializd'],
+    ],
+    [
+      'an anime with no anilist id: anilist has nothing to ask, trakt skips',
+      'animeNoAnilist',
+      ['anilist', 'trakt'],
+      { has: ['anilist', 'trakt'] },
+      ['trakt'],
+      false,
+      ['anilist'],
+    ],
     ['one singular episode that both have: rewatch', 'tvSingle', TV, { has: TV }, [], true, TV],
-    ['an empty batch falls back to the singular episode', 'tvEmptyBatch', TV, { has: ['trakt'] }, ['trakt'], false, ['serializd']],
+    [
+      'an empty batch falls back to the singular episode',
+      'tvEmptyBatch',
+      TV,
+      { has: ['trakt'] },
+      ['trakt'],
+      false,
+      ['serializd'],
+    ],
   ]);
 });
 
 describe('A3: a retry keeps its round, skips what landed and re-sends only on proof (logReadProvesAbsence)', () => {
-  test('property', () =>
-    property(['retry'], 'free', (seen, plan) => {
-      const expected = model(plan).retry;
-      expect(seen.rewatch).toBe(expected.rewatch);
-      expect(sorted(seen.skipped)).toEqual(sorted(expected.skipped));
-      expect(sorted(seen.sent)).toEqual(sorted(expected.sent));
-    }));
+  test('property', () => property(['retry'], 'free', checkRetry));
 
-  type RetryRow = [name: string, item: ItemName, connected: P[], opts: Opts, skipped: P[], sent: P[]];
+  type RetryRow = [
+    name: string,
+    item: ItemName,
+    connected: P[],
+    opts: Opts,
+    skipped: P[],
+    sent: P[],
+  ];
   const retryRows: RetryRow[] = [
-    ['a rewatch round is retried: sent to both', 'animeFilm', FILM, { has: FILM, plain: FILM, rewatch: true }, [], FILM],
-    ['trakt landed before the retry: it skips, anilist is sent', 'animeFilm', FILM, { has: ['trakt'], plain: FILM }, ['trakt'], ['anilist']],
-    ['trakt got no answer and still lacks the film: sent again', 'animeFilm', FILM, { unanswered: ['trakt'], plain: ['anilist'] }, [], FILM],
-    ['letterboxd got no answer and shows nothing: not sent again', 'movie', ['letterboxd', 'trakt'], { unanswered: ['letterboxd'], plain: ['trakt'] }, [], ['trakt']],
-    ['simkl never left the device: sent', 'movie', ['simkl', 'trakt'], { unsent: ['simkl'], plain: ['trakt'] }, [], ['simkl', 'trakt']],
-    ['simkl failed with a definite error: not sent again', 'movie', ['simkl', 'trakt'], { plain: ['simkl', 'trakt'] }, [], ['trakt']],
-    ['a show with no trakt id is in unsent: sent', 'tvNoTrakt', TV, { unsent: ['trakt'], plain: ['serializd'] }, [], TV],
-    ['a show with no trakt id is not in unsent: not sent, serializd skips', 'tvNoTrakt', TV, { has: ['serializd'], plain: TV }, ['serializd'], []],
-    ['an entry list landed before the retry: it skips', 'animeOnly', ['anilist'], { has: ['anilist'], shape: 1, plain: ['anilist'] }, ['anilist'], []],
-    ['an entry list one episode behind after an unanswered send: sent again', 'animeOnly', ['anilist'], { shape: 2, unanswered: ['anilist'] }, [], ['anilist']],
-    ['a film list landed before the retry: anilist skips, trakt is sent', 'animeFilm', FILM, { has: ['anilist'], shape: 1, plain: FILM }, ['anilist'], ['trakt']],
-    ['a film that no id names landed on letterboxd only: trakt is sent', 'movieOther', TL, { has: TL, plain: TL }, ['letterboxd'], ['trakt']],
-    ['a film that one id names landed on trakt: it skips', 'movieImdbOnly', ['trakt'], { has: ['trakt'], plain: ['trakt'] }, ['trakt'], []],
-    ['an empty batch falls back to the singular episode: both skip', 'tvEmptyBatch', TV, { has: TV, plain: TV }, TV, []],
+    [
+      'a rewatch round is retried: sent to both',
+      'animeFilm',
+      FILM,
+      { has: FILM, plain: FILM, rewatch: true },
+      [],
+      FILM,
+    ],
+    [
+      'trakt landed before the retry: it skips, anilist is sent',
+      'animeFilm',
+      FILM,
+      { has: ['trakt'], plain: FILM },
+      ['trakt'],
+      ['anilist'],
+    ],
+    [
+      'trakt got no answer and still lacks the film: sent again',
+      'animeFilm',
+      FILM,
+      { unanswered: ['trakt'], plain: ['anilist'] },
+      [],
+      FILM,
+    ],
+    [
+      'letterboxd got no answer and shows nothing: not sent again',
+      'movie',
+      ['letterboxd', 'trakt'],
+      { unanswered: ['letterboxd'], plain: ['trakt'] },
+      [],
+      ['trakt'],
+    ],
+    [
+      'simkl never left the device: sent',
+      'movie',
+      ['simkl', 'trakt'],
+      { unsent: ['simkl'], plain: ['trakt'] },
+      [],
+      ['simkl', 'trakt'],
+    ],
+    [
+      'simkl failed with a definite error: not sent again',
+      'movie',
+      ['simkl', 'trakt'],
+      { plain: ['simkl', 'trakt'] },
+      [],
+      ['trakt'],
+    ],
+    [
+      'a show with no trakt id is in unsent: sent',
+      'tvNoTrakt',
+      TV,
+      { unsent: ['trakt'], plain: ['serializd'] },
+      [],
+      TV,
+    ],
+    [
+      'a show with no trakt id is not in unsent: not sent, serializd skips',
+      'tvNoTrakt',
+      TV,
+      { has: ['serializd'], plain: TV },
+      ['serializd'],
+      [],
+    ],
+    [
+      'an entry list landed before the retry: it skips',
+      'animeOnly',
+      ['anilist'],
+      { has: ['anilist'], shape: 1, plain: ['anilist'] },
+      ['anilist'],
+      [],
+    ],
+    [
+      'an entry list one episode behind after an unanswered send: sent again',
+      'animeOnly',
+      ['anilist'],
+      { shape: 2, unanswered: ['anilist'] },
+      [],
+      ['anilist'],
+    ],
+    [
+      'a film list landed before the retry: anilist skips, trakt is sent',
+      'animeFilm',
+      FILM,
+      { has: ['anilist'], shape: 1, plain: FILM },
+      ['anilist'],
+      ['trakt'],
+    ],
+    [
+      'a film that no id names landed on letterboxd only: trakt is sent',
+      'movieOther',
+      TL,
+      { has: TL, plain: TL },
+      ['letterboxd'],
+      ['trakt'],
+    ],
+    [
+      'a film that one id names landed on trakt: it skips',
+      'movieImdbOnly',
+      ['trakt'],
+      { has: ['trakt'], plain: ['trakt'] },
+      ['trakt'],
+      [],
+    ],
+    [
+      'an empty batch falls back to the singular episode: both skip',
+      'tvEmptyBatch',
+      TV,
+      { has: TV, plain: TV },
+      TV,
+      [],
+    ],
   ];
   test.each(retryRows)('%s', async (_name, item, connected, opts, skipped, sent) => {
     const seen = await run({ item, connected, kind: 'retry', ...opts });
@@ -669,21 +1016,30 @@ describe('A3: a retry keeps its round, skips what landed and re-sends only on pr
 });
 
 describe('A4: a replay does not write a target whose read failed, and lists it as unread', () => {
-  test('property', () =>
-    property(['replay'], 'some', (seen, plan) => {
-      const unread = model(plan).replayUnread;
-      expect(sorted(seen.unread.filter((tracker) => unread.includes(tracker)))).toEqual(sorted(unread));
-      expect(seen.sent.filter((tracker) => unread.includes(tracker))).toEqual([]);
-    }));
+  test('property', () => property(['replay'], 'some', checkReplay));
 
   test('anilist is down during a replay: trakt is sent, anilist is unread', async () => {
-    const seen = await run({ kind: 'replay', item: 'animeFilm', connected: FILM, fail: ['anilist'], unsent: ['anilist'], plain: ['trakt'] });
+    const seen = await run({
+      kind: 'replay',
+      item: 'animeFilm',
+      connected: FILM,
+      fail: ['anilist'],
+      unsent: ['anilist'],
+      plain: ['trakt'],
+    });
     expect(seen.unread).toEqual(['anilist']);
     expect(seen.sent).toEqual(['trakt']);
   });
 
   test('trakt answers while anilist is down during a replay: trakt skips, anilist is unread', async () => {
-    const seen = await run({ kind: 'replay', item: 'animeFilm', connected: FILM, has: ['trakt'], fail: ['anilist'], unsent: FILM });
+    const seen = await run({
+      kind: 'replay',
+      item: 'animeFilm',
+      connected: FILM,
+      has: ['trakt'],
+      fail: ['anilist'],
+      unsent: FILM,
+    });
     expect(seen.skipped).toEqual(['trakt']);
     expect(seen.unread).toEqual(['anilist']);
     expect(seen.sent).toEqual([]);
@@ -691,12 +1047,7 @@ describe('A4: a replay does not write a target whose read failed, and lists it a
 });
 
 describe('A5: each target ends with exactly one entry across skipped and the write outcomes (README "Log once")', () => {
-  test('property', () =>
-    property(['first', 'retry', 'replay'], 'free', (seen, plan) => {
-      const { targets } = model(plan);
-      expect(sorted(seen.targets)).toEqual(sorted(targets));
-      expect(entriesOf(seen)).toEqual(sorted(targets));
-    }));
+  test('property', () => property(['first', 'retry', 'replay'], 'free', checkTargets));
 
   test('one target is skipped: it has a skip and no outcome', async () => {
     const seen = await run({ item: 'animeFilm', connected: FILM, has: ['trakt'] });
@@ -718,8 +1069,78 @@ describe('A5: each target ends with exactly one entry across skipped and the wri
   });
 
   test('a replay waits on anilist: anilist still gets one outcome', async () => {
-    const seen = await run({ kind: 'replay', item: 'animeFilm', connected: FILM, fail: ['anilist'], unsent: FILM });
+    const seen = await run({
+      kind: 'replay',
+      item: 'animeFilm',
+      connected: FILM,
+      fail: ['anilist'],
+      unsent: FILM,
+    });
     expect(sorted(seen.targets)).toEqual(sorted(FILM));
     expect(entriesOf(seen)).toEqual(sorted(FILM));
+  });
+});
+
+describe('calibration: each law check fails on a corrupted run', () => {
+  test.each<[string, (seen: Seen, plan: Plan) => void, Scene, (seen: Seen) => void]>([
+    [
+      'a tracker whose read failed is dropped from the write set',
+      checkFirst,
+      { item: 'animeFilm', connected: FILM, fail: ['anilist'] },
+      (seen) => {
+        seen.writeTargets = seen.writeTargets.filter((tracker) => tracker !== 'anilist');
+      },
+    ],
+    [
+      'a catch-up logged as a rewatch',
+      checkAnswered,
+      { item: 'animeFilm', connected: FILM, has: ['trakt'] },
+      (seen) => {
+        seen.rewatch = true;
+      },
+    ],
+    [
+      'an unanswered Letterboxd write is sent again',
+      checkRetry,
+      {
+        kind: 'retry',
+        item: 'movie',
+        connected: ['letterboxd', 'trakt'],
+        unanswered: ['letterboxd'],
+        plain: ['trakt'],
+      },
+      (seen) => {
+        seen.sent.push('letterboxd');
+      },
+    ],
+    [
+      'a replay writes the target whose read failed',
+      checkReplay,
+      {
+        kind: 'replay',
+        item: 'animeFilm',
+        connected: FILM,
+        fail: ['anilist'],
+        unsent: ['anilist'],
+        plain: ['trakt'],
+      },
+      (seen) => {
+        seen.sent.push('anilist');
+      },
+    ],
+    [
+      'a skipped target also gets an outcome',
+      checkTargets,
+      { item: 'animeFilm', connected: FILM, has: ['trakt'] },
+      (seen) => {
+        seen.outcomes.push(seen.skipped[0]!);
+      },
+    ],
+  ])('%s', async (_name, check, scene, corrupt) => {
+    const plan = planOfScene(scene);
+    const seen = await drive(plan);
+    check(seen, plan);
+    corrupt(seen);
+    expect(() => check(seen, plan)).toThrow();
   });
 });

@@ -3,9 +3,12 @@ import * as fc from 'fast-check';
 
 import type { NormalizedMediaItem } from '@/types/media';
 
-// Import-time stub: MMKV doesn't load under bun. API-identical to the other
-// suites' stubs, because `mock.module` is process-wide
-// (docs/solutions/bun-mock-module-leaks-across-suites.md).
+const react = await import('react');
+mock.module('react', () => ({
+  ...react,
+  useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
+}));
+
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
   createMMKV: () => ({
@@ -33,8 +36,22 @@ else process.env.EXPO_OS = platform;
 
 const PROVS = ['trakt', 'simkl', 'anilist', 'serializd'] as const;
 type Prov = (typeof PROVS)[number];
-const READ_PROVES_ABSENCE: Record<Prov, boolean> = { trakt: true, simkl: false, anilist: true, serializd: true };
-const OUTS = ['ok', 'queued', 'skipInSync', 'skipReason', 'errPerm', 'errNet', 'errRate', 'missing'] as const;
+const READ_PROVES_ABSENCE: Record<Prov, boolean> = {
+  trakt: true,
+  simkl: false,
+  anilist: true,
+  serializd: true,
+};
+const OUTS = [
+  'ok',
+  'queued',
+  'skipInSync',
+  'skipReason',
+  'errPerm',
+  'errNet',
+  'errRate',
+  'missing',
+] as const;
 type Out = (typeof OUTS)[number];
 type Outs = readonly [Out, Out, Out, Out];
 
@@ -76,7 +93,10 @@ type Step =
   | { t: 'sendable'; w: number; p: number; mask: number }
   | { t: 'fill'; n: number }
   | { t: 'external'; kind: number; raw: number; key: number };
-interface Plan { raw: number | null; steps: Step[] }
+interface Plan {
+  raw: number | null;
+  steps: Step[];
+}
 
 const providersOf = (mask: number): Prov[] => PROVS.filter((_, i) => (mask & (1 << i)) !== 0);
 
@@ -87,74 +107,74 @@ const watch = fc.oneof(
 const mask = fc.integer({ min: 1, max: 15 });
 const index = fc.integer({ min: 0, max: 3 });
 const outcome = fc.constantFrom(...OUTS, 'skipReason', 'errPerm', 'missing');
-const tag = <T extends string>(t: T) => fc.constant(t);
-const stepOf = (junk: boolean): fc.Arbitrary<Step> =>
-  fc.oneof(
-    {
-      weight: 4,
-      arbitrary: fc.record({
-        t: tag('queue'),
-        w: watch,
-        mask,
-        st: fc.constantFrom('unsent' as const, 'uncertain' as const),
-      }),
-    },
-    { weight: 2, arbitrary: fc.record({ t: tag('take'), w: watch, mask }) },
-    {
-      weight: 3,
-      arbitrary: fc.record({ t: tag('begin'), w: watch, p: index, mask }),
-    },
-    {
-      weight: 4,
-      arbitrary: fc.record({
-        t: tag('settle'),
-        n: fc.integer({ min: 0, max: 4 }),
-        o: fc.tuple(outcome, outcome, outcome, outcome),
-      }),
-    },
-    {
-      weight: 1,
-      arbitrary: fc.record({ t: tag('retry'), w: watch, p: index }),
-    },
-    {
-      weight: 1,
-      arbitrary: fc.record({ t: tag('discard'), w: watch, p: index }),
-    },
-    { weight: 1, arbitrary: fc.record({ t: tag('epoch'), p: index }) },
-    {
-      weight: 3,
-      arbitrary: fc.record({
-        t: tag('time'),
-        ms: fc.constantFrom(1, DAY, WEEK, WEEK + 1, WEEK + 1),
-      }),
-    },
-    {
-      weight: 4,
-      arbitrary: fc.record({ t: tag('sendable'), w: watch, p: index, mask }),
-    },
-    {
-      weight: 1,
-      arbitrary: fc.record({ t: tag('fill'), n: fc.constantFrom(49, 50) }),
-    },
-    {
-      weight: 1,
-      arbitrary: fc.record({
-        t: tag('external'),
-        kind: fc.integer({ min: 0, max: junk ? 2 : 1 }),
-        raw: fc.integer({ min: 0, max: RAWS.length - 1 }),
-        key: fc.integer({ min: 0, max: EVENT_KEYS.length - 1 }),
-      }),
-    },
-  );
-const planOf = (junk: boolean): fc.Arbitrary<Plan> =>
-  fc.record({
-    raw: junk
-      ? fc.option(fc.integer({ min: 0, max: RAWS.length - 1 }), { nil: null, freq: 8 })
-      : fc.constant(null),
-    steps: fc.array(stepOf(junk), { minLength: 30, maxLength: 60 }),
-  });
+const step: fc.Arbitrary<Step> = fc.oneof(
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      t: fc.constant('queue'),
+      w: watch,
+      mask,
+      st: fc.constantFrom('unsent' as const, 'uncertain' as const),
+    }),
+  },
+  { weight: 2, arbitrary: fc.record({ t: fc.constant('take'), w: watch, mask }) },
+  {
+    weight: 3,
+    arbitrary: fc.record({ t: fc.constant('begin'), w: watch, p: index, mask }),
+  },
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      t: fc.constant('settle'),
+      n: fc.integer({ min: 0, max: 4 }),
+      o: fc.tuple(outcome, outcome, outcome, outcome),
+    }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.record({ t: fc.constant('retry'), w: watch, p: index }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.record({ t: fc.constant('discard'), w: watch, p: index }),
+  },
+  { weight: 1, arbitrary: fc.record({ t: fc.constant('epoch'), p: index }) },
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      t: fc.constant('time'),
+      ms: fc.constantFrom(1, DAY, WEEK, WEEK + 1, WEEK + 1),
+    }),
+  },
+  {
+    weight: 4,
+    arbitrary: fc.record({ t: fc.constant('sendable'), w: watch, p: index, mask }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.record({ t: fc.constant('fill'), n: fc.constantFrom(49, 50) }),
+  },
+  {
+    weight: 1,
+    arbitrary: fc.record({
+      t: fc.constant('external'),
+      kind: fc.integer({ min: 0, max: 2 }),
+      raw: fc.integer({ min: 0, max: RAWS.length - 1 }),
+      key: fc.integer({ min: 0, max: EVENT_KEYS.length - 1 }),
+    }),
+  },
+);
+const plans: fc.Arbitrary<Plan> = fc.record({
+  raw: fc.option(fc.integer({ min: 0, max: RAWS.length - 1 }), { nil: null, freq: 8 }),
+  steps: fc.array(step, { minLength: 30, maxLength: 60 }),
+});
 
-interface Leg { state: string; epoch?: number; message?: string; sent?: boolean }
+interface Leg {
+  state: string;
+  epoch?: number;
+  message?: string;
+  sent?: boolean;
+}
 interface Rec {
   id: string;
   queuedAt: number;
@@ -220,6 +240,7 @@ interface Obs {
   result: Record<string, unknown> | null;
   pre: string;
   post: string;
+  hook: string;
   preRaw: string;
   postRaw: string;
   calls: number;
@@ -254,7 +275,6 @@ function corruptPhase(raw: string): Record<string, string | null> {
   return errors;
 }
 
-/** Runs the steps against the queue and keeps the model of which legs may have landed. */
 function run({ raw, steps }: Plan): Run {
   const realNow = Date.now;
   const realRandom = Math.random;
@@ -431,6 +451,7 @@ function run({ raw, steps }: Plan): Run {
         result,
         pre,
         post,
+        hook: JSON.stringify(pl.usePendingLogs()),
         preRaw,
         postRaw,
         calls,
@@ -456,6 +477,8 @@ function run({ raw, steps }: Plan): Run {
 const play = (steps: Step[]) => {
   const result = run({ raw: null, steps });
   expect(result.crash).toBeNull();
+  for (const check of [checkB1, checkB2, checkB3, checkB4, checkB5])
+    expect(check(result)).toBeUndefined();
   return result;
 };
 const q = (w: number, providers: number, st: 'unsent' | 'uncertain'): Step => ({
@@ -479,15 +502,20 @@ const brief = () =>
   snapshot()
     .map((r) =>
       Object.entries(r.legs)
-        .map(([p, l]) => `${p} ${l.state === 'failed' ? `failed ${l.sent ? 'sent' : 'unsent'}` : l.state}`)
+        .map(
+          ([p, l]) =>
+            `${p} ${l.state === 'failed' ? `failed ${l.sent ? 'sent' : 'unsent'}` : l.state}`,
+        )
         .join(', '),
     )
     .join(' | ');
 
-function expectLaw(check: (r: Run) => string | undefined, junk = false) {
+function expectLaw(check: (r: Run) => string | undefined) {
   fc.assert(
-    fc.property(planOf(junk), (p) => {
-      const bad = check(run(p));
+    fc.property(plans, (p) => {
+      const result = run(p);
+      expect(result.crash).toBeNull();
+      const bad = check(result);
       if (bad != null) throw new Error(bad);
     }),
     { numRuns: 100, seed: 1 },
@@ -569,6 +597,7 @@ const checkB5 = (r: Run) => {
     const at = `step ${o.i} ${o.s.t}`;
     const saved = JSON.parse(o.post) as Rec[];
     if (o.postRaw !== o.post) return `${at}: storage differs from the snapshot`;
+    if (o.hook !== o.post) return `${at}: hook differs from the snapshot`;
     if (o.calls > 0 !== (o.pre !== o.post)) return `${at}: subscribers did not match the change`;
     if (saved.length > CAP) return `${at}: the queue holds ${saved.length}`;
     if (saved.some((rec) => Object.keys(rec.legs).length === 0))
@@ -608,20 +637,68 @@ describe('B1: a leg that may have landed keeps its mark unless ok, an in-sync sk
   });
 
   test.each<[string, Step[], string]>([
-    ['replay stopped by a missing outcome keeps an uncertain leg marked', [...replayUncertain, settle('missing')], 'trakt failed sent'],
-    ['replay stopped by a skip with a reason keeps an uncertain leg marked', [...replayUncertain, settle('skipReason')], 'trakt failed sent'],
-    ['replay stopped by a permanent error keeps an uncertain leg marked', [...replayUncertain, settle('errPerm')], 'trakt failed sent'],
-    ['a queued outcome leaves an uncertain leg uncertain', [...replayUncertain, settle('queued')], 'trakt uncertain'],
-    ['a rate limit leaves an uncertain leg uncertain', [...replayUncertain, settle('errRate')], 'trakt uncertain'],
-    ['a network error where the read proves absence returns the leg to uncertain', [...replayUncertain, settle('errNet')], 'trakt uncertain'],
-    ['a network error where the read proves nothing fails the leg as sent', [q(1, SIMKL, 'uncertain'), begin(1, 1), simklNet], 'simkl failed sent'],
+    [
+      'replay stopped by a missing outcome keeps an uncertain leg marked',
+      [...replayUncertain, settle('missing')],
+      'trakt failed sent',
+    ],
+    [
+      'replay stopped by a skip with a reason keeps an uncertain leg marked',
+      [...replayUncertain, settle('skipReason')],
+      'trakt failed sent',
+    ],
+    [
+      'replay stopped by a permanent error keeps an uncertain leg marked',
+      [...replayUncertain, settle('errPerm')],
+      'trakt failed sent',
+    ],
+    [
+      'a queued outcome leaves an uncertain leg uncertain',
+      [...replayUncertain, settle('queued')],
+      'trakt uncertain',
+    ],
+    [
+      'a rate limit leaves an uncertain leg uncertain',
+      [...replayUncertain, settle('errRate')],
+      'trakt uncertain',
+    ],
+    [
+      'a network error where the read proves absence returns the leg to uncertain',
+      [...replayUncertain, settle('errNet')],
+      'trakt uncertain',
+    ],
+    [
+      'a network error where the read proves nothing fails the leg as sent',
+      [q(1, SIMKL, 'uncertain'), begin(1, 1), simklNet],
+      'simkl failed sent',
+    ],
     ['an in-sync skip removes an uncertain leg', [...replayUncertain, settle('skipInSync')], ''],
     ['ok removes an unsent leg', [...replayUnsent, settle('ok')], ''],
-    ['a queued outcome returns an unsent leg to unsent', [...replayUnsent, settle('queued')], 'trakt unsent'],
-    ['a permanent error fails an unsent leg as not sent', [...replayUnsent, settle('errPerm')], 'trakt failed unsent'],
-    ['a network error marks an unsent leg may have landed', [q(1, SIMKL, 'unsent'), begin(1, 1), simklNet], 'simkl failed sent'],
-    ['a stopped leg is retried as uncertain', stops({ t: 'epoch', p: 0 }, sendable(1), { t: 'retry', w: 1, p: 0 }), 'trakt uncertain'],
-    ['begin finds nothing waiting on a stopped leg', stops(afterWeek, sendable(1), begin(1, 0)), 'trakt failed sent'],
+    [
+      'a queued outcome returns an unsent leg to unsent',
+      [...replayUnsent, settle('queued')],
+      'trakt unsent',
+    ],
+    [
+      'a permanent error fails an unsent leg as not sent',
+      [...replayUnsent, settle('errPerm')],
+      'trakt failed unsent',
+    ],
+    [
+      'a network error marks an unsent leg may have landed',
+      [q(1, SIMKL, 'unsent'), begin(1, 1), simklNet],
+      'simkl failed sent',
+    ],
+    [
+      'a stopped leg is retried as uncertain',
+      stops({ t: 'epoch', p: 0 }, sendable(1), { t: 'retry', w: 1, p: 0 }),
+      'trakt uncertain',
+    ],
+    [
+      'begin finds nothing waiting on a stopped leg',
+      stops(afterWeek, sendable(1), begin(1, 0)),
+      'trakt failed sent',
+    ],
   ])('%s', (_, steps, expected) => {
     play(steps);
     expect(brief()).toBe(expected);
@@ -632,7 +709,10 @@ describe('B2: a queue call that returns false leaves the saved queue unchanged',
   test('generated histories', () => expectLaw(checkB2));
 
   test.each<[string, Step[]]>([
-    ['cap refusal with takeover', [q(0, TRAKT | SIMKL, 'unsent'), ...fill(CAP - 1, 1), q(0, TRAKT, 'uncertain')]],
+    [
+      'cap refusal with takeover',
+      [q(0, TRAKT | SIMKL, 'unsent'), ...fill(CAP - 1, 1), q(0, TRAKT, 'uncertain')],
+    ],
     ['cap refusal without takeover', [...fill(CAP, 0), q(CAP, TRAKT, 'unsent')]],
     ['a burst that fills the queue', [{ t: 'fill', n: CAP }, q(0, TRAKT, 'unsent')]],
   ])('%s leaves the queue unchanged', (_, steps) => {
@@ -647,9 +727,24 @@ describe('B3: a stopped leg says what happened, and a sent leg never says it was
   test('generated histories', () => expectLaw(checkB3));
 
   test.each<[string, Step[], string, RegExp]>([
-    ['an expired uncertain leg says it may have been sent', stops(afterWeek, sendable(1)), 'trakt failed sent', /may have been sent/],
-    ['an expired unsent leg says it was not sent', [q(1, TRAKT, 'unsent'), afterWeek, sendable(1)], 'trakt failed unsent', /so it was not sent/],
-    ['an uncertain leg stopped by a new session names the session', stops({ t: 'epoch', p: 0 }, sendable(1)), 'trakt failed sent', /disconnected or connected again/],
+    [
+      'an expired uncertain leg says it may have been sent',
+      stops(afterWeek, sendable(1)),
+      'trakt failed sent',
+      /may have been sent/,
+    ],
+    [
+      'an expired unsent leg says it was not sent',
+      [q(1, TRAKT, 'unsent'), afterWeek, sendable(1)],
+      'trakt failed unsent',
+      /so it was not sent/,
+    ],
+    [
+      'an uncertain leg stopped by a new session names the session',
+      stops({ t: 'epoch', p: 0 }, sendable(1)),
+      'trakt failed sent',
+      /disconnected or connected again/,
+    ],
   ])('%s', (_, steps, state, text) => {
     play(steps);
     expect(brief()).toBe(state);
@@ -658,7 +753,7 @@ describe('B3: a stopped leg says what happened, and a sent leg never says it was
 });
 
 describe('B4: stored JSON never makes the queue calls throw', () => {
-  test('generated histories', () => expectLaw(checkB4, true));
+  test('generated histories', () => expectLaw(checkB4));
 
   test('external junk with the store key reads as an empty queue', () => {
     play([q(1, TRAKT, 'unsent'), external(2, 1)]);
@@ -675,6 +770,16 @@ describe('B4: stored JSON never makes the queue calls throw', () => {
 describe('B5: the queue stays coherent', () => {
   test('generated histories', () => expectLaw(checkB5));
 
+  test('an uncertain leg is offered', () => {
+    const { steps } = play(stops(sendable(1)));
+    expect(steps[1]!.result).toMatchObject({ offered: { uncertain: ['trakt'] } });
+  });
+
+  test('a failed leg is checked again', () => {
+    play(stops(afterWeek, sendable(1), sendable(1)));
+    expect(brief()).toBe('trakt failed sent');
+  });
+
   test.each(['uncertain', 'unsent'] as const)('a %s leg is offered at exactly 7 days', (st) => {
     const { steps } = play([q(1, TRAKT, st), { t: 'time', ms: WEEK }, sendable(1)]);
     expect(steps[2]!.result).toMatchObject({ offered: { [st]: ['trakt'] } });
@@ -690,8 +795,105 @@ describe('B5: the queue stays coherent', () => {
     expect(steps[2]!.calls).toBe(1);
   });
 
+  test('an external clear with the store key removes one unsent log', () => {
+    const { steps } = play([q(1, TRAKT, 'unsent'), external(1, 1)]);
+    expect(snapshot()).toEqual([]);
+    expect(steps[1]!.calls).toBe(1);
+  });
+
   test('an external removal mid replay leaves the settle without effect', () => {
-    play([...replayUncertain, q(2, TRAKT, 'unsent'), external(0, 0), settle('errNet')]);
+    play([
+      q(1, TRAKT, 'uncertain'),
+      q(2, TRAKT, 'unsent'),
+      begin(1, 0),
+      external(0, 0),
+      settle('errNet'),
+    ]);
     expect(brief()).toBe('trakt unsent');
+  });
+});
+
+const last = (r: Run) => r.steps.at(-1)!;
+const editLegs = (o: Obs, edit: (leg: Leg) => Leg) => {
+  const recs = JSON.parse(o.post) as Rec[];
+  for (const rec of recs) for (const p of Object.keys(rec.legs)) rec.legs[p] = edit(rec.legs[p]!);
+  o.post = JSON.stringify(recs);
+};
+
+describe('calibration: each law check fails on a corrupted run', () => {
+  const take: Step = { t: 'take', w: 1, mask: TRAKT };
+  const epoch: Step = { t: 'epoch', p: 0 };
+  const offers = [q(1, TRAKT, 'uncertain'), sendable(1)];
+  test.each<[string, (r: Run) => string | undefined, Plan, (r: Run) => void]>([
+    [
+      'take omits a provider that may have landed',
+      checkB1,
+      { raw: null, steps: [q(1, TRAKT, 'uncertain'), take] },
+      (r) => {
+        r.steps[1]!.result = { ...r.steps[1]!.result, maybeLanded: [] };
+      },
+    ],
+    [
+      'a leg that may have landed is saved unsent',
+      checkB1,
+      { raw: null, steps: offers },
+      (r) => editLegs(last(r), () => ({ state: 'unsent', epoch: 0 })),
+    ],
+    [
+      'a refused log changes the saved queue',
+      checkB2,
+      { raw: null, steps: [...fill(50, 0), q(50, TRAKT, 'unsent')] },
+      (r) => {
+        last(r).postRaw += ' ';
+      },
+    ],
+    [
+      'an uncertain leg stopped by a new session says it was not sent',
+      checkB3,
+      { raw: null, steps: [q(1, TRAKT, 'uncertain'), epoch, sendable(1)] },
+      (r) =>
+        editLegs(last(r), (leg) =>
+          leg.state === 'failed' ? { ...leg, message: 'It waited, so it was not sent.' } : leg,
+        ),
+    ],
+    [
+      'queuePendingLog throws on an empty queue',
+      checkB4,
+      { raw: 10, steps: [] },
+      (r) => {
+        r.corrupt.queuePendingLog = 'TypeError';
+      },
+    ],
+    [
+      'storage differs from the snapshot',
+      checkB5,
+      { raw: null, steps: offers },
+      (r) => {
+        last(r).postRaw += ' ';
+      },
+    ],
+    [
+      'a change reaches no subscriber',
+      checkB5,
+      { raw: null, steps: offers },
+      (r) => {
+        r.steps[0]!.calls = 0;
+      },
+    ],
+    [
+      'sendable offers a leg of another session',
+      checkB5,
+      { raw: null, steps: offers },
+      (r) => {
+        const o = last(r);
+        o.result = { offered: { ...(o.result!.offered as object), epochs: { trakt: -1 } } };
+      },
+    ],
+  ])('%s', (_name, check, plan, corrupt) => {
+    const result = run(plan);
+    expect(result.crash).toBeNull();
+    expect(check(result)).toBeUndefined();
+    corrupt(result);
+    expect(check(result)).toBeString();
   });
 });
