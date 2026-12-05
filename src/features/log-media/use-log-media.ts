@@ -687,7 +687,7 @@ async function providerHasWatch(
     }
   } catch (error) {
     if (read === 'strict' && transientKind(error) != null) throw error;
-    return fresh ? null : false;
+    return null;
   }
 }
 
