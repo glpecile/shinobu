@@ -24,7 +24,8 @@ while IFS= read -r dir; do
     file=${range%%:*}
     [[ ${file%/*} == "$dir" ]] && mutate+=("$range")
   done <<< "$ranges"
-  bunx stryker run --mutate "$(join "${mutate[@]}")" --testFiles "$(join "${tests[@]}")" "$@" < /dev/null
+  bunx stryker run --mutate "$(join "${mutate[@]}")" --testFiles "$(join "${tests[@]}")" \
+    --reporters clear-text,progress "$@" < /dev/null
   ran=1
 done < <(while IFS= read -r range; do
   file=${range%%:*}
