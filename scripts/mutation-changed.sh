@@ -3,6 +3,7 @@
 # directory.
 set -euo pipefail
 base=${BASE:-origin/main}
+git rev-parse --verify --quiet "$base^{commit}" > /dev/null || { echo "Unknown BASE: $base" >&2; exit 1; }
 
 mutate=()
 tests=()
