@@ -43,7 +43,6 @@ const { setProviderSession, clearProviderSession, providerSessionEpoch } =
   await import('@/state/session/tokens');
 type PendingLog = import('./pending-logs').PendingLog;
 
-// The web build listens for other tabs' writes; the platform is read once, when storage opens.
 const platform = process.env.EXPO_OS;
 process.env.EXPO_OS = 'web';
 pendingLogs();

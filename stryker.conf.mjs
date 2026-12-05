@@ -3,11 +3,8 @@
 export default {
   appendPlugins: ['@hughescr/stryker-bun-runner'],
   testRunner: 'bun',
-  // 'perTest' imports mutated files before each test file's mock.module() calls,
-  // which breaks the react-native and @/ module mocks. Every mutant runs every test.
   coverageAnalysis: 'off',
   bun: {
-    // entry-points.test.ts greps source text, which Stryker rewrites.
     bunArgs: ['--isolate', '--path-ignore-patterns=src/features/watchlist-media/entry-points.test.ts'],
   },
   mutate: [

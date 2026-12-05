@@ -57,6 +57,5 @@ opencode.json
 .argent/recordings/
 .argent/secrets.env
 
-# Stryker
 .stryker-tmp/
 reports/

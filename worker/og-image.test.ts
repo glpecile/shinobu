@@ -1,7 +1,6 @@
 import { plugin } from 'bun';
 import { expect, test } from 'bun:test';
 
-// Match Wrangler's precompiled WASM and Data font imports in Bun.
 plugin({
   name: 'og-assets',
   setup(build) {

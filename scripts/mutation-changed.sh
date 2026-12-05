@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mutation test the lines changed since BASE (default origin/main) against the tests in the same
-# directory. Running the whole suite per mutant takes ~15 s; the colocated tests take well under 1 s.
+# directory.
 set -euo pipefail
 base=${BASE:-origin/main}
 
@@ -24,6 +24,5 @@ if (( ${#mutate[@]} == 0 )); then
   exit 0
 fi
 
-# Stryker reads both lists as globs, so escape the brackets in Expo route names.
 join() { printf '%s\n' "$@" | sort -u | sed 's/[][]/\\&/g' | paste -sd, -; }
 bunx stryker run --mutate "$(join "${mutate[@]}")" --testFiles "$(join "${tests[@]}")" "$@"
