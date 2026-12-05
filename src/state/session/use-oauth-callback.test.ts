@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, spyOn, test, type Mock } from 'bun:test';
 
 // The redirect-uri modules read Metro's `__DEV__` global at import time; bun
 // doesn't define it, so pin it before anything in the graph loads.
@@ -289,8 +289,12 @@ describe('handleOAuthReturn — web returns need a pending flow (plan 007)', () 
 });
 
 describe('handleOAuthReturn — failures and edges', () => {
-  const warn = spyOn(console, 'warn').mockImplementation(() => {});
+  let warn: Mock<typeof console.warn>;
+  beforeAll(() => {
+    warn = spyOn(console, 'warn').mockImplementation(() => {});
+  });
   afterEach(() => warn.mockClear());
+  afterAll(() => warn.mockRestore());
 
   function pendingTrakt(state = 'st-t') {
     beginOAuthFlow('trakt', state);
@@ -368,6 +372,11 @@ describe('handleOAuthReturn — failures and edges', () => {
       ['exchanging', 'error'],
       ['exchanging', 'error'],
       ['exchanging', 'error'],
+    ]);
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      'Trakt OAuth code exchange failed',
+      'Simkl OAuth code exchange failed',
+      'Hardcover OAuth code exchange failed',
     ]);
   });
 
