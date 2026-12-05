@@ -59,5 +59,3 @@ opencode.json
 
 .stryker-tmp/
 reports/
-
-.oracle-gaps-*/
