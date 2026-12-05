@@ -13,7 +13,7 @@ export default {
     '!**/*.d.ts',
     '!src/lib/fonts/web-faces.ts',
   ],
-  ignorePatterns: ['/.*/', 'android', 'ios', 'dist', 'docs', 'reports'],
+  ignorePatterns: ['/.*/', '/android', '/ios', '/dist', '/docs', '/reports'],
   clearTextReporter: { logTests: false },
   reporters: ['clear-text', 'progress', 'html'],
 };
