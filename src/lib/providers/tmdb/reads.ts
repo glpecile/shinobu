@@ -132,6 +132,7 @@ export function getMediaCatalogue(
 }
 
 interface TmdbSeasonLayoutResponse {
+  origin_country?: string[] | null;
   seasons?: Array<{
     season_number?: number | null;
     episode_count?: number | null;
@@ -183,9 +184,23 @@ interface TmdbAppendedSeasonRaw {
 /** TMDB rejects more than 20 `append_to_response` values per request. */
 const SEASON_APPEND_LIMIT = 20;
 
+const ORIGIN_UTC_OFFSET: Readonly<Record<string, string>> = {
+  JP: '+09:00',
+  KR: '+09:00',
+  CN: '+08:00',
+  TW: '+08:00',
+  HK: '+08:00',
+};
+
+function originAirDate(airDate: string, originCountry: readonly string[] | null | undefined) {
+  const offset = ORIGIN_UTC_OFFSET[originCountry?.[0] ?? ''];
+  return offset == null ? airDate : new Date(`${airDate}T00:00:00${offset}`).toISOString();
+}
+
 function normalizeTmdbSeason(
   number: number,
   episodes: readonly (TmdbSeasonEpisodeRaw | null)[],
+  originCountry: readonly string[] | null | undefined,
 ): NormalizedSeason {
   return {
     number,
@@ -201,10 +216,8 @@ function normalizeTmdbSeason(
             ...(episode.overview != null && episode.overview !== ''
               ? { overview: episode.overview }
               : {}),
-            // Date-only, not an instant — `lib/time/has-aired.ts` parses it as
-            // local midnight, the documented rule for date-only air fields.
             ...(episode.air_date != null && episode.air_date !== ''
-              ? { firstAired: episode.air_date }
+              ? { firstAired: originAirDate(episode.air_date, originCountry) }
               : {}),
             ...(episode.runtime != null ? { runtime: episode.runtime } : {}),
           },
@@ -252,7 +265,11 @@ export function getTvSeasons(
     }
     return orderSeasons(
       numbers.map((number) =>
-        normalizeTmdbSeason(number, appended[`season/${number}`]?.episodes ?? []),
+        normalizeTmdbSeason(
+          number,
+          appended[`season/${number}`]?.episodes ?? [],
+          first.origin_country,
+        ),
       ),
     );
   });
