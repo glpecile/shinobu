@@ -2,9 +2,10 @@ import * as Effect from 'effect/Effect';
 
 import { indexThread, plainText } from '@/lib/http/fourchan';
 import type { HttpFetch } from '@/lib/http/types';
+import { redditSearch, type DiscussionSubreddit } from '@/lib/http/worker-api/discussions';
 import type { NormalizedMediaItem } from '@/types/media';
 
-export type DiscussionSubreddit = 'anime' | 'movies' | 'television';
+export type { DiscussionSubreddit } from '@/lib/http/worker-api/discussions';
 
 /**
  * One subreddit per item: logged-out Reddit allows about one search a minute
@@ -38,17 +39,16 @@ export const getSubredditSearch = Effect.fn('getSubredditSearch')(function* (
   subreddit: DiscussionSubreddit,
   term: string,
 ) {
-  const q = encodeURIComponent(term);
   const feed = yield* Effect.tryPromise({
     try: async (signal) => {
       const url =
         process.env.EXPO_OS === 'web'
-          ? `/api/reddit/${subreddit}/search.rss?q=${q}`
-          : `https://www.reddit.com/r/${subreddit}/search.rss?q=${q}&restrict_sr=on&sort=new&limit=25`;
+          ? redditSearch.path(subreddit, term)
+          : `https://www.reddit.com/r/${subreddit}/search.rss?q=${encodeURIComponent(term)}&restrict_sr=on&sort=new&limit=25`;
       const response = await fetch(url, { signal });
       if (!response.ok) throw new Error(`Reddit search: ${response.status}`);
       const text = await response.text();
-      if (!text.includes('<feed')) throw new Error('Reddit search: not a feed');
+      if (!redditSearch.isFeed(text)) throw new Error('Reddit search: not a feed');
       return text;
     },
     catch: (cause) => new Error('Could not load Reddit search', { cause }),

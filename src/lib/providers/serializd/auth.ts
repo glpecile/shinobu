@@ -1,5 +1,6 @@
 import * as Effect from 'effect/Effect';
 
+import { serializdRoutes } from '@/lib/http/worker-api/serializd';
 import {
   ProviderAuthError,
   ProviderDecodeError,
@@ -63,11 +64,12 @@ export function loginToSerializd(
   credentials: SerializdCredentials,
 ): Effect.Effect<SerializdAuthResult, ProviderError> {
   return Effect.gen(function* () {
+    const { path, method } = serializdRoutes.login.request();
     const response = yield* Effect.tryPromise({
       try: (signal) =>
-        deps.fetch(`${deps.baseUrl}/login`, {
+        deps.fetch(`${deps.baseUrl}${path}`, {
           signal,
-          method: 'POST',
+          method,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             email: credentials.email,
@@ -116,11 +118,12 @@ export function validateAuthToken(
   token: string,
 ): Effect.Effect<SerializdAuthResult, ProviderError> {
   return Effect.gen(function* () {
+    const { path, method } = serializdRoutes.validateToken.request();
     const response = yield* Effect.tryPromise({
       try: (signal) =>
-        deps.fetch(`${deps.baseUrl}/validateauthtoken`, {
+        deps.fetch(`${deps.baseUrl}${path}`, {
           signal,
-          method: 'POST',
+          method,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token }),
         }),

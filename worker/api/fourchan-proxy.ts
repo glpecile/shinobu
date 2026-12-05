@@ -1,3 +1,5 @@
+import { fourchanCatalog } from '@/lib/http/worker-api/discussions';
+
 /**
  * Bounded proxy exception: public GET catalogs for /a/, /tv/, /co/ only.
  * No query parameters, client headers, redirects, cookies, CORS headers,
@@ -5,7 +7,7 @@
  * under the app origin with nosniff and a locked CSP.
  */
 export function isFourchanProxyRequest(url: URL): boolean {
-  return url.pathname.startsWith('/api/fourchan/');
+  return url.pathname.startsWith(fourchanCatalog.prefix);
 }
 
 function jsonError(status: number, error: string): Response {
@@ -22,16 +24,15 @@ export async function handleFourchanProxy(
   request: Request,
   upstreamFetch: (input: string, init?: RequestInit) => Promise<Response> = globalThis.fetch,
 ): Promise<Response> {
-  const url = new URL(request.url);
-  const board = /^\/api\/fourchan\/(a|tv|co)\/catalog\.json$/.exec(url.pathname)?.[1];
-  if (board == null || url.search !== '') return jsonError(404, 'not found');
-  if (request.method !== 'GET') return jsonError(405, 'method not allowed');
+  const board = fourchanCatalog.input(new URL(request.url));
+  if (board == null) return jsonError(404, 'not found');
+  if (request.method !== fourchanCatalog.method) return jsonError(405, 'method not allowed');
 
   let upstream: Response;
   try {
     // The official API host answers Workers requests that the CDN host rate-limits.
     upstream = await upstreamFetch(`https://api.4chan.org/${board}/catalog.json`, {
-      method: 'GET',
+      method: fourchanCatalog.method,
       // Workers supports manual/follow, not the browser's "error" redirect mode.
       redirect: 'manual',
       signal: AbortSignal.timeout(10_000),

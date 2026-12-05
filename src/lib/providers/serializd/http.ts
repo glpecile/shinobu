@@ -1,5 +1,7 @@
 import * as Effect from 'effect/Effect';
+import * as Schema from 'effect/Schema';
 
+import type { SerializdRequest } from '@/lib/http/worker-api/serializd';
 import {
   ProviderAuthError,
   ProviderDecodeError,
@@ -12,8 +14,7 @@ import type { SerializdDeps } from './deps';
 
 const provider = Provider.Serializd;
 
-export interface SerializdHttpOptions {
-  method?: 'GET' | 'POST';
+interface SerializdHttpOptions {
   body?: unknown;
   auth?: boolean;
 }
@@ -30,11 +31,11 @@ export interface SerializdHttpOptions {
  *  - other non-2xx → `ProviderNetworkError`
  *  - unparseable JSON → `ProviderDecodeError`
  */
-export function serializdHttp<A>(
+export function serializdHttp(
   deps: SerializdDeps,
-  path: string,
+  { path, method }: SerializdRequest,
   options: SerializdHttpOptions = {},
-): Effect.Effect<A, ProviderError> {
+): Effect.Effect<unknown, ProviderError> {
   return Effect.gen(function* () {
     const token = options.auth === true ? deps.session?.accessToken : undefined;
     if (options.auth === true && (token == null || token === '')) {
@@ -45,7 +46,7 @@ export function serializdHttp<A>(
       try: (signal) =>
         deps.fetch(`${deps.baseUrl}${path}`, {
           signal,
-          method: options.method ?? 'GET',
+          method,
           headers: {
             'Content-Type': 'application/json',
             ...(token != null && token !== '' ? { Authorization: `Bearer ${token}` } : {}),
@@ -70,7 +71,7 @@ export function serializdHttp<A>(
     }
 
     return yield* Effect.tryPromise({
-      try: () => response.json() as Promise<A>,
+      try: (): Promise<unknown> => response.json(),
       catch: () =>
         new ProviderDecodeError({
           provider,
@@ -78,4 +79,11 @@ export function serializdHttp<A>(
         }),
     });
   });
+}
+
+export function decodeSerializdJson<A>(schema: Schema.ConstraintDecoder<A>, detail: string) {
+  return (raw: unknown) =>
+    Schema.decodeUnknownEffect(schema)(raw).pipe(
+      Effect.mapError(() => new ProviderDecodeError({ provider, detail })),
+    );
 }

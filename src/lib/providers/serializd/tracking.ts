@@ -1,6 +1,11 @@
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 
+import {
+  serializdRoutes,
+  type SerializdRequest,
+  type SerializdShowList,
+} from '@/lib/http/worker-api/serializd';
 import type { ProviderWriteResult } from '@/lib/providers/types';
 import type { ProviderError } from '@/lib/providers/errors';
 import { trackingStatusSkip } from '@/lib/providers/tracking-status';
@@ -29,7 +34,7 @@ type SerializdTrackingLists = Record<keyof typeof LISTS, number[]>;
  */
 type SerializdTrackingState = keyof typeof LISTS | 'watched' | 'completed';
 
-const readList = (deps: SerializdDeps, list: string) =>
+const readList = (deps: SerializdDeps, list: SerializdShowList) =>
   readShowPages(deps, list, ShowsPage).pipe(
     Effect.map((pages) => pages.flatMap((page) => page.items.map((show) => show.showId))),
   );
@@ -68,8 +73,8 @@ export function serializdTrackingState(
 }
 
 /** The response bodies are not captured, so a 2xx with no JSON still counts. */
-function postShow(deps: SerializdDeps, path: string, tmdbId: number) {
-  return serializdHttp(deps, path, { method: 'POST', auth: true, body: { show_id: tmdbId } }).pipe(
+function postShow(deps: SerializdDeps, request: SerializdRequest<'POST'>, tmdbId: number) {
+  return serializdHttp(deps, request, { auth: true, body: { show_id: tmdbId } }).pipe(
     Effect.catchTag('ProviderDecodeError', () => Effect.void),
   );
 }
@@ -89,8 +94,9 @@ export const resumeOnSerializd = Effect.fn('serializd.resume')(function* (
   );
   const list = paused.includes(tmdbId) ? 'paused' : dropped.includes(tmdbId) ? 'dropped' : null;
   if (list == null) return;
-  yield* postShow(deps, '/currently_watching', tmdbId);
-  yield* postShow(deps, `/${list}_shows/remove`, tmdbId);
+  yield* postShow(deps, serializdRoutes.addWatching.request(), tmdbId);
+  const remove = list === 'paused' ? serializdRoutes.removePaused : serializdRoutes.removeDropped;
+  yield* postShow(deps, remove.request(), tmdbId);
 });
 
 /**
@@ -122,16 +128,19 @@ export function setSerializdTrackingStatus(
   );
   if (reason != null) return Effect.succeed({ status: 'skipped', reason });
 
-  const post = (path: string) => postShow(deps, path, tmdbId);
+  const post = (request: SerializdRequest<'POST'>) => postShow(deps, request, tmdbId);
   return Effect.gen(function* () {
-    yield* post(`/${status}_shows`);
+    const add = status === 'paused' ? serializdRoutes.addPaused : serializdRoutes.addDropped;
+    yield* post(add.request());
     switch (current) {
       case 'watching':
-        yield* post('/currently_watching/remove');
+        yield* post(serializdRoutes.removeWatching.request());
         break;
       case 'paused':
+        yield* post(serializdRoutes.removePaused.request());
+        break;
       case 'dropped':
-        yield* post(`/${current}_shows/remove`);
+        yield* post(serializdRoutes.removeDropped.request());
         break;
       default:
         break;
