@@ -56,6 +56,8 @@ function dayContentAnimation(
   return direction > 0 ? dayContentForward : dayContentBackward;
 }
 
+const EMPTY_DAY_GUTTER = process.env.EXPO_OS === 'web' ? 'pointer-fine:pb-3' : undefined;
+
 function emptyDayCopy(offset: number, label: string): string {
   if (offset === 0) return "That’s all for today.";
   if (offset === 1) return 'Nothing airing tomorrow.';
@@ -149,7 +151,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
             entering={dayContentAnimation(direction, reduceMotion)}
           >
             {selected.groups.length === 0 ? (
-              <View className="pointer-fine:pb-3">
+              <View className={EMPTY_DAY_GUTTER}>
                 <View
                   className="items-center justify-center px-4"
                   style={{ minHeight: episodeCardRailHeight(fontScale, STACK_HEADROOM) }}
