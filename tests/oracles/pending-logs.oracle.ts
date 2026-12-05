@@ -110,7 +110,6 @@ const storageListeners: Array<(event: { key: string | null }) => void> = [];
   if (type === 'storage') storageListeners.push(listener);
 };
 
-// No network: a write adapter must never run. This module is pure state over storage.
 globalThis.fetch = (() => {
   throw new Error('oracle: network is blocked');
 }) as unknown as typeof fetch;
@@ -119,7 +118,6 @@ globalThis.fetch = (() => {
 const { stores } = vi.hoisted(() => ({ stores: new Map<string, Map<string, string>>() }));
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
-  // Called outside a component: the hook is the snapshot it was given.
   useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
 }));
 vi.mock('react-native-mmkv', () => ({
@@ -142,7 +140,6 @@ pl.pendingLogs();
 
 const PROVS = ['trakt', 'simkl', 'anilist', 'serializd'] as const;
 type Prov = (typeof PROVS)[number];
-// logReadProvesAbsence: Trakt, AniList and Serializd read back what they hold. Simkl does not.
 const READ_PROVES_ABSENCE: Record<Prov, boolean> = {
   trakt: true,
   simkl: false,
@@ -183,7 +180,6 @@ const RAWS: readonly string[] = [
   '{"records":[]}',
 ];
 const CLEAN_RAW = 10;
-// A storage event's key: absent (all keys cleared), or this store's own key.
 const EVENT_KEYS: readonly (string | null)[] = [null, 'pending-logs\\records'];
 
 type Step =
@@ -353,7 +349,6 @@ function reset() {
   for (const map of stores.values()) map.clear();
 }
 
-/** Run each call against a stored JSON value that production did not write. */
 function corruptPhase(raw: number, observe: (checkpoint: string, value: unknown) => void) {
   const errors: Record<string, string | null> = {};
   const attempt = (name: string, call: () => unknown) => {
@@ -382,7 +377,6 @@ function drive(plan: History, observe: (checkpoint: string, value: unknown) => v
   let clock = START;
   let draws = 0;
   Date.now = () => clock;
-  // Record ids come from Math.random: a counter keeps every run of a history identical.
   Math.random = () => (draws += 1) / 1e6;
   const reached = new Set<string>();
   const reach = (name: string) => {
@@ -529,7 +523,6 @@ function drive(plan: History, observe: (checkpoint: string, value: unknown) => v
             else if (s.kind === 1) memory().delete('records');
             else memory().set('records', RAWS[s.raw]!);
             for (const listener of storageListeners) listener({ key: EVENT_KEYS[s.key]! });
-            // A record another tab removed has no replay left to settle.
             for (const [w, entry] of inflight)
               if (!recordsNow().some((record) => record.id === entry.id)) inflight.delete(w);
             reach(EVENT_KEYS[s.key] == null ? 'external-write' : 'external-write-keyed');
@@ -618,15 +611,12 @@ const legsOf = (snapshot: string) => {
 };
 
 interface Expect {
-  /** The keys (`watch|provider`) the model holds as may-have-landed after this step. */
   marked: string[];
-  /** Providers a take (or the take inside a queue) must report in `maybeLanded`. */
   required: string[];
   epochs: Record<Prov, number>;
   clock: number;
 }
 
-/** B1 and B5 rules: each branch is one sentence of the laws above. */
 function model(plan: History, trace: ReadonlyArray<Observation>): Expect[] {
   const marked = new Set<string>();
   const begun = new Set<string>();
@@ -646,7 +636,6 @@ function model(plan: History, trace: ReadonlyArray<Observation>): Expect[] {
             for (const p of ps)
               if (s.st === 'uncertain' || required.includes(p)) marked.add(`${s.w}|${p}`);
           } else {
-            // A refused log is B2's: B1 only follows the legs that still exist.
             const present = legsOf(o.post);
             for (const key of marked) if (!present.has(key)) marked.delete(key);
           }
@@ -756,14 +745,12 @@ const checkB2 = law('B2', (steps) => {
   return undefined;
 });
 
-/** What a stopped leg's message claims, read from its words. */
 const CLAIMS = {
   age: /more than 7 days/i,
   epoch: /disconnected or connected again/i,
   usable: /must be connected again/i,
 };
 
-/** A leg a sendable step stopped: the message must name a cause that held at that step. */
 function checkStopCause(o: StepObs, want: Expect, plan: History): Verdict | undefined {
   const s = plan.steps[o.i];
   if (s?.t !== 'sendable' || o.busy) return undefined;
@@ -863,7 +850,6 @@ const checkB5 = law('B5', (steps, expected) => {
   return undefined;
 });
 
-/** The usable list a sendable step was given, for the B5 check of `usable`. */
 const usableOf = (plan: History, o: StepObs): Prov[] => {
   const s = plan.steps[o.i];
   return s?.t === 'sendable' ? providersOf(s.mask) : [];

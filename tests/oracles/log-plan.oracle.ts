@@ -80,8 +80,6 @@ import type { Observation } from '@tanstack/oracles';
 import { vi } from 'vitest';
 
 const nothing = () => Promise.resolve(null);
-// The AniList entry a read returns. A list that has the watch is completed, repeating, or caught up
-// to the highest episode; one that lacks it has no entry, a planned one, or one behind that episode.
 const anilistEntry = () => {
   const { has, shape, anilistMax } = world;
   if (has.anilist) {
@@ -266,7 +264,6 @@ const PROVIDERS: readonly P[] = [
   'hardcover',
 ];
 
-// Registry facts, written from the README's tracker table, not from routing.ts.
 const SUPPORTS: Record<P, readonly string[]> = {
   trakt: ['TV', 'MOVIE'],
   anilist: ['ANIME', 'MANGA'],
@@ -275,7 +272,6 @@ const SUPPORTS: Record<P, readonly string[]> = {
   letterboxd: ['MOVIE'],
   hardcover: ['BOOK'],
 };
-// Only these trackers' reads can prove that a write did not land.
 const PROVES_ABSENCE: readonly P[] = ['trakt', 'anilist', 'serializd'];
 
 const base = { coverImage: '', currentProgress: 0, progressUnit: 'episode', lastUpdated: '' } as const;
@@ -467,7 +463,6 @@ const historyArbitrary = (kinds: readonly Kind[]): fc.Arbitrary<History> =>
     roles: perProvider(fc.constantFrom<Role>('out', 'unsent', 'unanswered', 'plain')),
   });
 
-// ---- the model: pure, from the registry facts and the stated promises ----
 
 const typesOf = (name: ItemName): string[] => {
   const { item } = ITEMS[name];
@@ -492,7 +487,6 @@ const carries = (name: ItemName, tracker: P): boolean => {
   return true;
 };
 
-/** The connected trackers the item routes to; Letterboxd on the web is a manual link. */
 const routedFor = (name: ItemName, connected: readonly P[], platform: string): P[] =>
   connected.filter(
     (tracker) =>
@@ -501,10 +495,6 @@ const routedFor = (name: ItemName, connected: readonly P[], platform: string): P
       !(tracker === 'letterboxd' && platform === 'web'),
   );
 
-/**
- * What a tracker's read gives. `real`: it answers yes or no, or fails.
- * `absent`: the read has nothing to ask, so it answers no. `unreadable`: no read exists.
- */
 const readOf = (name: ItemName, tracker: P): 'real' | 'absent' | 'unprovable' | 'unreadable' => {
   const { item, intent } = ITEMS[name];
   const ids: Record<string, unknown> = item.externalIds;
@@ -522,7 +512,6 @@ const readOf = (name: ItemName, tracker: P): 'real' | 'absent' | 'unprovable' | 
   return 'real';
 };
 
-// The film Trakt's read lists as watched: an item names it by any one of these ids.
 const WATCHED_FILM = { trakt: 1, tmdb: 2, imdb: 'tt1' };
 const namesWatchedFilm = (name: ItemName): boolean => {
   const ids: Record<string, unknown> = ITEMS[name].item.externalIds;
@@ -536,7 +525,6 @@ const answerOf = (plan: Plan, tracker: P): Answer => {
   const read = readOf(plan.item, tracker);
   if (read === 'unreadable') return null;
   if (read === 'absent') return false;
-  // Trakt can still write an episode by its tmdb id, so a retry cannot rule the watch out.
   if (read === 'unprovable') return plan.kind === 'first' ? false : null;
   if (plan.failed.includes(tracker)) return null;
   if (tracker === 'trakt' && readsFilm(plan.item)) {
@@ -547,11 +535,8 @@ const answerOf = (plan: Plan, tracker: P): Answer => {
 
 interface Expected {
   targets: P[];
-  /** The first-log verdict on the trackers that answered. */
   first: { skipped: P[]; writeTargets: P[]; rewatch: boolean; answered: number };
-  /** The retry verdict: the sent set, the skipped set, the kept decision. */
   retry: { skipped: P[]; sent: P[]; rewatch: boolean };
-  /** The replay verdict: reads that failed and so wait. */
   replay: { unread: P[] };
 }
 
@@ -593,7 +578,6 @@ const model = (plan: Plan): Expected => {
   };
 };
 
-/** A history becomes a plan; legality lives here, never in a filter. */
 const resolver =
   (failures: Failures) =>
   (h: History): Plan => {
@@ -628,7 +612,6 @@ const resolver =
     };
   };
 
-// ---- the driver: production's planner, fake world, recording adapters ----
 
 interface Seen {
   targets: P[];
@@ -676,8 +659,6 @@ const driver = async (
           },
           ...(plan.kind === 'replay' ? { replay: 'r1' } : {}),
         };
-  // A retry or a replay reads fresh. A first log that ran before it, on a world that said the
-  // opposite, must leave nothing behind that the retry's read could reuse.
   if (plan.kind !== 'first') {
     const real = { has: world.has, fail: world.fail };
     world.has = Object.fromEntries(PROVIDERS.map((tracker) => [tracker, !plan.has[tracker]]));
@@ -729,7 +710,6 @@ const driver = async (
   if (fetchCalls.length > 0) throw new Error(`a network call was attempted: ${fetchCalls[0]}`);
 };
 
-// ---- checks ----
 
 const sorted = <T extends string>(list: readonly T[]): T[] => [...list].sort();
 const seenOf = (observations: ReadonlyArray<Observation>): Seen | string => {
@@ -746,7 +726,6 @@ const LAW = {
   A5: 'each target ends with one entry',
 } as const;
 
-/** The first-log comparison that A1 and A2 share, under each one's own law. */
 const checkFirst =
   (law: string) =>
   (_plan: Plan, observations: ReadonlyArray<Observation>, expected: Expected) => {
@@ -765,7 +744,6 @@ const checkFirst =
     );
   };
 
-// ---- histories ----
 
 const record = <T>(value: (tracker: P) => T): Record<P, T> =>
   Object.fromEntries(PROVIDERS.map((tracker) => [tracker, value(tracker)])) as Record<P, T>;
@@ -784,7 +762,6 @@ interface Scene {
   plain?: P[];
 }
 
-/** A constructed history: the scene overrides every field the law reads. */
 const scene =
   (s: Scene) =>
   (generated: History): History => ({
@@ -822,7 +799,6 @@ const reachedBy =
       .filter(([, entered]) => entered)
       .map(([name]) => name);
 
-// A failed read must still be written; this trace drops that tracker from the write set.
 const droppedFailedRead = (trace: ReadonlyArray<Observation>, plan: Plan) => {
   const seen = trace.find((o) => o.checkpoint === 'plan')?.value as Seen | undefined;
   const dropped = plan.failed.find((tracker) => seen?.writeTargets.includes(tracker));
@@ -839,7 +815,6 @@ const droppedFailedRead = (trace: ReadonlyArray<Observation>, plan: Plan) => {
   ];
 };
 
-// ---- A1 ----
 
 oracleProperty<History, Expected, Plan>({
   id: 'log-plan/a1-failed-read-has-no-say',
@@ -921,7 +896,6 @@ oracleProperty<History, Expected, Plan>({
   ],
 });
 
-// ---- A2 ----
 
 oracleProperty<History, Expected, Plan>({
   id: 'log-plan/a2-answering-trackers-decide',
@@ -1122,7 +1096,6 @@ oracleProperty<History, Expected, Plan>({
   ],
 });
 
-// ---- A3 ----
 
 const SENT_LAW = LAW.A3;
 oracleProperty<History, Expected, Plan>({
@@ -1282,7 +1255,6 @@ oracleProperty<History, Expected, Plan>({
   ],
 });
 
-// ---- A4 ----
 
 oracleProperty<History, Expected, Plan>({
   id: 'log-plan/a4-replay-waits-on-a-failed-read',
@@ -1353,7 +1325,6 @@ oracleProperty<History, Expected, Plan>({
   ],
 });
 
-// ---- A5 ----
 
 oracleProperty<History, Expected, Plan>({
   id: 'log-plan/a5-one-entry-per-target',

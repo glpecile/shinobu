@@ -76,7 +76,6 @@ globalThis.fetch = (() => {
   throw new Error("oracle: the AniList queue never sends a request");
 }) as unknown as typeof fetch;
 
-// The module constants, restated from "AniList's rate limit is 30 req/min" and the tests.
 const FOLD_WINDOW_MS = 5_000;
 const MAX_HOLD_MS = 30_000;
 
@@ -115,7 +114,6 @@ const resolve = (history: History): Plan => {
   });
 };
 
-// ---------------------------------------------------------------- driver
 
 interface SubmitObs {
   i: number;
@@ -158,8 +156,6 @@ async function drive(
   let stamp = 0;
   const push = (at: number, prio: number, fn: () => void) =>
     events.push({ at, prio, n: n++, fn });
-  // The queue runs on its real clock (setTimeout and Date.now), swapped for the
-  // discrete-event clock while the history plays.
   const realSetTimeout = globalThis.setTimeout;
   const realNow = Date.now;
   globalThis.setTimeout = ((run: () => void, ms: number) => {
@@ -241,13 +237,11 @@ async function drive(
           time: now,
         });
       }
-      // Microtasks only: the queue's promise chains settle before the next event.
       for (let i = 0; i < 50; i += 1) await Promise.resolve();
     }
   }
 }
 
-// ----------------------------------------------------------------- model
 
 interface RunRec {
   id: number;
@@ -269,13 +263,9 @@ interface Analysis {
   callers: CallerRec[];
   runs: RunRec[];
   runById: Map<number, RunRec>;
-  /** The run that settled each caller, when it settled exactly once. */
   carrier: Array<number | undefined>;
-  /** When the settle window of a settled run closes, from the settle and the submits alone. */
   windowEnd: Map<number, number>;
-  /** The burst of each caller: the number of idle moments that closed before it arrived. */
   burst: number[];
-  /** When each run must start: the later of the window end and its oldest waiting write. */
   expectedStart: Map<number, number>;
   escaped: string[];
 }
@@ -323,8 +313,6 @@ function analyze(plan: Plan, trace: ReadonlyArray<Observation>): Analysis {
     return id === undefined ? undefined : runById.get(id)?.startSeq;
   };
 
-  // The window restarts on each submit that arrives after the settle, no later than
-  // the current end, and before the hold cap. A submit at the end goes first (clock rule).
   const windowEnd = new Map<number, number>();
   for (const run of runs) {
     if (!run.done) continue;
@@ -338,7 +326,6 @@ function analyze(plan: Plan, trace: ReadonlyArray<Observation>): Analysis {
     windowEnd.set(run.id, end);
   }
 
-  // Idle after a run: its window closed and every write that arrived by then was carried by it or earlier.
   const idleEnds: number[] = [];
   for (const run of runs) {
     const end = windowEnd.get(run.id);
@@ -382,7 +369,6 @@ function analyze(plan: Plan, trace: ReadonlyArray<Observation>): Analysis {
   };
 }
 
-/** The writes waiting when `run` starts: submitted before it, not carried by an earlier run. */
 function waitingAt(a: Analysis, run: RunRec): CallerRec[] {
   return a.callers.filter((c) => {
     if (c.seq === undefined || c.seq >= run.startSeq) return false;
@@ -455,7 +441,6 @@ const statesList = [
   "cap-30001",
 ];
 
-// ------------------------------------------------------------- histories
 
 const subArb: fc.Arbitrary<Sub> = fc.record({
   gap: fc.oneof(
@@ -470,13 +455,10 @@ const subArb: fc.Arbitrary<Sub> = fc.record({
   out: fc.constantFrom<Out>("ok", "ok", "reject", "throw"),
 });
 
-// A run that starts at its own submit and lasts 0 ms settles at that instant, so the
-// next gap measures the time after the settle directly.
 const edge = (gap: number): History => [
   sub(0, K, 1, 0, "ok"),
   sub(gap, K, 2, 0, "ok"),
 ];
-// Other-key writes every 4999 ms keep the window restarting; the last arrives `last` ms later.
 const cap = (last: number): History => [
   sub(0, K, 1, 0, "ok"),
   ...Array.from({ length: 6 }, () => sub(4999, null, 0, 0, "ok")),
@@ -573,7 +555,6 @@ const histories = {
   ],
 };
 
-// ---------------------------------------------------------------- checks
 
 const bad = (law: string, checkpoint: string, difference: string): Verdict =>
   violation(checkpoint, difference, law);
@@ -751,7 +732,6 @@ function checkC4(
   return pass;
 }
 
-// ---------------------------------------------------------- calibrations
 
 type Corrupt = (
   trace: ReadonlyArray<Observation>,
@@ -772,7 +752,6 @@ const edit =
       }),
     }));
 
-/** Rename run ids: `map` sends an id to its new id. */
 const renameRuns = (map: (id: number) => number): Corrupt =>
   edit((checkpoint, v) => {
     if (checkpoint === "start" || checkpoint === "done")
