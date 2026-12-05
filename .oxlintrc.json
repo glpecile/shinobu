@@ -10,8 +10,7 @@
     "node_modules/**",
     ".claude/skills/**",
     ".agents/skills/**",
-    "src/uniwind-types.d.ts",
-    ".oracle-gaps-*/**"
+    "src/uniwind-types.d.ts"
   ],
   "categories": {
     "correctness": "error",
