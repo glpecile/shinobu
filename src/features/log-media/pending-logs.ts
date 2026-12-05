@@ -56,7 +56,15 @@ function store(): MMKV | null {
 
 function read(): PendingLog[] {
   try {
-    return JSON.parse(store()?.getString(KEY) ?? '[]') as PendingLog[];
+    const parsed: unknown = JSON.parse(store()?.getString(KEY) ?? '[]');
+    return Array.isArray(parsed)
+      ? (parsed.filter(
+          (record) =>
+            typeof record?.legs === 'object' &&
+            record.legs != null &&
+            Object.values(record.legs).every((leg) => typeof leg === 'object' && leg != null),
+        ) as PendingLog[])
+      : [];
   } catch {
     return [];
   }
