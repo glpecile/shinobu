@@ -9,6 +9,7 @@ import {
   formatEpisodeDetail,
   formatLogTime,
   groupDiaryEntries,
+  localDayKey,
   matchesDiaryFormat,
   mergeDiaryEntries,
   shortClusterCount,
@@ -939,4 +940,519 @@ describe('Simkl diary in the unified merge', () => {
     );
     expect(days[0].entries).toHaveLength(2);
   });
+});
+
+function rows(entries: NormalizedDiaryEntry[]) {
+  return groupDiaryEntries(entries, 'UTC').flatMap((day) => day.entries);
+}
+
+function show(
+  provider: ProviderId,
+  logId: string,
+  externalIds: NormalizedMediaItem['externalIds'],
+  overrides: Partial<NormalizedDiaryEntry> = {},
+): NormalizedDiaryEntry {
+  return entry(provider, logId, '2026-07-20T12:00:00Z', {
+    item: item({ id: `${provider}-${logId}-item`, type: 'TV', externalIds }),
+    episodes: [5],
+    ...overrides,
+  });
+}
+
+describe('matchesDiaryFormat — film and TV', () => {
+  test('every format keeps its own kind', () => {
+    const film = item({ id: 'film' });
+    const series = item({ id: 'tv', type: 'TV' });
+    expect(matchesDiaryFormat(film, 'ALL')).toBe(true);
+    expect(matchesDiaryFormat(film, 'MOVIE')).toBe(true);
+    expect(matchesDiaryFormat(series, 'TV')).toBe(true);
+    expect(matchesDiaryFormat(film, 'TV')).toBe(false);
+  });
+});
+
+describe('mergeDiaryEntries — one log per id', () => {
+  const older = entry('trakt', '1', '2026-07-01T12:00:00.000Z', {
+    item: item({ id: 'old', title: 'Old' }),
+  });
+  const newer = entry('trakt', '1', '2026-07-02T12:00:00.000Z', {
+    item: item({ id: 'new', title: 'New' }),
+  });
+
+  test('a re-returned log keeps its newest copy', () => {
+    for (const entries of [
+      [older, newer],
+      [newer, older],
+    ])
+      expect(mergeDiaryEntries([state('trakt', entries)]).map((e) => e.item.id)).toEqual(['new']);
+    const same = { ...newer, item: item({ id: 'same' }) };
+    expect(mergeDiaryEntries([state('trakt', [newer, same])]).map((e) => e.item.id)).toEqual([
+      'new',
+    ]);
+  });
+
+  test('pre-1970 and unparseable logs stay when no provider holds them back', () => {
+    const merged = mergeDiaryEntries([
+      state('trakt', [
+        entry('trakt', 'old', '1960-01-01T00:00:00.000Z'),
+        entry('trakt', 'bad', 'not-a-date'),
+        entry('trakt', 'now', '2026-07-01T00:00:00.000Z'),
+      ]),
+    ]);
+    expect(merged.map((e) => e.id)).toEqual(['trakt-now', 'trakt-bad', 'trakt-old']);
+  });
+
+  test('an unparseable readTo falls back to the loaded entries', () => {
+    const states = [
+      state('trakt', [entry('trakt', '1', '2026-07-08T00:00:00.000Z')], {
+        hasMore: true,
+        readTo: 'garbage',
+      }),
+      state('anilist', [entry('anilist', '1', '2026-07-01T00:00:00.000Z')]),
+    ];
+    expect(mergeDiaryEntries(states).map((e) => e.id)).toEqual(['trakt-1']);
+  });
+
+  test('with nothing loaded, only providers that still page advance', () => {
+    expect(
+      watermarkProviders([
+        state('trakt', [], { hasMore: true }),
+        state('simkl', [], { hasMore: false }),
+        state('anilist', [], { hasMore: true, failed: true }),
+      ]),
+    ).toEqual(['trakt']);
+  });
+});
+
+describe('groupDiaryEntries — identity keys', () => {
+  test.each([
+    ['tvdb', 1, 2],
+    ['imdb', 'tt1', 'tt2'],
+    ['mal', 1, 2],
+    ['hardcover', 1, 2],
+  ] as const)('a shared %s id joins two providers and a different one does not', (key, a, b) => {
+    expect(rows([show('trakt', 'a', { [key]: a }), show('simkl', 'b', { [key]: a })])).toHaveLength(
+      1,
+    );
+    expect(rows([show('trakt', 'a', { [key]: a }), show('simkl', 'b', { [key]: b })])).toHaveLength(
+      2,
+    );
+  });
+
+  test('an id-less show joins on its normalized title and year', () => {
+    const titled = (provider: ProviderId, title: string, year?: number) =>
+      entry(provider, title, '2026-07-20T12:00:00Z', {
+        item: item({ id: `${provider}-${title}`, title, year, type: 'TV' }),
+      });
+    expect(
+      rows([titled('trakt', ' Dark  City ', 1998), titled('simkl', 'dark city', 1998)]),
+    ).toHaveLength(1);
+    expect(rows([titled('trakt', 'Dark', 1998), titled('simkl', 'City', 1998)])).toHaveLength(2);
+    expect(rows([titled('trakt', 'Dark', 1998), titled('simkl', 'Dark', 1999)])).toHaveLength(2);
+  });
+
+  test('only dated films join by name across mismatched ids', () => {
+    const named = (
+      provider: ProviderId,
+      type: 'TV' | 'MOVIE',
+      externalIds: object,
+      year?: number,
+    ) =>
+      entry(provider, 'x', '2026-07-20T12:00:00Z', {
+        item: item({
+          id: `${provider}-x`,
+          title: 'Monster',
+          year,
+          type,
+          externalIds,
+        }),
+      });
+    expect(
+      rows([
+        named('trakt', 'TV', { tmdb: 1 }, 2004),
+        named('anilist', 'TV', { anilist: 19 }, 2004),
+      ]),
+    ).toHaveLength(2);
+    expect(
+      rows([named('trakt', 'MOVIE', { tmdb: 1 }), named('anilist', 'MOVIE', { anilist: 19 })]),
+    ).toHaveLength(2);
+    expect(
+      rows([
+        named('anilist', 'MOVIE', { tmdb: 1 }, 2004),
+        named('trakt', 'MOVIE', { tmdb: undefined, trakt: 4 }, 2004),
+      ]),
+    ).toHaveLength(1);
+  });
+
+  test('episode sets compare in numeric order, and a missing set equals an empty one', () => {
+    expect(
+      rows([
+        show('trakt', 'a', { tmdb: 1 }, { episodes: [2, 1] }),
+        show('simkl', 'b', { tmdb: 1 }, { episodes: [1, 2] }),
+      ]),
+    ).toHaveLength(1);
+    expect(
+      rows([
+        show('trakt', 'a', { tmdb: 1 }, { episodes: [1, 2, 3] }),
+        show('simkl', 'b', { tmdb: 1 }, { episodes: [1, 23] }),
+      ]),
+    ).toHaveLength(2);
+    expect(
+      rows([
+        show('trakt', 'a', { tmdb: 1 }, { episodes: undefined }),
+        show('simkl', 'b', { tmdb: 1 }, { episodes: [] }),
+      ]),
+    ).toHaveLength(1);
+  });
+
+  test('a second log of the same provider joins the next open row', () => {
+    const merged = rows([
+      show('trakt', 'x', { tmdb: 1 }),
+      show('simkl', 's', { tmdb: 1 }),
+      show('trakt', 'y', { tmdb: 1 }),
+      show('simkl', 's2', { tmdb: 1 }),
+    ]);
+    expect(merged.map((row) => row.providers)).toEqual([
+      ['trakt', 'simkl'],
+      ['trakt', 'simkl'],
+    ]);
+    expect(
+      rows([
+        show('trakt', 'x', { tmdb: 1 }),
+        show('trakt', 'y', { tmdb: 1 }),
+        show('simkl', 's', { tmdb: 1 }),
+      ]).find((row) => row.id === 'trakt-x')?.providers,
+    ).toEqual(['trakt', 'simkl']);
+  });
+
+  test('a bridge keeps every joined log, and later logs find the joined row', () => {
+    const merged = rows([
+      show('serializd', 's', { tmdb: 1 }),
+      show('anilist', 'a', { anilist: 2, mal: 20 }),
+      show('simkl', 'k', { tmdb: 1, anilist: 2 }),
+      show('trakt', 't', { mal: 20 }),
+    ]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].providers).toEqual(['trakt', 'simkl', 'serializd', 'anilist']);
+    expect(merged[0].sourceIds.toSorted()).toEqual([
+      'anilist-a-item',
+      'serializd-s-item',
+      'simkl-k-item',
+      'trakt-t-item',
+    ]);
+  });
+
+  test('a bridge never joins a row that already has the provider', () => {
+    expect(
+      rows([
+        show('trakt', 'a', { tmdb: 1 }),
+        show('trakt', 'b', { anilist: 2 }),
+        show('simkl', 'k', { tmdb: 1, anilist: 2 }),
+      ]),
+    ).toHaveLength(2);
+    expect(
+      rows([
+        show('trakt', 'a', { tmdb: 1 }),
+        show('trakt', 'b', { anilist: 2 }),
+        show('letterboxd', 'l', { anilist: 2 }),
+        show('simkl', 'k', { tmdb: 1, anilist: 2 }),
+      ]),
+    ).toHaveLength(2);
+  });
+
+  test('a name match is refused when any joined log disagrees on ids', () => {
+    const film = (provider: ProviderId, externalIds: object) =>
+      entry(provider, 'f', '2026-07-20T12:00:00Z', {
+        item: item({
+          id: `${provider}-f`,
+          title: 'Perfect Blue',
+          year: 1997,
+          externalIds,
+        }),
+      });
+    expect(
+      rows([
+        film('letterboxd', { letterboxd: 'perfect-blue' }),
+        film('trakt', { tmdb: 1, letterboxd: 'perfect-blue' }),
+        film('anilist', { anilist: 437, tmdb: 2 }),
+      ]),
+    ).toHaveLength(2);
+  });
+});
+
+describe('groupDiaryEntries — merged rows', () => {
+  test('a row unions sorted episodes, takes the newest time and a season whose ids agree', () => {
+    const [row] = rows([
+      show('trakt', 'a', { tmdb: 1 }, { watchedAt: '2026-07-20T10:00:00Z', episodes: [3, 1] }),
+      show(
+        'simkl',
+        'b',
+        { tmdb: 1 },
+        { watchedAt: '2026-07-20T12:00:00Z', episodes: [1, 3], season: 2 },
+      ),
+    ]);
+    expect(row).toMatchObject({
+      episodes: [1, 3],
+      season: 2,
+      watchedAt: '2026-07-20T12:00:00Z',
+    });
+    const [later] = rows([
+      show('trakt', 'a', { tmdb: 1 }, { watchedAt: '2026-07-20T12:00:00Z' }),
+      show('simkl', 'b', { tmdb: 1, anilist: 3 }, { watchedAt: '2026-07-20T10:00:00Z', season: 2 }),
+    ]);
+    expect(later.watchedAt).toBe('2026-07-20T12:00:00Z');
+    expect(later.season).toBe(2);
+    const [mismatch] = rows([
+      show('trakt', 'a', { tmdb: 1, anilist: 4 }),
+      show('simkl', 'b', { tmdb: 1, anilist: 3 }, { season: 2 }),
+    ]);
+    expect(mismatch.season).toBeUndefined();
+  });
+
+  test('a row is date-only only when every log is', () => {
+    const dated = (provider: ProviderId, dateOnly: boolean) =>
+      show(provider, 'x', { tmdb: 1 }, dateOnly ? { watchedAt: '2026-07-20', dateOnly } : {});
+    expect(rows([dated('trakt', true), dated('simkl', true)])[0].dateOnly).toBe(true);
+    expect(rows([dated('trakt', true), dated('simkl', false)])[0].dateOnly).toBe(false);
+    expect(rows([dated('trakt', false), dated('simkl', false)])[0].dateOnly).toBe(false);
+  });
+
+  test('a row carries its primary log’s reading progress', () => {
+    const [row] = rows([
+      entry('hardcover', 'r', '2026-07-20T12:00:00Z', {
+        item: item({ id: 'hc', type: 'BOOK', externalIds: { hardcover: 1 } }),
+        readingEvent: 'progressed',
+        pages: { from: 1, to: 9 },
+        percent: { from: 1, to: 3 },
+      }),
+    ]);
+    expect(row).toMatchObject({
+      readingEvent: 'progressed',
+      pages: { from: 1, to: 9 },
+      percent: { from: 1, to: 3 },
+    });
+  });
+
+  test('a book keeps its own metadata over a bridged manga', () => {
+    const [row] = rows([
+      entry('anilist', 'm', '2026-07-20T12:00:00Z', {
+        item: item({
+          id: 'manga',
+          type: 'MANGA',
+          year: 2008,
+          coverImage: 'manga.jpg',
+          externalIds: { anilist: 7 },
+        }),
+      }),
+      entry('hardcover', 'b', '2026-07-20T12:00:00Z', {
+        item: item({
+          id: 'book',
+          type: 'BOOK',
+          externalIds: { hardcover: 1 },
+          bridgedAniList: { id: 7, title: 'X' },
+        }),
+      }),
+    ]);
+    expect(row.item).toMatchObject({ id: 'book', coverImage: '' });
+    expect(row.item.year).toBeUndefined();
+  });
+
+  test('a day lists timed logs newest first, then date-only logs', () => {
+    const merged = rows([
+      entry('letterboxd', 'd', '2026-07-20', { dateOnly: true }),
+      entry('trakt', 'early', '2026-07-20T08:00:00Z', { item: item({ id: 'a', title: 'A' }) }),
+      entry('trakt', 'late', '2026-07-20T20:00:00Z', { item: item({ id: 'b', title: 'B' }) }),
+    ]);
+    expect(merged.map((row) => row.id)).toEqual(['trakt-late', 'trakt-early', 'letterboxd-d']);
+  });
+
+  test('date-only logs sort last even when their midnight is later', () => {
+    const merged = groupDiaryEntries(
+      [
+        entry('letterboxd', 'd', '2026-07-20', { dateOnly: true }),
+        entry('trakt', 'early', '2026-07-19T10:00:00Z', { item: item({ id: 'a', title: 'A' }) }),
+        entry('trakt', 'late', '2026-07-19T11:00:00Z', { item: item({ id: 'b', title: 'B' }) }),
+      ],
+      'Etc/GMT-14',
+    )[0].entries;
+    expect(merged.map((row) => row.id)).toEqual(['trakt-late', 'trakt-early', 'letterboxd-d']);
+  });
+
+  test('days list newest first whatever the input order', () => {
+    const days = groupDiaryEntries(
+      ['2026-07-18', '2026-07-20', '2026-07-19'].map((day) =>
+        entry('trakt', day, `${day}T12:00:00Z`),
+      ),
+      'UTC',
+    );
+    expect(days.map((day) => day.key)).toEqual(['2026-07-20', '2026-07-19', '2026-07-18']);
+  });
+});
+
+describe('localDayKey', () => {
+  test('an instant takes the local day in the given zone', () => {
+    expect(localDayKey({ watchedAt: '2026-07-20T20:00:00Z' }, 'Asia/Tokyo')).toBe('2026-07-21');
+  });
+  test('an unparseable instant keeps its raw text', () => {
+    expect(localDayKey({ watchedAt: 'not-a-date' }, 'UTC')).toBe('not-a-date');
+  });
+});
+
+describe('summarizeDay — identities', () => {
+  const log = (
+    id: string,
+    externalIds: NormalizedMediaItem['externalIds'],
+    episodes: number[],
+    type: 'TV' | 'ANIME' | 'MANGA' = 'ANIME',
+  ) => mergedEntry({ id, item: item({ id, type, externalIds }), episodes });
+
+  test('a MAL-only log numbers episodes by the AniList entry that shares its MAL id', () => {
+    expect(
+      summarizeDay([
+        log('a', { anilist: 5, mal: 50, tmdb: 1 }, [3]),
+        log('b', { mal: 50, tmdb: 1 }, [3]),
+      ]).label,
+    ).toBe('1 episode of 1 show');
+    expect(
+      summarizeDay([
+        log('a', { anilist: 5, mal: 50, tmdb: 1 }, [3], 'MANGA'),
+        log('b', { mal: 50, tmdb: 1 }, [3], 'MANGA'),
+      ]).label,
+    ).toBe('1 chapter of 1 manga');
+    expect(
+      summarizeDay([log('a', { anilist: 5, tmdb: 1 }, [3]), log('b', { tmdb: 1 }, [3])]).label,
+    ).toBe('2 episodes of 1 show');
+  });
+
+  test('separate MAL entries and id schemes number their own episodes', () => {
+    expect(
+      summarizeDay([log('a', { tmdb: 1, mal: 10 }, [1]), log('b', { tmdb: 1, mal: 11 }, [1])])
+        .label,
+    ).toBe('2 episodes of 1 show');
+    expect(
+      summarizeDay([log('a', { tmdb: 1, tvdb: 2 }, [1]), log('b', { tvdb: 2, imdb: 'tt9' }, [1])])
+        .label,
+    ).toBe('2 episodes of 1 show');
+  });
+
+  test('a show and a manga never share a group', () => {
+    expect(
+      summarizeDay([log('a', { anilist: 1 }, [1], 'TV'), log('b', { anilist: 1 }, [1], 'MANGA')])
+        .label,
+    ).toBe('1 episode of 1 show · 1 chapter of 1 manga');
+  });
+
+  test('a later id joins the group of an earlier one', () => {
+    expect(
+      summarizeDay([log('x', { tvdb: 9 }, [1]), log('y', { tmdb: 1, tvdb: 9 }, [2])]).label,
+    ).toBe('2 episodes of 1 show');
+  });
+
+  test('a bridge folds another group’s episodes and aliases into its own', () => {
+    expect(
+      summarizeDay([
+        log('a', { tmdb: 1 }, [1]),
+        log('b', { anilist: 2, mal: 20 }, [2]),
+        log('bridge', { tmdb: 1, anilist: 2 }, []),
+        log('d', { mal: 20 }, [3]),
+      ]).label,
+    ).toBe('3 episodes of 1 show');
+    expect(
+      summarizeDay([
+        log('a', { tmdb: 1, tvdb: 5 }, [1]),
+        log('c', { anilist: 2 }, [2]),
+        log('bridge', { anilist: 2, tmdb: 1 }, []),
+        log('d', { tvdb: 5 }, [3]),
+      ]).label,
+    ).toBe('3 episodes of 1 show');
+  });
+
+  test('manga without chapters count as titles', () => {
+    expect(summarizeDay([log('a', { anilist: 1 }, [], 'MANGA')]).label).toBe('1 manga');
+    expect(
+      summarizeDay([log('a', { anilist: 1 }, [1], 'MANGA'), log('b', { anilist: 2 }, [1], 'MANGA')])
+        .label,
+    ).toBe('2 chapters of 2 manga');
+  });
+});
+
+describe('clusterDayEntries — identity', () => {
+  const run = (id: string, externalIds: NormalizedMediaItem['externalIds'], title = 'Show') =>
+    mergedEntry({
+      id,
+      item: item({ id, title, type: 'TV', externalIds }),
+      episodes: [1],
+      season: 1,
+    });
+
+  test('episodes fold by tmdb, then imdb, then title', () => {
+    expect(
+      clusterDayEntries([run('a', { tmdb: 1 }, 'A'), run('b', { tmdb: 1 }, 'B')]),
+    ).toHaveLength(1);
+    expect(clusterDayEntries([run('a', { tmdb: 1 }), run('b', { tmdb: 2 })])).toHaveLength(2);
+    expect(
+      clusterDayEntries([run('a', { imdb: 'tt1' }, 'A'), run('b', { imdb: 'tt1' }, 'B')]),
+    ).toHaveLength(1);
+    expect(clusterDayEntries([run('a', { imdb: 'tt1' }), run('b', { imdb: 'tt2' })])).toHaveLength(
+      2,
+    );
+  });
+
+  test('id-less shows fold only under the same title', () => {
+    expect(clusterDayEntries([run('a', {}, 'A'), run('b', {}, 'B')])).toHaveLength(2);
+  });
+
+  test('Hardcover sorts first among a cluster’s providers', () => {
+    const summary = summarizeCluster(
+      clusterDayEntries([{ ...run('a', { tmdb: 1 }), providers: ['trakt', 'hardcover'] }])[0],
+    );
+    expect(summary.providers).toEqual(['hardcover', 'trakt']);
+  });
+});
+
+describe('formatEpisodeDetail — edges', () => {
+  test('unsorted episodes form ranges in order', () => {
+    expect(formatEpisodeDetail({ type: 'TV', episodes: [3, 1, 2, 10] })).toBe('Ep 1–3, 10');
+  });
+  test('reading events name themselves', () => {
+    expect(
+      formatEpisodeDetail({
+        type: 'BOOK',
+        episodes: [],
+        readingEvent: 'started',
+      }),
+    ).toBe('Started');
+    expect(
+      formatEpisodeDetail({
+        type: 'BOOK',
+        episodes: [],
+        readingEvent: 'progressed',
+      }),
+    ).toBe('Updated progress');
+  });
+  test('an unchanged page or percent reads as a single value', () => {
+    expect(
+      formatEpisodeDetail({
+        type: 'BOOK',
+        episodes: [],
+        pages: { from: 5, to: 5 },
+      }),
+    ).toBe('Page 5');
+    expect(
+      formatEpisodeDetail({
+        type: 'BOOK',
+        episodes: [],
+        percent: { from: 50, to: 50 },
+      }),
+    ).toBe('50%');
+  });
+});
+
+test('formatDayParts names every month', () => {
+  expect(
+    Array.from(
+      { length: 12 },
+      (_, month) =>
+        formatDayParts(`2026-${`${month + 1}`.padStart(2, '0')}-01`, '2026-12-31').label,
+    ),
+  ).toEqual(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
 });

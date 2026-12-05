@@ -61,6 +61,27 @@ test('only idempotent provider reads replay, keyed by their credentials', () => 
   );
 });
 
+test('replays only GETs and AniList GraphQL queries from a string or URL', () => {
+  const trakt = 'https://api.trakt.tv/sync/watched/shows';
+  expect(replayFor(new URL(trakt))?.url).toBe(trakt);
+  expect(replayFor(new Request(trakt))).toBeNull();
+  expect(replayFor(trakt, { body: new Uint8Array([1]) })).toBeNull();
+  for (const method of ['PUT', 'DELETE']) expect(replayFor(trakt, { method })).toBeNull();
+  expect(Object.hasOwn(replayFor(trakt)!, 'body')).toBe(false);
+
+  const query = anilist('query { Viewer { id } } # no mutation');
+  expect(replayFor('https://graphql.anilist.co', query)).toMatchObject({
+    method: 'POST',
+    body: query.body,
+  });
+  expect(replayFor('https://api.trakt.tv/graphql', query)).toBeNull();
+  expect(replayFor('https://graphql.anilist.co', { method: 'POST' })).toBeNull();
+  expect(replayFor('https://graphql.anilist.co', { method: 'POST', body: 'nope' })).toBeNull();
+  expect(
+    replayFor('https://graphql.anilist.co', { method: 'POST', body: '{"query":1}' }),
+  ).toBeNull();
+});
+
 test('claims replay once, stops after writes, and drops pending credentials on session change', async () => {
   const timers: (() => void)[] = [];
   const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((callback: () => void) => {

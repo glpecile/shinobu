@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 
 import { redirectSystemPath } from '@/app/+native-intent';
 
+import { mediaLinkRoute, mediaLinkUrl, parseHardcoverSlugItemId } from './media-link';
+
 describe('incoming media links', () => {
   test.each([
     ['https://letterboxd.com/film/alien/?from=share#crew', '/details/letterboxd/alien'],
@@ -52,4 +54,89 @@ describe('incoming media links', () => {
   ])('preserves existing routes and auth callbacks %s', (path) => {
     expect(redirectSystemPath({ path, initial: false })).toBe(path);
   });
+});
+
+describe('mediaLinkRoute', () => {
+  test.each([
+    ['http://letterboxd.com/film/alien', '/details/letterboxd/alien'],
+    ['https://letterboxd.com/film/the-matrix/', '/details/letterboxd/the-matrix'],
+    ['https://www.imdb.com/pt-br/title/tt0078748/', '/details/imdb/tt0078748'],
+    ['https://www.imdb.com/name/nm0000001', '/person/imdb/nm0000001'],
+    ['https://hardcover.app/authors/tolkien', '/person/hardcover/authors-tolkien'],
+  ])('%s routes to %s', (url, route) => {
+    expect(mediaLinkRoute(url)).toBe(route);
+  });
+
+  test.each([
+    'https://open/?url=https%3A%2F%2Fletterboxd.com%2Ffilm%2Falien%2F',
+    'shinobu://details?url=https%3A%2F%2Fletterboxd.com%2Ffilm%2Falien%2F',
+    'https://shinobu.glpecile.xyz/x/details/tmdb/movie-1',
+    'https://anilist.www.co/anime/1',
+    'https://www.imdb.com/list/name/nm1/',
+    'https://www.imdb.com/name/nm1/bio',
+    'https://www.imdb.com/title/tt1/reviews',
+    'https://anilist.co/user/anime/1',
+    'https://anilist.co/anime/1/Title/extra',
+    'https://anilist.co/user/1/',
+    'https://example.com/books/dune',
+    'https://example.com/',
+    'https://hardcover.app/x/authors/tolkien',
+    'https://hardcover.app/authors/tolkien/books',
+    'https://hardcover.app/x/books/dune',
+    'https://hardcover.app/books/dune/editions',
+    'https://hardcover.app/users/someone',
+  ])('%s has no route', (url) => {
+    expect(mediaLinkRoute(url)).toBeNull();
+  });
+});
+
+describe('mediaLinkUrl', () => {
+  test.each([
+    ['letterboxd-alien', 'https://letterboxd.com/film/alien/'],
+    ['letterboxd-the-matrix', 'https://letterboxd.com/film/the-matrix/'],
+    ['imdb-tt0078748', 'https://www.imdb.com/title/tt0078748/'],
+    ['serializd-123', 'https://serializd.com/show/123'],
+    ['hardcover-books-the-hobbit', 'https://hardcover.app/books/the-hobbit'],
+    ['hardcover-123', 'https://hardcover.app/id/book/123'],
+    ['anilist-123', 'https://anilist.co/anime/123'],
+  ])('%s opens %s', (id, url) => {
+    expect(mediaLinkUrl(id)).toBe(url);
+  });
+
+  test('an AniList manga opens its manga page', () => {
+    expect(mediaLinkUrl('anilist-30002', 'MANGA')).toBe('https://anilist.co/manga/30002');
+    expect(mediaLinkUrl('anilist-30002', 'ANIME')).toBe('https://anilist.co/anime/30002');
+  });
+
+  test.each([
+    'xletterboxd-alien',
+    'letterboxd-alien/',
+    'ximdb-tt1',
+    'imdb-tt1x',
+    'serializd-0',
+    'xserializd-1',
+    'serializd-12a',
+    'xhardcover-1',
+    'hardcover-1x',
+    'hardcover-0',
+    'xanilist-1',
+    'anilist-1x',
+    'anilist-0',
+    'tmdb-movie-1',
+  ])('%s has no external page', (id) => {
+    expect(mediaLinkUrl(id)).toBeNull();
+  });
+});
+
+test('parseHardcoverSlugItemId reads only a whole slug id', () => {
+  expect(parseHardcoverSlugItemId('hardcover-books-hobbit')).toBe('hobbit');
+  expect(parseHardcoverSlugItemId('hardcover-books-the-hobbit')).toBe('the-hobbit');
+  for (const id of [
+    'hardcover-12',
+    'xhardcover-books-hobbit',
+    'hardcover-books-hobbit/',
+    'hardcover-books-Hobbit',
+    'hardcover-books-the--hobbit',
+  ])
+    expect(parseHardcoverSlugItemId(id)).toBeNull();
 });

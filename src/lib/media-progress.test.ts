@@ -3,8 +3,10 @@ import { expect, test } from 'bun:test';
 import {
   findAniListProgress,
   findProgressRow,
+  firstRow,
   indexLibrary,
   mergeMediaProgress,
+  rowsWith,
   sameProgressItem,
   type MediaProgress,
 } from './media-progress';
@@ -142,4 +144,159 @@ test('Serializd season counts never masquerade as episode progress and unknown t
     total: undefined,
     completed: false,
   });
+});
+
+const tv = (externalIds: NormalizedMediaItem['externalIds']): NormalizedMediaItem => ({
+  ...film,
+  type: 'TV',
+  externalIds,
+});
+const series = (externalIds: NormalizedMediaItem['externalIds']): NormalizedMediaItem => ({
+  ...anime,
+  isFilm: false,
+  externalIds,
+});
+
+test('progress matches need a shared id and the same film, manga and series kind', () => {
+  expect(sameProgressItem(tv({ tmdb: 1 }), tv({ tmdb: 1 }))).toBe(true);
+  expect(sameProgressItem(tv({ tmdb: 1 }), tv({ tmdb: 2 }))).toBe(false);
+  expect(sameProgressItem(tv({ tmdb: 1 }), tv({ trakt: 1 }))).toBe(false);
+  expect(
+    sameProgressItem({ ...anime, externalIds: { tmdb: 1 } }, { ...film, externalIds: { tmdb: 1 } }),
+  ).toBe(true);
+  expect(
+    sameProgressItem({ ...film, externalIds: { tmdb: 1 } }, { ...anime, externalIds: { tmdb: 1 } }),
+  ).toBe(true);
+  const manga = { ...series({ anilist: 7 }), type: 'MANGA' as const };
+  expect(sameProgressItem(manga, manga)).toBe(true);
+  expect(sameProgressItem(manga, series({ anilist: 7 }))).toBe(false);
+  expect(sameProgressItem(series({ anilist: 7 }), manga)).toBe(false);
+});
+
+test('anime series match only on their AniList or Simkl entry', () => {
+  expect(sameProgressItem(series({ anilist: 1 }), series({ anilist: 1 }))).toBe(true);
+  expect(sameProgressItem(series({ simkl: 5 }), series({ simkl: 5 }))).toBe(true);
+  expect(sameProgressItem(series({ simkl: 5 }), series({ simkl: 6 }))).toBe(false);
+  expect(sameProgressItem(series({ mal: 3 }), series({ mal: 3 }))).toBe(false);
+});
+
+test('an index finds every row holding a value, in list order', () => {
+  const years = [2001, 1999, 2001, 2000, undefined, 2001];
+  const index = indexLibrary(
+    years.map((year, at) => ({ ...film, id: `${at}`, year })),
+    itemOf,
+  );
+  expect([...rowsWith(index, 'year', 2001)]).toEqual([0, 2, 5]);
+  expect([...rowsWith(index, 'year', 1999)]).toEqual([1]);
+  expect([...rowsWith(index, 'year', 2000)]).toEqual([3]);
+  expect([...rowsWith(index, 'year', 1998)]).toEqual([]);
+  expect([...rowsWith(index, 'year', 2002)]).toEqual([]);
+  const slugs = indexLibrary(
+    ['b', 'a', 'c', 'a'].map((letterboxd) => tv({ letterboxd })),
+    itemOf,
+  );
+  expect([...rowsWith(slugs, 'letterboxd', 'a')]).toEqual([1, 3]);
+  expect([...rowsWith(slugs, 'letterboxd', 'c')]).toEqual([2]);
+});
+
+test('firstRow takes the earliest row that shares any key', () => {
+  const rows = [tv({ trakt: 2 }), tv({ tmdb: 1 })];
+  const index = indexLibrary(rows, itemOf);
+  expect(firstRow(index, tv({ tmdb: 1, trakt: 2 }), ['tmdb', 'trakt'])).toBe(rows[0]);
+  expect(firstRow(index, tv({ tmdb: 3 }), ['tmdb', 'trakt'])).toBeUndefined();
+});
+
+test('an exact AniList id wins, and only films fall back to titles', () => {
+  const show = series({ anilist: 9 });
+  const library = [
+    { item: { ...anime, id: 'film-row' }, status: 'COMPLETED' },
+    { item: show, status: 'CURRENT' },
+  ];
+  const index = indexLibrary(library, (entry) => entry.item);
+  expect(findAniListProgress(series({ anilist: 9 }), index)?.status).toBe('CURRENT');
+  expect(findAniListProgress({ ...film, type: 'TV' }, library)).toBeUndefined();
+  expect(findAniListProgress({ ...anime, externalIds: {} }, library)?.item.id).toBe('film-row');
+  expect(
+    findAniListProgress(film, [
+      {
+        item: {
+          ...anime,
+          title: 'Other',
+          titles: { romaji: undefined, english: 'Vampire Hunter D' },
+        },
+        status: 'COMPLETED',
+      },
+      {
+        item: { ...anime, id: 'other', title: 'Another film' },
+        status: 'COMPLETED',
+      },
+    ])?.item.title,
+  ).toBe('Other');
+});
+
+const source = (overrides: Partial<MediaProgress>): MediaProgress => ({
+  watched: false,
+  completed: false,
+  current: 0,
+  unit: 'episode',
+  ...overrides,
+});
+
+test('a watched film is one of one, complete', () => {
+  for (const item of [film, { ...anime, totalEpisodes: undefined }])
+    expect(
+      mergeMediaProgress(item, [source({ watched: true }), source({ unit: 'season', current: 2 })]),
+    ).toEqual({
+      watched: true,
+      completed: true,
+      current: 1,
+      total: 1,
+      unit: 'episode',
+    });
+  expect(mergeMediaProgress(film, [])).toEqual({
+    watched: false,
+    completed: false,
+    current: 0,
+    total: 1,
+    unit: 'episode',
+  });
+});
+
+test('seasons count only when nothing counts episodes', () => {
+  const show = { ...film, type: 'TV' as const };
+  expect(
+    mergeMediaProgress(show, [
+      source({ unit: 'season', current: 5, total: 4 }),
+      source({ current: 3, total: 12 }),
+    ]),
+  ).toMatchObject({ unit: 'episode', current: 3, total: 12 });
+  expect(
+    mergeMediaProgress(show, [source({ current: 0 }), source({ unit: 'season', current: 1 })]),
+  ).toMatchObject({ unit: 'season', current: 1 });
+  expect(
+    mergeMediaProgress({ ...show, currentProgress: 2 }, [source({ unit: 'season', current: 1 })]),
+  ).toMatchObject({ unit: 'episode', current: 2 });
+  expect(mergeMediaProgress(show, [source({})])).toMatchObject({
+    unit: 'episode',
+  });
+});
+
+test('totals prefer the item, then the first positive source total', () => {
+  const show = { ...film, type: 'TV' as const };
+  expect(mergeMediaProgress({ ...show, totalEpisodes: 24 }, [source({ total: 12 })]).total).toBe(
+    24,
+  );
+  expect(
+    mergeMediaProgress(show, [source({}), source({ total: 0 }), source({ total: 12 })]).total,
+  ).toBe(12);
+  expect(mergeMediaProgress({ ...show, totalEpisodes: 0 }, []).completed).toBe(false);
+});
+
+test('any source marks a show watched or completed', () => {
+  const show = { ...film, type: 'TV' as const };
+  expect(mergeMediaProgress(show, []).watched).toBe(false);
+  expect(mergeMediaProgress({ ...show, currentProgress: 3 }, []).watched).toBe(true);
+  expect(
+    mergeMediaProgress(show, [source({}), source({ watched: true, completed: true })]),
+  ).toMatchObject({ watched: true, completed: true });
 });

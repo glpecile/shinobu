@@ -377,6 +377,7 @@ describe('normalizePersonSearch', () => {
 });
 
 import {
+  normalizeCompanySearch,
   normalizeMovieCatalogue,
   normalizeMultiSearch,
   normalizeStudioDetails,
@@ -768,5 +769,657 @@ describe('parseTmdbItemId', () => {
     for (const id of ['trakt-1', 'tmdb-studio-1', 'tmdb-tv-', 'tmdb-tv-x', 'anilist-1']) {
       expect(parseTmdbItemId(id)).toBeNull();
     }
+  });
+});
+
+describe('normalizePersonDetails edge cases', () => {
+  test('keeps a deathday and drops every empty field', () => {
+    const { person } = normalizePersonDetails(
+      personResponse({
+        biography: '',
+        birthday: '',
+        deathday: '2020-01-01',
+        place_of_birth: '',
+        known_for_department: '',
+      }),
+      NOW,
+    );
+    expect(person).toEqual({
+      tmdbId: 500,
+      name: 'Tom Cruise',
+      headshot: '',
+      headshotFull: '',
+      deathday: '2020-01-01',
+    });
+  });
+
+  test('drops every null field', () => {
+    const { person } = normalizePersonDetails(
+      personResponse({
+        biography: null,
+        birthday: null,
+        deathday: null,
+        place_of_birth: null,
+        known_for_department: null,
+      }),
+      NOW,
+    );
+    expect(person).toEqual({
+      tmdbId: 500,
+      name: 'Tom Cruise',
+      headshot: '',
+      headshotFull: '',
+    });
+  });
+
+  test('tv credits carry the character or job, and skip credits without an id', () => {
+    const { tvCredits } = normalizePersonDetails(
+      personResponse({
+        combined_credits: {
+          cast: [
+            show(1396, 'Breaking Bad', '2008-01-20', {
+              character: 'Walter White',
+              credit_id: 'a1',
+              episode_count: 62,
+            }),
+            show(1396, 'Breaking Bad', '2008-01-20', {
+              credit_id: 'a2',
+              episode_count: 0,
+            }),
+            show(1396, 'Breaking Bad', '2008-01-20', {
+              character: 'Heisenberg',
+            }),
+          ],
+          crew: [show(1396, 'Breaking Bad', '2008-01-20', { credit_id: 'c1' })],
+        },
+      }),
+      NOW,
+    );
+    expect(tvCredits).toEqual({
+      'tmdb-tv-1396': [
+        {
+          creditId: 'a1',
+          kind: 'cast',
+          role: 'Walter White',
+          episodeCount: 62,
+        },
+        { creditId: 'a2', kind: 'cast', role: '', episodeCount: null },
+        { creditId: 'c1', kind: 'crew', role: '', episodeCount: null },
+      ],
+    });
+  });
+});
+
+describe('normalizeCreditEpisodes edge cases', () => {
+  test('orders episodes within a season and drops unnumbered or null entries', () => {
+    expect(
+      normalizeCreditEpisodes({
+        media: {
+          episodes: [
+            { season_number: 2, episode_number: 1 },
+            { season_number: 1, episode_number: 3, name: 'Three' },
+            null,
+            { season_number: 1, episode_number: null, name: 'Lost' },
+            { season_number: 1, episode_number: 1, name: 'One' },
+          ],
+        },
+      }),
+    ).toEqual([
+      { season: 1, number: 1, title: 'One' },
+      { season: 1, number: 3, title: 'Three' },
+      { season: 2, number: 1, title: '' },
+    ]);
+  });
+
+  test('a credit without media has no episodes', () => {
+    expect(normalizeCreditEpisodes({})).toEqual([]);
+  });
+
+  test('keeps episodes already in air order', () => {
+    expect(
+      normalizeCreditEpisodes({
+        media: {
+          episodes: [
+            { season_number: 1, episode_number: 1, name: 'One' },
+            { season_number: 1, episode_number: 2, name: 'Two' },
+          ],
+        },
+      }).map((episode) => episode.title),
+    ).toEqual(['One', 'Two']);
+  });
+});
+
+describe('normalizeCreditRows edge cases', () => {
+  test('rows sort by size when the known-for department has no row', () => {
+    const rows = normalizeCreditRows(
+      personResponse({
+        known_for_department: 'Sound',
+        combined_credits: {
+          cast: [movie(1, 'A', '2001-01-01')],
+          crew: [
+            movie(2, 'B', '2002-01-01', {
+              department: 'Writing',
+              job: 'Writer',
+            }),
+            movie(3, 'C', '2003-01-01', {
+              department: 'Writing',
+              job: 'Writer',
+            }),
+            movie(4, 'D', '2004-01-01', {
+              department: 'Directing',
+              job: 'Director',
+            }),
+            movie(5, 'E', '2005-01-01', {
+              department: 'Directing',
+              job: 'Director',
+            }),
+            movie(6, 'F', '2006-01-01', {
+              department: 'Directing',
+              job: 'Director',
+            }),
+          ],
+        },
+      }),
+      NOW,
+    );
+    expect(rows.map((row) => row.role)).toEqual(['Directing', 'Writing', 'Acting']);
+  });
+
+  test('undated credits keep their order ahead of dated ones, shows dated by first air', () => {
+    const [row] = normalizeCreditRows(
+      personResponse({
+        combined_credits: {
+          cast: [
+            movie(1, 'Dated 2000', '2000-01-01'),
+            movie(2, 'Undated A', null),
+            show(3, 'Show 2010', '2010-01-01'),
+            movie(4, 'Undated B', ''),
+            movie(5, 'Dated 2005', '2005-01-01'),
+          ],
+        },
+      }),
+      NOW,
+    );
+    expect(row.items.map((item) => item.title)).toEqual([
+      'Undated A',
+      'Undated B',
+      'Show 2010',
+      'Dated 2005',
+      'Dated 2000',
+    ]);
+    expect(row.items[1].releaseDate).toBeUndefined();
+    expect(row.items[1].year).toBeUndefined();
+  });
+
+  test('merges characters without blanks or repeats', () => {
+    const [row] = normalizeCreditRows(
+      personResponse({
+        combined_credits: {
+          cast: [
+            show(9, 'Rick and Morty', '2013-12-02', { character: null }),
+            show(9, 'Rick and Morty', '2013-12-02', { character: 'Rick' }),
+            show(9, 'Rick and Morty', '2013-12-02', { character: '' }),
+            show(9, 'Rick and Morty', '2013-12-02', { character: 'Rick' }),
+            movie(10, 'Cameo', '2014-01-01'),
+          ],
+        },
+      }),
+      NOW,
+    );
+    expect(row.details).toEqual({
+      'tmdb-movie-10': '2014',
+      'tmdb-tv-9': '2013 · Rick',
+    });
+    expect(row.roles).toEqual({ 'tmdb-tv-9': 'Rick' });
+  });
+
+  test('a year-zero date carries no year', () => {
+    const [row] = normalizeCreditRows(
+      personResponse({
+        combined_credits: { cast: [movie(1, 'Zero', '0000-01-01')] },
+      }),
+      NOW,
+    );
+    expect(row.items[0].year).toBeUndefined();
+    expect(row.items[0].releaseDate).toBe('0000-01-01');
+  });
+});
+
+describe('parseTmdbItemId anchors', () => {
+  test('rejects ids with a prefix or a suffix', () => {
+    expect(parseTmdbItemId('xtmdb-tv-1')).toBeNull();
+    expect(parseTmdbItemId('tmdb-tv-1x')).toBeNull();
+  });
+});
+
+describe('name matching edge cases', () => {
+  test('folds surrounding and repeated whitespace', () => {
+    expect(namesMatch('  Tom   Cruise ', 'tom cruise')).toBe(true);
+  });
+
+  test('word order swaps whole words, not letters', () => {
+    expect(namesMatch('Leon', 'Noel')).toBe(false);
+    expect(namesMatch('Ann Marie', 'Annmarie')).toBe(false);
+  });
+
+  test('an exact match beats an earlier word-order swap', () => {
+    expect(
+      pickPersonMatch(
+        [
+          { tmdbId: 1, name: 'Cruise Tom' },
+          { tmdbId: 2, name: 'Tom Cruise' },
+        ],
+        'Tom Cruise',
+      )?.tmdbId,
+    ).toBe(2);
+  });
+
+  test('person search hits carry a w185 headshot', () => {
+    expect(
+      normalizePersonSearch({
+        results: [{ id: 1, name: 'A', profile_path: '/a.jpg' }],
+      }),
+    ).toEqual([{ tmdbId: 1, name: 'A', image: 'https://image.tmdb.org/t/p/w185/a.jpg' }]);
+  });
+});
+
+describe('catalogue edge cases', () => {
+  test('a movie carries its native title, imdb id, vote count and card backdrop', () => {
+    const result = normalizeMovieCatalogue(
+      {
+        id: 129,
+        title: 'Spirited Away',
+        original_title: 'Sen to Chihiro no Kamikakushi',
+        imdb_id: 'tt0245429',
+        vote_average: 8.5,
+        vote_count: 16000,
+        genres: [{ id: 1, name: null }],
+        runtime: 0,
+        production_companies: [
+          { id: 10342, name: 'Studio Ghibli' },
+          { id: 2, name: null },
+        ],
+        credits: {
+          cast: [{ id: 1, name: 'Rumi Hiiragi', order: 0 }],
+          crew: [{ id: 2, name: 'Hayao Miyazaki', profile_path: '/hm.jpg' }],
+        },
+      },
+      NOW,
+    );
+    expect(result?.catalogue).toEqual({
+      id: 'tmdb-movie-129',
+      title: 'Spirited Away',
+      titles: {
+        english: 'Spirited Away',
+        native: 'Sen to Chihiro no Kamikakushi',
+      },
+      coverImage: '',
+      backdropImage: '',
+      ratings: [{ source: 'tmdb', value: 8.5, scale: 10, votes: 16000 }],
+      type: 'MOVIE',
+      currentProgress: 0,
+      progressUnit: 'episode',
+      lastUpdated: NOW,
+      externalIds: { tmdb: 129, imdb: 'tt0245429' },
+    });
+    expect(result?.cast.map((member) => member.character)).toEqual(['']);
+    expect(result?.crew).toEqual([
+      {
+        id: 'tmdb-person-2',
+        name: 'Hayao Miyazaki',
+        job: '',
+        headshot: 'https://image.tmdb.org/t/p/w185/hm.jpg',
+        tmdbId: 2,
+      },
+    ]);
+    expect(result?.studios).toEqual([
+      { id: 'tmdb-studio-10342', name: 'Studio Ghibli', tmdbId: 10342 },
+    ]);
+  });
+
+  test('an empty or missing imdb id and a missing original title add nothing', () => {
+    for (const imdb_id of ['', null]) {
+      const result = normalizeMovieCatalogue(
+        { id: 1, title: 'A', imdb_id, vote_average: 7, vote_count: 0 },
+        NOW,
+      );
+      expect(result?.catalogue.externalIds).toEqual({ tmdb: 1 });
+      expect(result?.catalogue.titles).toEqual({ english: 'A' });
+      expect(result?.catalogue.ratings).toEqual([{ source: 'tmdb', value: 7, scale: 10 }]);
+    }
+  });
+
+  test('a multi-search row with the same or an empty original title gets no titles', () => {
+    const result = normalizeMultiSearch(
+      {
+        results: [
+          { id: 1, media_type: 'movie', title: 'Heat', original_title: 'Heat' },
+          { id: 2, media_type: 'tv', name: 'Dark', original_name: '' },
+          { id: 3, media_type: 'tv', name: 'Shogun', original_name: 'Shōgun' },
+          {
+            id: 4,
+            media_type: 'person',
+            name: 'Al Pacino',
+            original_name: 'Alfredo Pacino',
+          },
+        ],
+      },
+      NOW,
+    );
+    expect(result.map((item) => [item.id, item.titles])).toEqual([
+      ['tmdb-movie-1', undefined],
+      ['tmdb-tv-2', undefined],
+      ['tmdb-tv-3', { native: 'Shōgun' }],
+    ]);
+  });
+
+  test('title search items carry overview, votes and a w780 backdrop', () => {
+    const [rated, bare, blank] = normalizeTitleSearch(
+      {
+        results: [
+          {
+            id: 1,
+            title: 'A',
+            overview: 'Plot.',
+            backdrop_path: '/a.jpg',
+            vote_average: 6,
+            vote_count: 1,
+          },
+          {
+            id: 2,
+            title: 'B',
+            overview: null,
+            vote_average: 6,
+            vote_count: null,
+          },
+          { id: 3, title: 'C', overview: '', release_date: '' },
+        ],
+      },
+      'movie',
+      NOW,
+    );
+    expect(rated.overview).toBe('Plot.');
+    expect(rated.backdropImage).toBe('https://image.tmdb.org/t/p/w780/a.jpg');
+    expect(rated.ratings).toEqual([{ source: 'tmdb', value: 6, scale: 10, votes: 1 }]);
+    expect(bare).not.toHaveProperty('overview');
+    expect(bare.ratings).toEqual([{ source: 'tmdb', value: 6, scale: 10 }]);
+    expect(blank).not.toHaveProperty('overview');
+    expect(blank).not.toHaveProperty('releaseDate');
+  });
+
+  test('a series keeps the creators first and drops unnamed people', () => {
+    const result = normalizeTvCatalogue(
+      {
+        id: 1399,
+        name: 'Show',
+        status: 'Returning Series',
+        seasons: [{}, {}],
+        number_of_episodes: 0,
+        external_ids: { imdb_id: 'tt0944947' },
+        created_by: [
+          { id: 1, name: 'Creator' },
+          { id: 9, name: null },
+        ],
+        aggregate_credits: {
+          cast: [
+            {
+              id: 3,
+              name: 'Second',
+              order: 2,
+              roles: [{ character: '' }, { character: 'B' }],
+            },
+            { id: 4, name: 'First', order: 1, roles: [{}] },
+            { id: 5, name: '', order: 0 },
+          ],
+          crew: [
+            {
+              id: 2,
+              name: 'Director',
+              department: 'Directing',
+              jobs: [{ job: 'Director' }],
+            },
+            { id: 6, name: 'Jobless', department: 'Directing', jobs: [{}] },
+            { id: 7, name: null, department: 'Directing' },
+          ],
+        },
+      },
+      NOW,
+    );
+    expect(result?.catalogue.id).toBe('tmdb-tv-1399');
+    expect(result?.catalogue.seriesEnded).toBe(false);
+    expect(result?.catalogue.seasonCount).toBe(2);
+    expect(result?.catalogue).not.toHaveProperty('totalEpisodes');
+    expect(result?.catalogue).not.toHaveProperty('genres');
+    expect(result?.catalogue).not.toHaveProperty('runtime');
+    expect(result?.catalogue.externalIds).toEqual({
+      tmdb: 1399,
+      imdb: 'tt0944947',
+    });
+    expect(result?.cast.map((member) => [member.name, member.character])).toEqual([
+      ['First', ''],
+      ['Second', 'B'],
+    ]);
+    expect(result?.crew.map((member) => [member.name, member.job])).toEqual([
+      ['Creator', 'Creator'],
+      ['Director', 'Director'],
+      ['Jobless', ''],
+    ]);
+  });
+
+  test('a series with no seasons has no season count, and an untitled one is null', () => {
+    const result = normalizeTvCatalogue({ id: 1, name: 'S', seasons: [] }, NOW);
+    expect(result?.catalogue).not.toHaveProperty('seasonCount');
+    expect(normalizeTvCatalogue({ id: 2 }, NOW)).toBeNull();
+  });
+
+  test('cast bills by order, keeps the better billing on a merge, and caps at 15', () => {
+    const extras = Array.from({ length: 15 }, (_, index) => ({
+      id: 100 + index,
+      name: `Extra ${index}`,
+      order: 10 + index,
+    }));
+    const result = normalizeMovieCatalogue(
+      {
+        id: 1,
+        title: 'A',
+        credits: {
+          cast: [
+            { id: 1, name: 'Unbilled', order: null },
+            { id: 2, name: 'Lead', order: 9, character: 'Hero' },
+            { id: 3, name: 'Second', order: 1 },
+            { id: 2, name: 'Lead', order: 0, character: 'Hero' },
+            { id: 4, name: null, order: 0 },
+            ...extras,
+          ],
+        },
+      },
+      NOW,
+    );
+    expect(result?.cast).toHaveLength(15);
+    expect(result?.cast.slice(0, 3).map((member) => [member.name, member.character])).toEqual([
+      ['Lead', 'Hero'],
+      ['Second', ''],
+      ['Extra 0', ''],
+    ]);
+    expect(result?.cast.some((member) => member.name === 'Unbilled')).toBe(false);
+  });
+
+  test('crew merges jobs without blanks or repeats', () => {
+    const result = normalizeMovieCatalogue(
+      {
+        id: 1,
+        title: 'A',
+        credits: {
+          crew: [
+            { id: 1, name: 'Auteur', job: '' },
+            { id: 1, name: 'Auteur', job: 'Director' },
+            { id: 1, name: 'Auteur', job: 'Director' },
+            { id: 2, name: '', job: 'Grip' },
+          ],
+        },
+      },
+      NOW,
+    );
+    expect(result?.crew.map((member) => [member.name, member.job])).toEqual([
+      ['Auteur', 'Director'],
+    ]);
+  });
+
+  test('crew caps at 20 people', () => {
+    const result = normalizeMovieCatalogue(
+      {
+        id: 1,
+        title: 'A',
+        credits: {
+          crew: Array.from({ length: 21 }, (_, index) => ({
+            id: index,
+            name: `Crew ${index}`,
+            job: 'Grip',
+          })),
+        },
+      },
+      NOW,
+    );
+    expect(result?.crew).toHaveLength(20);
+  });
+});
+
+describe('normalizeTvEpisode edge cases', () => {
+  test('maps the episode, its still and rating, and bills crew by department', () => {
+    const departments = [
+      'Lighting',
+      'Visual Effects',
+      'Costume & Make-Up',
+      'Art',
+      'Sound',
+      'Camera',
+      'Editing',
+      'Production',
+      'Writing',
+      'Directing',
+    ];
+    const result = normalizeTvEpisode(
+      {
+        episode_number: 3,
+        name: 'Three',
+        overview: 'Plot.',
+        air_date: '2024-01-01',
+        runtime: 24,
+        still_path: '/s.jpg',
+        vote_average: 8,
+        vote_count: 10,
+        credits: {
+          cast: [{ id: 1, name: 'Regular', order: 5 }],
+          guest_stars: [
+            { id: 2, name: 'Guest B', order: 1, character: 'B' },
+            { id: 3, name: 'Guest A', order: 0 },
+          ],
+          crew: departments.map((department, index) => ({
+            id: 10 + index,
+            name: department,
+            department,
+          })),
+        },
+      },
+      9,
+    );
+    expect(result.episode).toEqual({
+      number: 3,
+      title: 'Three',
+      overview: 'Plot.',
+      firstAired: '2024-01-01',
+      runtime: 24,
+    });
+    expect(result.still).toBe('https://image.tmdb.org/t/p/w780/s.jpg');
+    expect(result.ratings).toEqual([{ source: 'tmdb', value: 8, scale: 10, votes: 10 }]);
+    expect(result.cast.map((member) => [member.name, member.character])).toEqual([
+      ['Regular', ''],
+      ['Guest A', ''],
+      ['Guest B', 'B'],
+    ]);
+    expect(result.crew.map((member) => member.name)).toEqual([...departments].reverse());
+    expect(result.crew.map((member) => member.job)).toEqual(departments.map(() => ''));
+  });
+
+  test('falls back to the top-level credits, the given number, and a numbered title', () => {
+    const result = normalizeTvEpisode(
+      {
+        name: '',
+        overview: '',
+        air_date: '',
+        guest_stars: [{ id: 2, name: 'Guest' }],
+        crew: [{ id: 3, name: 'Director', department: 'Directing', job: 'Director' }],
+      },
+      9,
+    );
+    expect(result.episode).toEqual({ number: 9, title: 'Episode 9' });
+    expect(result.still).toBe('');
+    expect(result).not.toHaveProperty('ratings');
+    expect(result.cast.map((member) => member.name)).toEqual(['Guest']);
+    expect(result.crew.map((member) => [member.name, member.job])).toEqual([
+      ['Director', 'Director'],
+    ]);
+  });
+
+  test('an episode with no credits and null fields has no cast or crew', () => {
+    const result = normalizeTvEpisode({ overview: null, air_date: null, runtime: null }, 1);
+    expect(result.episode).toEqual({ number: 1, title: 'Episode 1' });
+    expect(result.cast).toEqual([]);
+    expect(result.crew).toEqual([]);
+  });
+});
+
+describe('normalizeStudioDetails edge cases', () => {
+  test('a movie row comes first and empty header fields drop out', () => {
+    const result = normalizeStudioDetails(
+      {
+        company: { id: 1, headquarters: '', homepage: null },
+        movies: {
+          results: [
+            { id: 10, title: 'Film' },
+            { id: 11, title: '' },
+          ],
+        },
+        tv: { results: [{ id: 20, name: 'Series' }] },
+      },
+      NOW,
+    );
+    expect(result.company).toEqual({ tmdbId: 1, name: '', logo: '' });
+    expect(result.rows.map((row) => [row.title, row.items.map((item) => item.id)])).toEqual([
+      ['Movies', ['tmdb-movie-10']],
+      ['TV Shows', ['tmdb-tv-20']],
+    ]);
+  });
+
+  test('null headquarters and an empty homepage drop out too', () => {
+    const result = normalizeStudioDetails(
+      {
+        company: { id: 1, name: 'A', headquarters: null, homepage: '' },
+        movies: {},
+        tv: {},
+      },
+      NOW,
+    );
+    expect(result).toEqual({
+      company: { tmdbId: 1, name: 'A', logo: '' },
+      rows: [],
+    });
+  });
+});
+
+describe('normalizeCompanySearch', () => {
+  test('drops nameless companies and carries a w185 logo', () => {
+    expect(
+      normalizeCompanySearch({
+        results: [{ id: 1, name: 'A24', logo_path: '/a24.png' }, { id: 2, name: '' }, { id: 3 }],
+      }),
+    ).toEqual([
+      {
+        tmdbId: 1,
+        name: 'A24',
+        image: 'https://image.tmdb.org/t/p/w185/a24.png',
+      },
+    ]);
+    expect(normalizeCompanySearch({})).toEqual([]);
   });
 });

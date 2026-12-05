@@ -14,6 +14,15 @@ describe('chainLabel', () => {
   test('a failure outranks the successes — it is the half needing a decision', () => {
     expect(chainLabel('episode 6', { landed: 2, failed: 1 })).toBe('Log episode 6 · 1 failed');
   });
+
+  test('counts offline saves only when nothing has landed or failed', () => {
+    expect(chainLabel('episode 7', { landed: 0, failed: 0, saved: 2 })).toBe(
+      'Log episode 7 · 2 saved offline',
+    );
+    expect(chainLabel('episode 7', { landed: 1, failed: 0, saved: 2 })).toBe(
+      'Log episode 7 · 1 logged',
+    );
+  });
 });
 
 describe('chainFailure', () => {

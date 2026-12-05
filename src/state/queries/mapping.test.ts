@@ -99,14 +99,20 @@ afterAll(() => {
 });
 
 const {
+  cachedAniListIdByTitle,
+  cachedAniZipEpisodeMap,
   cachedAniZipIds,
   cachedSimklAnimeIds,
   cachedSeasonLayout,
+  cachedTmdbAnimeMatch,
   cachedTmdbMovieIdByTitle,
+  cachedTmdbTvIdByTvdb,
   cachedTraktLookup,
   cachedTraktTextSearch,
+  simklLookupParamsFor,
   useSimklLookupQuery,
   useAniListIdByTmdbQuery,
+  useMovieCatalogueQuery,
   mappingQueryKeys,
   useTraktIdentityQuery,
 } = await import('./mapping');
@@ -632,5 +638,261 @@ describe('cachedAniZipIds', () => {
       tvdb: 267440,
     });
     expect(requestedUrls).toHaveLength(0);
+  });
+});
+
+function media(overrides: Partial<NormalizedMediaItem> = {}): NormalizedMediaItem {
+  return {
+    id: 'item',
+    title: 'Frieren',
+    type: 'TV',
+    coverImage: '',
+    currentProgress: 0,
+    progressUnit: 'episode',
+    lastUpdated: '',
+    externalIds: {},
+    ...overrides,
+  };
+}
+
+function withTmdbToken() {
+  process.env.EXPO_PUBLIC_TMDB_TOKEN = 'tmdb-token';
+  clearTmdbToken();
+}
+
+describe('simklLookupParamsFor', () => {
+  test('names an item by its strongest id, and nothing when Simkl already keys it', () => {
+    const ids = (externalIds: NormalizedMediaItem['externalIds'], extra = {}) =>
+      simklLookupParamsFor({ type: 'TV', externalIds, ...extra });
+    expect(ids({ simkl: 1, anilist: 2 })).toBeNull();
+    expect(ids({ anilist: 2, mal: 3, tmdb: 4 }, { type: 'MANGA' })).toBeNull();
+    expect(ids({ anilist: 2, mal: 3, tmdb: 4 })).toEqual({ anilist: 2 });
+    expect(ids({ mal: 3, tmdb: 4 })).toEqual({ mal: 3 });
+    expect(ids({ tmdb: 4 })).toEqual({ tmdb: 4, type: 'show' });
+    expect(ids({ tmdb: 4 }, { type: 'MOVIE' })).toEqual({ tmdb: 4, type: 'movie' });
+    expect(ids({ tmdb: 4 }, { type: 'ANIME', isFilm: true })).toEqual({ tmdb: 4, type: 'movie' });
+    expect(ids({})).toBeNull();
+  });
+});
+
+describe('mappingQueryKeys', () => {
+  test('an unknown year shares one entry', () => {
+    expect(mappingQueryKeys.traktSearch('Heat', undefined, 'none')).toEqual([
+      'mapping',
+      'trakt-search',
+      'Heat',
+      'any',
+      'none',
+    ]);
+    expect(mappingQueryKeys.tmdbMovieSearch('Heat', undefined, 'tmdb')).toEqual([
+      'mapping',
+      'tmdb-movie-search',
+      'Heat',
+      'any',
+      'tmdb',
+    ]);
+    expect(mappingQueryKeys.anilistFilmSearch('ChaO', undefined)).toEqual([
+      'mapping',
+      'anilist-film-search',
+      'ChaO',
+      'any',
+    ]);
+    expect(mappingQueryKeys.anilistTitleSearch('TV', 'Frieren', undefined)).toEqual([
+      'mapping',
+      'anilist-title-search',
+      'TV',
+      'Frieren',
+      'any',
+    ]);
+  });
+});
+
+describe('cachedAniListIdByTitle', () => {
+  const animated = media({ year: 2023, genres: ['Animation'], externalIds: { tmdb: 209867 } });
+
+  test('asks AniList only for a dated, titled, animated TMDB title', async () => {
+    const client = freshClient();
+    expect(await cachedAniListIdByTitle(client, { ...animated, year: undefined })).toBeNull();
+    expect(await cachedAniListIdByTitle(client, { ...animated, title: '' })).toBeNull();
+    expect(await cachedAniListIdByTitle(client, { ...animated, genres: ['Drama'] })).toBeNull();
+    expect(await cachedAniListIdByTitle(client, { ...animated, genres: undefined })).toBeNull();
+    expect(await cachedAniListIdByTitle(client, { ...animated, type: 'ANIME' })).toBeNull();
+    expect(requestedUrls).toHaveLength(0);
+  });
+
+  test('resolves the one AniList series that matches, and caches the answer', async () => {
+    const client = freshClient();
+    routes = [
+      [
+        'graphql.anilist.co',
+        {
+          data: {
+            Page: {
+              media: [
+                { id: 154587, type: 'ANIME', format: 'TV', seasonYear: 2023, title: { romaji: 'Frieren' } },
+              ],
+            },
+          },
+        },
+      ],
+    ];
+    expect(await cachedAniListIdByTitle(client, { ...animated, genres: ['anime'] })).toBe(154587);
+    expect(await cachedAniListIdByTitle(client, { ...animated, type: 'MOVIE', genres: ['Animation'] })).toBeNull();
+    expect(await cachedAniListIdByTitle(client, animated)).toBe(154587);
+    expect(requestedUrls).toHaveLength(2);
+  });
+});
+
+describe('cachedAniZipEpisodeMap', () => {
+  test('maps entry episodes to canonical ones, and a failure resolves null', async () => {
+    routes = [
+      [
+        'anilist_id=1',
+        { episodes: { '1': { seasonNumber: 2, episodeNumber: 13 } } },
+      ],
+    ];
+    const map = await cachedAniZipEpisodeMap(freshClient(), 1);
+    expect(map?.get(1)).toMatchObject({ season: 2, number: 13 });
+    routes = [['anilist_id=1', {}, 500]];
+    expect(await cachedAniZipEpisodeMap(freshClient(), 1)).toBeNull();
+  });
+});
+
+describe('cachedTmdbTvIdByTvdb', () => {
+  test('finds the TMDB show behind a TVDB id', async () => {
+    withTmdbToken();
+    routes = [['/find/267440?external_source=tvdb_id', { tv_results: [{ id: 1429 }] }]];
+    expect(await cachedTmdbTvIdByTvdb(freshClient(), 267440)).toBe(1429);
+  });
+
+  test('a TMDB outage resolves null and asks again next time', async () => {
+    withTmdbToken();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    routes = [['/find/267440', {}, 503]];
+    expect(await cachedTmdbTvIdByTvdb(client, 267440)).toBeNull();
+    routes = [['/find/267440', { tv_results: [{ id: 1429 }] }]];
+    expect(await cachedTmdbTvIdByTvdb(client, 267440)).toBe(1429);
+  });
+});
+
+describe('cachedTmdbAnimeMatch', () => {
+  const entry = media({
+    type: 'ANIME',
+    title: 'Sousou no Frieren',
+    titles: { english: 'Frieren (2023)' },
+    year: 2023,
+    externalIds: { anilist: 154587 },
+  });
+
+  test('needs an AniList id and a TMDB token', async () => {
+    expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toBeNull();
+    withTmdbToken();
+    expect(await cachedTmdbAnimeMatch(freshClient(), { ...entry, externalIds: {} })).toBeNull();
+    expect(requestedUrls).toHaveLength(0);
+  });
+
+  test('searches by the English title without its year and reports how TMDB filed it', async () => {
+    withTmdbToken();
+    routes = [
+      [
+        '/search/multi',
+        { results: [{ media_type: 'tv', id: 209867, name: 'Frieren', first_air_date: '2023-09-29' }] },
+      ],
+    ];
+    expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toEqual({
+      tmdbId: 209867,
+      isFilm: false,
+    });
+    expect(requestedUrls[0]).toContain('query=Frieren&');
+
+    routes = [
+      [
+        '/search/multi',
+        { results: [{ media_type: 'movie', id: 5, title: 'Frieren', release_date: '2023-01-01' }] },
+      ],
+    ];
+    expect(await cachedTmdbAnimeMatch(freshClient(), { ...entry, isFilm: true })).toEqual({
+      tmdbId: 5,
+      isFilm: true,
+    });
+    routes = [['/search/multi', { results: [] }]];
+    expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toBeNull();
+  });
+});
+
+describe('cachedTmdbMovieIdByTitle', () => {
+  test('a year-filtered miss retries the search without the filter', async () => {
+    withTmdbToken();
+    routes = [
+      ['primary_release_year=2025', { results: [] }],
+      [
+        '/search/movie',
+        { results: [{ id: 7, title: 'Labyrinth', release_date: '2024-12-30' }] },
+      ],
+    ];
+    expect(await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: 2025 })).toBe(
+      7,
+    );
+    expect(requestedUrls).toHaveLength(2);
+    expect(requestedUrls[1]).not.toContain('primary_release_year');
+  });
+
+  test('a filtered hit or an undated title spends one request', async () => {
+    withTmdbToken();
+    routes = [
+      ['/search/movie', { results: [{ id: 7, title: 'Labyrinth', release_date: '2025-02-01' }] }],
+    ];
+    expect(await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: 2025 })).toBe(
+      7,
+    );
+    expect(requestedUrls).toHaveLength(1);
+    routes = [['/search/movie', { results: [] }]];
+    expect(
+      await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: undefined }),
+    ).toBeNull();
+    expect(requestedUrls).toHaveLength(2);
+  });
+});
+
+describe('cachedSimklAnimeIds ids', () => {
+  test('reads the ids of an anime match, and nothing for a show', async () => {
+    routes = [
+      ['/search/id', [{ type: 'anime', title: 'Frieren', ids: { simkl: 7 } }]],
+      ['/anime/7', { ids: { simkl: 7, tvdb: 424536, anilist: 154587 } }],
+    ];
+    expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toMatchObject({
+      simkl: 7,
+      tvdb: 424536,
+    });
+    routes = [['/search/id', [{ type: 'tv', title: 'Heat', ids: { simkl: 8 } }]]];
+    expect(await cachedSimklAnimeIds(freshClient(), { tmdb: 1, type: 'show' })).toBeNull();
+    expect(requestedUrls.some((url) => url.includes('/anime/8'))).toBe(false);
+  });
+});
+
+describe('useMovieCatalogueQuery', () => {
+  function enabledFor(item: NormalizedMediaItem | undefined) {
+    const client = freshClient();
+    function Read() {
+      useMovieCatalogueQuery(item);
+      return null;
+    }
+    renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
+    const query = client.getQueryCache().getAll().at(-1)!;
+    const observer = new QueryObserver(client, { ...query.options, queryKey: query.queryKey });
+    const enabled = observer.getCurrentResult().isEnabled;
+    client.clear();
+    return enabled;
+  }
+
+  test('searches only for a titled movie with no catalogue id', () => {
+    const film = media({ type: 'MOVIE', title: 'Heat', year: 1995 });
+    expect(enabledFor(film)).toBe(true);
+    expect(enabledFor(undefined)).toBe(false);
+    expect(enabledFor({ ...film, type: 'TV' })).toBe(false);
+    expect(enabledFor({ ...film, title: '' })).toBe(false);
+    expect(enabledFor({ ...film, externalIds: { letterboxd: 'heat' } })).toBe(false);
+    expect(enabledFor({ ...film, externalIds: { trakt: 1 } })).toBe(false);
+    expect(enabledFor({ ...film, externalIds: { tmdb: 949 } })).toBe(false);
   });
 });

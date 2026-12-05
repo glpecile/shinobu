@@ -1,0 +1,19 @@
+// @ts-check
+/** @type {import('@stryker-mutator/api/core').PartialStrykerOptions} */
+export default {
+  appendPlugins: ['@hughescr/stryker-bun-runner'],
+  testRunner: 'bun',
+  coverageAnalysis: 'off',
+  bun: {
+    bunArgs: ['--isolate', '--path-ignore-patterns=src/features/watchlist-media/entry-points.test.ts'],
+  },
+  mutate: [
+    '{src,worker}/**/*.{ts,tsx}',
+    '!**/*.test.{ts,tsx}',
+    '!**/*.d.ts',
+    '!src/lib/fonts/web-faces.ts',
+  ],
+  ignorePatterns: ['/.*/', '/android', '/ios', '/dist', '/docs', '/reports'],
+  clearTextReporter: { logTests: false },
+  reporters: ['clear-text', 'progress', 'html'],
+};

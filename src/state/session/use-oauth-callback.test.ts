@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, mock, spyOn, test, type Mock } from 'bun:test';
 
 // The redirect-uri modules read Metro's `__DEV__` global at import time; bun
 // doesn't define it, so pin it before anything in the graph loads.
@@ -28,28 +28,34 @@ const traktExchangeCalls: unknown[] = [];
 const simklExchangeCalls: unknown[] = [];
 const anilistRedirectCalls: string[] = [];
 const hardcoverExchangeCalls: unknown[] = [];
+let exchangeFails = false;
+let anilistConnects = true;
+const settle = (token: string) =>
+  exchangeFails
+    ? Promise.reject(new Error('expired code'))
+    : Promise.resolve({ accessToken: token });
 mock.module('@/state/queries/trakt', () => ({
   exchangeTraktCode: (params: unknown) => {
     traktExchangeCalls.push(params);
-    return Promise.resolve({ accessToken: 'trakt-token' });
+    return settle('trakt-token');
   },
 }));
 mock.module('@/state/queries/simkl', () => ({
   exchangeSimklCode: (params: unknown) => {
     simklExchangeCalls.push(params);
-    return Promise.resolve({ accessToken: 'simkl-token' });
+    return settle('simkl-token');
   },
 }));
 mock.module('@/state/queries/hardcover', () => ({
   exchangeHardcoverCode: (params: unknown) => {
     hardcoverExchangeCalls.push(params);
-    return Promise.resolve({ accessToken: 'hardcover-token' });
+    return settle('hardcover-token');
   },
 }));
 mock.module('@/state/queries/anilist', () => ({
   connectAniListFromRedirect: (url: string) => {
     anilistRedirectCalls.push(url);
-    return true;
+    return anilistConnects;
   },
 }));
 
@@ -85,6 +91,8 @@ beforeEach(() => {
   anilistRedirectCalls.length = 0;
   hardcoverExchangeCalls.length = 0;
   replacedUrls.length = 0;
+  exchangeFails = false;
+  anilistConnects = true;
   process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID = ORIGINAL_SIMKL_ENV;
 });
 
@@ -277,5 +285,154 @@ describe('handleOAuthReturn — web returns need a pending flow (plan 007)', () 
 
     expect(traktExchangeCalls).toHaveLength(0);
     expect(statuses).toEqual([]);
+  });
+});
+
+describe('handleOAuthReturn — failures and edges', () => {
+  let warn: Mock<typeof console.warn>;
+  beforeAll(() => {
+    warn = spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockClear());
+  afterAll(() => warn.mockRestore());
+
+  function pendingTrakt(state = 'st-t') {
+    beginOAuthFlow('trakt', state);
+    setProviderClientId('trakt', 'trakt-cid');
+    setProviderClientSecret('trakt', 'trakt-secret');
+  }
+
+  test('a plain visit touches nothing and keeps a pending Trakt flow', async () => {
+    pendingTrakt();
+    stubWindow('http://localhost:8081/?tab=diary');
+    const { statuses, setStatus } = recordStatuses();
+
+    await handleOAuthReturn(setStatus);
+
+    expect(statuses).toEqual([]);
+    expect(replacedUrls).toEqual([]);
+    stubWindow('http://localhost:8081/?code=late&state=st-t');
+    await handleOAuthReturn(setStatus);
+    expect(traktExchangeCalls).toEqual([{ code: 'late', redirectUri: expect.any(String) }]);
+  });
+
+  test('a Trakt denial is an error, strips the return and drops the pending flow', async () => {
+    pendingTrakt();
+    stubWindow('http://localhost:8081/?tab=diary&error=access_denied&state=st-t');
+    const { statuses, setStatus } = recordStatuses();
+
+    await handleOAuthReturn(setStatus);
+
+    expect(statuses).toEqual(['error']);
+    expect(replacedUrls).toEqual(['http://localhost:8081/?tab=diary']);
+    stubWindow('http://localhost:8081/?code=late&state=st-t');
+    await handleOAuthReturn(setStatus);
+    expect(traktExchangeCalls).toHaveLength(0);
+  });
+
+  test('a Trakt code strips code and state from history', async () => {
+    pendingTrakt();
+    stubWindow('http://localhost:8081/?tab=diary&code=c&state=st-t');
+
+    await handleOAuthReturn(recordStatuses().setStatus);
+
+    expect(replacedUrls).toEqual(['http://localhost:8081/?tab=diary']);
+  });
+
+  test('Trakt never exchanges without both its client id and secret', async () => {
+    beginOAuthFlow('trakt', 'st-t');
+    stubWindow('http://localhost:8081/?code=c&state=st-t');
+    const { statuses, setStatus } = recordStatuses();
+    await handleOAuthReturn(setStatus);
+
+    beginOAuthFlow('trakt', 'st-t');
+    setProviderClientId('trakt', 'trakt-cid');
+    await handleOAuthReturn(setStatus);
+
+    expect(traktExchangeCalls).toHaveLength(0);
+    expect(statuses).toEqual([]);
+  });
+
+  test('a failed exchange reports an error on every code path', async () => {
+    exchangeFails = true;
+    const statuses: string[][] = [];
+    for (const href of [
+      'http://localhost:8081/?code=c&state=st-t',
+      'http://localhost:8081/?oauth=simkl&code=c&state=s',
+      'http://localhost:8081/?oauth=hardcover&code=c&state=s',
+    ]) {
+      pendingTrakt();
+      setProviderClientId('simkl', 'simkl-cid');
+      stubWindow(href);
+      const recorded = recordStatuses();
+      await handleOAuthReturn(recorded.setStatus);
+      statuses.push(recorded.statuses);
+    }
+    expect(statuses).toEqual([
+      ['exchanging', 'error'],
+      ['exchanging', 'error'],
+      ['exchanging', 'error'],
+    ]);
+    expect(warn.mock.calls.map(([message]) => message)).toEqual([
+      'Trakt OAuth code exchange failed',
+      'Simkl OAuth code exchange failed',
+      'Hardcover OAuth code exchange failed',
+    ]);
+  });
+
+  test('a marked return without a state sends an empty one', async () => {
+    setProviderClientId('simkl', 'simkl-cid');
+    stubWindow('http://localhost:8081/?oauth=simkl&code=c');
+    await handleOAuthReturn(recordStatuses().setStatus);
+    stubWindow('http://localhost:8081/?oauth=hardcover&code=c');
+    await handleOAuthReturn(recordStatuses().setStatus);
+
+    expect(simklExchangeCalls).toEqual([expect.objectContaining({ state: '' })]);
+    expect(hardcoverExchangeCalls).toEqual([expect.objectContaining({ state: '' })]);
+  });
+
+  test('a marked denial strips its error detail from history', async () => {
+    stubWindow(
+      'http://localhost:8081/?tab=diary&oauth=simkl&error=access_denied&error_description=no&state=s',
+    );
+    await handleOAuthReturn(recordStatuses().setStatus);
+
+    expect(replacedUrls).toEqual(['http://localhost:8081/?tab=diary']);
+  });
+
+  test('a Hardcover denial is an error and a bare marker does nothing', async () => {
+    const denied = recordStatuses();
+    stubWindow('http://localhost:8081/?oauth=hardcover&error=access_denied');
+    await handleOAuthReturn(denied.setStatus);
+    const bare = recordStatuses();
+    stubWindow('http://localhost:8081/?oauth=hardcover');
+    await handleOAuthReturn(bare.setStatus);
+
+    expect(denied.statuses).toEqual(['error']);
+    expect(bare.statuses).toEqual([]);
+    expect(hardcoverExchangeCalls).toHaveLength(0);
+  });
+
+  test('an AniList fragment reads its state from any position and clears the hash', async () => {
+    beginOAuthFlow('anilist', 'st-a');
+    stubWindow('http://localhost:8081/?tab=diary#state=st-a&access_token=tok');
+    const { statuses, setStatus } = recordStatuses();
+
+    await handleOAuthReturn(setStatus);
+
+    expect(anilistRedirectCalls).toHaveLength(1);
+    expect(statuses).toEqual([]);
+    expect(replacedUrls).toEqual(['http://localhost:8081/?tab=diary']);
+  });
+
+  test('an AniList token the store rejects is an error', async () => {
+    anilistConnects = false;
+    beginOAuthFlow('anilist', 'st-a');
+    stubWindow('http://localhost:8081/#access_token=tok&state=st-a');
+    const { statuses, setStatus } = recordStatuses();
+
+    await handleOAuthReturn(setStatus);
+
+    expect(statuses).toEqual(['error']);
   });
 });

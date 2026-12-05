@@ -1,11 +1,16 @@
 import { expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
-import { matchDiscussionThreads } from '@/lib/http/fourchan';
+import { indexThread, matchDiscussionThreads } from '@/lib/http/fourchan';
 import type { HttpFetch } from '@/lib/http/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import { discussionSubreddit, getSubredditSearch, subredditPostUrl } from './reddit';
+import {
+  discussionSubreddit,
+  getSubredditSearch,
+  subredditPostUrl,
+  subredditSearchTerm,
+} from './reddit';
 
 const item: NormalizedMediaItem = {
   id: 'anilist-1',
@@ -83,4 +88,42 @@ test('searches one subreddit per media kind', () => {
   ).toBe('anime');
   expect(discussionSubreddit({ ...item, type: 'MOVIE' })).toBe('movies');
   expect(discussionSubreddit({ ...item, type: 'TV' })).toBe('television');
+  expect(discussionSubreddit({ ...item, type: 'ANIME', isFilm: true })).toBe('anime');
+  expect(discussionSubreddit({ ...item, type: 'TV', externalIds: { mal: 1 } })).toBe('anime');
+  expect(discussionSubreddit({ ...item, type: 'TV', isFilm: true })).toBe('movies');
+  expect(discussionSubreddit({ ...item, type: 'TV', isFilm: false })).toBe('television');
+});
+
+test('searches r/anime by romaji and other subreddits by the display title', () => {
+  expect(subredditSearchTerm(item, 'anime')).toBe('Sousou no Frieren');
+  expect(subredditSearchTerm({ ...item, titles: undefined }, 'anime')).toBe('Frieren');
+  expect(subredditSearchTerm(item, 'movies')).toBe('Frieren');
+});
+
+test('skips entries without an id or a title and passes the abort signal', async () => {
+  const signals: unknown[] = [];
+  const fetch: HttpFetch = async (_url, init) => {
+    signals.push(init?.signal);
+    return new Response(
+      '<feed><entry><id>t3_a</id></entry><entry><title>No id</title></entry>' +
+        '<entry><id>t3_b</id><title>Kept</title></entry></feed>',
+    );
+  };
+  expect(await Effect.runPromise(getSubredditSearch(fetch, 'movies', 'x'))).toEqual([
+    indexThread({ id: 11, subject: 'Kept', opening: '' }),
+  ]);
+  expect(signals[0]).toBeInstanceOf(AbortSignal);
+});
+
+test('an error status or a non-feed body fails with its cause', async () => {
+  for (const [response, cause] of [
+    [new Response(feed, { status: 429 }), 'Reddit search: 429'],
+    [new Response('<html></html>'), 'Reddit search: not a feed'],
+  ] as const) {
+    const error = await Effect.runPromise(
+      getSubredditSearch(async () => response, 'movies', 'Dune'),
+    ).catch((e: unknown) => e);
+    expect((error as Error).message).toBe('Could not load Reddit search');
+    expect(((error as Error).cause as Error).message).toBe(cause);
+  }
 });
