@@ -204,7 +204,9 @@ export function checkLegs(
       const { label } = PROVIDERS[provider];
       const message =
         now - record.queuedAt > MAX_AGE_MS
-          ? 'It waited more than 7 days for a connection, so it was not sent.'
+          ? leg.state === 'uncertain'
+            ? 'It waited more than 7 days for a connection. It may have been sent.'
+            : 'It waited more than 7 days for a connection, so it was not sent.'
           : epochOf(provider) !== leg.epoch
             ? `${label} was disconnected or connected again after this log was saved.`
             : !usable.includes(provider)

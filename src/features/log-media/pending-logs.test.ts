@@ -388,7 +388,7 @@ describe('checkLegs', () => {
 
     expect(messages(checkLegs(record, NOW + 8 * DAY, () => 7, []))).toEqual([
       'It waited more than 7 days for a connection, so it was not sent.',
-      'It waited more than 7 days for a connection, so it was not sent.',
+      'It waited more than 7 days for a connection. It may have been sent.',
     ]);
     expect(messages(checkLegs(record, NOW, () => 8, []))).toEqual([
       'Trakt was disconnected or connected again after this log was saved.',
