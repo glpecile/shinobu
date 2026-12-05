@@ -56,7 +56,15 @@ function store(): MMKV | null {
 
 function read(): PendingLog[] {
   try {
-    return JSON.parse(store()?.getString(KEY) ?? '[]') as PendingLog[];
+    const parsed: unknown = JSON.parse(store()?.getString(KEY) ?? '[]');
+    return Array.isArray(parsed)
+      ? (parsed.filter(
+          (record) =>
+            typeof record?.legs === 'object' &&
+            record.legs != null &&
+            Object.values(record.legs).every((leg) => typeof leg === 'object' && leg != null),
+        ) as PendingLog[])
+      : [];
   } catch {
     return [];
   }
@@ -116,6 +124,16 @@ export function takePendingLegs(
   providers: readonly ProviderId[],
 ): { maybeLanded: ProviderId[]; firstSend?: FirstSend } {
   const records = read();
+  const { changed, ...taken } = takeFrom(records, variables, providers);
+  if (changed) save(records);
+  return taken;
+}
+
+function takeFrom(
+  records: PendingLog[],
+  variables: LogMediaVariables,
+  providers: readonly ProviderId[],
+): { maybeLanded: ProviderId[]; firstSend?: FirstSend; changed: boolean } {
   const maybeLanded: ProviderId[] = [];
   let firstSend: FirstSend | undefined;
   let unknownSend = false;
@@ -133,8 +151,7 @@ export function takePendingLegs(
       changed = true;
     }
   }
-  if (changed) save(records);
-  return { maybeLanded, firstSend: unknownSend ? undefined : firstSend };
+  return { maybeLanded, firstSend: unknownSend ? undefined : firstSend, changed };
 }
 
 export function queuePendingLog(
@@ -144,14 +161,15 @@ export function queuePendingLog(
   now = Date.now(),
   firstSend?: FirstSend,
 ): boolean {
-  const taken = takePendingLegs(variables, providers);
+  const all = read();
+  const taken = takeFrom(all, variables, providers);
   const { retryOf } = variables;
   const retried = providers.filter((provider) => retryOf?.unanswered?.includes(provider) === true);
   const maybeLanded = [...taken.maybeLanded, ...retried];
   const sendUnknown =
     (taken.maybeLanded.length > 0 && taken.firstSend == null) ||
     (retried.length > 0 && retryOf?.firstSend == null);
-  const records = read();
+  const records = all.filter((record) => Object.keys(record.legs).length > 0);
   if (records.length >= MAX_PENDING_LOGS) return false;
   const {
     providers: _providers,
@@ -194,7 +212,9 @@ export function checkLegs(
       const { label } = PROVIDERS[provider];
       const message =
         now - record.queuedAt > MAX_AGE_MS
-          ? 'It waited more than 7 days for a connection, so it was not sent.'
+          ? leg.state === 'uncertain'
+            ? 'It waited more than 7 days for a connection. It may have been sent.'
+            : 'It waited more than 7 days for a connection, so it was not sent.'
           : epochOf(provider) !== leg.epoch
             ? `${label} was disconnected or connected again after this log was saved.`
             : !usable.includes(provider)
@@ -261,7 +281,7 @@ export function settleLeg(
     return {
       state: 'failed',
       message: `${PROVIDERS[provider].label} has no match for this log.`,
-      sent: false,
+      sent: prior.state === 'uncertain',
     };
   }
   switch (outcome.status) {
@@ -272,7 +292,7 @@ export function settleLeg(
     case 'skipped':
       return outcome.reason == null
         ? undefined
-        : { state: 'failed', message: outcome.reason, sent: false };
+        : { state: 'failed', message: outcome.reason, sent: prior.state === 'uncertain' };
     case 'error':
       if (outcome.transient === 'rate-limit') return prior;
       if (outcome.transient === 'network' && logReadProvesAbsence(provider))

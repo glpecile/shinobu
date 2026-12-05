@@ -169,6 +169,7 @@ const LOG_ADAPTERS: Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>>
             ...(rewatch === true ? { rewatch: true } : {}),
           }),
         ).then(okResult),
+      rewatch === true && progress != null && mediaId != null ? `${mediaId}:false` : undefined,
     );
   },
   // Use the signed-in WebView or userscript for Letterboxd diary writes. The public relay only
@@ -687,7 +688,7 @@ async function providerHasWatch(
     }
   } catch (error) {
     if (read === 'strict' && transientKind(error) != null) throw error;
-    return fresh ? null : false;
+    return null;
   }
 }
 
