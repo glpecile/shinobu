@@ -21,12 +21,14 @@ while IFS= read -r dir; do
   (( ${#tests[@]} == 0 )) && continue
   mutate=()
   while IFS= read -r range; do
-    [[ $(dirname "${range%%:*}") == "$dir" ]] && mutate+=("$range")
+    file=${range%%:*}
+    [[ ${file%/*} == "$dir" ]] && mutate+=("$range")
   done <<< "$ranges"
   bunx stryker run --mutate "$(join "${mutate[@]}")" --testFiles "$(join "${tests[@]}")" "$@" < /dev/null
   ran=1
 done < <(while IFS= read -r range; do
-  [[ -n $range ]] && dirname "${range%%:*}"
+  file=${range%%:*}
+  [[ -n $range ]] && echo "${file%/*}"
 done <<< "$ranges" | sort -u)
 
 (( ran )) || echo "No changed lines next to a test file."
