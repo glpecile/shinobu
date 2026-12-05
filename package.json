@@ -110,7 +110,7 @@
     "clean": "expo prebuild --clean && expo run:android --no-bundler && expo run:ios",
     "web": "expo start --web",
     "dev:worker": "mkdir -p dist && wrangler dev",
-    "test": "bun test --isolate",
+    "test": "bun test --isolate && vitest run",
     "test:mutation": "scripts/mutation-changed.sh",
     "test:ui": "bun scripts/run-bombadil.ts",
     "test:ui:demo": "bun scripts/run-bombadil.ts --spec tests/bombadil/up-next-demo.ts --route /up-next-demo",
