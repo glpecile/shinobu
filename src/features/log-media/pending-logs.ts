@@ -261,7 +261,7 @@ export function settleLeg(
     return {
       state: 'failed',
       message: `${PROVIDERS[provider].label} has no match for this log.`,
-      sent: false,
+      sent: prior.state === 'uncertain',
     };
   }
   switch (outcome.status) {
@@ -272,7 +272,7 @@ export function settleLeg(
     case 'skipped':
       return outcome.reason == null
         ? undefined
-        : { state: 'failed', message: outcome.reason, sent: false };
+        : { state: 'failed', message: outcome.reason, sent: prior.state === 'uncertain' };
     case 'error':
       if (outcome.transient === 'rate-limit') return prior;
       if (outcome.transient === 'network' && logReadProvesAbsence(provider))
