@@ -58,6 +58,12 @@ describe('allowlist', () => {
       ['/api/serializd/episode_log/add', 'POST'],
       ['/api/serializd/show/reviews/add', 'POST'],
       ['/api/serializd/watchlist_v2', 'POST'],
+      ['/api/serializd/validateauthtoken', 'POST'],
+      ['/api/serializd/watched_v2', 'POST'],
+      ['/api/serializd/watched/remove_v2', 'POST'],
+      ['/api/serializd/episode_log/remove', 'POST'],
+      ['/api/serializd/list/7', 'GET'],
+      ['/api/serializd/list/123456789012345', 'GET'],
     ] as const) {
       const upstream = capturingUpstream(Response.json({ ok: true }));
       const res = await handleSerializdProxy(
@@ -78,6 +84,7 @@ describe('allowlist', () => {
       upstream.fetch,
     );
     expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'query not allowed' });
     expect(upstream.captured).toHaveLength(0);
   });
 
@@ -94,6 +101,7 @@ describe('allowlist', () => {
       const upstream = capturingUpstream(Response.json({}));
       const res = await handleSerializdProxy(proxyRequest(path, { method: 'GET' }), upstream.fetch);
       expect(res.status).toBe(405);
+      expect(await res.json()).toEqual({ error: 'method not allowed' });
       expect(upstream.captured).toHaveLength(0);
     }
   });
@@ -136,6 +144,9 @@ describe('allowlist', () => {
       '/api/serializd/user/gian/admin',
       '/api/serializd/user/gian%2F..%2Flogin/diary',
       '/api/serializd/user/gian/show/1396/progress',
+      '/api/serializd/admin/list/42',
+      '/api/serializd/list/1234567890123456',
+      '/api/serializd/user/a..b/diary',
     ]) {
       for (const method of ['GET', 'POST'] as const) {
         const upstream = capturingUpstream(Response.json({}));
@@ -144,6 +155,7 @@ describe('allowlist', () => {
           upstream.fetch,
         );
         expect(res.status).toBe(404);
+        expect(await res.json()).toEqual({ error: 'not found' });
         expect(upstream.captured).toHaveLength(0);
       }
     }
@@ -162,7 +174,36 @@ describe('request hardening', () => {
         upstream.fetch,
       );
       expect(res.status).toBe(413);
+      expect(await res.json()).toEqual({ error: 'request too large' });
       expect(upstream.captured).toHaveLength(0);
+    }
+  });
+
+  test('accepts a body of exactly 64 KB with an honest Content-Length', async () => {
+    const body = 'x'.repeat(64 * 1024);
+    for (const headers of [{}, { 'Content-Length': String(body.length) }, { 'Content-Length': '2' }] as Record<string, string>[]) {
+      const upstream = capturingUpstream(Response.json({}));
+      const res = await handleSerializdProxy(
+        proxyRequest('/api/serializd/login', { method: 'POST', body, headers }),
+        upstream.fetch,
+      );
+      expect(res.status).toBe(200);
+      expect((upstream.captured[0].init!.body as ArrayBuffer).byteLength).toBe(body.length);
+    }
+  });
+
+  test('sends no body for a GET or an empty POST, and no Authorization when the client sent none', async () => {
+    for (const init of [{}, { method: 'POST' }] as RequestInit[]) {
+      const upstream = capturingUpstream(Response.json({}));
+      await handleSerializdProxy(
+        proxyRequest(init.method === 'POST' ? '/api/serializd/login' : '/api/serializd/show/1', init),
+        upstream.fetch,
+      );
+      const sent = upstream.captured[0].init!;
+      expect(sent.method).toBe(init.method ?? 'GET');
+      expect(Object.hasOwn(sent, 'body')).toBe(false);
+      expect(Object.hasOwn(sent.headers as object, 'Authorization')).toBe(false);
+      expect(sent.signal).toBeInstanceOf(AbortSignal);
     }
   });
 
@@ -177,6 +218,7 @@ describe('request hardening', () => {
       upstream.fetch,
     );
     expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: 'request too large' });
     expect(upstream.captured).toHaveLength(0);
   });
 
@@ -307,6 +349,24 @@ describe('response relay', () => {
       },
     );
     expect(res.status).toBe(504);
+    expect(await res.json()).toEqual({ error: 'upstream unavailable' });
+  });
+
+  test('relays a JSON upstream body verbatim, but an empty one as an error', async () => {
+    for (const [upstream, text] of [
+      [Response.json({ ok: true }), '{"ok":true}'],
+      [
+        new Response('', { status: 204, headers: { 'Content-Type': 'application/json' } }),
+        '{"error":"upstream error"}',
+      ],
+    ] as const) {
+      const res = await handleSerializdProxy(
+        proxyRequest('/api/serializd/show/1396'),
+        async () => upstream,
+      );
+      expect(res.status).toBe(upstream.status);
+      expect(await res.text()).toBe(text);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { handleRedditProxy } from './reddit-proxy';
+import { handleRedditProxy, isRedditProxyRequest } from './reddit-proxy';
 
 const ORIGIN = 'https://shinobu.glpecile.xyz';
 const FEED =
@@ -39,7 +39,28 @@ test('relays the three subreddit search feeds with fixed parameters and no clien
     expect(response.headers.get('cache-control')).toBe('public, max-age=600');
     expect(response.headers.get('set-cookie')).toBeNull();
     expect(response.headers.get('access-control-allow-origin')).toBeNull();
+    expect(response.headers.get('content-security-policy')).toBe(
+      "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+    );
   }
+});
+
+test('routes only the /api/reddit/ prefix to the proxy', () => {
+  expect(isRedditProxyRequest(new URL(`${ORIGIN}/api/reddit/anime/search.rss`))).toBe(true);
+  expect(isRedditProxyRequest(new URL(`${ORIGIN}/api/reddit`))).toBe(false);
+  expect(isRedditProxyRequest(new URL(`${ORIGIN}/x/api/reddit/`))).toBe(false);
+});
+
+test('accepts a search term of up to 200 characters', async () => {
+  const q = 'a'.repeat(200);
+  const response = await handleRedditProxy(
+    new Request(`${ORIGIN}/api/reddit/anime/search.rss?q=${q}`),
+    async (url) => {
+      expect(url).toContain(`?q=${q}&`);
+      return new Response(FEED, { headers: { 'Content-Type': 'application/atom+xml' } });
+    },
+  );
+  expect(response.status).toBe(200);
 });
 
 test('rejects other paths, parameters and methods before contacting upstream', async () => {
@@ -48,6 +69,9 @@ test('rejects other paths, parameters and methods before contacting upstream', a
     ['/api/reddit/anime/search.rss?q=frieren', 'OPTIONS', 405],
     ['/api/reddit/anime/search.rss', 'GET', 404],
     ['/api/reddit/anime/search.rss?q=', 'GET', 404],
+    ['/api/reddit/anime/search.rss?q=%20%20', 'GET', 404],
+    ['/x/api/reddit/anime/search.rss?q=frieren', 'GET', 404],
+    ['/api/reddit/anime/search.rssx?q=frieren', 'GET', 404],
     [`/api/reddit/anime/search.rss?q=${'a'.repeat(201)}`, 'GET', 404],
     ['/api/reddit/anime/search.rss?q=frieren&restrict_sr=off', 'GET', 404],
     ['/api/reddit/anime/search.rss?q=a&q=b', 'GET', 404],
@@ -65,17 +89,48 @@ test('rejects other paths, parameters and methods before contacting upstream', a
       },
     );
     expect(response.status).toBe(status);
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(await response.json()).toEqual({
+      error: status === 405 ? 'method not allowed' : 'not found',
+    });
     expect(calls).toBe(0);
   }
 });
 
+test('accepts an Atom content type with parameters', async () => {
+  const response = await handleRedditProxy(
+    new Request(`${ORIGIN}/api/reddit/movies/search.rss?q=dune`),
+    async () =>
+      new Response(FEED, { headers: { 'Content-Type': 'application/atom+xml ; charset=UTF-8' } }),
+  );
+  expect(response.status).toBe(200);
+});
+
 test('rate limits, redirects, block pages and non-feeds are clean non-cacheable errors', async () => {
-  for (const [upstream, status] of [
-    [new Response('', { status: 429 }), 502],
-    [new Response('', { status: 302, headers: { Location: 'https://www.reddit.com/login' } }), 502],
-    [new Response('<body>blocked</body>', { headers: { 'Content-Type': 'text/html' } }), 502],
-    [new Response('<html></html>', { headers: { 'Content-Type': 'application/atom+xml' } }), 502],
-    [null, 504],
+  const atom = { 'Content-Type': 'application/atom+xml' };
+  const broken = new ReadableStream({
+    start(controller) {
+      controller.error(new Error('reset'));
+    },
+  });
+  for (const [upstream, status, error] of [
+    [new Response('', { status: 429 }), 502, 'upstream error'],
+    [new Response(FEED, { status: 429, headers: atom }), 502, 'upstream error'],
+    [
+      new Response('', { status: 302, headers: { Location: 'https://www.reddit.com/login' } }),
+      502,
+      'upstream error',
+    ],
+    [
+      new Response('<body>blocked</body>', { headers: { 'Content-Type': 'text/html' } }),
+      502,
+      'upstream error',
+    ],
+    [new Response(FEED, { headers: { 'Content-Type': 'text/html' } }), 502, 'upstream error'],
+    [new Response(new TextEncoder().encode(FEED)), 502, 'upstream error'],
+    [new Response('<html></html>', { headers: atom }), 502, 'invalid upstream feed'],
+    [new Response(broken, { headers: atom }), 502, 'invalid upstream feed'],
+    [null, 504, 'upstream unavailable'],
   ] as const) {
     const response = await handleRedditProxy(
       new Request(`${ORIGIN}/api/reddit/movies/search.rss?q=dune`),
@@ -86,5 +141,6 @@ test('rate limits, redirects, block pages and non-feeds are clean non-cacheable 
     );
     expect(response.status).toBe(status);
     expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.json()).toEqual({ error });
   }
 });

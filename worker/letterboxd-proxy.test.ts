@@ -60,6 +60,9 @@ describe('allowlist', () => {
       '/api/letterboxd/User_Name-9/watchlist/',
       '/api/letterboxd/gian/lists/',
       '/api/letterboxd/gian/lists/page/2/',
+      '/api/letterboxd/gian/lists/page/12/',
+      '/api/letterboxd/other/list/250-classics/page/12/',
+      '/api/letterboxd/film/the-dark-knight/',
       '/api/letterboxd/gian/likes/lists/page/1/',
       '/api/letterboxd/gian/likes/lists/page/9999/',
       '/api/letterboxd/other/list/250-classics/',
@@ -102,10 +105,18 @@ describe('allowlist', () => {
       '/api/letterboxd/tmdb/9463/edit/',
       '/api/letterboxd/glp/film/vampire-hunter-d/edit/',
       '/api/letterboxd/glp/film/vampire-hunter-d/2/',
+      '/api/letterboxd/a/b/film/onibaba/',
+      '/api/letterboxd/a/tmdb/9463/',
+      '/api/letterboxd/a/b/rss/',
+      '/api/letterboxd/a/b/likes/lists/page/1/',
+      '/api/letterboxd/gian/likes/lists/page/1/x',
+      '/api/letterboxd/a/b/list/classics/',
     ]) {
       const upstream = capturingUpstream(htmlResponse());
       const res = await handleLetterboxdProxy(proxyRequest(path), upstream.fetch);
       expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: 'not found' });
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
       expect(upstream.captured).toHaveLength(0);
     }
   });
@@ -150,6 +161,7 @@ describe('allowlist', () => {
         upstream.fetch,
       );
       expect(res.status).toBe(405);
+      expect(await res.json()).toEqual({ error: 'method not allowed' });
       expect(upstream.captured).toHaveLength(0);
     }
   });
@@ -209,6 +221,7 @@ describe('request hardening', () => {
     expect(headers.Authorization).toBeUndefined();
     expect(headers['X-Evil']).toBeUndefined();
     expect(headers['User-Agent']).toContain('Mozilla/5.0');
+    expect(upstream.captured[0].init?.method).toBe('GET');
   });
 
   test('an upstream timeout maps to 504', async () => {
@@ -219,6 +232,7 @@ describe('request hardening', () => {
       },
     );
     expect(res.status).toBe(504);
+    expect(await res.json()).toEqual({ error: 'upstream unavailable' });
   });
 });
 
@@ -270,7 +284,38 @@ describe('response relay', () => {
     );
     expect(res.status).toBe(502);
     expect(res.headers.get('content-type')).toBe('application/json');
-    expect(await res.text()).not.toContain('Just a moment');
+    expect(await res.json()).toEqual({ error: 'upstream challenged' });
+  });
+
+  test('only a 403 that reads as the challenge counts as one', async () => {
+    for (const [status, body] of [
+      [403, HTML],
+      [200, '<p>Just a moment, said the critic.</p>'],
+    ] as const) {
+      const res = await handleLetterboxdProxy(
+        proxyRequest('/api/letterboxd/gian/watchlist/'),
+        async () => new Response(body, { status, headers: { 'content-type': 'text/html' } }),
+      );
+      expect(res.status).toBe(status);
+      expect(await res.text()).toBe(body);
+    }
+  });
+
+  test('relays every approved markup type, with parameters', async () => {
+    for (const type of [
+      'application/rss+xml',
+      'application/atom+xml',
+      'application/xml',
+      'text/html ; charset=UTF-8',
+    ]) {
+      const res = await handleLetterboxdProxy(
+        proxyRequest('/api/letterboxd/gian/rss/'),
+        async () => new Response(RSS, { headers: { 'content-type': type } }),
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe(type);
+      expect(await res.text()).toBe(RSS);
+    }
   });
 
   test('an unexpected content type is never relayed verbatim', async () => {
@@ -283,6 +328,7 @@ describe('response relay', () => {
     );
     expect(res.status).toBe(502);
     expect(res.headers.get('content-type')).toBe('application/json');
+    expect(await res.json()).toEqual({ error: 'upstream error' });
   });
 
   test('emits no Access-Control-Allow-Origin and no upstream Set-Cookie', async () => {
@@ -341,6 +387,77 @@ describe('letterboxd write spike (throwaway)', () => {
     expect(headers['User-Agent']).toBe('TestBrowser/1.0');
     expect(headers['X-CSRF-TOKEN']).toBe('csrf-123');
     expect(headers['X-Evil']).toBeUndefined();
+  });
+
+  test('relays the request as a JSON POST and reports a 500-byte excerpt', async () => {
+    for (const [body, contentType] of [
+      ['{"a":1}', 'text/plain'],
+      ['', null],
+    ] as const) {
+      const upstream = capturingUpstream(
+        new Response('y'.repeat(600), { status: 200, headers: { 'content-type': 'text/html' } }),
+      );
+      const res = await handleLetterboxdWriteSpike(
+        proxyRequest(SPIKE, {
+          method: 'POST',
+          ...(body ? { body } : {}),
+          headers: contentType ? { 'Content-Type': contentType } : {},
+        }),
+        upstream.fetch,
+      );
+      const init = upstream.captured[0].init!;
+      expect(init.method).toBe('POST');
+      expect(init.headers).toEqual({
+        'Content-Type': contentType ?? 'application/json',
+        Origin: 'https://letterboxd.com',
+        Referer: 'https://letterboxd.com/',
+      });
+      expect(Object.hasOwn(init, 'body')).toBe(body !== '');
+      if (body) expect(new TextDecoder().decode(init.body as ArrayBuffer)).toBe(body);
+      expect(res.headers.get('content-type')).toBe('application/json');
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(await res.json()).toEqual({
+        challenged: false,
+        upstreamStatus: 200,
+        upstreamContentType: 'text/html',
+        upstreamBodyExcerpt: 'y'.repeat(500),
+      });
+    }
+  });
+
+  test('bounds the body at 64 KB and maps failures to JSON errors', async () => {
+    const at = (body: string) =>
+      handleLetterboxdWriteSpike(proxyRequest(SPIKE, { method: 'POST', body }), async () =>
+        Response.json({}),
+      );
+    expect((await at('x'.repeat(64 * 1024))).status).toBe(200);
+    const tooLarge = await at('x'.repeat(64 * 1024 + 1));
+    expect(tooLarge.status).toBe(413);
+    expect(await tooLarge.json()).toEqual({ error: 'request too large' });
+    expect(await (await handleLetterboxdWriteSpike(proxyRequest(SPIKE))).json()).toEqual({
+      error: 'method not allowed',
+    });
+    const down = await handleLetterboxdWriteSpike(
+      proxyRequest(SPIKE, { method: 'POST' }),
+      async () => {
+        throw new Error('down');
+      },
+    );
+    expect(down.status).toBe(504);
+    expect(await down.json()).toEqual({ error: 'upstream unavailable' });
+  });
+
+  test('only a 403 challenge page counts as challenged', async () => {
+    for (const [status, body] of [
+      [403, 'Forbidden'],
+      [200, 'Just a moment'],
+    ] as const) {
+      const res = await handleLetterboxdWriteSpike(
+        proxyRequest(SPIKE, { method: 'POST' }),
+        async () => new Response(body, { status }),
+      );
+      expect(((await res.json()) as { challenged: boolean }).challenged).toBe(false);
+    }
   });
 
   test('classifies the Cloudflare challenge page as challenged', async () => {
