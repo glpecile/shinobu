@@ -184,8 +184,6 @@ interface TmdbAppendedSeasonRaw {
 /** TMDB rejects more than 20 `append_to_response` values per request. */
 const SEASON_APPEND_LIMIT = 20;
 
-/** TMDB's `air_date` is the origin's calendar day; local midnight opens a Japanese episode up to a day late in the Americas. */
-// ponytail: fixed-offset origins only; DST or multi-zone origins (US, AU) keep local midnight.
 const ORIGIN_UTC_OFFSET: Readonly<Record<string, string>> = {
   JP: '+09:00',
   KR: '+09:00',

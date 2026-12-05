@@ -172,7 +172,6 @@ describe('getTvSeasons', () => {
     const firstAired = season?.episodes[0]?.firstAired ?? '';
 
     expect(firstAired).toBe('2026-12-05T15:00:00.000Z');
-    // 15:43 in Buenos Aires on Dec 5 is 03:43 on Dec 6 in Tokyo.
     expect(hasAired(firstAired, new Date('2026-12-05T18:43:00Z'))).toBe(true);
   });
 
