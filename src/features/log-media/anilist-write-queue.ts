@@ -3,6 +3,8 @@
  * each log costs two requests (`getEntryState` + `SaveMediaListEntry`), and
  * progress is a single overwritten counter per entry. Coalesce queued writes
  * per entry instead of retrying on 429 (docs/solutions/anilist-rate-limit-retry-storm.md).
+ * Within a burst, a write is never sent with a lower rank than one already sent
+ * successfully for its key: its callers share that earlier outcome instead.
  */
 
 const FOLD_WINDOW_MS = 5_000;
@@ -44,6 +46,11 @@ export function createAniListWriteQueue(clock: FoldClock = REAL_CLOCK): AniListW
   let holdStartedAt = 0;
   let window = 0;
   const pending: Waiter<unknown>[] = [];
+  const sent = new Map<string, { rank: number; value: unknown }>();
+
+  function endBurstIfIdle(): void {
+    if (!inFlight && !settling && pending.length === 0) sent.clear();
+  }
 
   function drain(): void {
     if (inFlight || settling || pending.length === 0) return;
@@ -56,14 +63,29 @@ export function createAniListWriteQueue(clock: FoldClock = REAL_CLOCK): AniListW
     }
     const winner = batch.reduce((best, waiter) => (waiter.rank > best.rank ? waiter : best));
 
+    const done = winner.key == null ? undefined : sent.get(winner.key);
+    if (done && winner.rank < done.rank) {
+      for (const waiter of batch) waiter.resolve(done.value);
+      drain();
+      endBurstIfIdle();
+      return;
+    }
+
     inFlight = true;
-    void winner.run().then(
+    void new Promise<unknown>((resolve) => resolve(winner.run())).then(
       (value) => {
+        if (winner.key != null && winner.rank > (sent.get(winner.key)?.rank ?? -Infinity)) {
+          sent.set(winner.key, { rank: winner.rank, value });
+        }
         for (const waiter of batch) waiter.resolve(value);
         settle();
       },
       (error: unknown) => {
-        for (const waiter of batch) waiter.reject(error);
+        for (const waiter of batch) {
+          const covered = waiter.key == null ? undefined : sent.get(waiter.key);
+          if (covered && waiter.rank < covered.rank) waiter.resolve(covered.value);
+          else waiter.reject(error);
+        }
         settle();
       },
     );
@@ -82,6 +104,7 @@ export function createAniListWriteQueue(clock: FoldClock = REAL_CLOCK): AniListW
       if (current !== window) return;
       settling = false;
       drain();
+      endBurstIfIdle();
     }, FOLD_WINDOW_MS);
   }
 
