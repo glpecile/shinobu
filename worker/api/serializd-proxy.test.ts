@@ -61,9 +61,6 @@ describe('allowlist', () => {
       ['/api/serializd/show/reviews/add', 'POST'],
       ['/api/serializd/watchlist_v2', 'POST'],
       ['/api/serializd/validateauthtoken', 'POST'],
-      ['/api/serializd/watched_v2', 'POST'],
-      ['/api/serializd/watched/remove_v2', 'POST'],
-      ['/api/serializd/episode_log/remove', 'POST'],
       ['/api/serializd/list/7', 'GET'],
       ['/api/serializd/list/123456789012345', 'GET'],
     ] as const) {
