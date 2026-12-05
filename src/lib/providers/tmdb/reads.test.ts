@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
+import { hasAired } from '@/lib/time/has-aired';
+
 import { getMediaCatalogue, getTvEpisode, getTvSeasons, searchMovie } from './reads';
 
 function recordingFetch(urls: string[]) {
@@ -92,6 +94,18 @@ describe('getMediaCatalogue', () => {
   );
 });
 
+const tokyoSeasonFetch = (): Promise<Response> =>
+  Promise.resolve(
+    new Response(
+      JSON.stringify({
+        origin_country: ['JP'],
+        seasons: [{ season_number: 1, episode_count: 1 }],
+        'season/1': { episodes: [{ episode_number: 9, name: 'E9', air_date: '2026-12-06' }] },
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    ),
+  );
+
 describe('getTvSeasons', () => {
   test('reads the layout and seasons 0–19 in one call, and normalizes', async () => {
     const urls: string[] = [];
@@ -149,6 +163,17 @@ describe('getTvSeasons', () => {
       },
       { number: 2, title: 'Episode 2', firstAired: '2099-08-01', runtime: 25 },
     ]);
+  });
+
+  test('anchors a Japanese air date at Tokyo midnight', async () => {
+    const [season] = await Effect.runPromise(
+      getTvSeasons({ fetch: tokyoSeasonFetch, token: 'test-token' }, { tmdbId: 283938 }),
+    );
+    const firstAired = season?.episodes[0]?.firstAired ?? '';
+
+    expect(firstAired).toBe('2026-12-05T15:00:00.000Z');
+    // 15:43 in Buenos Aires on Dec 5 is 03:43 on Dec 6 in Tokyo.
+    expect(hasAired(firstAired, new Date('2026-12-05T18:43:00Z'))).toBe(true);
   });
 
   test('fetches seasons past 19 in a follow-up batch', async () => {
