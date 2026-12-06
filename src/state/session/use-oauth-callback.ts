@@ -23,74 +23,49 @@ import { connectedProviderIds } from './tokens';
 
 export type OAuthCallbackStatus = 'idle' | 'exchanging' | 'error';
 
-/** Consume single-use Trakt codes and erase them from the address bar in the same step. */
-function consumeTraktReturnParams(): {
-  code: string | null;
-  state: string | null;
-  denied: boolean;
-} {
-  const params = new URLSearchParams(window.location.search);
+type CodeReturn = { kind: 'code'; code: string; state: string | null; iss: string | null };
+type OAuthReturn = { kind: 'none' } | { kind: 'denied' } | CodeReturn;
+type SetStatus = (status: OAuthCallbackStatus) => void;
+
+function readReturnParams(params: URLSearchParams): OAuthReturn {
+  if (params.get('error') != null) return { kind: 'denied' };
   const code = params.get('code');
-  const state = params.get('state');
-  const denied = params.get('error') != null;
+  if (code == null) return { kind: 'none' };
+  return { kind: 'code', code, state: params.get('state'), iss: params.get('iss') };
+}
 
-  if (code == null && !denied) {
-    return { code: null, state: null, denied: false };
-  }
-
+/** Single-use codes leave the address bar in the same step that reads them. */
+function stripReturnParams(names: readonly string[]): void {
   const url = new URL(window.location.href);
-  url.searchParams.delete('code');
-  url.searchParams.delete('error');
-  url.searchParams.delete('state');
+  for (const name of names) url.searchParams.delete(name);
   window.history.replaceState(null, '', url.toString());
+}
 
-  return { code, state, denied };
+function consumeTraktReturnParams(): OAuthReturn {
+  const result = readReturnParams(new URLSearchParams(window.location.search));
+  if (result.kind !== 'none') stripReturnParams(['code', 'error', 'state']);
+  return result;
 }
 
 /**
  * Reads a marked OAuth return: Simkl's `?oauth=simkl` or Hardcover's
  * `?oauth=hardcover`. Every code-flow provider redirects to the site origin
  * with `?code=…`, so these two carry a static marker in their registered
- * redirect URI (`simkl/redirect-uri.ts`, `hardcover/redirect-uri.ts`). No
- * such marker returns `null`, and the caller falls through to Trakt. On
- * consumption the code, `state`, `iss` and the marker are stripped from
- * history in the same step, for the same single-use-code reason as Trakt's
- * consumer above.
+ * redirect URI (`simkl/redirect-uri.ts`, `hardcover/redirect-uri.ts`). An
+ * unmarked URL reads as `none`, and the caller falls through to Trakt.
  */
-function consumeMarkedReturnParams(marker: string): {
-  code: string | null;
-  state: string | null;
-  iss: string | null;
-  denied: boolean;
-} | null {
+function consumeMarkedReturnParams(marker: string): OAuthReturn {
   const params = new URLSearchParams(window.location.search);
-  if (params.get(SIMKL_OAUTH_MARKER_PARAM) !== marker) {
-    return null;
-  }
-
-  const code = params.get('code');
-  const state = params.get('state');
-  const iss = params.get('iss');
-  const denied = params.get('error') != null;
-
-  if (code == null && !denied) {
-    return { code: null, state: null, iss: null, denied: false };
-  }
-
-  const url = new URL(window.location.href);
-  for (const name of [
+  if (params.get(SIMKL_OAUTH_MARKER_PARAM) !== marker) return { kind: 'none' };
+  stripReturnParams([
     'code',
     'error',
     'error_description',
     'state',
     'iss',
     SIMKL_OAUTH_MARKER_PARAM,
-  ]) {
-    url.searchParams.delete(name);
-  }
-  window.history.replaceState(null, '', url.toString());
-
-  return { code, state, iss, denied };
+  ]);
+  return readReturnParams(params);
 }
 
 function consumeAniListReturnFragment(): string | null {
@@ -114,9 +89,7 @@ function consumeAniListReturnFragment(): string | null {
  * its `state` must match the echoed one. Expects `window` to exist; the hook
  * guards the platform.
  */
-export async function handleOAuthReturn(
-  setStatus: (status: OAuthCallbackStatus) => void,
-): Promise<void> {
+export async function handleOAuthReturn(setStatus: SetStatus): Promise<void> {
   const anilistReturn = consumeAniListReturnFragment();
   if (anilistReturn != null) {
     const expected = takeOAuthFlow(Provider.AniList);
@@ -137,79 +110,98 @@ export async function handleOAuthReturn(
   }
 
   const simklReturn = consumeMarkedReturnParams(SIMKL_OAUTH_MARKER_VALUE);
-  if (simklReturn != null) {
-    if (simklReturn.denied) {
+  switch (simklReturn.kind) {
+    case 'none':
+      break;
+    case 'denied':
       setStatus('error');
       return;
-    }
-    if (simklReturn.code == null) return;
-
-    // A code can linger in a tab that predates the exchange (or failed it) —
-    // replaying it when Simkl is already connected gains nothing
-    // (docs/solutions/trakt-oauth-setup.md lesson), and without a client id
-    // the exchange cannot be built at all.
-    if (
-      connectedProviderIds().includes(Provider.Simkl) ||
-      getClientIdForProvider(Provider.Simkl) === ''
-    ) {
+    case 'code':
+      await completeSimklReturn(simklReturn, setStatus);
       return;
-    }
-
-    setStatus('exchanging');
-    try {
-      // `state` is validated against the persisted PKCE flow inside the
-      // exchange — a mismatch (or no flow in flight) rejects before any POST.
-      await exchangeSimklCode({
-        code: simklReturn.code,
-        state: simklReturn.state ?? '',
-        redirectUri: getSimklRedirectUri(),
-      });
-      setStatus('idle');
-    } catch (error) {
-      // Expected for replayed/expired codes or a state mismatch; the home
-      // screen surfaces the failure, so don't escalate to console.error.
-      console.warn('Simkl OAuth code exchange failed', error);
-      setStatus('error');
-    }
-    return;
   }
 
   const hardcoverReturn = consumeMarkedReturnParams(HARDCOVER_OAUTH_MARKER_VALUE);
-  if (hardcoverReturn != null) {
-    if (hardcoverReturn.denied) {
+  switch (hardcoverReturn.kind) {
+    case 'none':
+      break;
+    case 'denied':
       setStatus('error');
       return;
-    }
-    if (hardcoverReturn.code == null) return;
+    case 'code':
+      await completeHardcoverReturn(hardcoverReturn, setStatus);
+      return;
+  }
 
-    setStatus('exchanging');
-    try {
-      // The exchange checks `state` against the pending PKCE flow and `iss`
-      // against Hardcover's issuer, and rejects before any POST. A stray or
-      // replayed link finds no pending flow. A reconnect overwrites a session
-      // Hardcover ended, so a stored session does not stop the exchange.
-      await exchangeHardcoverCode({
-        code: hardcoverReturn.code,
-        state: hardcoverReturn.state ?? '',
-        iss: hardcoverReturn.iss,
-        redirectUri: getHardcoverRedirectUri(),
-      });
-      setStatus('idle');
-    } catch (error) {
-      console.warn('Hardcover OAuth code exchange failed', error);
+  const traktReturn = consumeTraktReturnParams();
+  switch (traktReturn.kind) {
+    case 'none':
+      return;
+    case 'denied':
+      takeOAuthFlow(Provider.Trakt);
       setStatus('error');
-    }
+      return;
+    case 'code':
+      await completeTraktReturn(traktReturn, setStatus);
+  }
+}
+
+async function completeSimklReturn(
+  { code, state }: CodeReturn,
+  setStatus: SetStatus,
+): Promise<void> {
+  // A code can linger in a tab that predates the exchange (or failed it) —
+  // replaying it when Simkl is already connected gains nothing
+  // (docs/solutions/trakt-oauth-setup.md lesson), and without a client id
+  // the exchange cannot be built at all.
+  if (
+    connectedProviderIds().includes(Provider.Simkl) ||
+    getClientIdForProvider(Provider.Simkl) === ''
+  ) {
     return;
   }
 
-  const { code, state, denied } = consumeTraktReturnParams();
-  if (denied) {
-    takeOAuthFlow(Provider.Trakt);
+  setStatus('exchanging');
+  try {
+    // `state` is validated against the persisted PKCE flow inside the
+    // exchange — a mismatch (or no flow in flight) rejects before any POST.
+    await exchangeSimklCode({ code, state: state ?? '', redirectUri: getSimklRedirectUri() });
+    setStatus('idle');
+  } catch (error) {
+    // Expected for replayed/expired codes or a state mismatch; the home
+    // screen surfaces the failure, so don't escalate to console.error.
+    console.warn('Simkl OAuth code exchange failed', error);
     setStatus('error');
-    return;
   }
-  if (code == null) return;
+}
 
+async function completeHardcoverReturn(
+  { code, state, iss }: CodeReturn,
+  setStatus: SetStatus,
+): Promise<void> {
+  setStatus('exchanging');
+  try {
+    // The exchange checks `state` against the pending PKCE flow and `iss`
+    // against Hardcover's issuer, and rejects before any POST. A stray or
+    // replayed link finds no pending flow. A reconnect overwrites a session
+    // Hardcover ended, so a stored session does not stop the exchange.
+    await exchangeHardcoverCode({
+      code,
+      state: state ?? '',
+      iss,
+      redirectUri: getHardcoverRedirectUri(),
+    });
+    setStatus('idle');
+  } catch (error) {
+    console.warn('Hardcover OAuth code exchange failed', error);
+    setStatus('error');
+  }
+}
+
+async function completeTraktReturn(
+  { code, state }: CodeReturn,
+  setStatus: SetStatus,
+): Promise<void> {
   // Only exchange a code with matching pending state. A successful connect can replace a
   // retained session.
   const expected = takeOAuthFlow(Provider.Trakt);
