@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 // oxlint-disable-next-line no-restricted-imports
 import { Modal, Platform, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -29,6 +29,11 @@ export interface CookiePair {
   value: string;
 }
 
+type SigninSession =
+  | { kind: 'idle' }
+  | { kind: 'open'; view: NitroWebViewType; userAgent?: string }
+  | { kind: 'captured' };
+
 interface ProviderSigninWebViewProps<T> {
   visible: boolean;
   onClose: () => void;
@@ -53,32 +58,34 @@ export function ProviderSigninWebView<T>({
   // Nitro's `callback()` wraps handlers that read refs while rendering, which
   // React Compiler rejects. A sign-in sheet opened once gains nothing from memo.
   'use no memo';
-  const webViewRef = useRef<NitroWebViewType | null>(null);
-  const capturedRef = useRef(false);
-  const userAgentRef = useRef<string | undefined>(undefined);
+  const session = useRef<SigninSession>({ kind: 'idle' });
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (!visible) session.current = { kind: 'idle' };
+  }
   const reduceMotion = useReducedMotion();
   const injectUserAgent = captureUserAgent && Platform.OS === 'ios';
 
   const tryCapture = async () => {
-    if (capturedRef.current) return;
-    if (injectUserAgent && userAgentRef.current == null) return;
-    const ref = webViewRef.current;
-    if (ref == null) return;
+    const open = session.current;
+    if (open.kind !== 'open') return;
+    if (injectUserAgent && open.userAgent == null) return;
 
-    const cookies = await ref.getCookies(cookieDomain);
-    let userAgent = userAgentRef.current;
+    const cookies = await open.view.getCookies(cookieDomain);
+    let userAgent = open.userAgent;
     if (captureUserAgent && !injectUserAgent) {
       try {
-        userAgent = await ref.evaluateJavaScript('navigator.userAgent');
+        userAgent = await open.view.evaluateJavaScript('navigator.userAgent');
       } catch {
         userAgent = undefined;
       }
     }
-    if (capturedRef.current || webViewRef.current !== ref || !visible) return;
+    if (session.current !== open) return;
     const captured = extractSession(cookies, userAgent);
     if (captured == null) return;
 
-    capturedRef.current = true;
+    session.current = { kind: 'captured' };
     onCaptured(captured);
     onClose();
   };
@@ -104,7 +111,7 @@ export function ProviderSigninWebView<T>({
         message.value.trim() === ''
       )
         return;
-      userAgentRef.current = message.value;
+      if (session.current.kind === 'open') session.current.userAgent = message.value;
     } catch {
       return;
     }
@@ -140,7 +147,9 @@ export function ProviderSigninWebView<T>({
                     icon={<Button.Icon name="refresh" />}
                     iconOnly
                     label="Reload page"
-                    onPress={() => webViewRef.current?.reload()}
+                    onPress={() => {
+                      if (session.current.kind === 'open') session.current.view.reload();
+                    }}
                     shape="pill"
                     variant="quiet"
                   />
@@ -156,10 +165,8 @@ export function ProviderSigninWebView<T>({
               onMessage={injectUserAgent ? callback(onMessage) : undefined}
               source={{ uri }}
               style={{ flex: 1 }}
-              hybridRef={callback((ref) => {
-                webViewRef.current = ref;
-                capturedRef.current = false;
-                userAgentRef.current = undefined;
+              hybridRef={callback((view) => {
+                session.current = { kind: 'open', view };
               })}
             />
           )}
