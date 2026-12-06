@@ -20,48 +20,25 @@ describe('splitProviders', () => {
 });
 
 describe('shouldAutoCloseSheet', () => {
-  const base = {
-    open: true,
-    sheetId: 'serializd' as ProviderId,
-    openedConnected: false,
-    connectedIds: [] as ProviderId[],
-  };
+  const sheet = { id: 'serializd' as ProviderId, openedConnected: false, open: true };
 
   test('closes once the provider it was opened to connect is connected', () => {
-    expect(shouldAutoCloseSheet({ ...base, connectedIds: ['serializd'] })).toBe(true);
+    expect(shouldAutoCloseSheet(sheet, ['serializd'])).toBe(true);
   });
 
   test('stays open while that provider is still disconnected', () => {
-    expect(shouldAutoCloseSheet({ ...base, connectedIds: ['trakt'] })).toBe(false);
+    expect(shouldAutoCloseSheet(sheet, ['trakt'])).toBe(false);
   });
 
   test('a sheet opened on an already-connected provider never self-closes', () => {
-    expect(
-      shouldAutoCloseSheet({
-        ...base,
-        openedConnected: true,
-        connectedIds: ['serializd'],
-      }),
-    ).toBe(false);
+    expect(shouldAutoCloseSheet({ ...sheet, openedConnected: true }, ['serializd'])).toBe(false);
   });
 
   test('a closed sheet is left alone', () => {
-    expect(
-      shouldAutoCloseSheet({
-        ...base,
-        open: false,
-        connectedIds: ['serializd'],
-      }),
-    ).toBe(false);
+    expect(shouldAutoCloseSheet({ ...sheet, open: false }, ['serializd'])).toBe(false);
   });
 
   test('no provider, nothing to close', () => {
-    expect(
-      shouldAutoCloseSheet({
-        ...base,
-        sheetId: null,
-        connectedIds: ['serializd'],
-      }),
-    ).toBe(false);
+    expect(shouldAutoCloseSheet(null, ['serializd'])).toBe(false);
   });
 });

@@ -4,7 +4,11 @@ import { RailHead } from '@/components/rail-head';
 import { SectionEnter } from '@/components/section-enter';
 import { SettingsRail } from '@/features/settings/settings-rail';
 import { ProviderCard } from '@/features/trackers/provider-card';
-import { shouldAutoCloseSheet, splitProviders } from '@/features/trackers/provider-connections';
+import {
+  type ProviderSheetState,
+  shouldAutoCloseSheet,
+  splitProviders,
+} from '@/features/trackers/provider-connections';
 import { ProviderSheet } from '@/features/trackers/provider-sheet';
 import { haptics } from '@/lib/haptics';
 import { Provider, type ProviderId } from '@/lib/providers/types';
@@ -32,27 +36,18 @@ export function ProviderCardsSection() {
       ]);
     }
   }
-  const [sheetId, setSheetId] = useState<ProviderId | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [sheetWasConnected, setSheetWasConnected] = useState(false);
+  const [sheet, setSheet] = useState<ProviderSheetState | null>(null);
 
   function openSheet(id: ProviderId) {
     haptics.selection();
-    setSheetId(id);
-    setSheetWasConnected(connectedIds.includes(id));
-    setSheetOpen(true);
+    setSheet({ id, openedConnected: connectedIds.includes(id), open: true });
   }
 
-  if (
-    shouldAutoCloseSheet({
-      open: sheetOpen,
-      sheetId,
-      openedConnected: sheetWasConnected,
-      connectedIds,
-    })
-  ) {
-    setSheetOpen(false);
+  function closeSheet() {
+    setSheet((current) => current && { ...current, open: false });
   }
+
+  if (shouldAutoCloseSheet(sheet, connectedIds)) closeSheet();
 
   function reconnectReason(id: ProviderId): string | undefined {
     switch (id) {
@@ -86,12 +81,7 @@ export function ProviderCardsSection() {
         ))}
       </SettingsRail.Section>
 
-      <ProviderSheet
-        connected={sheetWasConnected}
-        id={sheetId}
-        onClose={() => setSheetOpen(false)}
-        open={sheetOpen}
-      />
+      <ProviderSheet onClose={closeSheet} sheet={sheet} />
     </>
   );
 }
