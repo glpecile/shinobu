@@ -73,7 +73,7 @@ export function TrackingStatusPicker({
           failedHeadline={failedOnSentence}
           item={item}
           onDone={onCleanClose}
-          onRetry={() => write(step.thrown ? selected : [...(step.report?.failed ?? [])])}
+          onRetry={() => write([...step.retry])}
           pending={pending}
           pendingLabel={copy.pending}
           step={step}
