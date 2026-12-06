@@ -206,7 +206,6 @@ function NewListForm({
     name: ['provider', 'sharing', 'isPrivate', 'ranked', 'name', 'items'],
   });
   const [unlisted, setUnlisted] = useState<{ name: string; url: string } | null>(null);
-  // `searches` outlives `shown`, so a closing search sheet keeps its content.
   const [overlay, setOverlay] = useState<{
     searches: number;
     shown: null | { kind: 'search' } | { kind: 'leave'; repeat: () => void } | { kind: 'discarded' };
@@ -650,7 +649,7 @@ function NewListForm({
         {overlay.searches > 0 && (
           <ListSearch
             items={items}
-            key={overlay.searches}
+            key={`${provider}-${overlay.searches}`}
             onClose={() => closeOverlay('search')}
             onSelect={(item) =>
               setItems((current) =>
