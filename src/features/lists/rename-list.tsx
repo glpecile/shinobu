@@ -37,7 +37,6 @@ function RenameForm({
   onError: () => void;
 }) {
   const router = useRouter();
-  // A closed sheet unmounts this form, and a failed save reopens it.
   const draft = mutation.isPending || mutation.isError ? mutation.variables : undefined;
   const [name, setName] = useState(draft?.name ?? target.title);
   const [description, setDescription] = useState(draft?.description ?? saved ?? '');

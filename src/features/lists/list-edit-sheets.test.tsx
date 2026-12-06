@@ -26,7 +26,6 @@ mock.module('@/components/button', () => ({
     { Icon: none },
   ),
 }));
-// A lazy sheet whose close has finished.
 mock.module('@/components/sheet', () => ({
   Sheet: ({
     open,
