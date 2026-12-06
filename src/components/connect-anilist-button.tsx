@@ -12,7 +12,7 @@ import { anilistAuthorizeUrl, anilistClientId } from '@/lib/providers/anilist/co
 import { ANILIST_CREATE_CLIENT_URL } from '@/lib/providers/external-urls';
 import { Provider } from '@/lib/providers/types';
 import { connectAniListFromRedirect } from '@/state/queries/anilist';
-import { beginOAuthFlow } from '@/state/session/oauth-flow';
+import { beginOAuthFlow, redirectToOAuth } from '@/state/session/oauth-flow';
 import { bundledElseEntered } from '@/state/session/provider-config';
 import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
@@ -38,7 +38,7 @@ function useAniListConnect() {
       if (Platform.OS === 'web') {
         const state = crypto.randomUUID();
         beginOAuthFlow(Provider.AniList, state);
-        window.location.assign(anilistAuthorizeUrl(id, state));
+        await redirectToOAuth(anilistAuthorizeUrl(id, state));
         return;
       }
 

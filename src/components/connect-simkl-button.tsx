@@ -13,6 +13,7 @@ import { simklClientId } from '@/lib/providers/simkl/config';
 import { getSimklRedirectUri, SIMKL_REDIRECT_URIS } from '@/lib/providers/simkl/redirect-uri';
 import { Provider } from '@/lib/providers/types';
 import { exchangeSimklCode } from '@/state/queries/simkl';
+import { redirectToOAuth } from '@/state/session/oauth-flow';
 import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
@@ -28,7 +29,7 @@ function useSimklConnect() {
       const url = await beginSimklAuthFlow({ clientId: id, redirectUri });
 
       if (Platform.OS === 'web') {
-        window.location.assign(url);
+        await redirectToOAuth(url);
         return;
       }
 
