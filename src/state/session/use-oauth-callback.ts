@@ -34,7 +34,6 @@ function readReturnParams(params: URLSearchParams): OAuthReturn {
   return { kind: 'code', code, state: params.get('state'), iss: params.get('iss') };
 }
 
-/** Single-use codes leave the address bar in the same step that reads them. */
 function stripReturnParams(names: readonly string[]): void {
   const url = new URL(window.location.href);
   for (const name of names) url.searchParams.delete(name);
@@ -150,10 +149,6 @@ async function completeSimklReturn(
   { code, state }: CodeReturn,
   setStatus: SetStatus,
 ): Promise<void> {
-  // A code can linger in a tab that predates the exchange (or failed it) —
-  // replaying it when Simkl is already connected gains nothing
-  // (docs/solutions/trakt-oauth-setup.md lesson), and without a client id
-  // the exchange cannot be built at all.
   if (
     connectedProviderIds().includes(Provider.Simkl) ||
     getClientIdForProvider(Provider.Simkl) === ''
@@ -163,13 +158,9 @@ async function completeSimklReturn(
 
   setStatus('exchanging');
   try {
-    // `state` is validated against the persisted PKCE flow inside the
-    // exchange — a mismatch (or no flow in flight) rejects before any POST.
     await exchangeSimklCode({ code, state: state ?? '', redirectUri: getSimklRedirectUri() });
     setStatus('idle');
   } catch (error) {
-    // Expected for replayed/expired codes or a state mismatch; the home
-    // screen surfaces the failure, so don't escalate to console.error.
     console.warn('Simkl OAuth code exchange failed', error);
     setStatus('error');
   }
@@ -181,10 +172,6 @@ async function completeHardcoverReturn(
 ): Promise<void> {
   setStatus('exchanging');
   try {
-    // The exchange checks `state` against the pending PKCE flow and `iss`
-    // against Hardcover's issuer, and rejects before any POST. A stray or
-    // replayed link finds no pending flow. A reconnect overwrites a session
-    // Hardcover ended, so a stored session does not stop the exchange.
     await exchangeHardcoverCode({
       code,
       state: state ?? '',

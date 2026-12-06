@@ -51,8 +51,6 @@ export function WatchlistMediaButton({
   const settled = isWatchlistCtaSettled(onList, view, stillOffered);
 
   function openSheet(next: NonNullable<typeof sheet>['view']) {
-    // A new key per open: the native sheet keeps its picker mounted while
-    // closed, so a reopen would land on the last step it showed.
     setSheet({ nonce: (sheet?.nonce ?? 0) + 1, open: true, view: next });
   }
 
