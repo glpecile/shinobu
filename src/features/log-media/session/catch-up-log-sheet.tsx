@@ -539,7 +539,7 @@ function CatchUpForm({
                 label={chainLabel(code, { landed, failed: problems.length, saved })}
                 loading={awaiting || queue == null}
                 loadingLabel={
-                  findingSequel ? 'Finding next episode…' : awaiting ? 'Logging…' : undefined
+                  findingSequel ? 'Finding next episode…' : lastConfirmed ? 'Logging…' : undefined
                 }
                 morphLabel
                 onPress={confirm}
