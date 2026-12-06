@@ -11,11 +11,16 @@ import { Sheet } from '@/components/sheet';
 import { SheetHeader } from '@/components/sheet-header';
 import { alternateTitles, CopyTitleOptions } from '@/features/copy-title/copy-title';
 import { MoreActions, MoreActionsCapsule } from './more-actions';
+import {
+  type CardActionsStep,
+  type CardActionsView,
+  nextStep,
+  type WatchlistRemoval,
+} from './card-actions-step';
 import { AddToListPicker } from '@/features/lists/add-to-list-picker';
 import { ListMembershipForm } from '@/features/lists/list-membership-form';
 import type { ListEditTarget } from '@/state/queries/list-membership';
 import { LogMediaButton } from '@/features/log-media/log-media-button';
-import type { LogRequest } from '@/features/log-media/log-request';
 import { needsReleaseEnrichment, watchlistCtaIsPrimary } from '@/features/log-media/release-gate';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
 import { useSeriesNextEpisode } from '@/features/log-media/use-series-next-episode';
@@ -34,7 +39,6 @@ import {
   WatchlistRemovePicker,
 } from '@/features/watchlist-media/watchlist-picker-sheet';
 import { mediaKindLabel } from '@/features/media-layout/watchlist-rows';
-import type { WatchlistEntry } from '@/features/watchlist/types';
 import { useCachedWatchlistRemoval } from '@/features/watchlist/use-cached-watchlist-removal';
 import { ProviderLinkRow } from '@/features/provider-links/provider-link-row';
 import { haptics } from '@/lib/haptics';
@@ -42,13 +46,12 @@ import { mediaRuntimeMinutes, mediaSortValue } from '@/lib/media-sort';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { applyPrimaryMetadata, mergeCatalogueMetadata } from '@/lib/providers/merge-metadata';
 import type { TvCredit } from '@/lib/providers/tmdb/normalize';
-import { Provider, type ProviderId } from '@/lib/providers/types';
+import { Provider } from '@/lib/providers/types';
 import { providerLinksFor } from '@/lib/providers/provider-links';
 import { usePushRoute } from '@/lib/navigation';
 import { routes } from '@/lib/routes';
 import { useThemeColor } from '@/lib/theme-color';
 import { hideItem } from '@/state/prefs/hidden-items';
-import type { ProviderFailure } from '@/state/queries/settle';
 import { useConnectedProviders } from '@/state/session';
 import { useTraktMediaImages } from '@/state/queries/trakt';
 import { useLetterboxdFilmQuery } from '@/state/queries/letterboxd';
@@ -70,11 +73,7 @@ interface CardActionsSheetProps {
   canHide?: boolean;
   canWatchlist?: boolean;
   credit?: CardCredit | null;
-  watchlistRemoval?: {
-    entry: WatchlistEntry;
-    errors: readonly ProviderFailure[];
-    incomplete: readonly ProviderId[];
-  } | null;
+  watchlistRemoval?: WatchlistRemoval | null;
 }
 
 const runtimeFade = { from: { opacity: 0 }, to: { opacity: 1 } };
@@ -99,13 +98,13 @@ export function CardActionsSheet({
   const pushRoute = usePushRoute();
   const connected = useConnectedProviders();
   const muted = useThemeColor('--color-muted');
-  const film = useLetterboxdFilmQuery(open ? (sourceItem?.externalIds.letterboxd ?? null) : null);
+  const film = useLetterboxdFilmQuery(sourceItem?.externalIds.letterboxd ?? null);
   const resolved =
     sourceItem != null && film.data != null
       ? { ...mergeCatalogueMetadata(sourceItem, film.data), tmdbTvVariant: film.data.tmdbTvVariant }
       : sourceItem;
   const details = useMediaDetailsQuery(
-    open && (film.data != null || (sourceItem != null && needsReleaseEnrichment(sourceItem)))
+    film.data != null || (sourceItem != null && needsReleaseEnrichment(sourceItem))
       ? (resolved ?? undefined)
       : undefined,
   );
@@ -124,26 +123,17 @@ export function CardActionsSheet({
       ? ''
       : `${Math.round(runtime)} min`;
   const itemId = item?.id;
-  const [chosen, setChosen] = useState<{
-    mode:
-      | 'actions'
-      | 'copy-title'
-      | 'watchlist-add'
-      | 'watchlist-remove'
-      | 'log'
-      | 'list-remove'
-      | 'list-add'
-      | 'more';
-    open: boolean;
-    itemId: string | undefined;
-    removal?: CardActionsSheetProps['watchlistRemoval'];
-  }>({ mode: 'actions', open, itemId });
-  const reset = chosen.itemId !== itemId || (open && !chosen.open);
-  if (reset || chosen.open !== open) {
-    setChosen(reset ? { mode: 'actions', open, itemId } : { ...chosen, open });
-  }
-  const { mode } = chosen;
-  const [logRequest, setLogRequest] = useState<LogRequest | null>(null);
+  const [chosen, setChosen] = useState<CardActionsStep>({
+    open,
+    itemId,
+    view: { kind: 'actions' },
+  });
+  const synced = nextStep(chosen, { type: 'props', open, itemId });
+  if (synced !== chosen) setChosen(synced);
+  const { view } = synced;
+  const go = (next: CardActionsView) =>
+    setChosen((step) => nextStep(step, { type: 'go', view: next }));
+  const back = () => go({ kind: 'actions' });
   const seriesNext = useSeriesNextEpisode(item);
   const links =
     item == null
@@ -155,17 +145,9 @@ export function CardActionsSheet({
     watchlistRemoval != null && watchlistRemoval.entry.item.id === itemId ? watchlistRemoval : null;
   const cachedRemoval = useCachedWatchlistRemoval(
     item,
-    open && canWatchlist && hostRemoval == null,
+    item != null && canWatchlist && hostRemoval == null,
   );
   const removal = hostRemoval ?? cachedRemoval;
-  const setMode = (next: typeof chosen.mode) =>
-    setChosen({
-      mode: next,
-      open,
-      itemId,
-      removal: next === 'watchlist-remove' ? removal : undefined,
-    });
-  const pickerRemoval = removal ?? chosen.removal;
   const watchlistVerb = !canWatchlist
     ? null
     : removal != null &&
@@ -182,68 +164,63 @@ export function CardActionsSheet({
 
   return (
     <Sheet onClose={onClose} open={open && item != null}>
-      {item != null && mode === 'list-add' && (
-        <AddToListPicker item={item} onBack={() => setMode('actions')} onClose={onClose} />
+      {item != null && view.kind === 'list-add' && (
+        <AddToListPicker item={item} onBack={back} onClose={onClose} />
       )}
-      {item != null && mode === 'more' && (
-        <MoreActions
-          item={item}
-          key={`more-${item.id}`}
-          onBack={() => setMode('actions')}
-          onClose={onClose}
-        />
+      {item != null && view.kind === 'more' && (
+        <MoreActions item={item} key={`more-${item.id}`} onBack={back} onClose={onClose} />
       )}
-      {item != null && mode === 'list-remove' && listRemoval != null && (
+      {item != null && view.kind === 'list-remove' && listRemoval != null && (
         <ListMembershipForm
           entryId={listRemoval.entryId}
           item={sourceItem ?? item}
           key={`list-remove-${listRemoval.entryId ?? item.id}`}
-          onBack={() => setMode('actions')}
+          onBack={back}
           onDone={onClose}
           present={false}
           subtitle={listRemoval.subtitle}
           target={listRemoval.target}
         />
       )}
-      {item != null && mode === 'watchlist-add' && (
+      {item != null && view.kind === 'watchlist-add' && (
         <WatchlistAddPicker
           item={item}
           key={`watchlist-add-${item.id}`}
-          onCancel={() => setMode('actions')}
+          onCancel={back}
           onCleanClose={onClose}
         />
       )}
-      {item != null && mode === 'watchlist-remove' && pickerRemoval != null && (
+      {item != null && view.kind === 'watchlist-remove' && (
         <WatchlistRemovePicker
-          entry={pickerRemoval.entry}
-          errors={pickerRemoval.errors}
-          incomplete={pickerRemoval.incomplete}
+          entry={view.removal.entry}
+          errors={view.removal.errors}
+          incomplete={view.removal.incomplete}
           key={`watchlist-remove-${item.id}`}
-          onCancel={() => setMode('actions')}
+          onCancel={back}
           onCleanClose={onClose}
         />
       )}
-      {item != null && mode === 'log' && logRequest != null && (
+      {item != null && view.kind === 'log' && (
         <LogSheetContent
-          key={`log-${logRequest.item.id}-${logRequest.title}`}
-          onClose={() => setMode('actions')}
+          key={`log-${view.request.item.id}-${view.request.title}`}
+          onClose={back}
           onDismiss={onClose}
-          onOpenRequest={setLogRequest}
+          onOpenRequest={(request) => go({ kind: 'log', request })}
           open={open}
-          request={logRequest}
+          request={view.request}
         />
       )}
-      {item != null && mode === 'copy-title' && (
+      {item != null && view.kind === 'copy-title' && (
         <CopyTitleOptions
           alternates={alternateTitles(item)}
-          onClose={() => setMode('actions')}
+          onClose={back}
           onCopied={onClose}
           title={item.title}
           tmdbId={item.externalIds.tmdb}
           year={item.year}
         />
       )}
-      {item != null && mode === 'actions' && (
+      {item != null && view.kind === 'actions' && (
         <>
           <SheetHeader>
             <SheetPoster item={item} />
@@ -252,7 +229,7 @@ export function CardActionsSheet({
                 accessibilityHint="Opens copy options"
                 accessibilityRole="button"
                 className="min-h-11 justify-center"
-                onPress={() => setMode('copy-title')}
+                onPress={() => go({ kind: 'copy-title' })}
               >
                 <SheetHeader.Title>{item.title}</SheetHeader.Title>
               </PresstableOpacity>
@@ -318,13 +295,10 @@ export function CardActionsSheet({
               <LogMediaButton
                 item={item}
                 key={item.id}
-                onOpenRequest={(request) => {
-                  setLogRequest(request);
-                  setMode('log');
-                }}
+                onOpenRequest={(request) => go({ kind: 'log', request })}
               />
             )}
-            <WatchlistRow item={item} onOpenMode={setMode} removal={removal} verb={watchlistVerb} />
+            <WatchlistRow item={item} onOpenView={go} removal={removal} verb={watchlistVerb} />
             {item.type === 'TV' && seriesNext.status === 'unavailable' && (
               <Text className="text-muted font-sans text-sm mb-6">
                 Episodes are logged per season from the details page.
@@ -351,7 +325,7 @@ export function CardActionsSheet({
               className="mt-2"
               icon={<Button.Icon name="trash-outline" />}
               label="Remove from list"
-              onPress={() => setMode('list-remove')}
+              onPress={() => go({ kind: 'list-remove' })}
               variant="quiet"
             />
           )}
@@ -378,17 +352,17 @@ function WatchlistRow({
   item,
   verb,
   removal,
-  onOpenMode,
+  onOpenView,
 }: {
   item: NormalizedMediaItem;
   verb: 'add' | 'remove' | null;
-  removal: CardActionsSheetProps['watchlistRemoval'];
-  onOpenMode: (mode: 'watchlist-add' | 'watchlist-remove' | 'list-add' | 'more') => void;
+  removal: WatchlistRemoval | null;
+  onOpenView: (view: CardActionsView) => void;
 }) {
   let main: ReactNode = null;
   switch (verb) {
     case 'add':
-      return <WatchlistAddRow item={item} onOpenMode={onOpenMode} />;
+      return <WatchlistAddRow item={item} onOpenView={onOpenView} />;
     case 'remove':
       if (removal != null) {
         main = (
@@ -398,7 +372,7 @@ function WatchlistRow({
             errors={removal.errors}
             incomplete={removal.incomplete}
             key={`unwatchlist-${item.id}`}
-            onOpenPicker={() => onOpenMode('watchlist-remove')}
+            onOpenPicker={() => onOpenView({ kind: 'watchlist-remove', removal })}
           />
         );
       }
@@ -407,7 +381,7 @@ function WatchlistRow({
       break;
   }
   return (
-    <MoreActionsCapsule className="mb-3" item={item} onOpen={onOpenMode}>
+    <MoreActionsCapsule className="mb-3" item={item} onOpen={(kind) => onOpenView({ kind })}>
       {main}
     </MoreActionsCapsule>
   );
@@ -415,20 +389,20 @@ function WatchlistRow({
 
 function WatchlistAddRow({
   item,
-  onOpenMode,
+  onOpenView,
 }: {
   item: NormalizedMediaItem;
-  onOpenMode: (mode: 'watchlist-add' | 'list-add' | 'more') => void;
+  onOpenView: (view: CardActionsView) => void;
 }) {
   const ctaShown = useWatchlistCtaShown(item);
   return (
-    <MoreActionsCapsule className="mb-3" item={item} onOpen={onOpenMode}>
+    <MoreActionsCapsule className="mb-3" item={item} onOpen={(kind) => onOpenView({ kind })}>
       {ctaShown ? (
         <WatchlistMediaButton
           className="mb-0"
           item={item}
           key={`watchlist-${item.id}`}
-          onOpenPicker={() => onOpenMode('watchlist-add')}
+          onOpenPicker={() => onOpenView({ kind: 'watchlist-add' })}
         />
       ) : null}
     </MoreActionsCapsule>
