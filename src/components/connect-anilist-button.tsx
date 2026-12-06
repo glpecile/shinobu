@@ -1,5 +1,5 @@
+import { useMutation } from '@tanstack/react-query';
 import { openAuthSessionAsync } from 'expo-web-browser';
-import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -17,8 +17,6 @@ import { bundledElseEntered } from '@/state/session/provider-config';
 import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
-type ConnectionStatus = 'idle' | 'connecting' | 'error';
-
 function redirectUriForThisDevice(): string {
   if (Platform.OS === 'web') {
     if (typeof window !== 'undefined' && window.location.origin) {
@@ -31,43 +29,43 @@ function redirectUriForThisDevice(): string {
 
 function useAniListConnect() {
   const storedClientId = useEnteredClientId(Provider.AniList);
-  const [status, setStatus] = useState<ConnectionStatus>('idle');
-
   const embeddedClientId = anilistClientId();
   const clientId = bundledElseEntered(embeddedClientId, storedClientId);
 
-  async function connect(id: string = clientId) {
-    if (id === '') return;
+  const connect = useMutation({
+    networkMode: 'always',
+    mutationFn: async (id: string) => {
+      if (Platform.OS === 'web') {
+        const state = crypto.randomUUID();
+        beginOAuthFlow(Provider.AniList, state);
+        window.location.assign(anilistAuthorizeUrl(id, state));
+        return;
+      }
 
-    setStatus('connecting');
+      const result = await openAuthSessionAsync(
+        anilistAuthorizeUrl(id),
+        SHINOBU_NATIVE_REDIRECT_URI,
+      );
+      if (result.type !== 'success') return;
+      if (!connectAniListFromRedirect(result.url)) {
+        throw new Error('AniList returned no access token');
+      }
+    },
+    onError: (error) => console.error('AniList connect failed', error),
+  });
 
-    if (Platform.OS === 'web') {
-      const state = crypto.randomUUID();
-      beginOAuthFlow(Provider.AniList, state);
-      window.location.assign(anilistAuthorizeUrl(id, state));
-      return;
-    }
-
-    const result = await openAuthSessionAsync(anilistAuthorizeUrl(id), SHINOBU_NATIVE_REDIRECT_URI);
-    if (result.type !== 'success') {
-      setStatus('idle');
-      return;
-    }
-    setStatus(connectAniListFromRedirect(result.url) ? 'idle' : 'error');
-  }
-
-  return { connect, status, clientId, embeddedClientId };
+  return { connect, clientId, embeddedClientId };
 }
 
 export function ConnectAniListButton() {
-  const { connect, status, clientId, embeddedClientId } = useAniListConnect();
+  const { connect, clientId, embeddedClientId } = useAniListConnect();
 
   if (clientId === '') {
     return (
       <ClientIdSetup
         onSubmit={(id) => {
           setProviderClientId(Provider.AniList, id);
-          void connect(id);
+          connect.mutate(id);
         }}
       >
         <Text className="text-muted font-sans text-sm">
@@ -131,7 +129,7 @@ export function ConnectAniListButton() {
         You sign in on AniList’s own site, and Shinobu keeps only the resulting access token on this
         device — your password is never sent to Shinobu.
       </Text>
-      {status === 'error' && (
+      {connect.isError && (
         <Text className="text-accent font-sans text-xs" role="alert">
           Could not connect. Tap Connect to try again.
         </Text>
@@ -139,9 +137,9 @@ export function ConnectAniListButton() {
       <Button
         icon={<Button.Icon name="link-outline" />}
         label="Connect AniList"
-        loading={status === 'connecting'}
+        loading={connect.isPending}
         loadingLabel="Connecting…"
-        onPress={() => void connect()}
+        onPress={() => connect.mutate(clientId)}
       />
       {embeddedClientId === '' && <EditClientIdButton provider={Provider.AniList} />}
     </View>

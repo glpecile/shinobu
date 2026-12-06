@@ -1,3 +1,4 @@
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -13,17 +14,13 @@ import { connectSerializd } from '@/state/session/serializd';
 
 export function ConnectSerializdButton() {
   const [signingIn, setSigningIn] = useState(false);
-  const [status, setStatus] = useState<'idle' | 'validating' | 'error'>('idle');
-
-  const onCaptured = async (captured: CapturedSerializdLogin) => {
-    setStatus('validating');
-    try {
-      connectSerializd(await validateSerializdToken(captured.accessToken));
-      setStatus('idle');
-    } catch {
-      setStatus('error');
-    }
-  };
+  const verify = useMutation({
+    // Never paused offline: the persister writes paused mutations to storage,
+    // and these variables carry the access token.
+    networkMode: 'always',
+    mutationFn: async (captured: CapturedSerializdLogin) =>
+      connectSerializd(await validateSerializdToken(captured.accessToken)),
+  });
 
   return (
     <View className="w-full gap-3">
@@ -31,7 +28,7 @@ export function ConnectSerializdButton() {
         Serializd has no public API, so Shinobu signs you in through a secure web view and keeps
         only the resulting access token on this device — your password is never sent to Shinobu.
       </Text>
-      {status === 'error' && (
+      {verify.isError && (
         <Text className="text-accent font-sans text-xs" role="alert">
           Could not verify your Serializd session. Try signing in again.
         </Text>
@@ -39,10 +36,10 @@ export function ConnectSerializdButton() {
       <Button
         icon={<Button.Icon name="link-outline" />}
         label="Sign in to Serializd"
-        loading={status === 'validating'}
+        loading={verify.isPending}
         loadingLabel="Verifying…"
         onPress={() => {
-          setStatus('idle');
+          verify.reset();
           setSigningIn(true);
         }}
       />
@@ -50,7 +47,7 @@ export function ConnectSerializdButton() {
       <ProviderSigninWebView<CapturedSerializdLogin>
         cookieDomain={SERIALIZD_WEB_ORIGIN}
         extractSession={(cookies: CookiePair[]) => extractSerializdLogin(cookies)}
-        onCaptured={onCaptured}
+        onCaptured={(captured) => verify.mutate(captured)}
         onClose={() => setSigningIn(false)}
         title="Sign in to Serializd"
         uri={SERIALIZD_SIGN_IN_URL}

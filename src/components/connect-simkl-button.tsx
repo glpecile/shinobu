@@ -1,5 +1,5 @@
+import { useMutation } from '@tanstack/react-query';
 import { openAuthSessionAsync } from 'expo-web-browser';
-import { useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -16,71 +16,56 @@ import { exchangeSimklCode } from '@/state/queries/simkl';
 import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
-type ConnectionStatus = 'idle' | 'connecting' | 'error';
-
 function useSimklConnect() {
   const storedClientId = useEnteredClientId(Provider.Simkl);
-  const [status, setStatus] = useState<ConnectionStatus>('idle');
-
   const embeddedClientId = simklClientId();
   const clientId = storedClientId ?? embeddedClientId;
-  const redirectUri = getSimklRedirectUri();
 
-  async function connect(id: string = clientId) {
-    if (id === '') return;
+  const connect = useMutation({
+    networkMode: 'always',
+    mutationFn: async (id: string) => {
+      const redirectUri = getSimklRedirectUri();
+      const url = await beginSimklAuthFlow({ clientId: id, redirectUri });
 
-    setStatus('connecting');
-    let url: string;
-    try {
-      url = await beginSimklAuthFlow({ clientId: id, redirectUri });
-    } catch (error) {
-      setStatus('error');
-      console.error('Simkl auth flow could not be started', error);
-      return;
-    }
+      if (Platform.OS === 'web') {
+        window.location.assign(url);
+        return;
+      }
 
-    if (Platform.OS === 'web') {
-      window.location.assign(url);
-      return;
-    }
+      const result = await openAuthSessionAsync(url, redirectUri);
+      if (result.type !== 'success') {
+        clearSimklAuthFlow();
+        return;
+      }
 
-    const result = await openAuthSessionAsync(url, redirectUri);
-    if (result.type !== 'success') {
-      clearSimklAuthFlow();
-      setStatus('idle');
-      return;
-    }
+      const returned = new URL(result.url).searchParams;
+      const code = returned.get('code');
+      if (code == null) {
+        clearSimklAuthFlow();
+        throw new Error('Simkl returned no authorization code');
+      }
 
-    const returned = new URL(result.url);
-    const code = returned.searchParams.get('code');
-    const state = returned.searchParams.get('state');
-    if (code == null) {
-      clearSimklAuthFlow();
-      setStatus('error');
-      return;
-    }
+      await exchangeSimklCode({
+        code,
+        state: returned.get('state') ?? '',
+        redirectUri,
+      });
+    },
+    onError: (error) => console.error('Simkl connect failed', error),
+  });
 
-    await exchangeSimklCode({ code, state: state ?? '', redirectUri }).then(
-      () => setStatus('idle'),
-      (error: unknown) => {
-        setStatus('error');
-        console.error('Simkl OAuth exchange failed', error);
-      },
-    );
-  }
-
-  return { connect, status, clientId, embeddedClientId };
+  return { connect, clientId, embeddedClientId };
 }
 
 export function ConnectSimklButton() {
-  const { connect, status, clientId, embeddedClientId } = useSimklConnect();
+  const { connect, clientId, embeddedClientId } = useSimklConnect();
 
   if (clientId === '') {
     return (
       <ClientIdSetup
         onSubmit={(id) => {
           setProviderClientId(Provider.Simkl, id);
-          void connect(id);
+          connect.mutate(id);
         }}
       >
         <Text className="text-muted font-sans text-sm">
@@ -141,7 +126,7 @@ export function ConnectSimklButton() {
         You sign in on Simkl’s own site, and Shinobu keeps only the resulting access token on this
         device — your password is never sent to Shinobu.
       </Text>
-      {status === 'error' && (
+      {connect.isError && (
         <Text className="text-accent font-sans text-xs" role="alert">
           Could not connect. Tap Connect to try again.
         </Text>
@@ -149,9 +134,9 @@ export function ConnectSimklButton() {
       <Button
         icon={<Button.Icon name="link-outline" />}
         label="Connect Simkl"
-        loading={status === 'connecting'}
+        loading={connect.isPending}
         loadingLabel="Connecting…"
-        onPress={() => void connect()}
+        onPress={() => connect.mutate(clientId)}
       />
       {embeddedClientId === '' && <EditClientIdButton provider={Provider.Simkl} />}
     </View>

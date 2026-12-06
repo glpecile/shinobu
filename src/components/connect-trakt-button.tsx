@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
 import { loadAsync, ResponseType } from 'expo-auth-session';
 import { openAuthSessionAsync } from 'expo-web-browser';
-import { useState } from 'react';
 import { Controller, useForm, type Control } from 'react-hook-form';
 import { z } from 'zod';
 import { Platform, Text, View } from 'react-native';
@@ -27,8 +27,6 @@ const discovery = {
   authorizationEndpoint: TRAKT_AUTHORIZE_URL,
   tokenEndpoint: 'https://api.trakt.tv/oauth/token',
 };
-
-type ConnectionStatus = 'idle' | 'connecting' | 'error';
 
 const hex64 = (label: string) =>
   z
@@ -95,20 +93,14 @@ function CredentialInput({
 
 function useTraktConnect() {
   const [credentials, saveCredentials, clearCredentials] = useProviderCredentials(Provider.Trakt);
-  const [status, setStatus] = useState<ConnectionStatus>('idle');
-
-  const clientId = credentials?.clientId ?? '';
   const redirectUri = getTraktRedirectUri();
 
-  async function connect(id: string = clientId) {
-    if (id === '') return;
-
-    setStatus('connecting');
-    let request;
-    try {
-      request = await loadAsync(
+  const connect = useMutation({
+    networkMode: 'always',
+    mutationFn: async (clientId: string) => {
+      const request = await loadAsync(
         {
-          clientId: id,
+          clientId,
           responseType: ResponseType.Code,
           redirectUri,
           // Trakt does not support PKCE; including code_challenge causes the
@@ -117,64 +109,43 @@ function useTraktConnect() {
         },
         discovery,
       );
-    } catch (error) {
-      setStatus('error');
-      console.error('Trakt auth request could not be built', error);
-      return;
-    }
-    if (request.url == null) {
-      setStatus('error');
-      return;
-    }
+      if (request.url == null) throw new Error('Trakt auth request has no URL');
 
-    if (Platform.OS === 'web') {
-      beginOAuthFlow(Provider.Trakt, request.state);
-      window.location.assign(request.url);
-      return;
-    }
+      if (Platform.OS === 'web') {
+        beginOAuthFlow(Provider.Trakt, request.state);
+        window.location.assign(request.url);
+        return;
+      }
 
-    const result = await openAuthSessionAsync(request.url, redirectUri);
-    if (result.type !== 'success') {
-      setStatus('idle');
-      return;
-    }
+      const result = await openAuthSessionAsync(request.url, redirectUri);
+      if (result.type !== 'success') return;
 
-    const url = new URL(result.url);
-    const code = url.searchParams.get('code');
-    if (code == null) {
-      setStatus('error');
-      return;
-    }
+      const code = new URL(result.url).searchParams.get('code');
+      if (code == null) throw new Error('Trakt returned no authorization code');
 
-    exchangeTraktCode({ code, redirectUri })
-      .then(() => setStatus('idle'))
-      .catch((error) => {
-        setStatus('error');
-        console.error('Trakt OAuth exchange failed', error);
-      });
-  }
+      await exchangeTraktCode({ code, redirectUri });
+    },
+    onError: (error) => console.error('Trakt connect failed', error),
+  });
 
   return {
     connect,
-    status,
     credentials,
     saveCredentials,
     clearCredentials,
-    clientId,
     redirectUri,
-    needsSetup: credentials == null,
   };
 }
 
 export function ConnectTraktButton() {
-  const { connect, status, credentials, saveCredentials, clearCredentials, redirectUri } =
+  const { connect, credentials, saveCredentials, clearCredentials, redirectUri } =
     useTraktConnect();
 
   const {
     control,
     handleSubmit,
     setFocus,
-    formState: { errors, isSubmitting },
+    formState: { errors },
   } = useForm<CredentialsForm>({
     defaultValues: {
       clientId: credentials?.clientId ?? '',
@@ -182,9 +153,9 @@ export function ConnectTraktButton() {
     },
     resolver: zodResolver(credentialsSchema),
   });
-  const submitCredentials = handleSubmit(async (values) => {
+  const submitCredentials = handleSubmit((values) => {
     saveCredentials(values);
-    await connect(values.clientId);
+    connect.mutate(values.clientId);
   });
 
   if (credentials == null) {
@@ -288,7 +259,7 @@ export function ConnectTraktButton() {
         <Button
           icon={<Button.Icon name="link-outline" />}
           label="Save & Connect"
-          loading={isSubmitting || status === 'connecting'}
+          loading={connect.isPending}
           loadingLabel="Connecting…"
           onPress={() => void submitCredentials()}
         />
@@ -298,7 +269,7 @@ export function ConnectTraktButton() {
 
   return (
     <View className="items-center gap-3">
-      {status === 'error' && (
+      {connect.isError && (
         <Text className="text-accent font-sans text-sm text-center" role="alert">
           Could not connect. Tap Connect to try again.
         </Text>
@@ -306,9 +277,9 @@ export function ConnectTraktButton() {
       <Button
         icon={<Button.Icon name="link-outline" />}
         label="Connect Trakt"
-        loading={status === 'connecting'}
+        loading={connect.isPending}
         loadingLabel="Connecting…"
-        onPress={() => void connect()}
+        onPress={() => connect.mutate(credentials.clientId)}
       />
       <Button
         icon={<Button.Icon name="create-outline" />}
