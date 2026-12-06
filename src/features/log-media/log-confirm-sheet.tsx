@@ -303,6 +303,7 @@ export function LogConfirmForm({
       item,
       episodes: request.episodes,
       entryEpisodes: request.entryEpisodes,
+      entryEpisodeSource: request.entryEpisodeSource,
       providers: selectedProviders,
     },
     open,
@@ -331,6 +332,7 @@ export function LogConfirmForm({
       item,
       episodes: request.episodes,
       entryEpisodes,
+      entryEpisodeSource: request.entryEpisodeSource,
       providers: selectedProviders,
       liked,
       ...(reading != null

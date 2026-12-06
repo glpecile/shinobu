@@ -4,7 +4,7 @@ import {
   QueryClientProvider,
   QueryObserver,
 } from '@tanstack/react-query';
-import { afterAll, beforeEach, describe, expect, jest, mock, test } from 'bun:test';
+import { afterAll, beforeEach, describe, expect, jest, mock, setSystemTime, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 
@@ -752,9 +752,118 @@ describe('cachedAniZipEpisodeMap', () => {
       ],
     ];
     const map = await cachedAniZipEpisodeMap(freshClient(), 1);
-    expect(map?.get(1)).toMatchObject({ season: 2, number: 13 });
+    expect(map).toEqual(new Map([[1, { season: 2, number: 13 }]]));
     routes = [['anilist_id=1', {}, 500]];
     expect(await cachedAniZipEpisodeMap(freshClient(), 1)).toBeNull();
+  });
+
+  test.each([
+    {
+      name: 'a confirmed offset',
+      days: ['2023-07-02', '2023-07-09', '2023-07-16'],
+      expected: new Map([
+        [2, { season: 2, number: 1, anidb: 1 }],
+        [3, { season: 2, number: 2, anidb: 2 }],
+      ]),
+    },
+    {
+      name: 'an unrelated early special',
+      days: ['2023-07-09', '2023-07-16'],
+      expected: new Map([[1, { season: 2, number: 1 }], [2, { season: 2, number: 2 }]]),
+    },
+    { name: 'a missing schedule', days: [], expected: 'unverified' },
+    {
+      name: 'a conflicting date',
+      days: ['2023-07-02', '2023-07-09', '2023-07-13'],
+      expected: 'unverified',
+    },
+  ])('uses the shared cache for $name', async ({ days, expected }) => {
+    routes = [
+      ['anilist_id=146065', {
+        episodes: {
+          '1': { seasonNumber: 2, episodeNumber: 1, airDate: '2023-07-10' },
+          '2': { seasonNumber: 2, episodeNumber: 2, airDate: '2023-07-17' },
+          S1: { seasonNumber: 0, episodeNumber: 2, airDate: '2023-07-03' },
+        },
+      }],
+      ['graphql.anilist.co', {
+        data: { Media: {
+          episodes: days.length || 3,
+          airingSchedule: { edges: days.map((day, index) => ({
+            node: { episode: index + 1, airingAt: Date.parse(day) / 1000 },
+          })) },
+        } },
+      }],
+    ];
+    const client = freshClient();
+    client.setQueryData(['mapping', 'anizip-episodes', 146065], new Map());
+    expect(await cachedAniZipEpisodeMap(client, 146065)).toEqual(expected);
+    expect(await cachedAniZipEpisodeMap(client, 146065)).toEqual(expected);
+    expect(requestedUrls).toHaveLength(2);
+  });
+
+  test('does not cache unverified after a transient schedule failure', async () => {
+    const anizip = {
+      episodes: {
+        '1': { seasonNumber: 2, episodeNumber: 1, airDate: '2023-07-10' },
+        S1: { seasonNumber: 0, episodeNumber: 2, airDate: '2023-07-03' },
+      },
+    };
+    const client = freshClient();
+    routes = [
+      ['anilist_id=146065', anizip],
+      ['graphql.anilist.co', {}, 503],
+    ];
+    expect(await cachedAniZipEpisodeMap(client, 146065)).toBe('unverified');
+
+    routes = [
+      ['anilist_id=146065', anizip],
+      [
+        'graphql.anilist.co',
+        {
+          data: {
+            Media: {
+              episodes: 2,
+              airingSchedule: {
+                edges: [
+                  { node: { episode: 1, airingAt: Date.parse('2023-07-02') / 1000 } },
+                  { node: { episode: 2, airingAt: Date.parse('2023-07-09') / 1000 } },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    ];
+    expect(await cachedAniZipEpisodeMap(client, 146065)).toEqual(
+      new Map([[2, { season: 2, number: 1, anidb: 1 }]]),
+    );
+  });
+
+  test('preserves rate-limit errors for the query client retry policy', async () => {
+    const { createQueryClient } = await import('./query-client');
+    const client = createQueryClient();
+    routes = [
+      [
+        'anilist_id=146065',
+        {
+          episodes: {
+            '1': { seasonNumber: 2, episodeNumber: 1, airDate: '2023-07-10' },
+            S1: { seasonNumber: 0, episodeNumber: 2, airDate: '2023-07-03' },
+          },
+        },
+      ],
+      ['graphql.anilist.co', {}, 429],
+    ];
+    // Keep the rate-limit cooldown in the past when the test restores the clock.
+    setSystemTime(new Date('2000-01-01'));
+    try {
+      expect(await cachedAniZipEpisodeMap(client, 146065)).toBe('unverified');
+      expect(requestedUrls).toHaveLength(2);
+    } finally {
+      client.clear();
+      setSystemTime();
+    }
   });
 });
 

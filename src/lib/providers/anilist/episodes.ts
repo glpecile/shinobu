@@ -11,6 +11,11 @@ interface AniListAiringNode {
   airingAt: number;
 }
 
+export interface AniListEpisodeSchedule {
+  episodes: number | null;
+  airing: AniListAiringNode[];
+}
+
 interface AniListFuzzyDate {
   year: number | null;
   month: number | null;
@@ -83,6 +88,30 @@ export function getAnimeEpisodes(
 
     yield* completeAiringSchedule(deps, params.mediaId, data.Media);
     return normalizeAnimeEpisodes(data.Media);
+  });
+}
+
+export function getEpisodeSchedule(
+  deps: AniListDeps,
+  mediaId: number,
+): Effect.Effect<AniListEpisodeSchedule | null, ProviderError> {
+  return Effect.gen(function* () {
+    const { Media } = yield* anilistRequest<AnimeEpisodesResponse>(
+      deps,
+      `query ($id: Int) { Media(id: $id) {
+        episodes
+        airingSchedule(page: 1, perPage: 25) {
+          pageInfo { hasNextPage } edges { node { episode airingAt } }
+        }
+      } }`,
+      { variables: { id: mediaId } },
+    );
+    if (Media == null) return null;
+    yield* completeAiringSchedule(deps, mediaId, Media);
+    return {
+      episodes: Media.episodes,
+      airing: (Media.airingSchedule?.edges ?? []).flatMap((edge) => edge?.node ?? []),
+    };
   });
 }
 

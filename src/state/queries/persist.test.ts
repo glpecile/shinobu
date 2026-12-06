@@ -223,7 +223,7 @@ describe('serialize / deserialize', () => {
       [1, { season: 1, number: 1 }],
       [2, { season: 1, number: 2 }],
     ]);
-    const restored = restoredData(clientWith(['mapping', 'anizip-episodes', 154587], data)) as Map<
+    const restored = restoredData(clientWith(['mapping', 'anilist-episodes', 154587], data)) as Map<
       number,
       { season: number; number: number }
     >;
@@ -240,7 +240,7 @@ describe('serialize / deserialize', () => {
       c: new Map<string, number>(),
       d: new Set(['x']),
     };
-    const restored = restoredData(clientWith(['mapping', 'anizip-episodes', 1], data)) as {
+    const restored = restoredData(clientWith(['mapping', 'anilist-episodes', 1], data)) as {
       a: { b: Map<string, number> };
       c: Map<string, number>;
       d: Set<string>;
@@ -264,7 +264,8 @@ describe('isPersistedQueryKey', () => {
       isPersistedQueryKey(anilistQueryKeys.seasonalAnime({ season: 'SUMMER', year: 2026 })),
     ).toBe(true);
     expect(isPersistedQueryKey(['mapping', 'anizip', { anilistId: 1 }])).toBe(true);
-    expect(isPersistedQueryKey(['mapping', 'anizip-episodes', 1])).toBe(true);
+    expect(isPersistedQueryKey(['mapping', 'anilist-episodes', 1])).toBe(true);
+    expect(isPersistedQueryKey(['mapping', 'anizip-episodes', 1])).toBe(false);
     expect(isPersistedQueryKey(letterboxdQueryKeys.watchlist('gian'))).toBe(true);
     expect(isPersistedQueryKey(simklQueryKeys.trending('movies'))).toBe(true);
     expect(isPersistedQueryKey(simklQueryKeys.trending('tv'))).toBe(true);

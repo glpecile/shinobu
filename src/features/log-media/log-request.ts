@@ -4,7 +4,7 @@ import type { ReadingProgress } from './reading-progress-field';
 
 export type LogRequest = Pick<
   LogMediaVariables,
-  'item' | 'episodes' | 'entryEpisodes' | 'watchedAt' | 'tags' | 'liked'
+  'item' | 'episodes' | 'entryEpisodes' | 'entryEpisodeSource' | 'watchedAt' | 'tags' | 'liked'
 > & {
   title: string;
   description: string;

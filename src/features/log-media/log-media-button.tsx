@@ -2,9 +2,12 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { useCatchUpControls, useQuickLogBusy } from '@/features/log-media/session/state';
+import { anilistEpisodeNumberForAniDb } from '@/lib/providers/mapping/anizip';
+import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
 import { Provider } from '@/lib/providers/types';
 import { hasAired } from '@/lib/time/has-aired';
 import { useAniListEntryStateQuery, useAniListEpisodesQuery } from '@/state/queries/anilist';
+import { useAniZipEpisodeMapQuery } from '@/state/queries/mapping';
 import { useShowSeasonsQuery, useShowSeasonsSource } from '@/state/queries/show-seasons';
 import { useSimklLibraryEntryQuery } from '@/state/queries/simkl';
 import { useFilmPlaysQuery } from '@/state/queries/use-diary-feed';
@@ -64,6 +67,14 @@ function LogWatchButton({
     item: isAnimeSeries && item.externalIds.simkl != null ? item : null,
     enabled: connected.includes(Provider.Simkl),
   });
+  const anilistProgress = anilistEntry.data?.entry?.progress;
+  const simklNumbering =
+    isAnimeSeries &&
+    anilistProgress == null &&
+    (simklAnimeEntry.data != null || parseSimklItemId(item.id) != null);
+  const episodeMap = useAniZipEpisodeMapQuery(
+    simklNumbering && simklAnimeEntry.data == null ? item.externalIds.anilist : undefined,
+  );
   const { writable: targets, manual: manualTargets } = useLogTargetsSplit(item);
 
   const isFilmLike = item.type === 'MOVIE' || (item.type === 'ANIME' && item.isFilm === true);
@@ -90,14 +101,15 @@ function LogWatchButton({
   const seriesUnaired = seriesNext?.unaired === true;
 
   const anilistStatus = anilistEntry.data?.entry?.status;
-  const anilistProgress = anilistEntry.data?.entry?.progress;
   const isRewatch =
     watchedInfo != null ||
     (filmPlays.data?.length ?? 0) > 0 ||
     anilistStatus === 'COMPLETED' ||
     anilistStatus === 'REPEATING';
 
-  const total = anilistEntry.data?.total ?? item.totalEpisodes;
+  const total = simklNumbering
+    ? (simklAnimeEntry.data?.item.totalEpisodes ?? item.totalEpisodes)
+    : (anilistEntry.data?.total ?? item.totalEpisodes);
   const currentProgress =
     anilistProgress ?? simklAnimeEntry.data?.item.currentProgress ?? item.currentProgress;
   const entryRepeat =
@@ -108,22 +120,23 @@ function LogWatchButton({
       ? { from: nextEpisode, ...(total != null ? { total } : {}) }
       : null;
 
-  const episodeData = anilistEpisodes.data?.episodes.find((e) => e.number === nextEpisode);
+  const anilistNumber = simklNumbering
+    ? anilistEpisodeNumberForAniDb(episodeMap.data, nextEpisode)
+    : nextEpisode;
+  const episodeData = anilistEpisodes.data?.episodes.find((e) => e.number === anilistNumber);
   const nextEpisodeAired =
     !isAnimeSeries ||
-    (item.externalIds.anilist == null
-      ? simklAnimeEntry.data != null
-        ? simklAnimeEpisodeAired(
-            nextEpisode,
-            { currentProgress, totalEpisodes: total },
-            simklAnimeEntry.data,
-          )
-        : hasStartedAiring(item, [])
-      : anilistEpisodes.status === 'success' &&
-        anilistEpisodes.data != null &&
-        (episodeData == null
-          ? false
-          : episodeData.firstAired == null
+    (simklNumbering && simklAnimeEntry.data != null
+      ? simklAnimeEpisodeAired(
+          nextEpisode,
+          { currentProgress, totalEpisodes: total },
+          simklAnimeEntry.data,
+        )
+      : item.externalIds.anilist == null
+        ? hasStartedAiring(item, [])
+        : anilistEpisodes.status === 'success' &&
+          episodeData != null &&
+          (episodeData.firstAired == null
             ? hasStartedAiring(item, anilistEpisodes.data.episodes)
             : hasAired(episodeData.firstAired)));
 
@@ -193,6 +206,7 @@ function LogWatchButton({
           seriesNextState.status === 'loading' ||
           (upcomingNeeded && seasons.isLoading) ||
           simklAnimeEntry.isLoading ||
+          episodeMap.isLoading ||
           (isManga && anilistEntry.isFetching) ||
           busy
         }
@@ -203,6 +217,7 @@ function LogWatchButton({
             title: action,
             description,
             ...(isAnimeSeries || isManga ? { entryEpisodes: [nextEpisode] } : {}),
+            ...(simklNumbering ? { entryEpisodeSource: Provider.Simkl } : {}),
             ...(chapterRange != null ? { chapterRange } : {}),
             ...(isSeries && seriesNext != null
               ? { episodes: [{ season: seriesNext.season, number: seriesNext.number }] }

@@ -1,4 +1,5 @@
 import type { HttpFetch } from '@/lib/http/types';
+import type { AniListEpisodeSchedule } from '@/lib/providers/anilist/episodes';
 
 const ANIZIP_MAPPINGS_URL = 'https://api.ani.zip/mappings';
 
@@ -48,10 +49,31 @@ export interface AniZipCanonicalEpisode {
    * (docs/solutions/anizip-tvdb-seasons-vs-tracker-seasons.md).
    */
   absolute?: number;
+  anidb?: number;
 }
 
 /** Entry-relative episode number → its canonical `{season, number}`. */
 export type AniZipEpisodeMap = ReadonlyMap<number, AniZipCanonicalEpisode>;
+export type AniZipEpisodeMapping = AniZipEpisodeMap | 'unverified' | null;
+
+export function anilistEpisodeNumberForAniDb(
+  map: AniZipEpisodeMap | null | undefined,
+  number: number,
+): number | undefined {
+  for (const [entryNumber, row] of map ?? []) {
+    if ((row.anidb ?? entryNumber) === number) return entryNumber;
+  }
+  return undefined;
+}
+
+/** Simkl anime diary links carry AniDB episode numbers. */
+export function episodeForAniDbNumber(
+  map: AniZipEpisodeMap | null | undefined,
+  number: number,
+): AniZipCanonicalEpisode | undefined {
+  const entryNumber = anilistEpisodeNumberForAniDb(map, number);
+  return entryNumber == null ? undefined : map?.get(entryNumber);
+}
 
 interface AniZipResponse {
   mappings?: {
@@ -70,15 +92,20 @@ interface AniZipResponse {
  * from `AniZipResponse`: the ids decode stays byte-for-byte what it was, so the
  * feed path never starts retaining this block (plan 0027 KTD1).
  */
-interface AniZipEpisodesResponse {
-  episodes?: Record<
-    string,
-    {
+export type AniZipEpisodes = Record<
+  string,
+  | {
       seasonNumber?: number | null;
       episodeNumber?: number | null;
       absoluteEpisodeNumber?: number | null;
-    } | null
-  > | null;
+      airDate?: string | null;
+    }
+  | null
+  | undefined
+>;
+
+interface AniZipEpisodesResponse {
+  episodes?: AniZipEpisodes | null;
 }
 
 function queryFor(lookup: AniZipLookup): string {
@@ -116,25 +143,31 @@ export async function fetchAniZipIds(
   };
 }
 
-/**
- * Map AniList entry episodes to canonical season and episode numbers. Null means no table.
- * Transport failures throw so callers can retry.
- */
-export async function fetchAniZipEpisodeMap(
+export async function fetchAniZipEpisodes(
   fetch: HttpFetch,
   lookup: AniZipLookup,
-): Promise<AniZipEpisodeMap | null> {
+) {
   const response = await fetch(`${ANIZIP_MAPPINGS_URL}?${queryFor(lookup)}`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`ani.zip episodes ${response.status}`);
   const body = (await response.json()) as AniZipEpisodesResponse;
-  const episodes = body.episodes;
-  if (episodes == null) return null;
+  return body.episodes ?? null;
+}
 
+const DAY_MS = 86_400_000;
+
+function airDay(date: string | null | undefined): number {
+  return Math.floor(Date.parse(date ?? '') / DAY_MS);
+}
+
+/** Map AniList entry episodes to canonical numbers. An unverified table cannot seed fallbacks. */
+export async function buildAniZipEpisodeMap(
+  episodes: AniZipEpisodes,
+  loadSchedule?: () => Promise<AniListEpisodeSchedule | null>,
+): Promise<AniZipEpisodeMapping> {
   const map = new Map<number, AniZipCanonicalEpisode>();
   for (const [key, episode] of Object.entries(episodes)) {
     const entryNumber = Number(key);
-    // "S1"/"S2" (specials) parse to NaN and drop out here.
     if (!Number.isInteger(entryNumber) || entryNumber < 1) continue;
     const season = episode?.seasonNumber;
     const number = episode?.episodeNumber;
@@ -147,5 +180,53 @@ export async function fetchAniZipEpisodeMap(
       ...(absolute != null && Number.isInteger(absolute) && absolute > 0 ? { absolute } : {}),
     });
   }
-  return map;
+
+  const premiere = airDay(episodes['1']?.airDate);
+  const earlySpecials = Object.entries(episodes)
+    .filter(([key]) => key === '0' || /^S\d+$/.test(key))
+    .map(([, episode]) => airDay(episode?.airDate))
+    .filter((day) => Number.isFinite(day) && (!Number.isFinite(premiere) || day <= premiere));
+  if (earlySpecials.length === 0) return map;
+  if (map.size === 0) return 'unverified';
+
+  const schedule = await loadSchedule?.();
+  const count = schedule?.episodes;
+  if (schedule == null || count == null || schedule.airing.length !== count) return 'unverified';
+
+  const days = new Map(
+    schedule.airing.map(({ episode, airingAt }) => [episode, Math.floor((airingAt * 1000) / DAY_MS)]),
+  );
+  const matches = (entry: number, day: number) =>
+    Math.abs((days.get(entry) ?? Number.NaN) - day) <= 1;
+  const uniqueMatch = (entry: number, day: number) =>
+    matches(entry, day) && schedule.airing.filter(({ episode }) => matches(episode, day)).length === 1;
+  const regularMatches = (offset: number) => {
+    for (let key = 1; key <= map.size; key++) {
+      const day = airDay(episodes[key]?.airDate);
+      const entry = key + offset;
+      if (!map.has(key) || !(offset === 0 ? matches(entry, day) : uniqueMatch(entry, day))) {
+        return false;
+      }
+    }
+    return true;
+  };
+  if (count === map.size && regularMatches(0)) return map;
+  if (
+    count === map.size + 1 &&
+    earlySpecials.filter((day) => uniqueMatch(1, day)).length === 1 &&
+    regularMatches(1)
+  ) {
+    return new Map([...map].map(([key, row]) => [key + 1, { ...row, anidb: key }]));
+  }
+  return 'unverified';
+}
+
+/** Map AniList entry episodes to canonical numbers. An unverified table cannot seed fallbacks. */
+export async function fetchAniZipEpisodeMap(
+  fetch: HttpFetch,
+  lookup: AniZipLookup,
+  loadSchedule?: () => Promise<AniListEpisodeSchedule | null>,
+): Promise<AniZipEpisodeMapping> {
+  const episodes = await fetchAniZipEpisodes(fetch, lookup);
+  return episodes == null ? null : buildAniZipEpisodeMap(episodes, loadSchedule);
 }

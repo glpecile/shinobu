@@ -123,7 +123,7 @@ const PERSISTED_PREFIXES: readonly (readonly unknown[])[] = [
   // Keep these literal prefixes aligned with mappingQueryKeys. Importing its module loads the
   // provider read stack at startup.
   ['mapping', 'anizip'],
-  ['mapping', 'anizip-episodes'],
+  ['mapping', 'anilist-episodes'],
   traktQueryKeys.watchedMovies(),
   simklQueryKeys.trending('movies').slice(0, -1),
   simklQueryKeys.trending('tv').slice(0, -1),

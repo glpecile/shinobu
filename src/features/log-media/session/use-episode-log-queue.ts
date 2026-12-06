@@ -14,16 +14,17 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
   const { item } = request;
   const first: CatchUpEpisode = request.episodes?.[0] ?? { number: request.entryEpisodes![0] };
   const canonical = first.season != null;
+  const simklNumbering = request.entryEpisodeSource === Provider.Simkl;
   const connected = useConnectedProviders();
   const source = useShowSeasonsSource(item);
   const seasons = useShowSeasonsQuery(canonical ? source : null);
   const anime = useAniListEpisodesQuery({
     mediaId: item.externalIds.anilist,
-    enabled: !canonical,
+    enabled: !canonical && !simklNumbering,
   });
   const anilist = useAniListEntryStateQuery({
     mediaId: item.externalIds.anilist,
-    enabled: !canonical && connected.includes(Provider.AniList),
+    enabled: !canonical && !simklNumbering && connected.includes(Provider.AniList),
   });
   const canonicalAnilist = useAniListEpisodeWatchedQuery({
     item,
@@ -59,7 +60,7 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
       ? connected.includes(Provider.Trakt) && item.externalIds.trakt != null
         ? trakt.isError
         : connected.includes(Provider.Simkl) && simkl.isError
-      : connected.includes(Provider.AniList) && item.externalIds.anilist != null
+      : !simklNumbering && connected.includes(Provider.AniList) && item.externalIds.anilist != null
         ? anilist.isError
         : connected.includes(Provider.Simkl) && simklAnime.isError
   )
@@ -88,7 +89,7 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
   }
 
   const progress =
-    connected.includes(Provider.AniList) && anilist.data != null
+    !simklNumbering && connected.includes(Provider.AniList) && anilist.data != null
       ? (anilist.data.entry?.progress ?? 0)
       : connected.includes(Provider.Simkl) && simklAnime.data != null
         ? simklAnime.data.item.currentProgress
@@ -97,7 +98,7 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
   const total = entry?.item.totalEpisodes;
   const airedCount =
     total != null && entry?.notAiredEpisodes != null ? total - entry.notAiredEpisodes : null;
-  if (item.externalIds.anilist == null && airedCount != null) {
+  if ((simklNumbering || item.externalIds.anilist == null) && airedCount != null) {
     for (
       let number = first.number + 1;
       number <= Math.min(airedCount, first.number + 200);
@@ -107,9 +108,11 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
       candidates.push({ number });
     }
   }
-  for (const episode of airedAnimeEpisodes(item, anime.data?.episodes ?? [], airedCount)) {
-    if (episode.number > progress && !entry?.watchedKeys.has(`1-${episode.number}`)) {
-      candidates.push({ number: episode.number, title: episode.title });
+  if (!simklNumbering) {
+    for (const episode of airedAnimeEpisodes(item, anime.data?.episodes ?? [], airedCount)) {
+      if (episode.number > progress && !entry?.watchedKeys.has(`1-${episode.number}`)) {
+        candidates.push({ number: episode.number, title: episode.title });
+      }
     }
   }
   return catalogueCatchUpQueue(first, candidates);

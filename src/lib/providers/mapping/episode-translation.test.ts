@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { AniZipEpisodeMap } from './anizip';
-import { continuePrequelTable, translateEntryEpisodes } from './episode-translation';
+import { continuePrequelTable, entryNumberFor, translateEntryEpisodes } from './episode-translation';
 import type { SeasonLayout } from './season-layout';
 
 /**
@@ -128,6 +128,40 @@ describe('translateEntryEpisodes', () => {
       layout: ONE_CONTINUOUS_SEASON,
     });
     expect(result.ok).toBe(false);
+    expect(result.ok === false && result.reason).toContain('gaps');
+  });
+
+  test('an absolute gap keeps direct season numbers usable in both directions', () => {
+    const rows: AniZipEpisodeMap = new Map([
+      [1, { season: 1, number: 16, absolute: 16 }],
+      [2, { season: 1, number: 17, absolute: 18 }],
+      [3, { season: 1, number: 18, absolute: 19 }],
+    ]);
+    expect(translateEntryEpisodes(rows, [3], { layout: ONE_CONTINUOUS_SEASON })).toEqual({
+      ok: true,
+      episodes: [{ season: 1, number: 18 }],
+    });
+    expect(entryNumberFor(rows, { season: 1, number: 18 })).toBe(3);
+    expect(entryNumberFor(rows, { season: 1, number: 19 })).toBeNull();
+    expect(translateEntryEpisodes(rows, [4], { layout: ONE_CONTINUOUS_SEASON }).ok).toBe(false);
+  });
+
+  test('a season-one table shifted in absolute does not steal the next cour via absolute', () => {
+    const shifted: AniZipEpisodeMap = new Map([
+      [2, { season: 1, number: 1, absolute: 2 }],
+      [3, { season: 1, number: 2, absolute: 3 }],
+    ]);
+    expect(entryNumberFor(shifted, { season: 1, number: 2 })).toBe(3);
+    expect(entryNumberFor(shifted, { season: 1, number: 3 })).toBeNull();
+  });
+
+  test('a season-number gap is rejected even when absolute numbers stay consecutive', () => {
+    const gappedSeason: AniZipEpisodeMap = new Map([
+      [1, { season: 1, number: 1, absolute: 1 }],
+      [2, { season: 1, number: 3, absolute: 2 }],
+      [3, { season: 1, number: 4, absolute: 3 }],
+    ]);
+    const result = translateEntryEpisodes(gappedSeason, [2], { layout: ONE_CONTINUOUS_SEASON });
     expect(result.ok === false && result.reason).toContain('gaps');
   });
 

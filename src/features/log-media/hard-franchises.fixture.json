@@ -20,211 +20,481 @@
           "tvdb": 431162,
           "mal": 54492,
           "episodes": 24,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1697904300
+            },
+            {
+              "episode": 2,
+              "airingAt": 1697904300
+            },
+            {
+              "episode": 3,
+              "airingAt": 1697904300
+            },
+            {
+              "episode": 4,
+              "airingAt": 1698509100
+            },
+            {
+              "episode": 5,
+              "airingAt": 1699113900
+            },
+            {
+              "episode": 6,
+              "airingAt": 1699718700
+            },
+            {
+              "episode": 7,
+              "airingAt": 1700323500
+            },
+            {
+              "episode": 8,
+              "airingAt": 1700928300
+            },
+            {
+              "episode": 9,
+              "airingAt": 1701533100
+            },
+            {
+              "episode": 10,
+              "airingAt": 1702137900
+            },
+            {
+              "episode": 11,
+              "airingAt": 1702742700
+            },
+            {
+              "episode": 12,
+              "airingAt": 1703347500
+            },
+            {
+              "episode": 13,
+              "airingAt": 1704557100
+            },
+            {
+              "episode": 14,
+              "airingAt": 1705161900
+            },
+            {
+              "episode": 15,
+              "airingAt": 1705766700
+            },
+            {
+              "episode": 16,
+              "airingAt": 1706371500
+            },
+            {
+              "episode": 17,
+              "airingAt": 1706976300
+            },
+            {
+              "episode": 18,
+              "airingAt": 1707581100
+            },
+            {
+              "episode": 19,
+              "airingAt": 1708185900
+            },
+            {
+              "episode": 20,
+              "airingAt": 1708790700
+            },
+            {
+              "episode": 21,
+              "airingAt": 1709395500
+            },
+            {
+              "episode": 22,
+              "airingAt": 1710000300
+            },
+            {
+              "episode": 23,
+              "airingAt": 1710605100
+            },
+            {
+              "episode": 24,
+              "airingAt": 1711209900
+            }
+          ],
           "prequel": null,
           "later": [
             170508,
             176301
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 1,
-                "number": 1,
-                "absolute": 1
-              }
-            ],
-            [
-              2,
-              {
-                "season": 1,
-                "number": 2,
-                "absolute": 2
-              }
-            ],
-            [
-              3,
-              {
-                "season": 1,
-                "number": 3,
-                "absolute": 3
-              }
-            ],
-            [
-              4,
-              {
-                "season": 1,
-                "number": 4,
-                "absolute": 4
-              }
-            ],
-            [
-              5,
-              {
-                "season": 1,
-                "number": 5,
-                "absolute": 5
-              }
-            ],
-            [
-              6,
-              {
-                "season": 1,
-                "number": 6,
-                "absolute": 6
-              }
-            ],
-            [
-              7,
-              {
-                "season": 1,
-                "number": 7,
-                "absolute": 7
-              }
-            ],
-            [
-              8,
-              {
-                "season": 1,
-                "number": 8,
-                "absolute": 8
-              }
-            ],
-            [
-              9,
-              {
-                "season": 1,
-                "number": 9,
-                "absolute": 9
-              }
-            ],
-            [
-              10,
-              {
-                "season": 1,
-                "number": 10,
-                "absolute": 10
-              }
-            ],
-            [
-              11,
-              {
-                "season": 1,
-                "number": 11,
-                "absolute": 11
-              }
-            ],
-            [
-              12,
-              {
-                "season": 1,
-                "number": 12,
-                "absolute": 12
-              }
-            ],
-            [
-              13,
-              {
-                "season": 1,
-                "number": 13,
-                "absolute": 13
-              }
-            ],
-            [
-              14,
-              {
-                "season": 1,
-                "number": 14,
-                "absolute": 14
-              }
-            ],
-            [
-              15,
-              {
-                "season": 1,
-                "number": 15,
-                "absolute": 15
-              }
-            ],
-            [
-              16,
-              {
-                "season": 1,
-                "number": 16,
-                "absolute": 16
-              }
-            ],
-            [
-              17,
-              {
-                "season": 1,
-                "number": 17,
-                "absolute": 17
-              }
-            ],
-            [
-              18,
-              {
-                "season": 1,
-                "number": 18,
-                "absolute": 18
-              }
-            ],
-            [
-              19,
-              {
-                "season": 1,
-                "number": 19,
-                "absolute": 19
-              }
-            ],
-            [
-              20,
-              {
-                "season": 1,
-                "number": 20,
-                "absolute": 20
-              }
-            ],
-            [
-              21,
-              {
-                "season": 1,
-                "number": 21,
-                "absolute": 21
-              }
-            ],
-            [
-              22,
-              {
-                "season": 1,
-                "number": 22,
-                "absolute": 22
-              }
-            ],
-            [
-              23,
-              {
-                "season": 1,
-                "number": 23,
-                "absolute": 23
-              }
-            ],
-            [
-              24,
-              {
-                "season": 1,
-                "number": 24,
-                "absolute": 24
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 1,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 1,
+              "airDate": "2023-10-22"
+            },
+            "2": {
+              "seasonNumber": 1,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 2,
+              "airDate": "2023-10-22"
+            },
+            "3": {
+              "seasonNumber": 1,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 3,
+              "airDate": "2023-10-22"
+            },
+            "4": {
+              "seasonNumber": 1,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 4,
+              "airDate": "2023-10-29"
+            },
+            "5": {
+              "seasonNumber": 1,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 5,
+              "airDate": "2023-11-04"
+            },
+            "6": {
+              "seasonNumber": 1,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 6,
+              "airDate": "2023-11-12"
+            },
+            "7": {
+              "seasonNumber": 1,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 7,
+              "airDate": "2023-11-19"
+            },
+            "8": {
+              "seasonNumber": 1,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 8,
+              "airDate": "2023-11-26"
+            },
+            "9": {
+              "seasonNumber": 1,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 9,
+              "airDate": "2023-12-03"
+            },
+            "10": {
+              "seasonNumber": 1,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 10,
+              "airDate": "2023-12-10"
+            },
+            "11": {
+              "seasonNumber": 1,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 11,
+              "airDate": "2023-12-17"
+            },
+            "12": {
+              "seasonNumber": 1,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 12,
+              "airDate": "2023-12-24"
+            },
+            "13": {
+              "seasonNumber": 1,
+              "episodeNumber": 13,
+              "absoluteEpisodeNumber": 13,
+              "airDate": "2024-01-07"
+            },
+            "14": {
+              "seasonNumber": 1,
+              "episodeNumber": 14,
+              "absoluteEpisodeNumber": 14,
+              "airDate": "2024-01-14"
+            },
+            "15": {
+              "seasonNumber": 1,
+              "episodeNumber": 15,
+              "absoluteEpisodeNumber": 15,
+              "airDate": "2024-01-21"
+            },
+            "16": {
+              "seasonNumber": 1,
+              "episodeNumber": 16,
+              "absoluteEpisodeNumber": 16,
+              "airDate": "2024-01-28"
+            },
+            "17": {
+              "seasonNumber": 1,
+              "episodeNumber": 17,
+              "absoluteEpisodeNumber": 17,
+              "airDate": "2024-02-04"
+            },
+            "18": {
+              "seasonNumber": 1,
+              "episodeNumber": 18,
+              "absoluteEpisodeNumber": 18,
+              "airDate": "2024-02-11"
+            },
+            "19": {
+              "seasonNumber": 1,
+              "episodeNumber": 19,
+              "absoluteEpisodeNumber": 19,
+              "airDate": "2024-02-18"
+            },
+            "20": {
+              "seasonNumber": 1,
+              "episodeNumber": 20,
+              "absoluteEpisodeNumber": 20,
+              "airDate": "2024-02-25"
+            },
+            "21": {
+              "seasonNumber": 1,
+              "episodeNumber": 21,
+              "absoluteEpisodeNumber": 21,
+              "airDate": "2024-03-03"
+            },
+            "22": {
+              "seasonNumber": 1,
+              "episodeNumber": 22,
+              "absoluteEpisodeNumber": 22,
+              "airDate": "2024-03-10"
+            },
+            "23": {
+              "seasonNumber": 1,
+              "episodeNumber": 23,
+              "absoluteEpisodeNumber": 23,
+              "airDate": "2024-03-17"
+            },
+            "24": {
+              "seasonNumber": 1,
+              "episodeNumber": 24,
+              "absoluteEpisodeNumber": 24,
+              "airDate": "2024-03-24"
+            },
+            "S1": {
+              "seasonNumber": 0,
+              "episodeNumber": 1,
+              "airDate": "2023-10-23"
+            },
+            "S2": {
+              "seasonNumber": 0,
+              "episodeNumber": 2,
+              "airDate": "2023-10-23"
+            },
+            "S3": {
+              "seasonNumber": 0,
+              "episodeNumber": 3,
+              "airDate": "2023-10-23"
+            },
+            "S4": {
+              "seasonNumber": 0,
+              "episodeNumber": 4,
+              "airDate": "2023-10-30"
+            },
+            "S5": {
+              "seasonNumber": 0,
+              "episodeNumber": 5,
+              "airDate": "2023-11-06"
+            },
+            "S6": {
+              "seasonNumber": 0,
+              "episodeNumber": 6,
+              "airDate": "2023-11-13"
+            },
+            "S7": {
+              "seasonNumber": 0,
+              "episodeNumber": 7,
+              "airDate": "2023-11-20"
+            },
+            "S8": {
+              "seasonNumber": 0,
+              "episodeNumber": 8,
+              "airDate": "2023-11-27"
+            },
+            "S9": {
+              "seasonNumber": 0,
+              "episodeNumber": 9,
+              "airDate": "2023-12-04"
+            },
+            "S10": {
+              "seasonNumber": 0,
+              "episodeNumber": 10,
+              "airDate": "2023-12-11"
+            },
+            "S11": {
+              "seasonNumber": 0,
+              "episodeNumber": 11,
+              "airDate": "2023-12-18"
+            },
+            "S12": {
+              "seasonNumber": 0,
+              "episodeNumber": 12,
+              "airDate": "2023-12-25"
+            },
+            "S25": {},
+            "S13": {
+              "seasonNumber": 0,
+              "episodeNumber": 13,
+              "airDate": "2024-01-08"
+            },
+            "S14": {
+              "seasonNumber": 0,
+              "episodeNumber": 14,
+              "airDate": "2024-01-15"
+            },
+            "S15": {
+              "seasonNumber": 0,
+              "episodeNumber": 15,
+              "airDate": "2024-01-22"
+            },
+            "S16": {
+              "seasonNumber": 0,
+              "episodeNumber": 16,
+              "airDate": "2024-01-29"
+            },
+            "S17": {
+              "seasonNumber": 0,
+              "episodeNumber": 17,
+              "airDate": "2024-02-05"
+            },
+            "S18": {
+              "seasonNumber": 0,
+              "episodeNumber": 18,
+              "airDate": "2024-02-12"
+            },
+            "S19": {
+              "seasonNumber": 0,
+              "episodeNumber": 19,
+              "airDate": "2024-02-19"
+            },
+            "S20": {
+              "seasonNumber": 0,
+              "episodeNumber": 20,
+              "airDate": "2024-02-26"
+            },
+            "S21": {
+              "seasonNumber": 0,
+              "episodeNumber": 21,
+              "airDate": "2024-03-04"
+            },
+            "S22": {
+              "seasonNumber": 0,
+              "episodeNumber": 22,
+              "airDate": "2024-03-11"
+            },
+            "S23": {
+              "seasonNumber": 0,
+              "episodeNumber": 23,
+              "airDate": "2024-03-18"
+            },
+            "S24": {
+              "seasonNumber": 0,
+              "episodeNumber": 24,
+              "airDate": "2024-03-25"
+            },
+            "S26": {}
+          }
         },
         {
           "anilist": 176301,
           "tvdb": 431162,
           "mal": 58514,
           "episodes": 24,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1736517600
+            },
+            {
+              "episode": 2,
+              "airingAt": 1737122400
+            },
+            {
+              "episode": 3,
+              "airingAt": 1737727200
+            },
+            {
+              "episode": 4,
+              "airingAt": 1738332000
+            },
+            {
+              "episode": 5,
+              "airingAt": 1738936800
+            },
+            {
+              "episode": 6,
+              "airingAt": 1739541600
+            },
+            {
+              "episode": 7,
+              "airingAt": 1740146400
+            },
+            {
+              "episode": 8,
+              "airingAt": 1740751200
+            },
+            {
+              "episode": 9,
+              "airingAt": 1741356000
+            },
+            {
+              "episode": 10,
+              "airingAt": 1741960800
+            },
+            {
+              "episode": 11,
+              "airingAt": 1742565600
+            },
+            {
+              "episode": 12,
+              "airingAt": 1743170400
+            },
+            {
+              "episode": 13,
+              "airingAt": 1743775200
+            },
+            {
+              "episode": 14,
+              "airingAt": 1744380000
+            },
+            {
+              "episode": 15,
+              "airingAt": 1744984800
+            },
+            {
+              "episode": 16,
+              "airingAt": 1745589600
+            },
+            {
+              "episode": 17,
+              "airingAt": 1746194400
+            },
+            {
+              "episode": 18,
+              "airingAt": 1746799200
+            },
+            {
+              "episode": 19,
+              "airingAt": 1748008800
+            },
+            {
+              "episode": 20,
+              "airingAt": 1748613600
+            },
+            {
+              "episode": 21,
+              "airingAt": 1749218400
+            },
+            {
+              "episode": 22,
+              "airingAt": 1749823200
+            },
+            {
+              "episode": 23,
+              "airingAt": 1751032800
+            },
+            {
+              "episode": 24,
+              "airingAt": 1751637600
+            }
+          ],
           "prequel": {
             "id": 161645,
             "episodes": 24
@@ -233,206 +503,340 @@
             186148,
             195516
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 2,
-                "number": 1,
-                "absolute": 25
-              }
-            ],
-            [
-              2,
-              {
-                "season": 2,
-                "number": 2,
-                "absolute": 26
-              }
-            ],
-            [
-              3,
-              {
-                "season": 2,
-                "number": 3,
-                "absolute": 27
-              }
-            ],
-            [
-              4,
-              {
-                "season": 2,
-                "number": 4,
-                "absolute": 28
-              }
-            ],
-            [
-              5,
-              {
-                "season": 2,
-                "number": 5,
-                "absolute": 29
-              }
-            ],
-            [
-              6,
-              {
-                "season": 2,
-                "number": 6,
-                "absolute": 30
-              }
-            ],
-            [
-              7,
-              {
-                "season": 2,
-                "number": 7,
-                "absolute": 31
-              }
-            ],
-            [
-              8,
-              {
-                "season": 2,
-                "number": 8,
-                "absolute": 32
-              }
-            ],
-            [
-              9,
-              {
-                "season": 2,
-                "number": 9,
-                "absolute": 33
-              }
-            ],
-            [
-              10,
-              {
-                "season": 2,
-                "number": 10,
-                "absolute": 34
-              }
-            ],
-            [
-              11,
-              {
-                "season": 2,
-                "number": 11,
-                "absolute": 35
-              }
-            ],
-            [
-              12,
-              {
-                "season": 2,
-                "number": 12,
-                "absolute": 36
-              }
-            ],
-            [
-              13,
-              {
-                "season": 2,
-                "number": 13,
-                "absolute": 37
-              }
-            ],
-            [
-              14,
-              {
-                "season": 2,
-                "number": 14,
-                "absolute": 38
-              }
-            ],
-            [
-              15,
-              {
-                "season": 2,
-                "number": 15,
-                "absolute": 39
-              }
-            ],
-            [
-              16,
-              {
-                "season": 2,
-                "number": 16,
-                "absolute": 40
-              }
-            ],
-            [
-              17,
-              {
-                "season": 2,
-                "number": 17,
-                "absolute": 41
-              }
-            ],
-            [
-              18,
-              {
-                "season": 2,
-                "number": 18,
-                "absolute": 42
-              }
-            ],
-            [
-              19,
-              {
-                "season": 2,
-                "number": 19,
-                "absolute": 43
-              }
-            ],
-            [
-              20,
-              {
-                "season": 2,
-                "number": 20,
-                "absolute": 44
-              }
-            ],
-            [
-              21,
-              {
-                "season": 2,
-                "number": 21,
-                "absolute": 45
-              }
-            ],
-            [
-              22,
-              {
-                "season": 2,
-                "number": 22,
-                "absolute": 46
-              }
-            ],
-            [
-              23,
-              {
-                "season": 2,
-                "number": 23,
-                "absolute": 47
-              }
-            ],
-            [
-              24,
-              {
-                "season": 2,
-                "number": 24,
-                "absolute": 48
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 2,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 25,
+              "airDate": "2025-01-10"
+            },
+            "2": {
+              "seasonNumber": 2,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 26,
+              "airDate": "2025-01-17"
+            },
+            "3": {
+              "seasonNumber": 2,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 27,
+              "airDate": "2025-01-24"
+            },
+            "4": {
+              "seasonNumber": 2,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 28,
+              "airDate": "2025-01-31"
+            },
+            "5": {
+              "seasonNumber": 2,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 29,
+              "airDate": "2025-02-07"
+            },
+            "6": {
+              "seasonNumber": 2,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 30,
+              "airDate": "2025-02-14"
+            },
+            "7": {
+              "seasonNumber": 2,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 31,
+              "airDate": "2025-02-21"
+            },
+            "8": {
+              "seasonNumber": 2,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 32,
+              "airDate": "2025-02-28"
+            },
+            "9": {
+              "seasonNumber": 2,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 33,
+              "airDate": "2025-03-07"
+            },
+            "10": {
+              "seasonNumber": 2,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 34,
+              "airDate": "2025-03-14"
+            },
+            "11": {
+              "seasonNumber": 2,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 35,
+              "airDate": "2025-03-21"
+            },
+            "12": {
+              "seasonNumber": 2,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 36,
+              "airDate": "2025-03-28"
+            },
+            "13": {
+              "seasonNumber": 2,
+              "episodeNumber": 13,
+              "absoluteEpisodeNumber": 37,
+              "airDate": "2025-04-04"
+            },
+            "14": {
+              "seasonNumber": 2,
+              "episodeNumber": 14,
+              "absoluteEpisodeNumber": 38,
+              "airDate": "2025-04-11"
+            },
+            "15": {
+              "seasonNumber": 2,
+              "episodeNumber": 15,
+              "absoluteEpisodeNumber": 39,
+              "airDate": "2025-04-18"
+            },
+            "16": {
+              "seasonNumber": 2,
+              "episodeNumber": 16,
+              "absoluteEpisodeNumber": 40,
+              "airDate": "2025-04-25"
+            },
+            "17": {
+              "seasonNumber": 2,
+              "episodeNumber": 17,
+              "absoluteEpisodeNumber": 41,
+              "airDate": "2025-05-02"
+            },
+            "18": {
+              "seasonNumber": 2,
+              "episodeNumber": 18,
+              "absoluteEpisodeNumber": 42,
+              "airDate": "2025-05-09"
+            },
+            "19": {
+              "seasonNumber": 2,
+              "episodeNumber": 19,
+              "absoluteEpisodeNumber": 43,
+              "airDate": "2025-05-23"
+            },
+            "20": {
+              "seasonNumber": 2,
+              "episodeNumber": 20,
+              "absoluteEpisodeNumber": 44,
+              "airDate": "2025-05-30"
+            },
+            "21": {
+              "seasonNumber": 2,
+              "episodeNumber": 21,
+              "absoluteEpisodeNumber": 45,
+              "airDate": "2025-06-06"
+            },
+            "22": {
+              "seasonNumber": 2,
+              "episodeNumber": 22,
+              "absoluteEpisodeNumber": 46,
+              "airDate": "2025-06-13"
+            },
+            "23": {
+              "seasonNumber": 2,
+              "episodeNumber": 23,
+              "absoluteEpisodeNumber": 47,
+              "airDate": "2025-06-27"
+            },
+            "24": {
+              "seasonNumber": 2,
+              "episodeNumber": 24,
+              "absoluteEpisodeNumber": 48,
+              "airDate": "2025-07-04"
+            },
+            "S1": {
+              "seasonNumber": 0,
+              "episodeNumber": 25,
+              "airDate": "2025-01-13"
+            },
+            "S2": {
+              "seasonNumber": 0,
+              "episodeNumber": 26,
+              "airDate": "2025-01-20"
+            },
+            "S3": {
+              "seasonNumber": 0,
+              "episodeNumber": 27,
+              "airDate": "2025-01-27"
+            },
+            "S4": {
+              "seasonNumber": 0,
+              "episodeNumber": 28,
+              "airDate": "2025-02-03"
+            },
+            "S5": {
+              "seasonNumber": 0,
+              "episodeNumber": 29,
+              "airDate": "2025-02-10"
+            },
+            "S6": {
+              "seasonNumber": 0,
+              "episodeNumber": 30,
+              "airDate": "2025-02-17"
+            },
+            "S7": {
+              "seasonNumber": 0,
+              "episodeNumber": 31,
+              "airDate": "2025-02-24"
+            },
+            "S8": {
+              "seasonNumber": 0,
+              "episodeNumber": 32,
+              "airDate": "2025-03-03"
+            },
+            "S9": {
+              "seasonNumber": 0,
+              "episodeNumber": 33,
+              "airDate": "2025-03-10"
+            },
+            "S10": {
+              "seasonNumber": 0,
+              "episodeNumber": 34,
+              "airDate": "2025-03-17"
+            },
+            "S11": {
+              "seasonNumber": 0,
+              "episodeNumber": 35,
+              "airDate": "2025-03-24"
+            },
+            "S12": {
+              "seasonNumber": 0,
+              "episodeNumber": 36,
+              "airDate": "2025-03-31"
+            },
+            "S13": {
+              "seasonNumber": 0,
+              "episodeNumber": 37,
+              "airDate": "2025-04-07"
+            },
+            "S14": {
+              "seasonNumber": 0,
+              "episodeNumber": 38,
+              "airDate": "2025-04-14"
+            },
+            "S15": {
+              "seasonNumber": 0,
+              "episodeNumber": 39,
+              "airDate": "2025-04-21"
+            },
+            "S16": {
+              "seasonNumber": 0,
+              "episodeNumber": 40,
+              "airDate": "2025-04-28"
+            },
+            "S27": {},
+            "S17": {
+              "seasonNumber": 0,
+              "episodeNumber": 41,
+              "airDate": "2025-05-05"
+            },
+            "S18": {
+              "seasonNumber": 0,
+              "episodeNumber": 42,
+              "airDate": "2025-05-12"
+            },
+            "S19": {
+              "seasonNumber": 0,
+              "episodeNumber": 43,
+              "airDate": "2025-05-26"
+            },
+            "S28": {
+              "seasonNumber": 0,
+              "episodeNumber": 47,
+              "airDate": "2025-06-19"
+            },
+            "S20": {
+              "seasonNumber": 0,
+              "episodeNumber": 44,
+              "airDate": "2025-06-02"
+            },
+            "S21": {
+              "seasonNumber": 0,
+              "episodeNumber": 45,
+              "airDate": "2025-06-09"
+            },
+            "S22": {
+              "seasonNumber": 0,
+              "episodeNumber": 46,
+              "airDate": "2025-06-16"
+            },
+            "S25": {
+              "seasonNumber": 0,
+              "episodeNumber": 49,
+              "airDate": "2025-06-30"
+            },
+            "S23": {},
+            "S24": {
+              "seasonNumber": 0,
+              "episodeNumber": 48,
+              "airDate": "2025-06-26"
+            },
+            "S26": {
+              "seasonNumber": 0,
+              "episodeNumber": 50,
+              "airDate": "2025-07-07"
+            }
+          }
         },
         {
           "anilist": 195516,
           "tvdb": 431162,
           "mal": 61987,
           "episodes": 12,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1790949600
+            },
+            {
+              "episode": 2,
+              "airingAt": 1791554400
+            },
+            {
+              "episode": 3,
+              "airingAt": 1792159200
+            },
+            {
+              "episode": 4,
+              "airingAt": 1792764000
+            },
+            {
+              "episode": 5,
+              "airingAt": 1793368800
+            },
+            {
+              "episode": 6,
+              "airingAt": 1793973600
+            },
+            {
+              "episode": 7,
+              "airingAt": 1794578400
+            },
+            {
+              "episode": 8,
+              "airingAt": 1795183200
+            },
+            {
+              "episode": 9,
+              "airingAt": 1795788000
+            },
+            {
+              "episode": 10,
+              "airingAt": 1796392800
+            },
+            {
+              "episode": 11,
+              "airingAt": 1796997600
+            },
+            {
+              "episode": 12,
+              "airingAt": 1797602400
+            }
+          ],
           "prequel": {
             "id": 176301,
             "episodes": 24
@@ -441,104 +845,120 @@
             200927,
             218532
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 3,
-                "number": 1,
-                "absolute": 49
-              }
-            ],
-            [
-              2,
-              {
-                "season": 3,
-                "number": 2,
-                "absolute": 50
-              }
-            ],
-            [
-              3,
-              {
-                "season": 3,
-                "number": 3,
-                "absolute": 51
-              }
-            ],
-            [
-              4,
-              {
-                "season": 3,
-                "number": 4,
-                "absolute": 52
-              }
-            ],
-            [
-              5,
-              {
-                "season": 3,
-                "number": 5,
-                "absolute": 53
-              }
-            ],
-            [
-              6,
-              {
-                "season": 3,
-                "number": 6,
-                "absolute": 54
-              }
-            ],
-            [
-              7,
-              {
-                "season": 3,
-                "number": 7,
-                "absolute": 55
-              }
-            ],
-            [
-              8,
-              {
-                "season": 3,
-                "number": 8,
-                "absolute": 56
-              }
-            ],
-            [
-              9,
-              {
-                "season": 3,
-                "number": 9,
-                "absolute": 57
-              }
-            ],
-            [
-              10,
-              {
-                "season": 3,
-                "number": 10,
-                "absolute": 58
-              }
-            ],
-            [
-              11,
-              {
-                "season": 3,
-                "number": 11,
-                "absolute": 59
-              }
-            ],
-            [
-              12,
-              {
-                "season": 3,
-                "number": 12,
-                "absolute": 60
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 3,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 49,
+              "airDate": "2026-10-02"
+            },
+            "2": {
+              "seasonNumber": 3,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 50,
+              "airDate": "2026-10-09"
+            },
+            "3": {
+              "seasonNumber": 3,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 51,
+              "airDate": "2026-10-16"
+            },
+            "4": {
+              "seasonNumber": 3,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 52,
+              "airDate": "2026-10-23"
+            },
+            "5": {
+              "seasonNumber": 3,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 53,
+              "airDate": "2026-10-30"
+            },
+            "6": {
+              "seasonNumber": 3,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 54,
+              "airDate": "2026-11-06"
+            },
+            "7": {
+              "seasonNumber": 3,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 55,
+              "airDate": "2026-11-13"
+            },
+            "8": {
+              "seasonNumber": 3,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 56,
+              "airDate": "2026-11-20"
+            },
+            "9": {
+              "seasonNumber": 3,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 57,
+              "airDate": "2026-11-27"
+            },
+            "10": {
+              "seasonNumber": 3,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 58,
+              "airDate": "2026-12-04"
+            },
+            "11": {
+              "seasonNumber": 3,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 59,
+              "airDate": "2026-12-11"
+            },
+            "12": {
+              "seasonNumber": 3,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 60,
+              "airDate": "2026-12-18"
+            },
+            "S1": {
+              "seasonNumber": 0,
+              "episodeNumber": 52,
+              "airDate": "2026-10-05"
+            },
+            "S2": {
+              "seasonNumber": 0,
+              "episodeNumber": 53,
+              "airDate": "2026-10-12"
+            },
+            "S3": {
+              "seasonNumber": 0,
+              "episodeNumber": 54,
+              "airDate": "2026-10-19"
+            },
+            "S4": {
+              "seasonNumber": 0,
+              "episodeNumber": 55,
+              "airDate": "2026-10-26"
+            },
+            "S5": {
+              "seasonNumber": 0,
+              "episodeNumber": 56,
+              "airDate": "2026-11-02"
+            },
+            "S6": {
+              "seasonNumber": 0,
+              "episodeNumber": 57,
+              "airDate": "2026-11-09"
+            },
+            "S7": {
+              "seasonNumber": 0,
+              "episodeNumber": 58,
+              "airDate": "2026-11-16"
+            },
+            "S8": {
+              "seasonNumber": 0,
+              "episodeNumber": 59,
+              "airDate": "2026-11-23"
+            }
+          }
         }
       ]
     },
@@ -561,244 +981,455 @@
           "tvdb": 424536,
           "mal": 52991,
           "episodes": 28,
+          "airing": [
+            {
+              "episode": 5,
+              "airingAt": 1696600800
+            },
+            {
+              "episode": 6,
+              "airingAt": 1697205600
+            },
+            {
+              "episode": 7,
+              "airingAt": 1697810400
+            },
+            {
+              "episode": 8,
+              "airingAt": 1698415200
+            },
+            {
+              "episode": 9,
+              "airingAt": 1699020000
+            },
+            {
+              "episode": 10,
+              "airingAt": 1699624800
+            },
+            {
+              "episode": 11,
+              "airingAt": 1700229600
+            },
+            {
+              "episode": 12,
+              "airingAt": 1700834400
+            },
+            {
+              "episode": 13,
+              "airingAt": 1701439200
+            },
+            {
+              "episode": 14,
+              "airingAt": 1702044000
+            },
+            {
+              "episode": 15,
+              "airingAt": 1702648800
+            },
+            {
+              "episode": 16,
+              "airingAt": 1703253600
+            },
+            {
+              "episode": 17,
+              "airingAt": 1704463200
+            },
+            {
+              "episode": 18,
+              "airingAt": 1705068000
+            },
+            {
+              "episode": 19,
+              "airingAt": 1705672800
+            },
+            {
+              "episode": 20,
+              "airingAt": 1706277600
+            },
+            {
+              "episode": 21,
+              "airingAt": 1706882400
+            },
+            {
+              "episode": 22,
+              "airingAt": 1707487200
+            },
+            {
+              "episode": 23,
+              "airingAt": 1708092000
+            },
+            {
+              "episode": 24,
+              "airingAt": 1708696800
+            },
+            {
+              "episode": 25,
+              "airingAt": 1709301600
+            },
+            {
+              "episode": 26,
+              "airingAt": 1709906400
+            },
+            {
+              "episode": 27,
+              "airingAt": 1710511200
+            },
+            {
+              "episode": 28,
+              "airingAt": 1711116000
+            }
+          ],
           "prequel": null,
           "later": [
             170068,
             182255,
             189513
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 1,
-                "number": 1,
-                "absolute": 1
-              }
-            ],
-            [
-              2,
-              {
-                "season": 1,
-                "number": 2,
-                "absolute": 2
-              }
-            ],
-            [
-              3,
-              {
-                "season": 1,
-                "number": 3,
-                "absolute": 3
-              }
-            ],
-            [
-              4,
-              {
-                "season": 1,
-                "number": 4,
-                "absolute": 4
-              }
-            ],
-            [
-              5,
-              {
-                "season": 1,
-                "number": 5,
-                "absolute": 5
-              }
-            ],
-            [
-              6,
-              {
-                "season": 1,
-                "number": 6,
-                "absolute": 6
-              }
-            ],
-            [
-              7,
-              {
-                "season": 1,
-                "number": 7,
-                "absolute": 7
-              }
-            ],
-            [
-              8,
-              {
-                "season": 1,
-                "number": 8,
-                "absolute": 8
-              }
-            ],
-            [
-              9,
-              {
-                "season": 1,
-                "number": 9,
-                "absolute": 9
-              }
-            ],
-            [
-              10,
-              {
-                "season": 1,
-                "number": 10,
-                "absolute": 10
-              }
-            ],
-            [
-              11,
-              {
-                "season": 1,
-                "number": 11,
-                "absolute": 11
-              }
-            ],
-            [
-              12,
-              {
-                "season": 1,
-                "number": 12,
-                "absolute": 12
-              }
-            ],
-            [
-              13,
-              {
-                "season": 1,
-                "number": 13,
-                "absolute": 13
-              }
-            ],
-            [
-              14,
-              {
-                "season": 1,
-                "number": 14,
-                "absolute": 14
-              }
-            ],
-            [
-              15,
-              {
-                "season": 1,
-                "number": 15,
-                "absolute": 15
-              }
-            ],
-            [
-              16,
-              {
-                "season": 1,
-                "number": 16,
-                "absolute": 16
-              }
-            ],
-            [
-              17,
-              {
-                "season": 1,
-                "number": 17,
-                "absolute": 17
-              }
-            ],
-            [
-              18,
-              {
-                "season": 1,
-                "number": 18,
-                "absolute": 18
-              }
-            ],
-            [
-              19,
-              {
-                "season": 1,
-                "number": 19,
-                "absolute": 19
-              }
-            ],
-            [
-              20,
-              {
-                "season": 1,
-                "number": 20,
-                "absolute": 20
-              }
-            ],
-            [
-              21,
-              {
-                "season": 1,
-                "number": 21,
-                "absolute": 21
-              }
-            ],
-            [
-              22,
-              {
-                "season": 1,
-                "number": 22,
-                "absolute": 22
-              }
-            ],
-            [
-              23,
-              {
-                "season": 1,
-                "number": 23,
-                "absolute": 23
-              }
-            ],
-            [
-              24,
-              {
-                "season": 1,
-                "number": 24,
-                "absolute": 24
-              }
-            ],
-            [
-              25,
-              {
-                "season": 1,
-                "number": 25,
-                "absolute": 25
-              }
-            ],
-            [
-              26,
-              {
-                "season": 1,
-                "number": 26,
-                "absolute": 26
-              }
-            ],
-            [
-              27,
-              {
-                "season": 1,
-                "number": 27,
-                "absolute": 27
-              }
-            ],
-            [
-              28,
-              {
-                "season": 1,
-                "number": 28,
-                "absolute": 28
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 1,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 1,
+              "airDate": "2023-09-29"
+            },
+            "2": {
+              "seasonNumber": 1,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 2,
+              "airDate": "2023-09-29"
+            },
+            "3": {
+              "seasonNumber": 1,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 3,
+              "airDate": "2023-09-29"
+            },
+            "4": {
+              "seasonNumber": 1,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 4,
+              "airDate": "2023-09-29"
+            },
+            "5": {
+              "seasonNumber": 1,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 5,
+              "airDate": "2023-10-06"
+            },
+            "6": {
+              "seasonNumber": 1,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 6,
+              "airDate": "2023-10-13"
+            },
+            "7": {
+              "seasonNumber": 1,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 7,
+              "airDate": "2023-10-20"
+            },
+            "8": {
+              "seasonNumber": 1,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 8,
+              "airDate": "2023-10-27"
+            },
+            "9": {
+              "seasonNumber": 1,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 9,
+              "airDate": "2023-11-03"
+            },
+            "10": {
+              "seasonNumber": 1,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 10,
+              "airDate": "2023-11-10"
+            },
+            "11": {
+              "seasonNumber": 1,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 11,
+              "airDate": "2023-11-17"
+            },
+            "12": {
+              "seasonNumber": 1,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 12,
+              "airDate": "2023-11-24"
+            },
+            "13": {
+              "seasonNumber": 1,
+              "episodeNumber": 13,
+              "absoluteEpisodeNumber": 13,
+              "airDate": "2023-12-01"
+            },
+            "14": {
+              "seasonNumber": 1,
+              "episodeNumber": 14,
+              "absoluteEpisodeNumber": 14,
+              "airDate": "2023-12-08"
+            },
+            "15": {
+              "seasonNumber": 1,
+              "episodeNumber": 15,
+              "absoluteEpisodeNumber": 15,
+              "airDate": "2023-12-15"
+            },
+            "16": {
+              "seasonNumber": 1,
+              "episodeNumber": 16,
+              "absoluteEpisodeNumber": 16,
+              "airDate": "2023-12-22"
+            },
+            "17": {
+              "seasonNumber": 1,
+              "episodeNumber": 17,
+              "absoluteEpisodeNumber": 17,
+              "airDate": "2024-01-05"
+            },
+            "18": {
+              "seasonNumber": 1,
+              "episodeNumber": 18,
+              "absoluteEpisodeNumber": 18,
+              "airDate": "2024-01-12"
+            },
+            "19": {
+              "seasonNumber": 1,
+              "episodeNumber": 19,
+              "absoluteEpisodeNumber": 19,
+              "airDate": "2024-01-19"
+            },
+            "20": {
+              "seasonNumber": 1,
+              "episodeNumber": 20,
+              "absoluteEpisodeNumber": 20,
+              "airDate": "2024-01-26"
+            },
+            "21": {
+              "seasonNumber": 1,
+              "episodeNumber": 21,
+              "absoluteEpisodeNumber": 21,
+              "airDate": "2024-02-02"
+            },
+            "22": {
+              "seasonNumber": 1,
+              "episodeNumber": 22,
+              "absoluteEpisodeNumber": 22,
+              "airDate": "2024-02-09"
+            },
+            "23": {
+              "seasonNumber": 1,
+              "episodeNumber": 23,
+              "absoluteEpisodeNumber": 23,
+              "airDate": "2024-02-16"
+            },
+            "24": {
+              "seasonNumber": 1,
+              "episodeNumber": 24,
+              "absoluteEpisodeNumber": 24,
+              "airDate": "2024-02-23"
+            },
+            "25": {
+              "seasonNumber": 1,
+              "episodeNumber": 25,
+              "absoluteEpisodeNumber": 25,
+              "airDate": "2024-03-01"
+            },
+            "26": {
+              "seasonNumber": 1,
+              "episodeNumber": 26,
+              "absoluteEpisodeNumber": 26,
+              "airDate": "2024-03-08"
+            },
+            "27": {
+              "seasonNumber": 1,
+              "episodeNumber": 27,
+              "absoluteEpisodeNumber": 27,
+              "airDate": "2024-03-15"
+            },
+            "28": {
+              "seasonNumber": 1,
+              "episodeNumber": 28,
+              "absoluteEpisodeNumber": 28,
+              "airDate": "2024-03-22"
+            },
+            "S21": {},
+            "S22": {},
+            "S1": {
+              "seasonNumber": 0,
+              "episodeNumber": 1,
+              "airDate": "2023-10-11"
+            },
+            "S2": {
+              "seasonNumber": 0,
+              "episodeNumber": 2,
+              "airDate": "2023-10-25"
+            },
+            "S3": {
+              "seasonNumber": 0,
+              "episodeNumber": 3,
+              "airDate": "2023-11-15"
+            },
+            "S4": {
+              "seasonNumber": 0,
+              "episodeNumber": 4,
+              "airDate": "2023-11-29"
+            },
+            "S5": {
+              "seasonNumber": 0,
+              "episodeNumber": 5,
+              "airDate": "2023-12-14"
+            },
+            "S6": {
+              "seasonNumber": 0,
+              "episodeNumber": 6,
+              "airDate": "2023-12-27"
+            },
+            "S7": {
+              "seasonNumber": 0,
+              "episodeNumber": 7,
+              "airDate": "2024-01-10"
+            },
+            "S8": {
+              "seasonNumber": 0,
+              "episodeNumber": 8,
+              "airDate": "2024-01-24"
+            },
+            "S9": {
+              "seasonNumber": 0,
+              "episodeNumber": 9,
+              "airDate": "2024-02-07"
+            },
+            "S10": {
+              "seasonNumber": 0,
+              "episodeNumber": 10,
+              "airDate": "2024-02-19"
+            },
+            "S11": {
+              "seasonNumber": 0,
+              "episodeNumber": 11,
+              "airDate": "2024-03-10"
+            },
+            "S23": {},
+            "S24": {},
+            "S12": {
+              "seasonNumber": 0,
+              "episodeNumber": 12,
+              "airDate": "2024-03-24"
+            },
+            "S20": {},
+            "S19": {
+              "seasonNumber": 0,
+              "episodeNumber": 15,
+              "airDate": "2024-03-23"
+            },
+            "S25": {},
+            "S13": {
+              "seasonNumber": 0,
+              "episodeNumber": 16,
+              "airDate": "2025-04-02"
+            },
+            "S14": {
+              "seasonNumber": 0,
+              "episodeNumber": 17,
+              "airDate": "2025-05-07"
+            },
+            "S15": {
+              "seasonNumber": 0,
+              "episodeNumber": 18,
+              "airDate": "2025-06-04"
+            },
+            "S16": {
+              "seasonNumber": 0,
+              "episodeNumber": 19,
+              "airDate": "2025-07-02"
+            },
+            "S17": {
+              "seasonNumber": 0,
+              "episodeNumber": 20,
+              "airDate": "2025-08-06"
+            },
+            "S18": {},
+            "S26": {
+              "seasonNumber": 0,
+              "episodeNumber": 22,
+              "airDate": "2026-01-19"
+            },
+            "S27": {
+              "seasonNumber": 0,
+              "episodeNumber": 23,
+              "airDate": "2026-02-02"
+            },
+            "S28": {
+              "seasonNumber": 0,
+              "episodeNumber": 24,
+              "airDate": "2026-02-17"
+            },
+            "S29": {
+              "seasonNumber": 0,
+              "episodeNumber": 25,
+              "airDate": "2026-03-02"
+            },
+            "S30": {
+              "seasonNumber": 0,
+              "episodeNumber": 26,
+              "airDate": "2026-03-16"
+            },
+            "S31": {
+              "seasonNumber": 0,
+              "episodeNumber": 27,
+              "airDate": "2026-05-22"
+            }
+          }
         },
         {
           "anilist": 182255,
           "tvdb": 424536,
           "mal": 59978,
           "episodes": 10,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1768572000
+            },
+            {
+              "episode": 2,
+              "airingAt": 1769176800
+            },
+            {
+              "episode": 3,
+              "airingAt": 1769781600
+            },
+            {
+              "episode": 4,
+              "airingAt": 1770386400
+            },
+            {
+              "episode": 5,
+              "airingAt": 1770992760
+            },
+            {
+              "episode": 6,
+              "airingAt": 1772200800
+            },
+            {
+              "episode": 7,
+              "airingAt": 1772805600
+            },
+            {
+              "episode": 8,
+              "airingAt": 1773410400
+            },
+            {
+              "episode": 9,
+              "airingAt": 1774015200
+            },
+            {
+              "episode": 10,
+              "airingAt": 1774620000
+            }
+          ],
           "prequel": {
             "id": 154587,
             "episodes": 28
@@ -807,88 +1438,99 @@
             206425,
             209939
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 2,
-                "number": 1,
-                "absolute": 29
-              }
-            ],
-            [
-              2,
-              {
-                "season": 2,
-                "number": 2,
-                "absolute": 30
-              }
-            ],
-            [
-              3,
-              {
-                "season": 2,
-                "number": 3,
-                "absolute": 31
-              }
-            ],
-            [
-              4,
-              {
-                "season": 2,
-                "number": 4,
-                "absolute": 32
-              }
-            ],
-            [
-              5,
-              {
-                "season": 2,
-                "number": 5,
-                "absolute": 33
-              }
-            ],
-            [
-              6,
-              {
-                "season": 2,
-                "number": 6,
-                "absolute": 34
-              }
-            ],
-            [
-              7,
-              {
-                "season": 2,
-                "number": 7,
-                "absolute": 35
-              }
-            ],
-            [
-              8,
-              {
-                "season": 2,
-                "number": 8,
-                "absolute": 36
-              }
-            ],
-            [
-              9,
-              {
-                "season": 2,
-                "number": 9,
-                "absolute": 37
-              }
-            ],
-            [
-              10,
-              {
-                "season": 2,
-                "number": 10,
-                "absolute": 38
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 2,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 29,
+              "airDate": "2026-01-16"
+            },
+            "2": {
+              "seasonNumber": 2,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 30,
+              "airDate": "2026-01-23"
+            },
+            "3": {
+              "seasonNumber": 2,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 31,
+              "airDate": "2026-01-30"
+            },
+            "4": {
+              "seasonNumber": 2,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 32,
+              "airDate": "2026-02-06"
+            },
+            "5": {
+              "seasonNumber": 2,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 33,
+              "airDate": "2026-02-13"
+            },
+            "6": {
+              "seasonNumber": 2,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 34,
+              "airDate": "2026-02-27"
+            },
+            "7": {
+              "seasonNumber": 2,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 35,
+              "airDate": "2026-03-06"
+            },
+            "8": {
+              "seasonNumber": 2,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 36,
+              "airDate": "2026-03-13"
+            },
+            "9": {
+              "seasonNumber": 2,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 37,
+              "airDate": "2026-03-20"
+            },
+            "10": {
+              "seasonNumber": 2,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 38,
+              "airDate": "2026-03-27"
+            },
+            "S1": {
+              "seasonNumber": 0,
+              "episodeNumber": 22,
+              "airDate": "2026-01-19"
+            },
+            "S2": {
+              "seasonNumber": 0,
+              "episodeNumber": 23,
+              "airDate": "2026-02-02"
+            },
+            "S3": {
+              "seasonNumber": 0,
+              "episodeNumber": 24,
+              "airDate": "2026-02-17"
+            },
+            "S4": {
+              "seasonNumber": 0,
+              "episodeNumber": 25,
+              "airDate": "2026-03-02"
+            },
+            "S5": {
+              "seasonNumber": 0,
+              "episodeNumber": 26,
+              "airDate": "2026-03-16"
+            },
+            "S7": {},
+            "S6": {
+              "seasonNumber": 0,
+              "episodeNumber": 27,
+              "airDate": "2026-05-22"
+            }
+          }
         }
       ]
     },
@@ -907,114 +1549,192 @@
           "tvdb": 432832,
           "mal": 57334,
           "episodes": 12,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1727969160
+            },
+            {
+              "episode": 2,
+              "airingAt": 1728573960
+            },
+            {
+              "episode": 3,
+              "airingAt": 1729178760
+            },
+            {
+              "episode": 4,
+              "airingAt": 1729783560
+            },
+            {
+              "episode": 5,
+              "airingAt": 1730388360
+            },
+            {
+              "episode": 6,
+              "airingAt": 1730993160
+            },
+            {
+              "episode": 7,
+              "airingAt": 1731597960
+            },
+            {
+              "episode": 8,
+              "airingAt": 1732202760
+            },
+            {
+              "episode": 9,
+              "airingAt": 1732807560
+            },
+            {
+              "episode": 10,
+              "airingAt": 1733412360
+            },
+            {
+              "episode": 11,
+              "airingAt": 1734017160
+            },
+            {
+              "episode": 12,
+              "airingAt": 1734621960
+            }
+          ],
           "prequel": null,
           "later": [
             185660
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 1,
-                "number": 1,
-                "absolute": 1
-              }
-            ],
-            [
-              2,
-              {
-                "season": 1,
-                "number": 2,
-                "absolute": 2
-              }
-            ],
-            [
-              3,
-              {
-                "season": 1,
-                "number": 3,
-                "absolute": 3
-              }
-            ],
-            [
-              4,
-              {
-                "season": 1,
-                "number": 4,
-                "absolute": 4
-              }
-            ],
-            [
-              5,
-              {
-                "season": 1,
-                "number": 5,
-                "absolute": 5
-              }
-            ],
-            [
-              6,
-              {
-                "season": 1,
-                "number": 6,
-                "absolute": 6
-              }
-            ],
-            [
-              7,
-              {
-                "season": 1,
-                "number": 7,
-                "absolute": 7
-              }
-            ],
-            [
-              8,
-              {
-                "season": 1,
-                "number": 8,
-                "absolute": 8
-              }
-            ],
-            [
-              9,
-              {
-                "season": 1,
-                "number": 9,
-                "absolute": 9
-              }
-            ],
-            [
-              10,
-              {
-                "season": 1,
-                "number": 10,
-                "absolute": 10
-              }
-            ],
-            [
-              11,
-              {
-                "season": 1,
-                "number": 11,
-                "absolute": 11
-              }
-            ],
-            [
-              12,
-              {
-                "season": 1,
-                "number": 12,
-                "absolute": 12
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 1,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 1,
+              "airDate": "2024-10-04"
+            },
+            "2": {
+              "seasonNumber": 1,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 2,
+              "airDate": "2024-10-11"
+            },
+            "3": {
+              "seasonNumber": 1,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 3,
+              "airDate": "2024-10-18"
+            },
+            "4": {
+              "seasonNumber": 1,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 4,
+              "airDate": "2024-10-25"
+            },
+            "5": {
+              "seasonNumber": 1,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 5,
+              "airDate": "2024-11-01"
+            },
+            "6": {
+              "seasonNumber": 1,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 6,
+              "airDate": "2024-11-08"
+            },
+            "7": {
+              "seasonNumber": 1,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 7,
+              "airDate": "2024-11-15"
+            },
+            "8": {
+              "seasonNumber": 1,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 8,
+              "airDate": "2024-11-22"
+            },
+            "9": {
+              "seasonNumber": 1,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 9,
+              "airDate": "2024-11-29"
+            },
+            "10": {
+              "seasonNumber": 1,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 10,
+              "airDate": "2024-12-06"
+            },
+            "11": {
+              "seasonNumber": 1,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 11,
+              "airDate": "2024-12-13"
+            },
+            "12": {
+              "seasonNumber": 1,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 12,
+              "airDate": "2024-12-20"
+            },
+            "S1": {},
+            "S2": {}
+          }
         },
         {
           "anilist": 185660,
           "tvdb": 432832,
           "mal": 60543,
           "episodes": 12,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1751556360
+            },
+            {
+              "episode": 2,
+              "airingAt": 1752161160
+            },
+            {
+              "episode": 3,
+              "airingAt": 1752765960
+            },
+            {
+              "episode": 4,
+              "airingAt": 1753370760
+            },
+            {
+              "episode": 5,
+              "airingAt": 1753975560
+            },
+            {
+              "episode": 6,
+              "airingAt": 1754580360
+            },
+            {
+              "episode": 7,
+              "airingAt": 1755185160
+            },
+            {
+              "episode": 8,
+              "airingAt": 1755789960
+            },
+            {
+              "episode": 9,
+              "airingAt": 1756394760
+            },
+            {
+              "episode": 10,
+              "airingAt": 1756999560
+            },
+            {
+              "episode": 11,
+              "airingAt": 1757604360
+            },
+            {
+              "episode": 12,
+              "airingAt": 1758209160
+            }
+          ],
           "prequel": {
             "id": 171018,
             "episodes": 12
@@ -1022,104 +1742,82 @@
           "later": [
             198966
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 2,
-                "number": 1,
-                "absolute": 13
-              }
-            ],
-            [
-              2,
-              {
-                "season": 2,
-                "number": 2,
-                "absolute": 14
-              }
-            ],
-            [
-              3,
-              {
-                "season": 2,
-                "number": 3,
-                "absolute": 15
-              }
-            ],
-            [
-              4,
-              {
-                "season": 2,
-                "number": 4,
-                "absolute": 16
-              }
-            ],
-            [
-              5,
-              {
-                "season": 2,
-                "number": 5,
-                "absolute": 17
-              }
-            ],
-            [
-              6,
-              {
-                "season": 2,
-                "number": 6,
-                "absolute": 18
-              }
-            ],
-            [
-              7,
-              {
-                "season": 2,
-                "number": 7,
-                "absolute": 19
-              }
-            ],
-            [
-              8,
-              {
-                "season": 2,
-                "number": 8,
-                "absolute": 20
-              }
-            ],
-            [
-              9,
-              {
-                "season": 2,
-                "number": 9,
-                "absolute": 21
-              }
-            ],
-            [
-              10,
-              {
-                "season": 2,
-                "number": 10,
-                "absolute": 22
-              }
-            ],
-            [
-              11,
-              {
-                "season": 2,
-                "number": 11,
-                "absolute": 23
-              }
-            ],
-            [
-              12,
-              {
-                "season": 2,
-                "number": 12,
-                "absolute": 24
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 2,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 13,
+              "airDate": "2025-07-04"
+            },
+            "2": {
+              "seasonNumber": 2,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 14,
+              "airDate": "2025-07-11"
+            },
+            "3": {
+              "seasonNumber": 2,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 15,
+              "airDate": "2025-07-18"
+            },
+            "4": {
+              "seasonNumber": 2,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 16,
+              "airDate": "2025-07-25"
+            },
+            "5": {
+              "seasonNumber": 2,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 17,
+              "airDate": "2025-08-01"
+            },
+            "6": {
+              "seasonNumber": 2,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 18,
+              "airDate": "2025-08-08"
+            },
+            "7": {
+              "seasonNumber": 2,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 19,
+              "airDate": "2025-08-15"
+            },
+            "8": {
+              "seasonNumber": 2,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 20,
+              "airDate": "2025-08-22"
+            },
+            "9": {
+              "seasonNumber": 2,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 21,
+              "airDate": "2025-08-29"
+            },
+            "10": {
+              "seasonNumber": 2,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 22,
+              "airDate": "2025-09-05"
+            },
+            "11": {
+              "seasonNumber": 2,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 23,
+              "airDate": "2025-09-12"
+            },
+            "12": {
+              "seasonNumber": 2,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 24,
+              "airDate": "2025-09-19"
+            },
+            "S1": {},
+            "S2": {}
+          }
         }
       ]
     },
@@ -1142,184 +1840,228 @@
           "tvdb": 384541,
           "mal": 42310,
           "episodes": 10,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 2,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 3,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 4,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 5,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 6,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 7,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 8,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 9,
+              "airingAt": 1663052400
+            },
+            {
+              "episode": 10,
+              "airingAt": 1663052400
+            }
+          ],
           "prequel": null,
           "later": [
             195539
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 1,
-                "number": 1,
-                "absolute": 1
-              }
-            ],
-            [
-              2,
-              {
-                "season": 1,
-                "number": 2,
-                "absolute": 2
-              }
-            ],
-            [
-              3,
-              {
-                "season": 1,
-                "number": 3,
-                "absolute": 3
-              }
-            ],
-            [
-              4,
-              {
-                "season": 1,
-                "number": 4,
-                "absolute": 4
-              }
-            ],
-            [
-              5,
-              {
-                "season": 1,
-                "number": 5,
-                "absolute": 5
-              }
-            ],
-            [
-              6,
-              {
-                "season": 1,
-                "number": 6,
-                "absolute": 6
-              }
-            ],
-            [
-              7,
-              {
-                "season": 1,
-                "number": 7,
-                "absolute": 7
-              }
-            ],
-            [
-              8,
-              {
-                "season": 1,
-                "number": 8,
-                "absolute": 8
-              }
-            ],
-            [
-              9,
-              {
-                "season": 1,
-                "number": 9,
-                "absolute": 9
-              }
-            ],
-            [
-              10,
-              {
-                "season": 1,
-                "number": 10,
-                "absolute": 10
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 1,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 1,
+              "airDate": "2022-09-13"
+            },
+            "2": {
+              "seasonNumber": 1,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 2,
+              "airDate": "2022-09-13"
+            },
+            "3": {
+              "seasonNumber": 1,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 3,
+              "airDate": "2022-09-13"
+            },
+            "4": {
+              "seasonNumber": 1,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 4,
+              "airDate": "2022-09-13"
+            },
+            "5": {
+              "seasonNumber": 1,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 5,
+              "airDate": "2022-09-13"
+            },
+            "6": {
+              "seasonNumber": 1,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 6,
+              "airDate": "2022-09-13"
+            },
+            "7": {
+              "seasonNumber": 1,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 7,
+              "airDate": "2022-09-13"
+            },
+            "8": {
+              "seasonNumber": 1,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 8,
+              "airDate": "2022-09-13"
+            },
+            "9": {
+              "seasonNumber": 1,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 9,
+              "airDate": "2022-09-13"
+            },
+            "10": {
+              "seasonNumber": 1,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 10,
+              "airDate": "2022-09-13"
+            }
+          }
         },
         {
           "anilist": 195539,
           "tvdb": 384541,
           "mal": 61990,
           "episodes": 10,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 2,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 3,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 4,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 5,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 6,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 7,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 8,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 9,
+              "airingAt": 1792479600
+            },
+            {
+              "episode": 10,
+              "airingAt": 1792479600
+            }
+          ],
           "prequel": null,
           "later": [
             120377
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 2,
-                "number": 1,
-                "absolute": 11
-              }
-            ],
-            [
-              2,
-              {
-                "season": 2,
-                "number": 2,
-                "absolute": 12
-              }
-            ],
-            [
-              3,
-              {
-                "season": 2,
-                "number": 3,
-                "absolute": 13
-              }
-            ],
-            [
-              4,
-              {
-                "season": 2,
-                "number": 4,
-                "absolute": 14
-              }
-            ],
-            [
-              5,
-              {
-                "season": 2,
-                "number": 5,
-                "absolute": 15
-              }
-            ],
-            [
-              6,
-              {
-                "season": 2,
-                "number": 6,
-                "absolute": 16
-              }
-            ],
-            [
-              7,
-              {
-                "season": 2,
-                "number": 7,
-                "absolute": 17
-              }
-            ],
-            [
-              8,
-              {
-                "season": 2,
-                "number": 8,
-                "absolute": 18
-              }
-            ],
-            [
-              9,
-              {
-                "season": 2,
-                "number": 9,
-                "absolute": 19
-              }
-            ],
-            [
-              10,
-              {
-                "season": 2,
-                "number": 10,
-                "absolute": 20
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 2,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 11,
+              "airDate": "2026-10-20"
+            },
+            "2": {
+              "seasonNumber": 2,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 12,
+              "airDate": "2026-10-20"
+            },
+            "3": {
+              "seasonNumber": 2,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 13,
+              "airDate": "2026-10-20"
+            },
+            "4": {
+              "seasonNumber": 2,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 14,
+              "airDate": "2026-10-20"
+            },
+            "5": {
+              "seasonNumber": 2,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 15,
+              "airDate": "2026-10-20"
+            },
+            "6": {
+              "seasonNumber": 2,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 16,
+              "airDate": "2026-10-20"
+            },
+            "7": {
+              "seasonNumber": 2,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 17,
+              "airDate": "2026-10-20"
+            },
+            "8": {
+              "seasonNumber": 2,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 18,
+              "airDate": "2026-10-20"
+            },
+            "9": {
+              "seasonNumber": 2,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 19,
+              "airDate": "2026-10-20"
+            },
+            "10": {
+              "seasonNumber": 2,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 20,
+              "airDate": "2026-10-20"
+            }
+          }
         }
       ]
     },
@@ -1346,10 +2088,359 @@
       ],
       "cours": [
         {
+          "anilist": 108465,
+          "tvdb": 371310,
+          "mal": 39535,
+          "episodes": 11,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1610290800
+            },
+            {
+              "episode": 2,
+              "airingAt": 1610895600
+            },
+            {
+              "episode": 3,
+              "airingAt": 1611500400
+            },
+            {
+              "episode": 4,
+              "airingAt": 1612105200
+            },
+            {
+              "episode": 5,
+              "airingAt": 1612710000
+            },
+            {
+              "episode": 6,
+              "airingAt": 1613314800
+            },
+            {
+              "episode": 7,
+              "airingAt": 1613919600
+            },
+            {
+              "episode": 8,
+              "airingAt": 1614524400
+            },
+            {
+              "episode": 9,
+              "airingAt": 1615129200
+            },
+            {
+              "episode": 10,
+              "airingAt": 1615734000
+            },
+            {
+              "episode": 11,
+              "airingAt": 1616338800
+            }
+          ],
+          "prequel": "none",
+          "later": [
+            127720
+          ],
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 1,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 1,
+              "airDate": "2021-01-11"
+            },
+            "2": {
+              "seasonNumber": 1,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 2,
+              "airDate": "2021-01-18"
+            },
+            "3": {
+              "seasonNumber": 1,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 3,
+              "airDate": "2021-01-25"
+            },
+            "4": {
+              "seasonNumber": 1,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 4,
+              "airDate": "2021-02-01"
+            },
+            "5": {
+              "seasonNumber": 1,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 5,
+              "airDate": "2021-02-08"
+            },
+            "6": {
+              "seasonNumber": 1,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 6,
+              "airDate": "2021-02-15"
+            },
+            "7": {
+              "seasonNumber": 1,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 7,
+              "airDate": "2021-02-22"
+            },
+            "8": {
+              "seasonNumber": 1,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 8,
+              "airDate": "2021-03-01"
+            },
+            "9": {
+              "seasonNumber": 1,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 9,
+              "airDate": "2021-03-08"
+            },
+            "10": {
+              "seasonNumber": 1,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 10,
+              "airDate": "2021-03-15"
+            },
+            "11": {
+              "seasonNumber": 1,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 11,
+              "airDate": "2021-03-22"
+            },
+            "S1": {},
+            "S2": {},
+            "S3": {},
+            "S4": {},
+            "S5": {},
+            "S6": {},
+            "S7": {},
+            "S8": {},
+            "S9": {},
+            "S10": {},
+            "S11": {},
+            "S12": {}
+          }
+        },
+        {
+          "anilist": 127720,
+          "tvdb": 371310,
+          "mal": 45576,
+          "episodes": 12,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1633273200
+            },
+            {
+              "episode": 2,
+              "airingAt": 1633878000
+            },
+            {
+              "episode": 3,
+              "airingAt": 1634482800
+            },
+            {
+              "episode": 4,
+              "airingAt": 1635087600
+            },
+            {
+              "episode": 5,
+              "airingAt": 1635692400
+            },
+            {
+              "episode": 6,
+              "airingAt": 1636297200
+            },
+            {
+              "episode": 7,
+              "airingAt": 1636902000
+            },
+            {
+              "episode": 8,
+              "airingAt": 1637506800
+            },
+            {
+              "episode": 9,
+              "airingAt": 1638111600
+            },
+            {
+              "episode": 10,
+              "airingAt": 1638716400
+            },
+            {
+              "episode": 11,
+              "airingAt": 1639321200
+            },
+            {
+              "episode": 12,
+              "airingAt": 1639926000
+            }
+          ],
+          "prequel": {
+            "id": 108465,
+            "episodes": 11
+          },
+          "later": [
+            146065
+          ],
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 1,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 12,
+              "airDate": "2021-10-04"
+            },
+            "2": {
+              "seasonNumber": 1,
+              "episodeNumber": 13,
+              "absoluteEpisodeNumber": 13,
+              "airDate": "2021-10-11"
+            },
+            "3": {
+              "seasonNumber": 1,
+              "episodeNumber": 14,
+              "absoluteEpisodeNumber": 14,
+              "airDate": "2021-10-18"
+            },
+            "4": {
+              "seasonNumber": 1,
+              "episodeNumber": 15,
+              "absoluteEpisodeNumber": 15,
+              "airDate": "2021-10-25"
+            },
+            "5": {
+              "seasonNumber": 1,
+              "episodeNumber": 16,
+              "absoluteEpisodeNumber": 16,
+              "airDate": "2021-11-01"
+            },
+            "6": {
+              "seasonNumber": 1,
+              "episodeNumber": 17,
+              "absoluteEpisodeNumber": 18,
+              "airDate": "2021-11-08"
+            },
+            "7": {
+              "seasonNumber": 1,
+              "episodeNumber": 18,
+              "absoluteEpisodeNumber": 19,
+              "airDate": "2021-11-15"
+            },
+            "8": {
+              "seasonNumber": 1,
+              "episodeNumber": 19,
+              "absoluteEpisodeNumber": 20,
+              "airDate": "2021-11-22"
+            },
+            "9": {
+              "seasonNumber": 1,
+              "episodeNumber": 20,
+              "absoluteEpisodeNumber": 21,
+              "airDate": "2021-11-29"
+            },
+            "10": {
+              "seasonNumber": 1,
+              "episodeNumber": 21,
+              "absoluteEpisodeNumber": 22,
+              "airDate": "2021-12-06"
+            },
+            "11": {
+              "seasonNumber": 1,
+              "episodeNumber": 22,
+              "absoluteEpisodeNumber": 23,
+              "airDate": "2021-12-13"
+            },
+            "12": {
+              "seasonNumber": 1,
+              "episodeNumber": 23,
+              "absoluteEpisodeNumber": 24,
+              "airDate": "2021-12-20"
+            },
+            "S2": {},
+            "S1": {
+              "seasonNumber": 0,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 17,
+              "airDate": "2022-03-16"
+            },
+            "S3": {},
+            "S4": {},
+            "S5": {},
+            "S6": {},
+            "S7": {},
+            "S8": {},
+            "S9": {},
+            "S10": {},
+            "S11": {},
+            "S12": {},
+            "S13": {},
+            "S14": {},
+            "S15": {},
+            "S16": {},
+            "S17": {}
+          }
+        },
+        {
           "anilist": 146065,
           "tvdb": 371310,
           "mal": 51179,
           "episodes": 13,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1688310000
+            },
+            {
+              "episode": 2,
+              "airingAt": 1688914800
+            },
+            {
+              "episode": 3,
+              "airingAt": 1689519600
+            },
+            {
+              "episode": 4,
+              "airingAt": 1690124400
+            },
+            {
+              "episode": 5,
+              "airingAt": 1690729200
+            },
+            {
+              "episode": 6,
+              "airingAt": 1691334000
+            },
+            {
+              "episode": 7,
+              "airingAt": 1691938800
+            },
+            {
+              "episode": 8,
+              "airingAt": 1692543600
+            },
+            {
+              "episode": 9,
+              "airingAt": 1693148400
+            },
+            {
+              "episode": 10,
+              "airingAt": 1693753200
+            },
+            {
+              "episode": 11,
+              "airingAt": 1694358000
+            },
+            {
+              "episode": 12,
+              "airingAt": 1694962800
+            },
+            {
+              "episode": 13,
+              "airingAt": 1695567600
+            }
+          ],
           "prequel": {
             "id": 127720,
             "episodes": 12
@@ -1357,110 +2448,145 @@
           "later": [
             166873
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 2,
-                "number": 1,
-                "absolute": 26
-              }
-            ],
-            [
-              2,
-              {
-                "season": 2,
-                "number": 2,
-                "absolute": 27
-              }
-            ],
-            [
-              3,
-              {
-                "season": 2,
-                "number": 3,
-                "absolute": 28
-              }
-            ],
-            [
-              4,
-              {
-                "season": 2,
-                "number": 4,
-                "absolute": 29
-              }
-            ],
-            [
-              5,
-              {
-                "season": 2,
-                "number": 5,
-                "absolute": 30
-              }
-            ],
-            [
-              6,
-              {
-                "season": 2,
-                "number": 6,
-                "absolute": 31
-              }
-            ],
-            [
-              7,
-              {
-                "season": 2,
-                "number": 7,
-                "absolute": 32
-              }
-            ],
-            [
-              8,
-              {
-                "season": 2,
-                "number": 8,
-                "absolute": 33
-              }
-            ],
-            [
-              9,
-              {
-                "season": 2,
-                "number": 9,
-                "absolute": 34
-              }
-            ],
-            [
-              10,
-              {
-                "season": 2,
-                "number": 10,
-                "absolute": 35
-              }
-            ],
-            [
-              11,
-              {
-                "season": 2,
-                "number": 11,
-                "absolute": 36
-              }
-            ],
-            [
-              12,
-              {
-                "season": 2,
-                "number": 12,
-                "absolute": 37
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 2,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 26,
+              "airDate": "2023-07-10"
+            },
+            "2": {
+              "seasonNumber": 2,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 27,
+              "airDate": "2023-07-17"
+            },
+            "3": {
+              "seasonNumber": 2,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 28,
+              "airDate": "2023-07-24"
+            },
+            "4": {
+              "seasonNumber": 2,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 29,
+              "airDate": "2023-07-31"
+            },
+            "5": {
+              "seasonNumber": 2,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 30,
+              "airDate": "2023-08-07"
+            },
+            "6": {
+              "seasonNumber": 2,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 31,
+              "airDate": "2023-08-14"
+            },
+            "7": {
+              "seasonNumber": 2,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 32,
+              "airDate": "2023-08-21"
+            },
+            "8": {
+              "seasonNumber": 2,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 33,
+              "airDate": "2023-08-28"
+            },
+            "9": {
+              "seasonNumber": 2,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 34,
+              "airDate": "2023-09-04"
+            },
+            "10": {
+              "seasonNumber": 2,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 35,
+              "airDate": "2023-09-11"
+            },
+            "11": {
+              "seasonNumber": 2,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 36,
+              "airDate": "2023-09-18"
+            },
+            "12": {
+              "seasonNumber": 2,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 37,
+              "airDate": "2023-09-25"
+            },
+            "S1": {
+              "seasonNumber": 0,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 25,
+              "airDate": "2023-07-03"
+            },
+            "S2": {},
+            "S3": {},
+            "S4": {}
+          }
         },
         {
           "anilist": 166873,
           "tvdb": 371310,
           "mal": 55888,
           "episodes": 12,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1712502000
+            },
+            {
+              "episode": 2,
+              "airingAt": 1713106800
+            },
+            {
+              "episode": 3,
+              "airingAt": 1713711600
+            },
+            {
+              "episode": 4,
+              "airingAt": 1714316400
+            },
+            {
+              "episode": 5,
+              "airingAt": 1714921200
+            },
+            {
+              "episode": 6,
+              "airingAt": 1715526000
+            },
+            {
+              "episode": 7,
+              "airingAt": 1716735600
+            },
+            {
+              "episode": 8,
+              "airingAt": 1717340400
+            },
+            {
+              "episode": 9,
+              "airingAt": 1717945200
+            },
+            {
+              "episode": 10,
+              "airingAt": 1718550000
+            },
+            {
+              "episode": 11,
+              "airingAt": 1719154800
+            },
+            {
+              "episode": 12,
+              "airingAt": 1719759600
+            }
+          ],
           "prequel": {
             "id": 146065,
             "episodes": 13
@@ -1468,110 +2594,150 @@
           "later": [
             178789
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 2,
-                "number": 13,
-                "absolute": 38
-              }
-            ],
-            [
-              2,
-              {
-                "season": 2,
-                "number": 14,
-                "absolute": 39
-              }
-            ],
-            [
-              3,
-              {
-                "season": 2,
-                "number": 15,
-                "absolute": 40
-              }
-            ],
-            [
-              4,
-              {
-                "season": 2,
-                "number": 16,
-                "absolute": 41
-              }
-            ],
-            [
-              5,
-              {
-                "season": 2,
-                "number": 17,
-                "absolute": 42
-              }
-            ],
-            [
-              6,
-              {
-                "season": 2,
-                "number": 18,
-                "absolute": 43
-              }
-            ],
-            [
-              7,
-              {
-                "season": 2,
-                "number": 19,
-                "absolute": 44
-              }
-            ],
-            [
-              8,
-              {
-                "season": 2,
-                "number": 20,
-                "absolute": 45
-              }
-            ],
-            [
-              9,
-              {
-                "season": 2,
-                "number": 21,
-                "absolute": 46
-              }
-            ],
-            [
-              10,
-              {
-                "season": 2,
-                "number": 22,
-                "absolute": 47
-              }
-            ],
-            [
-              11,
-              {
-                "season": 2,
-                "number": 23,
-                "absolute": 48
-              }
-            ],
-            [
-              12,
-              {
-                "season": 2,
-                "number": 24,
-                "absolute": 49
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 2,
+              "episodeNumber": 13,
+              "absoluteEpisodeNumber": 38,
+              "airDate": "2024-04-08"
+            },
+            "2": {
+              "seasonNumber": 2,
+              "episodeNumber": 14,
+              "absoluteEpisodeNumber": 39,
+              "airDate": "2024-04-15"
+            },
+            "3": {
+              "seasonNumber": 2,
+              "episodeNumber": 15,
+              "absoluteEpisodeNumber": 40,
+              "airDate": "2024-04-22"
+            },
+            "4": {
+              "seasonNumber": 2,
+              "episodeNumber": 16,
+              "absoluteEpisodeNumber": 41,
+              "airDate": "2024-04-29"
+            },
+            "5": {
+              "seasonNumber": 2,
+              "episodeNumber": 17,
+              "absoluteEpisodeNumber": 42,
+              "airDate": "2024-05-06"
+            },
+            "6": {
+              "seasonNumber": 2,
+              "episodeNumber": 18,
+              "absoluteEpisodeNumber": 43,
+              "airDate": "2024-05-13"
+            },
+            "7": {
+              "seasonNumber": 2,
+              "episodeNumber": 19,
+              "absoluteEpisodeNumber": 44,
+              "airDate": "2024-05-27"
+            },
+            "8": {
+              "seasonNumber": 2,
+              "episodeNumber": 20,
+              "absoluteEpisodeNumber": 45,
+              "airDate": "2024-06-03"
+            },
+            "9": {
+              "seasonNumber": 2,
+              "episodeNumber": 21,
+              "absoluteEpisodeNumber": 46,
+              "airDate": "2024-06-10"
+            },
+            "10": {
+              "seasonNumber": 2,
+              "episodeNumber": 22,
+              "absoluteEpisodeNumber": 47,
+              "airDate": "2024-06-17"
+            },
+            "11": {
+              "seasonNumber": 2,
+              "episodeNumber": 23,
+              "absoluteEpisodeNumber": 48,
+              "airDate": "2024-06-24"
+            },
+            "12": {
+              "seasonNumber": 2,
+              "episodeNumber": 24,
+              "absoluteEpisodeNumber": 49,
+              "airDate": "2024-07-01"
+            },
+            "S1": {},
+            "S2": {
+              "seasonNumber": 0,
+              "episodeNumber": 4,
+              "airDate": "2024-05-20"
+            }
+          }
         },
         {
           "anilist": 178789,
           "tvdb": 371310,
           "mal": 59193,
           "episodes": 14,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1783162800
+            },
+            {
+              "episode": 2,
+              "airingAt": 1783164600
+            },
+            {
+              "episode": 3,
+              "airingAt": 1783868400
+            },
+            {
+              "episode": 4,
+              "airingAt": 1784473200
+            },
+            {
+              "episode": 5,
+              "airingAt": 1785078000
+            },
+            {
+              "episode": 6,
+              "airingAt": 1785682800
+            },
+            {
+              "episode": 7,
+              "airingAt": 1786287600
+            },
+            {
+              "episode": 8,
+              "airingAt": 1786892400
+            },
+            {
+              "episode": 9,
+              "airingAt": 1787497200
+            },
+            {
+              "episode": 10,
+              "airingAt": 1788102000
+            },
+            {
+              "episode": 11,
+              "airingAt": 1788706800
+            },
+            {
+              "episode": 12,
+              "airingAt": 1789311600
+            },
+            {
+              "episode": 13,
+              "airingAt": 1789916400
+            },
+            {
+              "episode": 14,
+              "airingAt": 1790521200
+            }
+          ],
           "prequel": {
             "id": 166873,
             "episodes": 12
@@ -1579,120 +2745,93 @@
           "later": [
             217434
           ],
-          "map": [
-            [
-              1,
-              {
-                "season": 3,
-                "number": 1,
-                "absolute": 50
-              }
-            ],
-            [
-              2,
-              {
-                "season": 3,
-                "number": 2,
-                "absolute": 51
-              }
-            ],
-            [
-              3,
-              {
-                "season": 3,
-                "number": 3,
-                "absolute": 52
-              }
-            ],
-            [
-              4,
-              {
-                "season": 3,
-                "number": 4,
-                "absolute": 53
-              }
-            ],
-            [
-              5,
-              {
-                "season": 3,
-                "number": 5,
-                "absolute": 54
-              }
-            ],
-            [
-              6,
-              {
-                "season": 3,
-                "number": 6,
-                "absolute": 55
-              }
-            ],
-            [
-              7,
-              {
-                "season": 3,
-                "number": 7,
-                "absolute": 56
-              }
-            ],
-            [
-              8,
-              {
-                "season": 3,
-                "number": 8,
-                "absolute": 57
-              }
-            ],
-            [
-              9,
-              {
-                "season": 3,
-                "number": 9,
-                "absolute": 58
-              }
-            ],
-            [
-              10,
-              {
-                "season": 3,
-                "number": 10,
-                "absolute": 59
-              }
-            ],
-            [
-              11,
-              {
-                "season": 3,
-                "number": 11,
-                "absolute": 60
-              }
-            ],
-            [
-              12,
-              {
-                "season": 3,
-                "number": 12,
-                "absolute": 61
-              }
-            ],
-            [
-              13,
-              {
-                "season": 3,
-                "number": 13,
-                "absolute": 62
-              }
-            ],
-            [
-              14,
-              {
-                "season": 3,
-                "number": 14,
-                "absolute": 63
-              }
-            ]
-          ]
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 3,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 50,
+              "airDate": "2026-07-04"
+            },
+            "2": {
+              "seasonNumber": 3,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 51,
+              "airDate": "2026-07-04"
+            },
+            "3": {
+              "seasonNumber": 3,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 52,
+              "airDate": "2026-07-13"
+            },
+            "4": {
+              "seasonNumber": 3,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 53,
+              "airDate": "2026-07-20"
+            },
+            "5": {
+              "seasonNumber": 3,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 54,
+              "airDate": "2026-07-27"
+            },
+            "6": {
+              "seasonNumber": 3,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 55,
+              "airDate": "2026-08-03"
+            },
+            "7": {
+              "seasonNumber": 3,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 56,
+              "airDate": "2026-08-10"
+            },
+            "8": {
+              "seasonNumber": 3,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 57,
+              "airDate": "2026-08-17"
+            },
+            "9": {
+              "seasonNumber": 3,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 58,
+              "airDate": "2026-08-24"
+            },
+            "10": {
+              "seasonNumber": 3,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 59,
+              "airDate": "2026-08-31"
+            },
+            "11": {
+              "seasonNumber": 3,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 60,
+              "airDate": "2026-09-07"
+            },
+            "12": {
+              "seasonNumber": 3,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 61,
+              "airDate": "2026-09-14"
+            },
+            "13": {
+              "seasonNumber": 3,
+              "episodeNumber": 13,
+              "absoluteEpisodeNumber": 62,
+              "airDate": "2026-09-21"
+            },
+            "14": {
+              "seasonNumber": 3,
+              "episodeNumber": 14,
+              "absoluteEpisodeNumber": 63,
+              "airDate": "2026-09-28"
+            },
+            "S1": {}
+          }
         }
       ]
     }
