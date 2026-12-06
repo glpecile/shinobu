@@ -328,9 +328,9 @@ export function useDiaryFeedQuery(): DiaryFeedResult {
   });
 
   const bridged = withBridgedBooks(withShowTmdbIds(merged, tmdbByAniList), mangaList);
-  const allFailed = active.length > 0 && states.every((state) => state.failed);
-  const errors = states.flatMap((state) =>
-    state.error == null ? [] : [{ provider: state.provider, message: state.error }],
+  const allFailed = active.length > 0 && states.every((state) => state.posture.kind === 'failed');
+  const errors = states.flatMap(({ provider, posture }) =>
+    posture.kind === 'done' || posture.error == null ? [] : [{ provider, message: posture.error }],
   );
 
   const days = groupDiaryEntries(bridged, timeZone);

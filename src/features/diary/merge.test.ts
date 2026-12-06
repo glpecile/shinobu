@@ -16,6 +16,7 @@ import {
   summarizeCluster,
   summarizeDay,
   watermarkProviders,
+  type DiaryPosture,
   type DiaryProviderState,
 } from './merge';
 
@@ -53,13 +54,17 @@ function entry(
 function state(
   provider: ProviderId,
   entries: NormalizedDiaryEntry[],
-  options: { hasMore?: boolean; failed?: boolean; readTo?: string } = {},
+  options: { posture?: DiaryPosture['kind']; readTo?: string } = {},
 ): DiaryProviderState {
+  const postures: Record<DiaryPosture['kind'], DiaryPosture> = {
+    failed: { kind: 'failed', error: 'boom' },
+    paging: { kind: 'paging', next: 2 },
+    done: { kind: 'done' },
+  };
   return {
     provider,
     entries,
-    hasMore: options.hasMore ?? false,
-    failed: options.failed ?? false,
+    posture: postures[options.posture ?? 'done'],
     readTo: options.readTo,
   };
 }
@@ -76,16 +81,16 @@ describe('mergeDiaryEntries — watermark', () => {
 
   test('holds back entries older than a still-paginating provider', () => {
     const merged = mergeDiaryEntries([
-      state('trakt', traktOld, { hasMore: false }),
-      state('anilist', anilistNew, { hasMore: true }),
+      state('trakt', traktOld, { posture: 'done' }),
+      state('anilist', anilistNew, { posture: 'paging' }),
     ]);
     expect(merged.map((e) => e.id)).toEqual(['anilist-2', 'anilist-1']);
   });
 
   test('releases the held-back entries once the provider exhausts', () => {
     const merged = mergeDiaryEntries([
-      state('trakt', traktOld, { hasMore: false }),
-      state('anilist', anilistNew, { hasMore: false }),
+      state('trakt', traktOld, { posture: 'done' }),
+      state('anilist', anilistNew, { posture: 'done' }),
     ]);
     expect(merged).toHaveLength(4);
     expect(merged[0].id).toBe('anilist-2');
@@ -97,9 +102,9 @@ describe('mergeDiaryEntries — failure & dedup', () => {
   test('a failed provider is excluded from the watermark; others render (AE2)', () => {
     const merged = mergeDiaryEntries([
       state('trakt', [entry('trakt', '1', '2026-07-10T12:00:00.000Z')], {
-        hasMore: false,
+        posture: 'done',
       }),
-      state('anilist', [], { hasMore: false, failed: true }),
+      state('anilist', [], { posture: 'failed' }),
     ]);
     expect(merged.map((e) => e.id)).toEqual(['trakt-1']);
   });
@@ -108,7 +113,7 @@ describe('mergeDiaryEntries — failure & dedup', () => {
     const shared = entry('trakt', '5', '2026-07-10T12:00:00.000Z');
     const merged = mergeDiaryEntries([
       state('trakt', [entry('trakt', '6', '2026-07-11T12:00:00.000Z'), shared, shared], {
-        hasMore: false,
+        posture: 'done',
       }),
     ]);
     expect(merged.filter((e) => e.id === 'trakt-5')).toHaveLength(1);
@@ -119,13 +124,13 @@ describe('watermarkProviders', () => {
   test('routes fetchNextPage to the provider sitting at the watermark', () => {
     const providers = watermarkProviders([
       state('trakt', [entry('trakt', '1', '2026-07-01T00:00:00.000Z')], {
-        hasMore: false,
+        posture: 'done',
       }),
       state('anilist', [entry('anilist', '1', '2026-07-10T00:00:00.000Z')], {
-        hasMore: true,
+        posture: 'paging',
       }),
       state('letterboxd', [entry('letterboxd', '1', '2026-07-12T00:00:00.000Z')], {
-        hasMore: true,
+        posture: 'paging',
       }),
     ]);
     expect(providers).toEqual(['letterboxd']);
@@ -139,9 +144,9 @@ describe('watermarkProviders', () => {
           entry('trakt', '1', '2026-07-12T00:00:00.000Z'),
           entry('trakt', '2', '2026-07-01T00:00:00.000Z'),
         ],
-        { hasMore: true },
+        { posture: 'paging' },
       ),
-      state('anilist', [], { hasMore: true, readTo: '2026-07-10T00:00:00.000Z' }),
+      state('anilist', [], { posture: 'paging', readTo: '2026-07-10T00:00:00.000Z' }),
     ];
     expect(mergeDiaryEntries(states).map((e) => e.id)).toEqual(['trakt-1']);
     expect(watermarkProviders(states)).toEqual(['anilist']);
@@ -149,9 +154,9 @@ describe('watermarkProviders', () => {
 
   test('a backdated entry older than its readTo holds without lowering the cut', () => {
     const states = [
-      state('trakt', [entry('trakt', '1', '2026-07-08T00:00:00.000Z')], { hasMore: true }),
+      state('trakt', [entry('trakt', '1', '2026-07-08T00:00:00.000Z')], { posture: 'paging' }),
       state('serializd', [entry('serializd', '1', '2026-07-01T00:00:00.000Z')], {
-        hasMore: true,
+        posture: 'paging',
         readTo: '2026-07-10T00:00:00.000Z',
       }),
     ];
@@ -161,8 +166,8 @@ describe('watermarkProviders', () => {
 
   test('cold-start providers with nothing loaded yet all advance', () => {
     const providers = watermarkProviders([
-      state('trakt', [], { hasMore: true }),
-      state('anilist', [], { hasMore: true }),
+      state('trakt', [], { posture: 'paging' }),
+      state('anilist', [], { posture: 'paging' }),
     ]);
     expect(providers.sort()).toEqual(['anilist', 'trakt']);
   });
@@ -332,9 +337,9 @@ describe('groupDiaryEntries — timezone & ordering', () => {
   test('a date-only watermark never cuts same-day instant entries', () => {
     const merged = mergeDiaryEntries([
       state('letterboxd', [entry('letterboxd', 'g', '2026-07-20', { dateOnly: true })], {
-        hasMore: true,
+        posture: 'paging',
       }),
-      state('trakt', [entry('trakt', '1', '2026-07-20T20:00:00.000Z')], { hasMore: false }),
+      state('trakt', [entry('trakt', '1', '2026-07-20T20:00:00.000Z')], { posture: 'done' }),
     ]);
     expect(merged.some((e) => e.id === 'trakt-1')).toBe(true);
   });
@@ -1004,7 +1009,7 @@ describe('mergeDiaryEntries — one log per id', () => {
   test('an unparseable readTo falls back to the loaded entries', () => {
     const states = [
       state('trakt', [entry('trakt', '1', '2026-07-08T00:00:00.000Z')], {
-        hasMore: true,
+        posture: 'paging',
         readTo: 'garbage',
       }),
       state('anilist', [entry('anilist', '1', '2026-07-01T00:00:00.000Z')]),
@@ -1015,9 +1020,9 @@ describe('mergeDiaryEntries — one log per id', () => {
   test('with nothing loaded, only providers that still page advance', () => {
     expect(
       watermarkProviders([
-        state('trakt', [], { hasMore: true }),
-        state('simkl', [], { hasMore: false }),
-        state('anilist', [], { hasMore: true, failed: true }),
+        state('trakt', [], { posture: 'paging' }),
+        state('simkl', [], { posture: 'done' }),
+        state('anilist', [], { posture: 'failed' }),
       ]),
     ).toEqual(['trakt']);
   });
