@@ -228,7 +228,6 @@ export function Button({
 
   return (
     <PresstableOpacity
-      // Android never clears the "busy" it reads out for a view with no label of its own.
       accessibilityLabel={accessibilityLabel ?? shownLabel}
       accessibilityRole="button"
       accessibilityState={{ busy: loading, disabled: unavailable, selected: pressedState }}
