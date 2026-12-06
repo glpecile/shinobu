@@ -136,12 +136,13 @@ export function CardActionsSheet({
       | 'more';
     open: boolean;
     itemId: string | undefined;
+    removal?: CardActionsSheetProps['watchlistRemoval'];
   }>({ mode: 'actions', open, itemId });
-  if (chosen.open !== open || chosen.itemId !== itemId) {
-    setChosen({ mode: 'actions', open, itemId });
+  const reset = chosen.itemId !== itemId || (open && !chosen.open);
+  if (reset || chosen.open !== open) {
+    setChosen(reset ? { mode: 'actions', open, itemId } : { ...chosen, open });
   }
-  const mode = chosen.open === open && chosen.itemId === itemId ? chosen.mode : 'actions';
-  const setMode = (next: typeof chosen.mode) => setChosen({ mode: next, open, itemId });
+  const { mode } = chosen;
   const [logRequest, setLogRequest] = useState<LogRequest | null>(null);
   const seriesNext = useSeriesNextEpisode(item);
   const links =
@@ -157,6 +158,14 @@ export function CardActionsSheet({
     open && canWatchlist && hostRemoval == null,
   );
   const removal = hostRemoval ?? cachedRemoval;
+  const setMode = (next: typeof chosen.mode) =>
+    setChosen({
+      mode: next,
+      open,
+      itemId,
+      removal: next === 'watchlist-remove' ? removal : undefined,
+    });
+  const pickerRemoval = removal ?? chosen.removal;
   const watchlistVerb = !canWatchlist
     ? null
     : removal != null &&
@@ -204,11 +213,11 @@ export function CardActionsSheet({
           onCleanClose={onClose}
         />
       )}
-      {item != null && mode === 'watchlist-remove' && removal != null && (
+      {item != null && mode === 'watchlist-remove' && pickerRemoval != null && (
         <WatchlistRemovePicker
-          entry={removal.entry}
-          errors={removal.errors}
-          incomplete={removal.incomplete}
+          entry={pickerRemoval.entry}
+          errors={pickerRemoval.errors}
+          incomplete={pickerRemoval.incomplete}
           key={`watchlist-remove-${item.id}`}
           onCancel={() => setMode('actions')}
           onCleanClose={onClose}
