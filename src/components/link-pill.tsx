@@ -52,7 +52,7 @@ export function LinkPill({
     <PresstableOpacity
       className="rounded-full"
       accessibilityRole="button"
-      accessibilityLabel={children != null ? label : undefined}
+      accessibilityLabel={label}
       accessibilityState={{ busy: loading, disabled: loading }}
       aria-busy={loading}
       aria-disabled={loading}

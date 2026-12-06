@@ -37,8 +37,9 @@ function RenameForm({
   onError: () => void;
 }) {
   const router = useRouter();
-  const [name, setName] = useState(target.title);
-  const [description, setDescription] = useState(saved ?? '');
+  const draft = mutation.isPending || mutation.isError ? mutation.variables : undefined;
+  const [name, setName] = useState(draft?.name ?? target.title);
+  const [description, setDescription] = useState(draft?.description ?? saved ?? '');
   const hasSession = useHasLetterboxdWriteSession();
   const hasScript = useLetterboxdUserscript('list-rename');
   const scriptUntrusted = useLetterboxdUserscriptUntrusted();
@@ -148,11 +149,12 @@ export function RenameList({
   target: ListEditTarget;
   description?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState({ session: 0, open: false });
   const mutation = useRenameList(target);
+  const close = () => setSheet((s) => ({ ...s, open: false }));
   function openSheet() {
     if (mutation.isError) mutation.reset();
-    setOpen(true);
+    setSheet((s) => ({ session: s.session + 1, open: true }));
   }
   const compact = useWindowDimensions().width < 640;
   const editable = target.provider === Provider.Hardcover ? description : undefined;
@@ -181,16 +183,15 @@ export function RenameList({
           variant="quiet"
         />
       )}
-      <Sheet autoFocus onClose={() => setOpen(false)} open={open}>
-        {open && (
-          <RenameForm
-            description={editable}
-            mutation={mutation}
-            onDone={() => setOpen(false)}
-            onError={() => setOpen(true)}
-            target={target}
-          />
-        )}
+      <Sheet autoFocus lazy onClose={close} open={sheet.open}>
+        <RenameForm
+          description={editable}
+          key={sheet.session}
+          mutation={mutation}
+          onDone={close}
+          onError={() => setSheet((s) => ({ ...s, open: true }))}
+          target={target}
+        />
       </Sheet>
     </>
   );

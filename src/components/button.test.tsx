@@ -20,12 +20,23 @@ mock.module('react-native-reanimated', () => ({
 mock.module('react-native-svg', () => ({ default: none, Path: none }));
 mock.module('@react-native-vector-icons/ionicons/static', () => ({ default: none }));
 mock.module('@/components/animated-view', () => ({ AnimatedView: slot }));
-mock.module('@/components/morph-text', () => ({ MorphText: slot }));
+mock.module('@/components/morph-text', () => ({
+  MorphText: ({ children }: { children?: ReactNode }) => (
+    <span>
+      {children} {children}
+    </span>
+  ),
+}));
+mock.module('@/components/use-delayed-busy', () => ({ useDelayedBusy: (busy: boolean) => busy }));
 mock.module('@/components/spinner', () => ({ Spinner: none }));
 mock.module('@/components/presstable', () => ({
-  PresstableOpacity: ({ accessibilityLabel }: { accessibilityLabel?: string }) => (
-    <button aria-label={accessibilityLabel} />
-  ),
+  PresstableOpacity: ({
+    accessibilityLabel,
+    children,
+  }: {
+    accessibilityLabel?: string;
+    children?: ReactNode;
+  }) => <button aria-label={accessibilityLabel}>{children}</button>,
 }));
 mock.module('@/lib/motion', () => ({ DURATION: {}, EASE_OUT: '', fadeIn: none, fadeOut: none }));
 mock.module('@/lib/theme-color', () => ({ useThemeColor: () => '#000' }));
@@ -35,6 +46,26 @@ test('Button sets its own label, or Android keeps "busy" on it after loading', (
   const view = render(<Button label="Log S1E12" onPress={() => {}} />);
   try {
     expect(view.getByRole('button').getAttribute('aria-label')).toBe('Log S1E12');
+  } finally {
+    view.unmount();
+  }
+});
+
+test('a morphing Button reads its label once, not the copies MorphText measures', () => {
+  const view = render(<Button label="Show more" morphLabel onPress={() => {}} />);
+  try {
+    expect(view.getByRole('button', { name: 'Show more' })).toBeDefined();
+  } finally {
+    view.unmount();
+  }
+});
+
+test('an icon-only Button keeps its label while it loads', () => {
+  const view = render(
+    <Button iconOnly label="Like" loading loadingLabel="Saving…" onPress={() => {}} />,
+  );
+  try {
+    expect(view.getByRole('button', { name: 'Like' })).toBeDefined();
   } finally {
     view.unmount();
   }

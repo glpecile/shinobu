@@ -228,7 +228,7 @@ export function Button({
 
   return (
     <PresstableOpacity
-      accessibilityLabel={accessibilityLabel ?? shownLabel}
+      accessibilityLabel={accessibilityLabel ?? (iconOnly ? label : shownLabel)}
       accessibilityRole="button"
       accessibilityState={{ busy: loading, disabled: unavailable, selected: pressedState }}
       className={cn(

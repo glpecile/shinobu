@@ -112,16 +112,14 @@ export function DeleteList({ id, title, url }: { id: string; title: string; url:
           variant="quiet"
         />
       )}
-      <Sheet onClose={() => setOpen(false)} open={open}>
-        {open && (
-          <DeleteConfirm
-            mutation={mutation}
-            onCancel={() => setOpen(false)}
-            onError={() => setOpen(true)}
-            title={title}
-            url={url}
-          />
-        )}
+      <Sheet lazy onClose={() => setOpen(false)} open={open}>
+        <DeleteConfirm
+          mutation={mutation}
+          onCancel={() => setOpen(false)}
+          onError={() => setOpen(true)}
+          title={title}
+          url={url}
+        />
       </Sheet>
     </>
   );
