@@ -625,16 +625,31 @@ describe('getSeriesNeighbours', () => {
   });
 
   test.each([null, { relations: null }])(
-    'unknown relations %p leave the prequel unknown',
+    'unknown relations %p leave the cour order unknown',
     async (data) => {
       const { deps } = stub({ Media: data });
 
       expect(await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: 1 }))).toEqual({
         prequel: null,
-        later: [],
+        later: null,
       });
     },
   );
+
+  test('a hidden non-prequel relation leaves later cours unknown', async () => {
+    const { deps } = stub({
+      Media: {
+        relations: {
+          edges: [{ relationType: 'SEQUEL', node: null }],
+        },
+      },
+    });
+
+    expect(await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: 1 }))).toEqual({
+      prequel: 'none',
+      later: null,
+    });
+  });
 });
 
 describe('getEntryState', () => {

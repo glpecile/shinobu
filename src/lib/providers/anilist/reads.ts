@@ -736,7 +736,7 @@ export function getSeriesNeighbours(
   deps: AniListDeps,
   params: { mediaId: number },
 ): Effect.Effect<
-  { prequel: { id: number; episodes: number } | 'none' | null; later: number[] },
+  { prequel: { id: number; episodes: number } | 'none' | null; later: number[] | null },
   ProviderError
 > {
   return anilistRequest<SeriesRelationsResponse>(
@@ -750,7 +750,8 @@ export function getSeriesNeighbours(
   ).pipe(
     Effect.map((data) => {
       const edges = data.Media?.relations?.edges;
-      const series = (edges ?? []).flatMap((edge) =>
+      if (edges == null) return { prequel: null, later: null };
+      const series = edges.flatMap((edge) =>
         edge?.node != null &&
         edge.node.type === 'ANIME' &&
         (edge.node.format === 'TV' || edge.node.format === 'ONA')
@@ -765,11 +766,14 @@ export function getSeriesNeighbours(
       // A later cour can be OTHER, so only an entry whose every anime relation
       // is a SEQUEL counts as first. Any missing field leaves it unknown.
       const isFirstSeries =
-        edges != null &&
         edges.every((edge) => edge?.node?.type === 'MANGA' || edge?.relationType === 'SEQUEL');
+      const later = series.filter((node) => node.relation !== 'PREQUEL').map((node) => node.id);
+      const hasHiddenLater = edges.some(
+        (edge) => edge?.node == null && edge?.relationType !== 'PREQUEL',
+      );
       return {
         prequel: isFirstSeries ? 'none' : prequels.length === 1 ? prequels[0] : null,
-        later: series.filter((node) => node.relation !== 'PREQUEL').map((node) => node.id),
+        later: later.length === 0 && hasHiddenLater ? null : later,
       };
     }),
   );

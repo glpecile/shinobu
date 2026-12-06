@@ -23,6 +23,18 @@ describe('placeInLayout', () => {
     expect([...watchedKeysInLayout(layout, null, 6)]).toEqual([]);
     expect([...watchedKeysInLayout(null, episodes, 6)]).toEqual([]);
   });
+  test('Simkl progress on a shifted map counts AniDB numbers', () => {
+    // Mushoku Tensei II (146065): AniList e1 is the special, e2..e4 are AniDB 1..3.
+    const layout = [{ season: 2, episodeCount: 25 }];
+    const episodes = new Map([
+      [2, { season: 2, number: 1, anidb: 1 }],
+      [3, { season: 2, number: 2, anidb: 2 }],
+      [4, { season: 2, number: 3, anidb: 3 }],
+      [5, { season: 2, number: 4, anidb: 4 }],
+    ]);
+    expect([...watchedKeysInLayout(layout, episodes, 3, true)]).toEqual(['2-1', '2-2', '2-3']);
+    expect([...watchedKeysInLayout(layout, episodes, 3)]).toEqual(['2-1', '2-2']);
+  });
   test('keeps the TVDB pair when the destination really has that season', () => {
     // Mushoku Tensei: both trackers split it the way TVDB does.
     const layout: SeasonLayout = [

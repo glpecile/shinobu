@@ -117,8 +117,10 @@ describe('fetchAniZipEpisodeMap', () => {
 
     // `absolute` rides along because TVDB's seasons are frequently not the
     // trackers' — see season-layout.ts.
-    expect(map?.get(1)).toEqual({ season: 2, number: 1, absolute: 13 });
-    expect(map?.get(12)).toEqual({ season: 2, number: 12, absolute: 24 });
+    expect(map).toBeInstanceOf(Map);
+    if (!(map instanceof Map)) throw new Error('Expected episode map');
+    expect(map.get(1)).toEqual({ season: 2, number: 1, absolute: 13 });
+    expect(map.get(12)).toEqual({ season: 2, number: 12, absolute: 24 });
   });
 
   test('specials keys and season-less entries drop out, numbered episodes survive', async () => {
@@ -133,7 +135,9 @@ describe('fetchAniZipEpisodeMap', () => {
       LOOKUP,
     );
 
-    expect([...(map ?? [])].map(([key]) => key).sort((a, b) => a - b)).toEqual([1, 2, 12]);
+    expect(map).toBeInstanceOf(Map);
+    if (!(map instanceof Map)) throw new Error('Expected episode map');
+    expect([...map.keys()].sort((a, b) => a - b)).toEqual([1, 2, 12]);
   });
 
   test('a document with no episodes block is a miss, not an empty map', async () => {
@@ -152,6 +156,34 @@ describe('fetchAniZipEpisodeMap', () => {
     await expect(fetchAniZipEpisodeMap(jsonFetch({}, false), LOOKUP)).rejects.toThrow();
     await expect(fetchAniZipEpisodeMap(malformedFetch, LOOKUP)).rejects.toThrow();
     await expect(fetchAniZipEpisodeMap(offlineFetch, LOOKUP)).rejects.toThrow();
+  });
+
+  test('a leading special on the premiere date still requires schedule verification', async () => {
+    const doc = {
+      episodes: {
+        S1: { seasonNumber: 0, episodeNumber: 1, airDate: '2024-04-06' },
+        '1': { seasonNumber: 1, episodeNumber: 1, airDate: '2024-04-06' },
+        '2': { seasonNumber: 1, episodeNumber: 2, airDate: '2024-04-13' },
+      },
+    };
+    expect(await fetchAniZipEpisodeMap(jsonFetch(doc), LOOKUP, async () => null)).toBe(
+      'unverified',
+    );
+  });
+
+  test('a specials-only table is unverified instead of a verified empty map', async () => {
+    const doc = {
+      episodes: {
+        S1: { seasonNumber: 0, episodeNumber: 1, airDate: '2023-07-03' },
+      },
+    };
+    const schedule = {
+      episodes: 1,
+      airing: [{ episode: 1, airingAt: Date.parse('2023-07-03') / 1000 }],
+    };
+    expect(await fetchAniZipEpisodeMap(jsonFetch(doc), LOOKUP, async () => schedule)).toBe(
+      'unverified',
+    );
   });
 });
 

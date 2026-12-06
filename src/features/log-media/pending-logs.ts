@@ -3,7 +3,7 @@ import { createMMKV, type MMKV } from 'react-native-mmkv';
 
 import { PROVIDERS } from '@/lib/providers/registry';
 import { logReadProvesAbsence } from '@/lib/providers/routing';
-import type { ProviderId } from '@/lib/providers/types';
+import { Provider, type ProviderId } from '@/lib/providers/types';
 import { providerSessionEpoch } from '@/state/session/tokens';
 import {
   earliestSend,
@@ -106,7 +106,7 @@ function legEntries(record: PendingLog): [ProviderId, PendingLeg][] {
 }
 
 const episodesOf = (v: LogMediaVariables) =>
-  JSON.stringify([v.episode, v.episodes, v.entryEpisodes]);
+  JSON.stringify([v.episode, v.episodes, v.entryEpisodes, v.entryEpisodeSource ?? Provider.AniList]);
 
 const mayHaveLanded = (leg: PendingLeg) =>
   leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent);
@@ -185,7 +185,13 @@ export function queuePendingLog(
       ? undefined
       : earliestSend(firstSend, earliestSend(taken.firstSend, retryOf?.firstSend)),
     // Capture the original watch time. An unset timestamp would become the replay time.
-    variables: { ...intent, watchedAt: variables.watchedAt ?? new Date(now).toISOString() },
+    variables: {
+      ...intent,
+      ...(intent.item.type === 'ANIME' && intent.entryEpisodes?.length
+        ? { entryEpisodeSource: intent.entryEpisodeSource ?? Provider.AniList }
+        : {}),
+      watchedAt: variables.watchedAt ?? new Date(now).toISOString(),
+    },
     legs: Object.fromEntries(
       providers.map((provider): [ProviderId, PendingLeg] => [
         provider,

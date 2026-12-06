@@ -86,10 +86,11 @@ function distinctReasons(rows: readonly LedgerRow[]): ProviderWriteOutcome[] {
 function episodeVariables(
   item: NormalizedMediaItem,
   episode: CatchUpEpisode,
-): Pick<LogMediaVariables, 'item' | 'episodes' | 'entryEpisodes'> {
+  entryEpisodeSource: LogMediaVariables['entryEpisodeSource'],
+): Pick<LogMediaVariables, 'item' | 'episodes' | 'entryEpisodes' | 'entryEpisodeSource'> {
   return episode.season != null
     ? { item, episodes: [{ season: episode.season, number: episode.number }] }
-    : { item, entryEpisodes: [episode.number] };
+    : { item, entryEpisodes: [episode.number], entryEpisodeSource };
 }
 
 function entryEpisode(entry: UpNextEpisodeEntry): CatchUpEpisode {
@@ -181,6 +182,7 @@ function QuickCatchUpForm({
       first={entryEpisode(entry)}
       queue={queue}
       source={entry.source}
+      entryEpisodeSource={entry.source === Provider.Simkl ? Provider.Simkl : undefined}
       open={open}
       onClose={onClose}
       onDismiss={onDismiss}
@@ -209,6 +211,7 @@ function EpisodeCatchUpForm({
       item={request.item}
       first={first}
       queue={queue}
+      entryEpisodeSource={request.entryEpisodeSource}
       open={open}
       onClose={onClose}
       onDismiss={onDismiss}
@@ -222,6 +225,7 @@ function CatchUpForm({
   first,
   queue: live,
   source,
+  entryEpisodeSource,
   open,
   onClose,
   onDismiss,
@@ -231,6 +235,7 @@ function CatchUpForm({
   first: CatchUpEpisode;
   queue: CatchUpEpisode[] | null;
   source?: ProviderId;
+  entryEpisodeSource?: LogMediaVariables['entryEpisodeSource'];
   open: boolean;
   onClose: () => void;
   onDismiss?: () => void;
@@ -284,7 +289,7 @@ function CatchUpForm({
 
   useLogReconcileQuery(
     {
-      ...episodeVariables(item, current),
+      ...episodeVariables(item, current, entryEpisodeSource),
       providers: selectedProviders,
     },
     open,
@@ -358,7 +363,7 @@ function CatchUpForm({
   function variablesFor(episode: CatchUpEpisode): LogMediaVariables {
     const parsedTags = parseTags(tags);
     return {
-      ...episodeVariables(item, episode),
+      ...episodeVariables(item, episode, entryEpisodeSource),
       providers: selectedProviders,
       liked,
       ...(watchedAt != null ? { watchedAt: watchedAt.toISOString() } : {}),

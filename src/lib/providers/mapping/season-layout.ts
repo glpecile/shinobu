@@ -59,10 +59,11 @@ export function watchedKeysInLayout(
   layout: SeasonLayout | null | undefined,
   episodes: AniZipEpisodeMap | null | undefined,
   progress: number,
+  anidbProgress = false,
 ): ReadonlySet<string> {
   const keys = new Set<string>();
   for (const [entryNumber, episode] of episodes ?? []) {
-    if (entryNumber > progress) continue;
+    if ((anidbProgress ? (episode.anidb ?? entryNumber) : entryNumber) > progress) continue;
     const placed = placeInLayout(layout, episode);
     if (placed != null) keys.add(`${placed.season}-${placed.number}`);
   }

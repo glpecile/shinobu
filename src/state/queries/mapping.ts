@@ -9,11 +9,12 @@ import { useSyncExternalStore } from 'react';
 
 import { httpFetch } from '@/lib/http/client';
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
+import { getEpisodeSchedule } from '@/lib/providers/anilist/episodes';
 import {
   fetchAniZipEpisodeMap,
   aniZipTmdbKind,
   fetchAniZipIds,
-  type AniZipEpisodeMap,
+  type AniZipEpisodeMapping,
   type AniZipIds,
   type AniZipLookup,
 } from '@/lib/providers/mapping/anizip';
@@ -28,6 +29,7 @@ import {
   pickAnimeTmdbMatch,
   pickMovieMatch,
 } from '@/lib/providers/pick-movie-match';
+import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import { watchedKeysInLayout } from '@/lib/providers/mapping/season-layout';
 import {
@@ -126,7 +128,7 @@ function useMovieSearchVia(): MovieSearchVia {
 
 export const mappingQueryKeys = {
   anizip: (lookup: AniZipLookup) => ['mapping', 'anizip', lookup] as const,
-  anizipEpisodes: (anilistId: number) => ['mapping', 'anizip-episodes', anilistId] as const,
+  anizipEpisodes: (anilistId: number) => ['mapping', 'anilist-episodes', anilistId] as const,
   seasonLayout: (tmdbId: number | null, traktId: number | null, via: SeasonLayoutVia) =>
     ['mapping', 'season-layout', tmdbId, traktId, via] as const,
   traktLookup: (source: string, id: number | string, kind: string, via: IdentityLookupVia) =>
@@ -315,11 +317,24 @@ export function simklLookupParamsFor(
  */
 const EPISODE_MAP_STALE_MS = 60 * 60_000;
 
+const scheduleErrors = new WeakSet<object>();
+
 function episodeMapQuery(anilistId: number) {
   return {
     queryKey: mappingQueryKeys.anizipEpisodes(anilistId),
-    queryFn: (): Promise<AniZipEpisodeMap | null> =>
-      fetchAniZipEpisodeMap(httpFetch, { anilistId }),
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      fetchAniZipEpisodeMap(httpFetch, { anilistId }, () =>
+        Effect.runPromise(getEpisodeSchedule(anilistDeps(), anilistId), { signal }).catch(
+          (error: unknown) => {
+            if (signal.aborted) throw error;
+            if (isTransientLookupFailure(error)) {
+              if (error instanceof Error) scheduleErrors.add(error);
+              throw error;
+            }
+            return null;
+          },
+        ),
+      ),
     staleTime: EPISODE_MAP_STALE_MS,
     // Match gcTime to the window: the default 5 min would evict the decode of a
     // ~1 MB document long before it goes stale, re-downloading it per log.
@@ -334,8 +349,12 @@ function episodeMapQuery(anilistId: number) {
 export function cachedAniZipEpisodeMap(
   queryClient: QueryClient,
   anilistId: number,
-): Promise<AniZipEpisodeMap | null> {
-  return queryClient.fetchQuery(episodeMapQuery(anilistId)).catch(nullUnlessCancelled);
+): Promise<AniZipEpisodeMapping> {
+  return queryClient.fetchQuery(episodeMapQuery(anilistId)).catch((error: unknown) => {
+    if (isCancelledError(error)) throw error;
+    if (error instanceof Error && scheduleErrors.has(error)) return 'unverified';
+    return null;
+  });
 }
 
 /**
@@ -348,6 +367,7 @@ export function useAniZipEpisodeMapQuery(anilistId: number | undefined) {
   return useQuery({
     ...episodeMapQuery(anilistId ?? -1),
     enabled: anilistId != null,
+    select: (mapping) => (mapping === 'unverified' ? null : mapping),
   });
 }
 
@@ -463,12 +483,17 @@ export function useAniListEpisodeWatchedQuery(params: {
   const layout = useSeasonLayoutQuery(mediaId == null ? {} : item.externalIds);
   // Only an ANIME item carries entry-relative progress. TV's count covers
   // the whole show and cannot stand in for a single AniList cour.
-  const progress =
-    entry.data?.entry?.progress ?? (item.type === 'ANIME' ? item.currentProgress : 0);
+  const anilistProgress = entry.data?.entry?.progress;
+  const progress = anilistProgress ?? (item.type === 'ANIME' ? item.currentProgress : 0);
   return {
     ...entry,
     isLoading: entry.isLoading || episodes.isLoading || layout.isLoading,
-    data: watchedKeysInLayout(layout.data, episodes.data, enabled ? progress : 0),
+    data: watchedKeysInLayout(
+      layout.data,
+      episodes.data,
+      enabled ? progress : 0,
+      anilistProgress == null && parseSimklItemId(item.id) != null,
+    ),
   };
 }
 
@@ -763,11 +788,11 @@ export async function cachedAniListPrequel(
 export async function cachedAniListLaterCours(
   queryClient: QueryClient,
   anilistId: number,
-): Promise<number[]> {
+): Promise<number[] | null> {
   const neighbours = await cachedAniListNeighbours(queryClient, anilistId).catch(
     nullUnlessCancelled,
   );
-  return neighbours?.later ?? [];
+  return neighbours?.later ?? null;
 }
 
 /**

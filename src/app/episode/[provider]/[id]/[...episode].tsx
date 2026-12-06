@@ -2,6 +2,7 @@ import { Redirect, useLocalSearchParams, useRouter, type ErrorBoundaryProps } fr
 
 import { EpisodeScreen, EpisodeScreenSkeleton } from '@/features/episode-details';
 import { PersonNotFound } from '@/features/person';
+import { episodeForAniDbNumber } from '@/lib/providers/mapping/anizip';
 import { placeInLayout } from '@/lib/providers/mapping/season-layout';
 import { applyPrimaryMetadata } from '@/lib/providers/merge-metadata';
 import { Provider } from '@/lib/providers/types';
@@ -38,7 +39,10 @@ export default function EpisodeRoute() {
   const tmdbId = placing ? (item?.externalIds.tmdb ?? undefined) : undefined;
   const episodeMap = useAniZipEpisodeMapQuery(anilistId);
   const layout = useSeasonLayoutQuery({ tmdb: tmdbId });
-  const row = episodeMap.data?.get(episodeNumber);
+  const row =
+    provider === Provider.Simkl
+      ? episodeForAniDbNumber(episodeMap.data, episodeNumber)
+      : episodeMap.data?.get(episodeNumber);
   const pointer = placing
     ? row == null
       ? null

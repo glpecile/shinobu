@@ -656,7 +656,7 @@ describe('a later cour that TMDB files under season 1', () => {
 });
 
 describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
-  test('an entry-domain anime log hands Simkl the entry numbers with no map fetch', async () => {
+  test('an entry-domain anime log checks the map before writing to Simkl', async () => {
     const queryClient = client();
     const item = animeSeries();
     seedAniList(queryClient, 185660, { status: 'CURRENT', progress: 2 });
@@ -666,7 +666,7 @@ describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
       'simkl',
     ]);
 
-    expect(mappingCalls).toEqual([]);
+    expect(mappingCalls).toEqual(['episode-map:185660']);
     expect(plan.targets).toEqual(['anilist', 'simkl']);
     expect(plan.variables.entryEpisodes).toEqual([3]);
 
@@ -679,12 +679,12 @@ describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
       return Promise.resolve({ status: 'ok' as const });
     });
     await adapter(plan.variables);
-    expect(mappingCalls).toEqual([]);
+    expect(mappingCalls).toEqual(['episode-map:185660']);
     expect(entries[0]).toMatchObject({ entryEpisodes: [3], episodeMap: null });
   });
 
   test('a translation miss skips Trakt with a reason while Simkl still writes the entry batch', async () => {
-    episodeMap = null;
+    seasonLayout = null;
     const queryClient = client();
     const item = animeSeries();
     seedAniList(queryClient, 185660, { status: 'CURRENT', progress: 2 });

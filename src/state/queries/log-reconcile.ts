@@ -7,7 +7,7 @@ import { useConnectedProviders } from '@/state/session';
 
 type ReconcileVariables = Pick<
   LogMediaVariables,
-  'item' | 'episodes' | 'entryEpisodes' | 'providers'
+  'item' | 'episodes' | 'entryEpisodes' | 'entryEpisodeSource' | 'providers'
 >;
 
 const logReconcileQueryKeys = {

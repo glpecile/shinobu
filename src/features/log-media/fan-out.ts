@@ -1,6 +1,6 @@
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
 import type { UpNextEpisode } from '@/features/up-next/types';
-import type { ProviderId, WriteAdapter } from '@/lib/providers/types';
+import { Provider, type ProviderId, type WriteAdapter } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 export interface LogMediaVariables {
@@ -15,6 +15,8 @@ export interface LogMediaVariables {
    * `episodes` alongside it before invoking adapters.
    */
   entryEpisodes?: number[];
+  /** Catalogue that supplied the entry-relative episode numbers. */
+  entryEpisodeSource?: typeof Provider.AniList | typeof Provider.Simkl;
   /** ISO instant; omitted = providers record "now". */
   watchedAt?: string;
   reading?: { finished: true } | { finished: false; page: number };

@@ -14,6 +14,7 @@ import { hasLetterboxdUserscript } from '@/lib/providers/letterboxd/userscript-b
 import { logToSerializd } from '@/lib/providers/serializd/writes';
 import { HardcoverStatus } from '@/lib/providers/hardcover/reads';
 import { logToHardcover } from '@/lib/providers/hardcover/writes';
+import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
 import { logToSimkl, simklEntryDropReason, type SimklLogEntry } from '@/lib/providers/simkl/writes';
 import { diaryHasEpisode, serializdLogLanded } from '@/lib/providers/serializd/diary';
 import { isYearBasedSeason } from '@/lib/providers/serializd/season-id';
@@ -62,7 +63,7 @@ import {
 import { getShowWatchedProgress, getWatchedMovies } from '@/lib/providers/trakt/reads';
 import type { TraktShowProgressResult } from '@/lib/providers/trakt/normalize';
 import { logToTrakt } from '@/lib/providers/trakt/writes';
-import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
+import type { AniZipEpisodeMap, AniZipEpisodeMapping } from '@/lib/providers/mapping/anizip';
 import {
   Provider,
   type ProviderId,
@@ -240,6 +241,37 @@ function okResult(): ProviderWriteResult {
   return { status: 'ok' };
 }
 
+function isShiftedMap(map: AniZipEpisodeMap): boolean {
+  for (const row of map.values()) {
+    if (row.anidb != null) return true;
+  }
+  return false;
+}
+
+function anidbEpisodeMap(map: AniZipEpisodeMap | null): AniZipEpisodeMap | null {
+  if (map == null || !isShiftedMap(map)) return map;
+  return new Map([...map].map(([key, row]) => [row.anidb ?? key, row]));
+}
+
+function anidbEntryNumbers(
+  map: AniZipEpisodeMap,
+  entry: readonly number[],
+): number[] | 'missing' | null {
+  if (!isShiftedMap(map)) return null;
+  const numbers = entry.map((n) => map.get(n)?.anidb);
+  return numbers.every((n): n is number => n != null) ? numbers : 'missing';
+}
+
+function anilistEntryNumbers(
+  map: AniZipEpisodeMap,
+  anidbEntry: readonly number[],
+): number[] | 'missing' | null {
+  if (!isShiftedMap(map)) return null;
+  const byAniDb = new Map([...map].map(([key, row]) => [row.anidb ?? key, key]));
+  const numbers = anidbEntry.map((n) => byAniDb.get(n));
+  return numbers.every((n): n is number => n != null) ? numbers : 'missing';
+}
+
 /**
  * A canonical batch needs the cached reverse mapping before Simkl can write AniDB episode
  * numbers.
@@ -265,7 +297,7 @@ export function simklLogAdapter(
       ...(episodes != null ? { episodes } : {}),
       ...(entryEpisodes != null ? { entryEpisodes } : {}),
       ...(watchedAt != null ? { watchedAt } : {}),
-      episodeMap,
+      episodeMap: episodeMap === 'unverified' ? null : anidbEpisodeMap(episodeMap),
     };
     const dropReason = simklEntryDropReason(entry);
     // An unbuildable entry would be dropped inside a coalesced POST and inherit
@@ -309,13 +341,19 @@ function replaceAdapters<T>(
   };
 }
 
-/**
- * Turn each mapping-blocked provider's adapter into a no-op that resolves its
- * reason (plan 0027 R3/KTD3). Deliberately *not* a new `ProviderWriteOutcome`
- * status or a pre-fan-out filter: routing it through the ordinary adapter path
- * means `fanOutLog`, the outcome merge, and plan 0022's manual-link affordance
- * all treat it exactly like Serializd's own unresolvable-season skip.
- */
+export function withSimklEntryEpisodes(
+  adapters: LogAdapters,
+  simklEntryEpisodes: readonly number[] | undefined,
+): LogAdapters {
+  if (simklEntryEpisodes == null || adapters.simkl == null) return adapters;
+  const simkl = adapters.simkl;
+  return {
+    ...adapters,
+    simkl: (variables) => simkl({ ...variables, entryEpisodes: [...simklEntryEpisodes] }),
+  };
+}
+
+/** Keep mapping skips in fan-out so each outcome carries its manual link. */
 export function withMappingSkips(
   adapters: LogAdapters,
   mappingSkips: ReadonlyMap<ProviderId, string>,
@@ -385,6 +423,7 @@ interface LogPlan {
   targets: ProviderId[];
   domains: LogDomains;
   mappingSkips: Map<ProviderId, string>;
+  simklEntryEpisodes?: number[];
 }
 
 /**
@@ -396,12 +435,17 @@ async function entryEpisodeMap(
   queryClient: QueryClient,
   item: NormalizedMediaItem,
   entryNumbers: readonly number[],
-): Promise<AniZipEpisodeMap | null> {
+  own: AniZipEpisodeMapping,
+): Promise<AniZipEpisodeMapping> {
   const anilistId = item.externalIds.anilist;
   if (anilistId == null) return null;
-  const own = await cachedAniZipEpisodeMap(queryClient, anilistId);
+  if (own === 'unverified') return own;
   if (own != null && own.size > 0) return own;
-  const prequel = await cachedAniListPrequel(queryClient, anilistId);
+  const [prequel, later] = await Promise.all([
+    cachedAniListPrequel(queryClient, anilistId),
+    cachedAniListLaterCours(queryClient, anilistId),
+  ]);
+  if (later?.length !== 0) return own;
   // A just-premiered show waits days for ani.zip, which lists it with an empty
   // table. With no prequel, entry episode n can only be the show's nth, and
   // `placeInLayout` still checks it. A failed ani.zip read (null) still skips.
@@ -422,6 +466,7 @@ async function entryEpisodeMap(
     return own;
   }
   const prequelMap = await cachedAniZipEpisodeMap(queryClient, prequel.id);
+  if (prequelMap === 'unverified') return own;
   return continuePrequelTable(prequelMap, prequel.episodes, entryNumbers) ?? own;
 }
 
@@ -436,7 +481,9 @@ async function canonicalCourEntry(
   queryClient: QueryClient,
   anilistId: number,
   episodes: ReadonlyArray<{ season: number; number: number }>,
-): Promise<{ anilist: number; mal?: number; entry: number[] } | null> {
+): Promise<
+  { anilist: number; mal?: number; entry: number[]; simklEntry?: number[] } | 'unmapped' | null
+> {
   const queue = [anilistId];
   const seen = new Set(queue);
   let tvdb: number | undefined;
@@ -445,17 +492,26 @@ async function canonicalCourEntry(
     tvdb ??= ids?.tvdb;
     if (tvdb == null || ids?.tvdb !== tvdb) continue;
     const map = await cachedAniZipEpisodeMap(queryClient, id);
-    const entry = map == null ? [] : episodes.map((episode) => entryNumberFor(map, episode));
+    const entry =
+      map == null || map === 'unverified'
+        ? []
+        : episodes.map((episode) => entryNumberFor(map, episode));
     if (entry.length > 0 && entry.every((number): number is number => number != null)) {
-      return { anilist: id, ...(ids.mal != null ? { mal: ids.mal } : {}), entry };
+      const simklEntry = map != null && map !== 'unverified' ? anidbEntryNumbers(map, entry) : null;
+      return {
+        anilist: id,
+        ...(ids.mal != null ? { mal: ids.mal } : {}),
+        entry,
+        ...(Array.isArray(simklEntry) ? { simklEntry } : {}),
+      };
     }
-    for (const next of await cachedAniListLaterCours(queryClient, id)) {
+    for (const next of (await cachedAniListLaterCours(queryClient, id)) ?? []) {
       if (seen.has(next) || seen.size >= MAX_COUR_LOOKUPS) continue;
       seen.add(next);
       queue.push(next);
     }
   }
-  return null;
+  return tvdb == null ? null : 'unmapped';
 }
 
 /**
@@ -492,21 +548,24 @@ async function resolveLogPlan(
       : null;
   const cour =
     found != null &&
+    found !== 'unmapped' &&
     (laterSeason ||
       found.anilist !== anilistInput ||
+      found.simklEntry != null ||
       found.entry.some((number, index) => number !== canonicalInput?.[index].number))
       ? found
       : null;
   if (cour != null) {
     // The show's Simkl and MAL ids name its first cour.
-    const { simkl: _simkl, mal: _mal, ...ids } = item.externalIds;
+    const { simkl: _simkl, ...withoutSimkl } = item.externalIds;
+    const { mal: _mal, ...ids } = withoutSimkl;
     item = {
       ...item,
       type: 'ANIME',
       externalIds:
         cour.anilist === anilistInput
           ? {
-              ...item.externalIds,
+              ...(item.type === 'TV' ? withoutSimkl : item.externalIds),
               ...(item.externalIds.mal == null && cour.mal != null ? { mal: cour.mal } : {}),
             }
           : { ...ids, anilist: cour.anilist, ...(cour.mal != null ? { mal: cour.mal } : {}) },
@@ -521,16 +580,15 @@ async function resolveLogPlan(
   });
 
   const mappingSkips = new Map<ProviderId, string>();
-  // A later canonical season has no place on the show's AniList entry, which
-  // is its first cour. With no cour found, the only safe move is not to write.
-  if (targets.includes(Provider.AniList) && cour == null && entryInput == null && laterSeason) {
+  const unmapped = found === 'unmapped' || (cour == null && laterSeason);
+  if (targets.includes(Provider.AniList) && entryInput == null && unmapped) {
     mappingSkips.set(Provider.AniList, 'Could not find the AniList entry for this season');
   }
   if (
     targets.includes(Provider.Simkl) &&
     entryInput == null &&
     item.externalIds.anilist != null &&
-    (cour == null ? laterSeason && item.type === 'TV' : item.externalIds.mal == null)
+    (cour == null ? unmapped : item.externalIds.mal == null)
   ) {
     mappingSkips.set(
       Provider.Simkl,
@@ -538,52 +596,104 @@ async function resolveLogPlan(
     );
   }
   if (entryInput == null) {
+    const simklEntryEpisodes =
+      found != null && found !== 'unmapped' ? found.simklEntry : undefined;
     return {
       item,
       targets,
       domains: {
         canonical: canonicalInput,
-        // A season-one batch can use entry numbers directly. Later seasons need a proven
-        // mapping to the cour, even for Simkl.
         entry:
           cour?.entry ??
-          (canonicalInput != null && canonicalInput.every((episode) => episode.season === 1)
+          (!unmapped && canonicalInput != null
             ? canonicalInput.map((episode) => episode.number)
             : null),
       },
       mappingSkips,
+      ...(simklEntryEpisodes != null ? { simklEntryEpisodes } : {}),
     };
   }
 
   const canonicalTargets = targets.filter((provider) =>
     CANONICAL_EPISODE_PROVIDERS.includes(provider),
   );
-  // No canonical-numbering target → nothing needs translating, so an
-  // AniList-only user never pays for the ~1 MB ani.zip document (R7), and no
-  // skip outcome appears for a provider that was never a target.
-  if (canonicalTargets.length === 0) {
+  const anilistId = item.externalIds.anilist;
+  const simklOrigin = variables.entryEpisodeSource === Provider.Simkl;
+  const crossEntryDomains =
+    item.type === 'ANIME' &&
+    anilistId != null &&
+    targets.includes(simklOrigin ? Provider.AniList : Provider.Simkl);
+  const legacySimklReplay =
+    anilistId != null &&
+    variables.replay != null &&
+    variables.entryEpisodeSource == null &&
+    parseSimklItemId(variables.item.id) != null;
+  if (canonicalTargets.length === 0 && !crossEntryDomains && !legacySimklReplay) {
     return { item, targets, domains: { canonical: null, entry: entryInput }, mappingSkips };
   }
 
-  const anilistId = item.externalIds.anilist;
-  // Read ani.zip and the destination layout in parallel. TVDB's season boundaries can differ
-  // from the tracker's (docs/solutions/anizip-tvdb-seasons-vs-tracker-seasons.md).
-  const [episodeMap, layout] = await Promise.all([
-    entryEpisodeMap(queryClient, item, entryInput),
-    cachedSeasonLayout(queryClient, {
-      ...(item.externalIds.tmdb != null ? { tmdb: item.externalIds.tmdb } : {}),
-      ...(item.externalIds.trakt != null ? { trakt: item.externalIds.trakt } : {}),
-    }),
+  const [own, layout] = await Promise.all([
+    anilistId == null ? null : cachedAniZipEpisodeMap(queryClient, anilistId),
+    canonicalTargets.length === 0
+      ? null
+      : cachedSeasonLayout(queryClient, {
+          ...(item.externalIds.tmdb != null ? { tmdb: item.externalIds.tmdb } : {}),
+          ...(item.externalIds.trakt != null ? { trakt: item.externalIds.trakt } : {}),
+        }),
   ]);
-  const translated =
-    anilistId == null
-      ? ({ ok: false, reason: 'no AniList id to resolve a canonical season from' } as const)
-      : translateEntryEpisodes(episodeMap, entryInput, {
-          layout,
-          ...(item.totalEpisodes != null ? { declaredEpisodeCount: item.totalEpisodes } : {}),
-        });
+  const verifiedMap = own != null && own !== 'unverified' && own.size > 0 ? own : null;
+  const entrySkip = 'ani.zip could not verify episode alignment for this entry';
+  if (legacySimklReplay && (verifiedMap == null || isShiftedMap(verifiedMap))) {
+    for (const provider of targets) mappingSkips.set(provider, entrySkip);
+    return { item, targets, domains: { canonical: null, entry: null }, mappingSkips };
+  }
+  const remappedAniList =
+    simklOrigin && anilistId != null
+      ? verifiedMap == null
+        ? 'missing'
+        : anilistEntryNumbers(verifiedMap, entryInput)
+      : null;
+  const anilistEntry = remappedAniList === 'missing' ? null : (remappedAniList ?? entryInput);
+  const simklEntry = simklOrigin
+    ? entryInput
+    : crossEntryDomains
+      ? verifiedMap == null
+        ? 'missing'
+        : anidbEntryNumbers(verifiedMap, entryInput)
+      : null;
+  if (anilistEntry == null && targets.includes(Provider.AniList)) {
+    mappingSkips.set(Provider.AniList, entrySkip);
+  }
+  if (simklEntry === 'missing') mappingSkips.set(Provider.Simkl, entrySkip);
 
-  if (!translated.ok) {
+  const episodeMapping =
+    canonicalTargets.length > 0 && anilistEntry != null
+      ? await entryEpisodeMap(queryClient, item, anilistEntry, own)
+      : null;
+  const episodeMap = episodeMapping === 'unverified' ? null : episodeMapping;
+  const needsExtrapolation =
+    episodeMap != null &&
+    episodeMap.size > 0 &&
+    anilistEntry != null &&
+    Math.max(...anilistEntry) > Math.max(...episodeMap.keys());
+  const allowExtrapolation =
+    needsExtrapolation && anilistId != null
+      ? (await cachedAniListLaterCours(queryClient, anilistId))?.length === 0
+      : false;
+  const translated =
+    canonicalTargets.length === 0
+      ? null
+      : anilistId == null
+        ? ({ ok: false, reason: 'no AniList id to resolve a canonical season from' } as const)
+        : anilistEntry == null || episodeMapping === 'unverified'
+          ? ({ ok: false, reason: entrySkip } as const)
+          : translateEntryEpisodes(episodeMap, anilistEntry, {
+              layout,
+              allowExtrapolation,
+              ...(item.totalEpisodes != null ? { declaredEpisodeCount: item.totalEpisodes } : {}),
+            });
+
+  if (translated?.ok === false) {
     for (const provider of canonicalTargets) mappingSkips.set(provider, translated.reason);
   }
 
@@ -591,10 +701,11 @@ async function resolveLogPlan(
     item,
     targets,
     domains: {
-      canonical: translated.ok ? translated.episodes : null,
-      entry: entryInput,
+      canonical: translated?.ok ? translated.episodes : null,
+      entry: anilistEntry,
     },
     mappingSkips,
+    ...(Array.isArray(simklEntry) ? { simklEntryEpisodes: simklEntry } : {}),
   };
 }
 
@@ -896,6 +1007,7 @@ export interface LogWritePlan {
   /** Targets reconcile found already in sync (skipped, no reason). */
   skipped: ProviderId[];
   mappingSkips: ReadonlyMap<ProviderId, string>;
+  simklEntryEpisodes?: number[];
   /** Retries with no proof an earlier write missed. */
   unconfirmed: ProviderId[];
   /** Replays waiting on an unanswered read. */
@@ -911,7 +1023,7 @@ export async function planLogWrite(
 ): Promise<LogWritePlan> {
   // Exclude manual-only targets here as well as in the sheet. Callers can pass their own
   // provider list.
-  const { item, targets, domains, mappingSkips } = await resolveLogPlan(
+  const { item, targets, domains, mappingSkips, simklEntryEpisodes } = await resolveLogPlan(
     queryClient,
     variables,
     connected,
@@ -999,6 +1111,7 @@ export async function planLogWrite(
     writeTargets,
     skipped,
     mappingSkips,
+    ...(simklEntryEpisodes != null ? { simklEntryEpisodes } : {}),
     unconfirmed,
     unread,
     rewatch,
@@ -1123,7 +1236,10 @@ export function useLogMedia() {
       const result = await fanOutLog(
         withUnread(
           withUnconfirmed(
-            withMappingSkips(logAdapters(queryClient), plan.mappingSkips),
+            withMappingSkips(
+              withSimklEntryEpisodes(logAdapters(queryClient), plan.simklEntryEpisodes),
+              plan.mappingSkips,
+            ),
             plan.unconfirmed,
           ),
           plan.unread,

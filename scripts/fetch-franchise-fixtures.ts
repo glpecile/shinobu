@@ -1,8 +1,9 @@
 import * as Effect from 'effect/Effect';
 import type { HttpFetch } from '@/lib/http/types';
+import { getEpisodeSchedule } from '@/lib/providers/anilist/episodes';
 import { anilistRequest } from '@/lib/providers/anilist/http';
 import { getSeriesNeighbours } from '@/lib/providers/anilist/reads';
-import { fetchAniZipEpisodeMap, fetchAniZipIds } from '@/lib/providers/mapping/anizip';
+import { fetchAniZipEpisodes, fetchAniZipIds } from '@/lib/providers/mapping/anizip';
 import { getTvSeasonLayout } from '@/lib/providers/tmdb/reads';
 
 const OUTPUT = new URL('../src/features/log-media/hard-franchises.fixture.json', import.meta.url);
@@ -13,8 +14,7 @@ const FRANCHISES = [
   { name: 'Frieren', first: 154587, title: 'Sousou no Frieren' },
   { name: 'Dan Da Dan', first: 171018, title: 'Dandadan' },
   { name: 'Cyberpunk: Edgerunners', first: 120377, title: 'Cyberpunk: Edgerunners' },
-  // Season 2 part 1
-  { name: 'Mushoku Tensei', first: 146065, title: 'Mushoku Tensei II' },
+  { name: 'Mushoku Tensei', first: 108465, title: 'Mushoku Tensei' },
 ];
 
 const fetchHttp: HttpFetch = (input, init) => globalThis.fetch(input, init);
@@ -22,22 +22,21 @@ const anilistDeps = { fetch: fetchHttp, tokens: { get: () => null, set() {}, cle
 const tmdbToken = process.env.EXPO_PUBLIC_TMDB_TOKEN;
 if (!tmdbToken) throw new Error('EXPO_PUBLIC_TMDB_TOKEN is missing');
 
-async function fetchMedia(id: number) {
+async function fetchTitles(id: number) {
   const { Media } = await Effect.runPromise(
     anilistRequest<{
-      Media: { title: { romaji: string | null; english: string | null }; episodes: number | null };
-    }>(anilistDeps, 'query ($id: Int) { Media(id: $id) { title { romaji english } episodes } }', {
+      Media: { title: { romaji: string | null; english: string | null } };
+    }>(anilistDeps, 'query ($id: Int) { Media(id: $id) { title { romaji english } } }', {
       variables: { id },
     }),
   );
-  const { title, episodes } = Media;
-  return { titles: [title.romaji ?? '', title.english ?? ''], episodes };
+  return [Media.title.romaji ?? '', Media.title.english ?? ''];
 }
 
 async function fetchFranchise({ name, first, title }: (typeof FRANCHISES)[number]) {
-  const firstMedia = await fetchMedia(first);
-  if (!firstMedia.titles.some((t) => t.toLowerCase().includes(title.toLowerCase()))) {
-    const got = JSON.stringify(firstMedia.titles);
+  const titles = await fetchTitles(first);
+  if (!titles.some((t) => t.toLowerCase().includes(title.toLowerCase()))) {
+    const got = JSON.stringify(titles);
     throw new Error(`${name}: id ${first} is ${got}, expected "${title}"`);
   }
 
@@ -62,25 +61,47 @@ async function fetchFranchise({ name, first, title }: (typeof FRANCHISES)[number
 
     const neighbours = await Effect.runPromise(getSeriesNeighbours(anilistDeps, { mediaId: id }));
     await Bun.sleep(ANILIST_DELAY_MS);
-    const { episodes } = id === first ? firstMedia : await fetchMedia(id);
-    const episodeMap = await fetchAniZipEpisodeMap(fetchHttp, { anilistId: id });
+    const schedule = await Effect.runPromise(getEpisodeSchedule(anilistDeps, id));
+    const rows = await fetchAniZipEpisodes(fetchHttp, { anilistId: id });
+    if (
+      rows == null ||
+      Object.keys(rows).length === 0 ||
+      schedule?.episodes == null ||
+      neighbours.later == null
+    ) {
+      throw new Error(`${name}: missing episode or relation data for cour ${id}`);
+    }
+    const zipEpisodes = Object.fromEntries(
+      Object.entries(rows).flatMap(([key, row]) =>
+        row == null
+          ? []
+          : [
+              [
+                key,
+                {
+                  seasonNumber: row.seasonNumber,
+                  episodeNumber: row.episodeNumber,
+                  absoluteEpisodeNumber: row.absoluteEpisodeNumber,
+                  airDate: row.airDate,
+                },
+              ],
+            ],
+      ),
+    );
 
     cours.push({
       anilist: id,
       tvdb: ids.tvdb,
       ...(ids.mal != null ? { mal: ids.mal } : {}),
-      episodes,
+      ...schedule,
       prequel: neighbours.prequel,
       later: neighbours.later,
-      map: [...(episodeMap ?? [])].sort(([a], [b]) => a - b),
+      zipEpisodes,
     });
     queue.push(...neighbours.later);
-    console.log(`${name}: cour ${id} (${episodes} eps)`);
+    console.log(`${name}: cour ${id} (${schedule.episodes} eps)`);
   }
 
-  if (cours.some((c) => c.map.length === 0)) {
-    throw new Error(`${name}: a cour has no ani.zip episode map`);
-  }
   if (firstTmdb == null) throw new Error(`${name}: no TMDB id for ${first}`);
   const layout = await Effect.runPromise(
     getTvSeasonLayout({ fetch: fetchHttp, token: tmdbToken! }, { tmdbId: firstTmdb }),
