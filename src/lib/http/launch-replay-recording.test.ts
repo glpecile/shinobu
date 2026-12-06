@@ -52,7 +52,7 @@ mock.module('react-native-nitro-modules', () => ({
   },
 }));
 
-const { fetchWithLaunchReplay, replayFor } = await import('./launch-replay');
+const { endLaunchReplay, fetchWithLaunchReplay, replayFor } = await import('./launch-replay');
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 const storedKeys = () => JSON.parse(storage.get('keys') ?? '[]') as string[];
@@ -112,28 +112,38 @@ test('records only within the first ten seconds and claims only within the first
   expect(new Headers(sent[1].headers).get('prefetchKey')).toBeNull();
 });
 
-test('keeps at most twenty launch reads', async () => {
-  for (let id = 100; id < 125; id++) await read(tmdb(id));
-  persist();
-  expect(storedKeys()).toHaveLength(20);
-});
-
-test('only a token change forgets the recorded reads and stops claiming', async () => {
+test('keeps at most twenty launch reads, and a write keeps them for the next launch', async () => {
+  const cleared = spyOn(globalThis, 'clearTimeout').mockImplementation(() => {});
   const sent: RequestInit[] = [];
   const capture = async (_input: RequestInfo | URL, init?: RequestInit) => {
     sent.push(init ?? {});
     return new Response('{}');
   };
-  sessionChanged('settings.theme');
-  await fetchWithLaunchReplay(capture, tmdb(200));
-  expect(new Headers(sent[0].headers).get('prefetchKey')).not.toBeNull();
+  try {
+    sessionChanged('settings.theme');
+    for (let id = 100; id < 125; id++) await read(tmdb(id));
+    removed.length = 0;
+    endLaunchReplay();
+    expect(cleared).toHaveBeenCalledWith(timers.length);
 
+    persist();
+    await settle();
+    expect(storedKeys()).toHaveLength(20);
+    expect(removed).toEqual([]);
+    expect(storedKeys().every((key) => saved.has(key))).toBe(true);
+
+    await fetchWithLaunchReplay(capture, tmdb(200));
+    expect(new Headers(sent[0].headers).get('prefetchKey')).toBeNull();
+  } finally {
+    cleared.mockRestore();
+  }
+});
+
+test('a token change forgets the recorded reads', async () => {
   const keys = storedKeys();
   removed.length = 0;
   sessionChanged('session.trakt');
   await settle();
   expect(removed).toEqual(keys);
   expect(storage.has('keys')).toBe(false);
-  await fetchWithLaunchReplay(capture, tmdb(201));
-  expect(new Headers(sent[1].headers).get('prefetchKey')).toBeNull();
 });
