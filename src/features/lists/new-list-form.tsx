@@ -645,20 +645,18 @@ function NewListForm({
           )}
         </View>
       </KeyboardAwareScrollView>
-      <Sheet onClose={() => closeOverlay('search')} open={overlay.shown?.kind === 'search'}>
-        {overlay.searches > 0 && (
-          <ListSearch
-            items={items}
-            key={`${provider}-${overlay.searches}`}
-            onClose={() => closeOverlay('search')}
-            onSelect={(item) =>
-              setItems((current) =>
-                current.some((entry) => entry.id === item.id) ? current : [...current, item],
-              )
-            }
-            target={{ provider, title: name.trim() || 'New list', url: recoveryUrl }}
-          />
-        )}
+      <Sheet lazy onClose={() => closeOverlay('search')} open={overlay.shown?.kind === 'search'}>
+        <ListSearch
+          items={items}
+          key={`${provider}-${overlay.searches}`}
+          onClose={() => closeOverlay('search')}
+          onSelect={(item) =>
+            setItems((current) =>
+              current.some((entry) => entry.id === item.id) ? current : [...current, item],
+            )
+          }
+          target={{ provider, title: name.trim() || 'New list', url: recoveryUrl }}
+        />
       </Sheet>
       <Sheet onClose={() => closeOverlay('leave')} open={overlay.shown?.kind === 'leave'}>
         <WriteSheet.Step>
