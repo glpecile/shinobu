@@ -1,12 +1,12 @@
-import { defineRule, type ESTree } from '@oxlint/plugins';
+import { defineRule, type ESTree, type Scope } from '@oxlint/plugins';
 
 import { nodeName } from '../utils.ts';
 
-type Fn = ESTree.Function | ESTree.ArrowFunctionExpression;
-
-interface Slot {
-  setter: string;
+interface Setter {
+  name: string;
   declarator: ESTree.Node;
+  blocks: Set<ESTree.Node>;
+  escaped: boolean;
 }
 
 function isUseState(node: ESTree.Expression | null | undefined): boolean {
@@ -14,19 +14,6 @@ function isUseState(node: ESTree.Expression | null | undefined): boolean {
   const callee = node.callee;
   if (callee.type === 'Identifier') return callee.name === 'useState';
   return callee.type === 'MemberExpression' && nodeName(callee.property) === 'useState';
-}
-
-function enclosingFunction(node: ESTree.Node): Fn | null {
-  for (let current = node.parent; current != null; current = current.parent) {
-    if (
-      current.type === 'FunctionDeclaration' ||
-      current.type === 'FunctionExpression' ||
-      current.type === 'ArrowFunctionExpression'
-    ) {
-      return current;
-    }
-  }
-  return null;
 }
 
 function enclosingBlock(node: ESTree.Node): ESTree.Node {
@@ -41,20 +28,6 @@ function enclosingBlock(node: ESTree.Node): ESTree.Node {
   return current;
 }
 
-function walk(node: unknown, visit: (node: ESTree.Node) => void): void {
-  if (node == null || typeof node !== 'object') return;
-  if (Array.isArray(node)) {
-    for (const child of node) walk(child, visit);
-    return;
-  }
-  const value = node as Record<string, unknown>;
-  if (typeof value.type !== 'string') return;
-  visit(value as unknown as ESTree.Node);
-  for (const key in value) {
-    if (key !== 'parent') walk(value[key], visit);
-  }
-}
-
 export default defineRule({
   meta: {
     type: 'suggestion',
@@ -65,45 +38,42 @@ export default defineRule({
     schema: [],
   },
   create(context) {
-    const slots = new Map<Fn, Slot[]>();
+    const setters = new Map<Scope, Setter[]>();
     return {
       VariableDeclarator(node) {
         if (node.id.type !== 'ArrayPattern' || !isUseState(node.init)) return;
-        const setter = node.id.elements[1];
-        if (setter?.type !== 'Identifier') return;
-        const fn = enclosingFunction(node);
-        if (fn == null) return;
-        slots.set(fn, [...(slots.get(fn) ?? []), { setter: setter.name, declarator: node }]);
+        const name = nodeName(node.id.elements[1]);
+        const variable = context.sourceCode
+          .getDeclaredVariables(node)
+          .find((declared) => declared.name === name);
+        if (variable == null) return;
+        const setter: Setter = {
+          name: variable.name,
+          declarator: node,
+          blocks: new Set(),
+          escaped: false,
+        };
+        for (const { identifier } of variable.references.filter((ref) => ref.isRead())) {
+          const parent = identifier.parent;
+          if (parent?.type === 'CallExpression' && parent.callee === identifier) {
+            setter.blocks.add(enclosingBlock(parent));
+          } else {
+            setter.escaped = true;
+          }
+        }
+        setters.set(variable.scope, [...(setters.get(variable.scope) ?? []), setter]);
       },
       'Program:exit'() {
-        for (const [fn, list] of slots) {
-          if (list.length < 2) continue;
-          const names = new Set(list.map((slot) => slot.setter));
-          const blocks = new Map<string, Set<ESTree.Node>>();
-          const escaped = new Set<string>();
-          walk(fn.body, (node) => {
-            if (node.type !== 'Identifier' || !names.has(node.name)) return;
-            const parent = node.parent;
-            if (parent?.type === 'CallExpression' && parent.callee === node) {
-              const set = blocks.get(node.name) ?? new Set();
-              set.add(enclosingBlock(parent));
-              blocks.set(node.name, set);
-            } else if (!(parent?.type === 'ArrayPattern')) {
-              escaped.add(node.name);
-            }
-          });
-          for (const slot of list) {
-            const own = blocks.get(slot.setter);
-            if (own == null || escaped.has(slot.setter)) continue;
+        for (const list of setters.values()) {
+          for (const setter of list) {
+            if (setter.blocks.size === 0 || setter.escaped) continue;
             const partner = list.find(
-              (other) =>
-                other !== slot &&
-                [...own].every((block) => blocks.get(other.setter)?.has(block) === true),
+              (other) => other !== setter && setter.blocks.isSubsetOf(other.blocks),
             );
             if (partner == null) continue;
             context.report({
-              node: slot.declarator,
-              message: `\`${slot.setter}\` is only ever called next to \`${partner.setter}\`. Hold both in one useState (a discriminated union or { item, open } object) or a useReducer, so the two values cannot disagree.`,
+              node: setter.declarator,
+              message: `\`${setter.name}\` is only ever called next to \`${partner.name}\`. Hold both in one useState (a discriminated union or { item, open } object) or a useReducer, so the two values cannot disagree.`,
             });
           }
         }
