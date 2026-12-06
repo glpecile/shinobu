@@ -26,6 +26,8 @@ export interface SheetProps {
   children: ReactNode;
   /** Focuses the first text field on desktop web. Without it, the sheet focuses its first control. */
   autoFocus?: boolean;
+  /** Mounts the content when the sheet opens, and unmounts it when the sheet finishes closing. Web always does. */
+  lazy?: boolean;
 }
 
 const EXIT_MS = DURATION.exit;

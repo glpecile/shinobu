@@ -31,9 +31,11 @@ export interface SheetProps {
   children: ReactNode;
   /** Focuses the first text field when the sheet opens. Desktop web only. */
   autoFocus?: boolean;
+  /** Mounts the content when the sheet opens, and unmounts it when the sheet finishes closing. Web always does. */
+  lazy?: boolean;
 }
 
-export function Sheet({ open, onClose, children }: SheetProps) {
+export function Sheet({ open, onClose, children, lazy }: SheetProps) {
   const reduceMotion = useReducedMotion();
   const scrim = useThemeColor('--color-scrim');
   const keyboard = useReanimatedKeyboardAnimation();
@@ -57,6 +59,7 @@ export function Sheet({ open, onClose, children }: SheetProps) {
       animateContentHeight={!reduceMotion}
       detents={[0, 'content']}
       index={open ? 1 : 0}
+      lazy={lazy}
       // Keep `windowOverlay` off: reparenting into a window dialog outside the gesture-handler root breaks pressto presses on Android.
       onCloseRequest={close}
       // A drag to the closed detent is the one dismissal that never asks.
