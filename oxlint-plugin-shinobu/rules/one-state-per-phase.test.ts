@@ -24,7 +24,7 @@ test('a setter only ever called next to another setter is reported', () => {
   ]);
 });
 
-test('separate render-time adjustments, lone calls and passed setters are allowed', () => {
+test('separate branches, lone calls and passed setters are allowed', () => {
   const diagnostics = lint('one-state-per-phase', {
     'shell.tsx': `
       import { useState } from 'react';
@@ -35,7 +35,10 @@ test('separate render-time adjustments, lone calls and passed setters are allowe
         if (lastTab !== tab) setLastTab(tab);
         if (!focused) setPressed(false);
         onReady(setQuery);
-        return <input onChange={(e) => { setQuery(e.target.value); setPressed(true); }} onFocus={() => setPressed(true)} value={query} />;
+        const [left, setLeft] = useState(0);
+        const [right, setRight] = useState(0);
+        const bump = () => (focused ? setLeft(left + 1) : setRight(right + 1));
+        return <input onChange={(e) => { setQuery(e.target.value); setPressed(true); }} onBlur={bump} onFocus={() => setPressed(true)} value={query} />;
       }
     `,
   });

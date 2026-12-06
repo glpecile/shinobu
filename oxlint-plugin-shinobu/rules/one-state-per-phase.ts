@@ -21,7 +21,12 @@ function enclosingBlock(node: ESTree.Node): ESTree.Node {
   while (current.parent != null) {
     const parent: ESTree.Node = current.parent;
     if (parent.type === 'BlockStatement' || parent.type === 'SwitchCase') return parent;
-    if (parent.type === 'IfStatement' && parent.test !== current) return current;
+    if (
+      (parent.type === 'IfStatement' || parent.type === 'ConditionalExpression') &&
+      parent.test !== current
+    ) {
+      return current;
+    }
     if (parent.type === 'ArrowFunctionExpression' && parent.body === current) return parent;
     current = parent;
   }
