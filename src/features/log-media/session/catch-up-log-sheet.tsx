@@ -538,7 +538,9 @@ function CatchUpForm({
                 icon={<Button.Icon name="eye" />}
                 label={chainLabel(code, { landed, failed: problems.length, saved })}
                 loading={awaiting || queue == null}
-                loadingLabel={findingSequel ? 'Finding next episode…' : 'Logging…'}
+                loadingLabel={
+                  findingSequel ? 'Finding next episode…' : awaiting ? 'Logging…' : undefined
+                }
                 morphLabel
                 onPress={confirm}
               />
