@@ -29,10 +29,10 @@ export interface CookiePair {
   value: string;
 }
 
-type SigninSession =
-  | { kind: 'idle' }
-  | { kind: 'open'; view: NitroWebViewType; userAgent?: string }
-  | { kind: 'captured' };
+interface ActiveSession {
+  view: NitroWebViewType;
+  userAgent?: string;
+}
 
 interface ProviderSigninWebViewProps<T> {
   visible: boolean;
@@ -58,18 +58,21 @@ export function ProviderSigninWebView<T>({
   // Nitro's `callback()` wraps handlers that read refs while rendering, which
   // React Compiler rejects. A sign-in sheet opened once gains nothing from memo.
   'use no memo';
-  const session = useRef<SigninSession>({ kind: 'idle' });
-  const [wasVisible, setWasVisible] = useState(visible);
-  if (visible !== wasVisible) {
-    setWasVisible(visible);
-    if (!visible) session.current = { kind: 'idle' };
-  }
+  const session = useRef<ActiveSession | null>(null);
+  const [resetOnUnmount] = useState(() => () => () => {
+    session.current = null;
+  });
+  const [hybridRef] = useState(() =>
+    callback((view: NitroWebViewType) => {
+      session.current = { view };
+    }),
+  );
   const reduceMotion = useReducedMotion();
   const injectUserAgent = captureUserAgent && Platform.OS === 'ios';
 
   const tryCapture = async () => {
     const open = session.current;
-    if (open.kind !== 'open') return;
+    if (open == null) return;
     if (injectUserAgent && open.userAgent == null) return;
 
     const cookies = await open.view.getCookies(cookieDomain);
@@ -85,7 +88,7 @@ export function ProviderSigninWebView<T>({
     const captured = extractSession(cookies, userAgent);
     if (captured == null) return;
 
-    session.current = { kind: 'captured' };
+    session.current = null;
     onCaptured(captured);
     onClose();
   };
@@ -111,7 +114,7 @@ export function ProviderSigninWebView<T>({
         message.value.trim() === ''
       )
         return;
-      if (session.current.kind === 'open') session.current.userAgent = message.value;
+      if (session.current != null) session.current.userAgent = message.value;
     } catch {
       return;
     }
@@ -148,7 +151,7 @@ export function ProviderSigninWebView<T>({
                     iconOnly
                     label="Reload page"
                     onPress={() => {
-                      if (session.current.kind === 'open') session.current.view.reload();
+                      session.current?.view.reload();
                     }}
                     shape="pill"
                     variant="quiet"
@@ -158,17 +161,17 @@ export function ProviderSigninWebView<T>({
             </View>
           </SafeAreaView>
           {visible && (
-            <NitroWebView
-              injectedJavaScript={injectUserAgent ? CAPTURE_USER_AGENT_SCRIPT : undefined}
-              onLoadEnd={callback(() => void tryCapture())}
-              onNavigationStateChange={callback(onNavigationStateChange)}
-              onMessage={injectUserAgent ? callback(onMessage) : undefined}
-              source={{ uri }}
-              style={{ flex: 1 }}
-              hybridRef={callback((view) => {
-                session.current = { kind: 'open', view };
-              })}
-            />
+            <View className="flex-1" ref={resetOnUnmount}>
+              <NitroWebView
+                injectedJavaScript={injectUserAgent ? CAPTURE_USER_AGENT_SCRIPT : undefined}
+                onLoadEnd={callback(() => void tryCapture())}
+                onNavigationStateChange={callback(onNavigationStateChange)}
+                onMessage={injectUserAgent ? callback(onMessage) : undefined}
+                source={{ uri }}
+                style={{ flex: 1 }}
+                hybridRef={hybridRef}
+              />
+            </View>
           )}
         </View>
       </GestureHandlerRootView>
