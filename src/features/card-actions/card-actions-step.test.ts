@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 
 import type { LogRequest } from '@/features/log-media/log-request';
+import type { WatchlistRemovalTarget } from '@/features/watchlist/find-watchlist-removal';
 
-import { type CardActionsStep, nextStep, type WatchlistRemoval } from './card-actions-step';
+import { type CardActionsStep, syncStep } from './card-actions-step';
 
 const request = {
   title: 'Log',
@@ -13,23 +14,21 @@ const removal = {
   entry: { item: { id: 'a' } },
   errors: [],
   incomplete: [],
-} as unknown as WatchlistRemoval;
+} as unknown as WatchlistRemovalTarget;
 const closed: CardActionsStep = {
   open: false,
   itemId: 'a',
   view: { kind: 'actions' },
 };
 
-describe('nextStep', () => {
+describe('syncStep', () => {
   test('opening resets to the actions view', () => {
     const left: CardActionsStep = {
       open: false,
       itemId: 'a',
       view: { kind: 'log', request },
     };
-    expect(nextStep(left, { type: 'props', open: true, itemId: 'a' }).view).toEqual({
-      kind: 'actions',
-    });
+    expect(syncStep(left, true, 'a').view).toEqual({ kind: 'actions' });
   });
 
   test('closing keeps the view and its payload', () => {
@@ -38,7 +37,7 @@ describe('nextStep', () => {
       itemId: 'a',
       view: { kind: 'watchlist-remove', removal },
     };
-    const next = nextStep(open, { type: 'props', open: false, itemId: 'a' });
+    const next = syncStep(open, false, 'a');
     expect(next).toEqual({ ...open, open: false });
     expect(next.view.kind === 'watchlist-remove' && next.view.removal).toBe(removal);
   });
@@ -49,7 +48,7 @@ describe('nextStep', () => {
       itemId: 'a',
       view: { kind: 'more' },
     };
-    expect(nextStep(open, { type: 'props', open: true, itemId: 'b' })).toEqual({
+    expect(syncStep(open, true, 'b')).toEqual({
       open: true,
       itemId: 'b',
       view: { kind: 'actions' },
@@ -57,14 +56,6 @@ describe('nextStep', () => {
   });
 
   test('an unchanged sync returns the same state', () => {
-    expect(nextStep(closed, { type: 'props', open: false, itemId: 'a' })).toBe(closed);
-  });
-
-  test('go(log) carries the request', () => {
-    const next = nextStep(
-      { ...closed, open: true },
-      { type: 'go', view: { kind: 'log', request } },
-    );
-    expect(next.view.kind === 'log' && next.view.request).toBe(request);
+    expect(syncStep(closed, false, 'a')).toBe(closed);
   });
 });

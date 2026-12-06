@@ -11,12 +11,8 @@ import { Sheet } from '@/components/sheet';
 import { SheetHeader } from '@/components/sheet-header';
 import { alternateTitles, CopyTitleOptions } from '@/features/copy-title/copy-title';
 import { MoreActions, MoreActionsCapsule } from './more-actions';
-import {
-  type CardActionsStep,
-  type CardActionsView,
-  nextStep,
-  type WatchlistRemoval,
-} from './card-actions-step';
+import { type CardActionsStep, type CardActionsView, syncStep } from './card-actions-step';
+import type { WatchlistRemovalTarget } from '@/features/watchlist/find-watchlist-removal';
 import { AddToListPicker } from '@/features/lists/add-to-list-picker';
 import { ListMembershipForm } from '@/features/lists/list-membership-form';
 import type { ListEditTarget } from '@/state/queries/list-membership';
@@ -73,7 +69,7 @@ interface CardActionsSheetProps {
   canHide?: boolean;
   canWatchlist?: boolean;
   credit?: CardCredit | null;
-  watchlistRemoval?: WatchlistRemoval | null;
+  watchlistRemoval?: WatchlistRemovalTarget | null;
 }
 
 const runtimeFade = { from: { opacity: 0 }, to: { opacity: 1 } };
@@ -98,7 +94,7 @@ export function CardActionsSheet({
   const pushRoute = usePushRoute();
   const connected = useConnectedProviders();
   const muted = useThemeColor('--color-muted');
-  const film = useLetterboxdFilmQuery(sourceItem?.externalIds.letterboxd ?? null);
+  const film = useLetterboxdFilmQuery(sourceItem?.externalIds.letterboxd ?? null, open);
   const resolved =
     sourceItem != null && film.data != null
       ? { ...mergeCatalogueMetadata(sourceItem, film.data), tmdbTvVariant: film.data.tmdbTvVariant }
@@ -107,6 +103,7 @@ export function CardActionsSheet({
     film.data != null || (sourceItem != null && needsReleaseEnrichment(sourceItem))
       ? (resolved ?? undefined)
       : undefined,
+    open,
   );
   const item = resolved == null ? null : applyPrimaryMetadata(resolved, details.data?.catalogue);
   const runtime = item == null ? undefined : mediaRuntimeMinutes(item);
@@ -128,11 +125,10 @@ export function CardActionsSheet({
     itemId,
     view: { kind: 'actions' },
   });
-  const synced = nextStep(chosen, { type: 'props', open, itemId });
+  const synced = syncStep(chosen, open, itemId);
   if (synced !== chosen) setChosen(synced);
   const { view } = synced;
-  const go = (next: CardActionsView) =>
-    setChosen((step) => nextStep(step, { type: 'go', view: next }));
+  const go = (next: CardActionsView) => setChosen((step) => ({ ...step, view: next }));
   const back = () => go({ kind: 'actions' });
   const seriesNext = useSeriesNextEpisode(item);
   const links =
@@ -144,10 +140,11 @@ export function CardActionsSheet({
   const hostRemoval =
     watchlistRemoval != null && watchlistRemoval.entry.item.id === itemId ? watchlistRemoval : null;
   const cachedRemoval = useCachedWatchlistRemoval(
-    item,
-    item != null && canWatchlist && hostRemoval == null,
+    canWatchlist && hostRemoval == null ? item : null,
+    open,
   );
   const removal = hostRemoval ?? cachedRemoval;
+  const pickerRemoval = view.kind === 'watchlist-remove' ? (removal ?? view.removal) : null;
   const watchlistVerb = !canWatchlist
     ? null
     : removal != null &&
@@ -190,11 +187,11 @@ export function CardActionsSheet({
           onCleanClose={onClose}
         />
       )}
-      {item != null && view.kind === 'watchlist-remove' && (
+      {item != null && pickerRemoval != null && (
         <WatchlistRemovePicker
-          entry={view.removal.entry}
-          errors={view.removal.errors}
-          incomplete={view.removal.incomplete}
+          entry={pickerRemoval.entry}
+          errors={pickerRemoval.errors}
+          incomplete={pickerRemoval.incomplete}
           key={`watchlist-remove-${item.id}`}
           onCancel={back}
           onCleanClose={onClose}
@@ -356,7 +353,7 @@ function WatchlistRow({
 }: {
   item: NormalizedMediaItem;
   verb: 'add' | 'remove' | null;
-  removal: WatchlistRemoval | null;
+  removal: WatchlistRemovalTarget | null;
   onOpenView: (view: CardActionsView) => void;
 }) {
   let main: ReactNode = null;

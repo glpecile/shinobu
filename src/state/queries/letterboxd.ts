@@ -330,8 +330,9 @@ export function cachedLetterboxdFilm(queryClient: QueryClient, slug: string) {
   });
 }
 
-export function useLetterboxdFilmQuery(slug: string | null) {
-  return useQuery(letterboxdFilmQuery(slug, useTmdbToken() !== ''));
+export function useLetterboxdFilmQuery(slug: string | null, active = true) {
+  const query = letterboxdFilmQuery(slug, useTmdbToken() !== '');
+  return useQuery({ ...query, enabled: query.enabled && active, subscribed: active });
 }
 
 export function useSuspenseLetterboxdFilmQuery(slug: string) {

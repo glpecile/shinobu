@@ -168,11 +168,12 @@ export function usePrefetchMediaDetails() {
   };
 }
 
-export function useMediaDetailsQuery(item: NormalizedMediaItem | undefined) {
+export function useMediaDetailsQuery(item: NormalizedMediaItem | undefined, active = true) {
   const queryClient = useQueryClient();
   return useQuery({
     ...mediaDetailsQuery(queryClient, item),
-    enabled: item != null,
+    enabled: item != null && active,
+    subscribed: active,
   });
 }
 
