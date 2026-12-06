@@ -1,11 +1,7 @@
 import { Fragment, useReducer, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
-import {
-  Keyframe,
-  useReducedMotion,
-  type EntryOrExitLayoutType,
-} from 'react-native-reanimated';
+import { Keyframe, useReducedMotion, type EntryOrExitLayoutType } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { MorphText } from '@/components/morph-text';
@@ -59,7 +55,7 @@ function dayContentAnimation(
 const EMPTY_DAY_GUTTER = process.env.EXPO_OS === 'web' ? 'pointer-fine:pb-3' : undefined;
 
 function emptyDayCopy(offset: number, label: string): string {
-  if (offset === 0) return "That’s all for today.";
+  if (offset === 0) return 'That’s all for today.';
   if (offset === 1) return 'Nothing airing tomorrow.';
   return `Nothing airing on ${label}.`;
 }
@@ -75,8 +71,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
   const [now, refreshNow] = useReducer(newDate, undefined, newDate);
   const { continueWatching, calendar } = useUpNextSections(now);
   useWakeAt(nextSplitChange(calendar, now), now, refreshNow);
-  const [selectedOffset, setSelectedOffset] = useState(0);
-  const [direction, setDirection] = useState(0);
+  const [day, setDay] = useState({ offset: 0, direction: 0 });
   const reduceMotion = useReducedMotion();
   const { fontScale } = useWindowDimensions();
 
@@ -93,7 +88,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
 
   if (continueWatching.length === 0 && calendar.length === 0) return null;
 
-  const selected = week.find((day) => day.offset === selectedOffset) ?? week[0];
+  const selected = week.find((entry) => entry.offset === day.offset) ?? week[0];
 
   const Root = startedEmpty ? SectionEnter : View;
   const ContinueWatchingRise = hadContinueWatching || startedEmpty ? Fragment : SectionEnter;
@@ -136,8 +131,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
           days={week}
           selectedOffset={selected.offset}
           onChange={(offset) => {
-            setDirection(offset > selectedOffset ? 1 : -1);
-            setSelectedOffset(offset);
+            setDay({ offset, direction: offset > day.offset ? 1 : -1 });
           }}
         />
 
@@ -148,7 +142,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
           <AnimatedView
             key={selected.groups.length === 0 ? 'empty' : selected.offset}
             className="flex-1"
-            entering={dayContentAnimation(direction, reduceMotion)}
+            entering={dayContentAnimation(day.direction, reduceMotion)}
           >
             {selected.groups.length === 0 ? (
               <View className={EMPTY_DAY_GUTTER}>
