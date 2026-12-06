@@ -1,6 +1,10 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { watermarkProviders, type DiaryProviderState } from '@/features/diary/merge';
+import {
+  watermarkProviders,
+  type DiaryPosture,
+  type DiaryProviderState,
+} from '@/features/diary/merge';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
@@ -48,20 +52,21 @@ export interface DiaryPage {
   slices: Partial<Record<ProviderId, DiarySlice>>;
 }
 
-export interface DiaryPageState extends DiaryProviderState {
-  next: number | undefined;
-  error?: string;
+function postureOf(slice: DiarySlice, firstPage: boolean): DiaryPosture {
+  if (slice.error != null && firstPage) return { kind: 'failed', error: slice.error };
+  if (slice.next == null) return { kind: 'done' };
+  return { kind: 'paging', next: slice.next, error: slice.error };
 }
 
 /**
  * Folds the loaded pages into one state per provider for the merge: every
  * entry fetched so far, and the pagination posture from its latest slice. A
- * provider whose *first* fetch failed drops out (`failed`); one whose later
- * page failed keeps its entries and its place in the watermark, so the next
- * advance retries that page instead of exposing a gap.
+ * provider whose first page threw drops out (`failed`); one whose later page
+ * threw keeps its entries and its place in the watermark, so the next advance
+ * retries that page instead of exposing a gap.
  */
-export function diaryStates(pages: readonly DiaryPage[]): DiaryPageState[] {
-  const byProvider = new Map<ProviderId, DiaryPageState>();
+export function diaryStates(pages: readonly DiaryPage[]): DiaryProviderState[] {
+  const byProvider = new Map<ProviderId, DiaryProviderState>();
   for (const page of pages) {
     for (const [provider, slice] of Object.entries(page.slices) as Array<
       [ProviderId, DiarySlice]
@@ -75,15 +80,11 @@ export function diaryStates(pages: readonly DiaryPage[]): DiaryPageState[] {
         previous?.readTo != null && (slice.readTo == null || previous.readTo < slice.readTo)
           ? previous.readTo
           : slice.readTo;
-      const failed = slice.error != null && entries.length === 0 && readTo == null;
       byProvider.set(provider, {
         provider,
         entries,
         readTo,
-        failed,
-        hasMore: !failed && slice.next != null,
-        next: slice.next,
-        error: slice.error,
+        posture: postureOf(slice, previous == null),
       });
     }
   }
@@ -96,10 +97,8 @@ export function nextDiaryCursor(pages: readonly DiaryPage[]): DiaryCursor | unde
   const states = diaryStates(pages);
   const advance = watermarkProviders(states);
   const cursor: DiaryCursor = {};
-  for (const state of states) {
-    if (state.next != null && advance.includes(state.provider)) {
-      cursor[state.provider] = state.next;
-    }
+  for (const { provider, posture } of states) {
+    if (posture.kind === 'paging' && advance.includes(provider)) cursor[provider] = posture.next;
   }
   return Object.keys(cursor).length > 0 ? cursor : undefined;
 }

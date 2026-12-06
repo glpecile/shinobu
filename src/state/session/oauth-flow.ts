@@ -30,3 +30,17 @@ export function takeOAuthFlow(provider: PendingOAuthProvider): string | null {
   const { state, startedAt } = JSON.parse(raw) as { state: string; startedAt: number };
   return Date.now() - startedAt <= FLOW_MAX_AGE_MS ? state : null;
 }
+
+const REDIRECT_FALLBACK_MS = 10_000;
+
+/**
+ * Starts a full-page OAuth redirect on web and stays pending until the page
+ * unloads, returns from bfcache (`pageshow`), or the fallback timer expires.
+ */
+export function redirectToOAuth(url: string): Promise<void> {
+  window.location.assign(url);
+  return new Promise((resolve) => {
+    window.addEventListener('pageshow', () => resolve(), { once: true });
+    setTimeout(resolve, REDIRECT_FALLBACK_MS);
+  });
+}

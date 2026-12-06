@@ -99,7 +99,7 @@ function DiaryScreen() {
     // Wait for all providers before revealing so staggered arrivals don't reshuffle rows (docs/solutions/diary-reshuffles-while-providers-land.md).
     filter = formatControl;
     content = <DiaryListSkeleton reading={reading} />;
-  } else if (diary.allFailed && diary.entryCount === 0) {
+  } else if (diary.allFailed) {
     content = (
       <CenteredNotice className="mb-16">
         <CenteredNotice.Icon name="cloud-offline-outline" />

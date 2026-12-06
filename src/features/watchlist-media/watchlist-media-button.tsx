@@ -37,10 +37,11 @@ export function WatchlistMediaButton({
   const queryClient = useQueryClient();
   const pending = useIsWatchlistWritePending(item.id);
   const result = useLatestWatchlistResult(item.id);
-  const [open, setOpen] = useState(false);
-  const [openNonce, setOpenNonce] = useState(0);
-  const [removal, setRemoval] = useState<WatchlistRemovalTarget | null>(null);
-  const [removeOpen, setRemoveOpen] = useState(false);
+  const [sheet, setSheet] = useState<{
+    nonce: number;
+    open: boolean;
+    view: { kind: 'add' } | { kind: 'remove'; target: WatchlistRemovalTarget };
+  } | null>(null);
 
   const onList = useIsWatchlisted(item);
   const stillOffered = useWatchlistAddStillOffered(item);
@@ -49,17 +50,19 @@ export function WatchlistMediaButton({
   const view = result == null ? null : watchlistResultView(result, item);
   const settled = isWatchlistCtaSettled(onList, view, stillOffered);
 
+  function openSheet(next: NonNullable<typeof sheet>['view']) {
+    setSheet({ nonce: (sheet?.nonce ?? 0) + 1, open: true, view: next });
+  }
+
+  const closeSheet = () => setSheet((current) => current && { ...current, open: false });
+
   function openRemovePicker() {
     const data = queryClient.getQueryData<WatchlistInputs>(watchlistQueryKeys.inputs());
     const target =
       data == null ? null : findWatchlistRemoval(data, item, cachedMangaList(queryClient));
     if (target == null) return;
     haptics.selection();
-    setRemoval(target);
-    // A new key per open: the native sheet keeps its picker mounted while
-    // closed, so a reopen would land on the last step it showed.
-    setOpenNonce((nonce) => nonce + 1);
-    setRemoveOpen(true);
+    openSheet({ kind: 'remove', target });
   }
 
   function openPicker() {
@@ -73,8 +76,7 @@ export function WatchlistMediaButton({
       onOpenPicker();
       return;
     }
-    setOpenNonce((nonce) => nonce + 1);
-    setOpen(true);
+    openSheet({ kind: 'add' });
   }
 
   return (
@@ -89,22 +91,22 @@ export function WatchlistMediaButton({
         onPress={openPicker}
         variant="quiet"
       />
-      {onOpenPicker == null && (
+      {sheet?.view.kind === 'add' && (
         <WatchlistAddPickerSheet
           item={item}
-          key={openNonce}
-          onClose={() => setOpen(false)}
-          open={open}
+          key={sheet.nonce}
+          onClose={closeSheet}
+          open={sheet.open}
         />
       )}
-      {onOpenPicker == null && removal != null && (
+      {sheet?.view.kind === 'remove' && (
         <WatchlistRemovePickerSheet
-          entry={removal.entry}
-          errors={removal.errors}
-          incomplete={removal.incomplete}
-          key={`remove-${openNonce}`}
-          onClose={() => setRemoveOpen(false)}
-          open={removeOpen}
+          entry={sheet.view.target.entry}
+          errors={sheet.view.target.errors}
+          incomplete={sheet.view.target.incomplete}
+          key={sheet.nonce}
+          onClose={closeSheet}
+          open={sheet.open}
         />
       )}
     </View>

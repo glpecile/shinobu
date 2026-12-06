@@ -19,7 +19,7 @@ import { usePrefetchTmdbEpisode } from '@/state/queries/tmdb';
 import { useTraktShowProgressQuery } from '@/state/queries/trakt';
 import { useConnectedProviders } from '@/state/session';
 import { useState } from 'react';
-import type { NormalizedEpisode, NormalizedMediaItem, NormalizedSeason } from '@/types/media';
+import type { NormalizedEpisode, NormalizedMediaItem } from '@/types/media';
 import { useLogTargetsSplit } from '@/features/log-media/use-log-targets';
 import { withLoggedKeys } from '@/features/log-media/optimistic';
 import { useLoggedWatches } from '@/features/log-media/logged-context';
@@ -109,25 +109,21 @@ function ShowDetailsList({
   const { openLog: openLogSession } = useCatchUpControls();
   const pushRoute = usePushRoute();
   const prefetchEpisode = usePrefetchTmdbEpisode();
-  const [pressed, setPressed] = useState<{
-    season: NormalizedSeason;
-    episode: NormalizedEpisode;
-  } | null>(null);
-  const pointer: EpisodePointer | null =
-    pressed == null
-      ? null
-      : { season: pressed.season.number, number: pressed.episode.number, episode: pressed.episode };
-  const [actionsOpen, setActionsOpen] = useState(false);
+  const [actions, setActions] = useState<{ pointer: EpisodePointer; open: boolean } | null>(null);
+  function closeActions() {
+    setActions((current) => current && { ...current, open: false });
+  }
+
   function openLog(next: PendingLog) {
     if (!canLog) return;
     openLogSession({ item, ...next });
   }
 
-  function markEpisode(s: NormalizedSeason, episode: NormalizedEpisode) {
+  function markEpisode(season: number, episode: NormalizedEpisode) {
     openLog({
-      title: `Log ${episodeCode(s.number, episode.number)}`,
-      description: `“${item.title}” — ${episodeCode(s.number, episode.number)}: ${episode.title}`,
-      episodes: [{ season: s.number, number: episode.number }],
+      title: `Log ${episodeCode(season, episode.number)}`,
+      description: `“${item.title}” — ${episodeCode(season, episode.number)}: ${episode.title}`,
+      episodes: [{ season, number: episode.number }],
     });
   }
 
@@ -164,10 +160,12 @@ function ShowDetailsList({
           ),
           onEpisodeActions: (s, episode) => {
             haptics.selection();
-            setPressed({ season: s, episode });
-            setActionsOpen(true);
+            setActions({
+              pointer: { season: s.number, number: episode.number, episode },
+              open: true,
+            });
           },
-          onMarkEpisode: markEpisode,
+          onMarkEpisode: (s, episode) => markEpisode(s.number, episode),
           onOpenEpisode: (s, episode) => {
             prefetchEpisode({
               tmdbId: item.externalIds.tmdb,
@@ -196,16 +194,16 @@ function ShowDetailsList({
 
       <EpisodeActionsSheet
         item={item}
-        onClose={() => setActionsOpen(false)}
-        onMark={() => {
-          if (pressed == null) return;
-          setActionsOpen(false);
-          markEpisode(pressed.season, pressed.episode);
+        onClose={closeActions}
+        onMark={({ season, episode }) => {
+          closeActions();
+          markEpisode(season, episode);
         }}
-        open={actionsOpen}
-        pointer={pointer}
+        open={actions?.open ?? false}
+        pointer={actions?.pointer ?? null}
         watched={
-          pointer != null && watchedKeys?.has(`${pointer.season}-${pointer.number}`) === true
+          actions != null &&
+          watchedKeys?.has(`${actions.pointer.season}-${actions.pointer.number}`) === true
         }
       />
     </>

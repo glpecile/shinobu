@@ -260,13 +260,11 @@ function WatchedLine({ item }: { item: NormalizedMediaItem }) {
 function StudiosList({ studios }: { studios: NormalizedStudio[] }) {
   const pushRoute = usePushRoute();
   const canOpenStudios = useTmdbToken() !== '';
-  const [studio, setStudio] = useState<NormalizedStudio | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const [sheet, setSheet] = useState<{ studio: NormalizedStudio; open: boolean } | null>(null);
 
-  function openStudio(next: NormalizedStudio) {
+  function openStudio(studio: NormalizedStudio) {
     haptics.selection();
-    setStudio(next);
-    setSheetOpen(true);
+    setSheet({ studio, open: true });
   }
 
   if (studios.length === 0) return null;
@@ -295,7 +293,11 @@ function StudiosList({ studios }: { studios: NormalizedStudio[] }) {
           />
         ))}
       </Rail>
-      <StudioSheet onClose={() => setSheetOpen(false)} open={sheetOpen} studio={studio} />
+      <StudioSheet
+        onClose={() => setSheet((s) => s && { ...s, open: false })}
+        open={sheet?.open ?? false}
+        studio={sheet?.studio ?? null}
+      />
     </Section>
   );
 }
@@ -332,13 +334,11 @@ function CreditRails({
   crewTitle: string;
   studios?: NormalizedStudio[];
 }) {
-  const [credit, setCredit] = useState<PersonCredit | null>(null);
-  const [creditOpen, setCreditOpen] = useState(false);
+  const [sheet, setSheet] = useState<{ credit: PersonCredit; open: boolean } | null>(null);
 
-  function openCredit(next: PersonCredit) {
+  function openCredit(credit: PersonCredit) {
     haptics.selection();
-    setCredit(next);
-    setCreditOpen(true);
+    setSheet({ credit, open: true });
   }
 
   return (
@@ -371,7 +371,11 @@ function CreditRails({
         }))}
       />
       <StudiosList studios={studios} />
-      <PersonCreditSheet credit={credit} onClose={() => setCreditOpen(false)} open={creditOpen} />
+      <PersonCreditSheet
+        credit={sheet?.credit ?? null}
+        onClose={() => setSheet((s) => s && { ...s, open: false })}
+        open={sheet?.open ?? false}
+      />
     </>
   );
 }

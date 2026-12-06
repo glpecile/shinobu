@@ -205,10 +205,10 @@ function NewListForm({
     control,
     name: ['provider', 'sharing', 'isPrivate', 'ranked', 'name', 'items'],
   });
-  const [searching, setSearching] = useState(false);
   const [unlisted, setUnlisted] = useState<{ name: string; url: string } | null>(null);
-  const [leave, setLeave] = useState<(() => void) | null>(null);
-  const [discarded, setDiscarded] = useState(false);
+  const [overlay, setOverlay] = useState<
+    null | { kind: 'search' } | { kind: 'leave'; repeat: () => void } | { kind: 'discarded' }
+  >(null);
   const username = providers.find((entry) => entry.provider === provider)!.username;
   const mutation = useCreateList(username);
   const hasLetterboxdSession = useHasLetterboxdWriteSession();
@@ -228,9 +228,14 @@ function NewListForm({
   // success can replace this screen.
   const edited = Object.keys(dirtyFields).some((field) => field !== 'provider');
   usePreventRemove(
-    edited && (mutation.isIdle || mutation.isError) && !discarded,
-    ({ repeat }) => setLeave(() => repeat),
+    edited && (mutation.isIdle || mutation.isError) && overlay?.kind !== 'discarded',
+    ({ repeat }) => setOverlay({ kind: 'leave', repeat }),
   );
+
+  // A sheet that animates out after the overlay moved on must not clear the next one.
+  function closeOverlay(kind: 'search' | 'leave') {
+    setOverlay((current) => (current?.kind === kind ? null : current));
+  }
 
   function setItems(next: (current: NormalizedMediaItem[]) => NormalizedMediaItem[]) {
     setValue('items', next(getValues('items')), {
@@ -534,7 +539,7 @@ function NewListForm({
               disabled={busy}
               icon={<Button.Icon name="add" />}
               label={`Add ${noun}s`}
-              onPress={() => setSearching(true)}
+              onPress={() => setOverlay({ kind: 'search' })}
               size="sm"
               variant="quiet"
             />
@@ -625,11 +630,11 @@ function NewListForm({
           )}
         </View>
       </KeyboardAwareScrollView>
-      <Sheet onClose={() => setSearching(false)} open={searching}>
-        {searching && (
+      <Sheet onClose={() => closeOverlay('search')} open={overlay?.kind === 'search'}>
+        {overlay?.kind === 'search' && (
           <ListSearch
             items={items}
-            onClose={() => setSearching(false)}
+            onClose={() => closeOverlay('search')}
             onSelect={(item) =>
               setItems((current) =>
                 current.some((entry) => entry.id === item.id) ? current : [...current, item],
@@ -639,8 +644,8 @@ function NewListForm({
           />
         )}
       </Sheet>
-      <Sheet onClose={() => setLeave(null)} open={leave != null}>
-        {leave != null && (
+      <Sheet onClose={() => closeOverlay('leave')} open={overlay?.kind === 'leave'}>
+        {overlay?.kind === 'leave' && (
           <WriteSheet.Step>
             <WriteSheet.Header>
               <WriteSheet.Title>Discard list?</WriteSheet.Title>
@@ -654,15 +659,14 @@ function NewListForm({
                 label="Discard list"
                 onPress={() => {
                   haptics.destructive();
-                  setDiscarded(true);
-                  setLeave(null);
-                  leave();
+                  setOverlay({ kind: 'discarded' });
+                  overlay.repeat();
                 }}
               />
               <Button
                 icon={<Button.Icon name="close" />}
                 label="Keep editing"
-                onPress={() => setLeave(null)}
+                onPress={() => closeOverlay('leave')}
                 variant="quiet"
               />
             </WriteSheet.Actions>

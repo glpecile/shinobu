@@ -12,8 +12,11 @@ import {
   notificationKind,
 } from '@/features/notifications/compute-schedule';
 
-import { checkAndStoreHash, clearStoredHash } from './hash-guard';
+import { prefsStorage } from '@/state/prefs/storage';
+
 import type { ScheduleResult } from './types';
+
+const HASH_KEY = 'notifications.scheduleHash';
 
 // Android persists per-channel user settings by id; keep 'new-episodes' stable.
 const CHANNEL_IDS: Record<NotificationKind, string> = {
@@ -29,7 +32,7 @@ let pendingMutation: Promise<unknown> = Promise.resolve();
 function mutateSchedule<T>(operation: () => Promise<T>): Promise<T> {
   const result = pendingMutation.then(operation);
   pendingMutation = result.catch(() => {
-    clearStoredHash();
+    prefsStorage.remove(HASH_KEY);
   });
   return result;
 }
@@ -88,13 +91,15 @@ export async function replaceScheduledNotifications(
 ): Promise<ScheduleResult> {
   return mutateSchedule(async () => {
     const hash = `grouped:${hashSchedule(candidates)}`;
-    if (checkAndStoreHash(hash) === 'skipped') return 'skipped';
+    if (prefsStorage.getString(HASH_KEY) === hash) return 'skipped';
 
+    prefsStorage.remove(HASH_KEY);
     await ensureChannels();
     await Notifications.cancelAllScheduledNotificationsAsync();
     for (const candidate of candidates) {
       await scheduleOne(candidate);
     }
+    prefsStorage.set(HASH_KEY, hash);
     return 'replaced';
   });
 }
@@ -102,7 +107,7 @@ export async function replaceScheduledNotifications(
 export async function cancelAllScheduledNotifications(): Promise<void> {
   await mutateSchedule(async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
-    clearStoredHash();
+    prefsStorage.remove(HASH_KEY);
   });
 }
 

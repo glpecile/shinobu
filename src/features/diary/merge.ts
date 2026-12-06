@@ -30,13 +30,19 @@ export function matchesDiaryFormat(item: NormalizedMediaItem, format: DiaryForma
   }
 }
 
+/** `failed`: the first page threw, so the provider has no entries. `paging`
+ *  keeps the error of a later page that threw, and `next` retries it. */
+export type DiaryPosture =
+  | { kind: 'failed'; error: string }
+  | { kind: 'paging'; next: number; error?: string }
+  | { kind: 'done' };
+
 export interface DiaryProviderState {
   provider: ProviderId;
   entries: NormalizedDiaryEntry[];
   /** How far back the provider has paged; overrides `entries` for the watermark. */
   readTo?: string;
-  hasMore: boolean;
-  failed: boolean;
+  posture: DiaryPosture;
 }
 
 const PROVIDER_PRIORITY: Record<ProviderId, number> = {
@@ -79,7 +85,7 @@ function readFrontiers(
   states: readonly DiaryProviderState[],
 ): Array<{ provider: ProviderId; min: number }> {
   return states
-    .filter((state) => state.hasMore && !state.failed)
+    .filter((state) => state.posture.kind === 'paging')
     .flatMap((state) => {
       const readTo = state.readTo != null ? parseLocalInstant(state.readTo)?.getTime() : undefined;
       const min = readTo ?? Math.min(...state.entries.map(entryMs));
@@ -95,7 +101,7 @@ function computeWatermark(states: readonly DiaryProviderState[]): number | null 
 export function watermarkProviders(states: readonly DiaryProviderState[]): ProviderId[] {
   const mins = readFrontiers(states);
   if (mins.length === 0) {
-    return states.filter((state) => state.hasMore && !state.failed).map((state) => state.provider);
+    return states.filter((state) => state.posture.kind === 'paging').map((state) => state.provider);
   }
 
   const watermark = Math.max(...mins.map((m) => m.min));

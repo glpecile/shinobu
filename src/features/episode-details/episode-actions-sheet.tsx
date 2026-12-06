@@ -29,7 +29,7 @@ interface EpisodeActionsSheetProps {
   watched: boolean;
   open: boolean;
   onClose: () => void;
-  onMark: () => void;
+  onMark: (pointer: EpisodePointer) => void;
 }
 
 function SheetBody({
@@ -79,7 +79,7 @@ function SheetBody({
             variant="log"
             icon={<Button.Icon name={watched ? 'eye' : 'eye-outline'} />}
             label={watched ? 'Rewatch' : 'Mark as watched'}
-            onPress={onMark}
+            onPress={() => onMark(pointer)}
           />
         ) : (
           <Text className="text-muted font-sans text-sm">

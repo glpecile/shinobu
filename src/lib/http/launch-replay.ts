@@ -33,7 +33,7 @@ const startedAt = Date.now();
 const claimed = new Set<string>();
 const recorded = new Map<string, Replay>();
 let persistTimer: ReturnType<typeof setTimeout> | undefined;
-let ended = false;
+let phase: 'active' | 'stopped' | 'revoked' = 'active';
 let cache: MMKV | undefined;
 
 function storage(): MMKV {
@@ -105,7 +105,7 @@ function persist() {
       prefetchCacheTtlMs: REPLAY_TTL_MS,
     } as RequestInit)
       .then(() => {
-        if (ended) return removeFromAutoPrefetch(key);
+        if (phase === 'revoked') return removeFromAutoPrefetch(key);
       })
       .catch(() => {});
   }
@@ -113,7 +113,8 @@ function persist() {
 }
 
 function record(replay: Replay) {
-  if (ended || AppState.currentState !== 'active' || recorded.size >= MAX_REPLAYS) return;
+  if (phase !== 'active' || AppState.currentState !== 'active') return;
+  if (recorded.size >= MAX_REPLAYS) return;
   const remaining = startedAt + RECORD_WINDOW_MS - Date.now();
   if (remaining <= 0) return;
   recorded.set(replay.key, replay);
@@ -125,7 +126,8 @@ export function fetchWithLaunchReplay(
   input: RequestInfo | URL,
   init?: RequestInit,
 ) {
-  const replay = ended || Date.now() - startedAt > REPLAY_TTL_MS ? null : replayFor(input, init);
+  const replay =
+    phase !== 'active' || Date.now() - startedAt > REPLAY_TTL_MS ? null : replayFor(input, init);
   if (replay == null) return fetch(input, init);
   const claim = !claimed.has(replay.key);
   claimed.add(replay.key);
@@ -148,24 +150,30 @@ export function fetchWithLaunchReplay(
   return response;
 }
 
-/** Stop claiming and recording launch responses after writes or credential changes. */
+/** After a write, stop claiming and recording; the next launch keeps its queue. */
 export function endLaunchReplay() {
-  ended = true;
+  if (phase !== 'active') return;
+  phase = 'stopped';
+  clearPersistTimer();
+}
+
+function clearPersistTimer() {
+  if (persistTimer !== undefined) clearTimeout(persistTimer);
+  persistTimer = undefined;
 }
 
 // Recorded reads carry the token they were sent with. A changed or removed
 // token takes them out of the native queue; the next launch records afresh.
 onSessionChange((key) => {
   if (isTokenKey(key)) {
-    endLaunchReplay();
+    phase = 'revoked';
     forget();
   }
 });
 
 function forget() {
   recorded.clear();
-  if (persistTimer !== undefined) clearTimeout(persistTimer);
-  persistTimer = undefined;
+  clearPersistTimer();
   const keys = JSON.parse(storage().getString(STORED_KEYS) ?? '[]') as string[];
   for (const key of keys) void removeFromAutoPrefetch(key);
   storage().remove(STORED_KEYS);

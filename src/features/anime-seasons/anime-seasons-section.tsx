@@ -94,11 +94,11 @@ function AnimeDetailsList({
   const pushRoute = usePushRoute();
   const tmdbId = item.externalIds.tmdb;
   const { data: layout } = useSeasonLayoutQuery({ tmdb: tmdbId });
-  const [pressed, setPressed] = useState<{
-    entryNumber: number;
-    pointer: EpisodePointer;
-  } | null>(null);
-  const [actionsOpen, setActionsOpen] = useState(false);
+  const [actions, setActions] = useState<{ pointer: EpisodePointer; open: boolean } | null>(null);
+
+  function closeActions() {
+    setActions((current) => current && { ...current, open: false });
+  }
 
   function placeRow(episode: NormalizedEpisode): EpisodePointer | null {
     const row = episodeMap?.get(episode.number);
@@ -149,8 +149,7 @@ function AnimeDetailsList({
                   const pointer = placeRow(episode);
                   if (pointer == null) return;
                   haptics.selection();
-                  setPressed({ entryNumber: episode.number, pointer });
-                  setActionsOpen(true);
+                  setActions({ pointer, open: true });
                 },
           onOpenEpisode:
             tmdbId == null
@@ -184,22 +183,20 @@ function AnimeDetailsList({
       />
 
       <EpisodeActionsSheet
-        aired={pressed == null ? undefined : aired.has(pressed.entryNumber)}
+        aired={actions == null ? undefined : aired.has(actions.pointer.episode.number)}
         item={item}
-        onClose={() => setActionsOpen(false)}
-        onMark={() => {
-          if (pressed == null) return;
-          setActionsOpen(false);
-          const { episode } = pressed.pointer;
+        onClose={closeActions}
+        onMark={({ episode }) => {
+          closeActions();
           openLog({
             title: `Log episode ${episode.number}`,
             description: `“${item.title}” — episode ${episode.number}: ${episode.title}`,
-            entryEpisodes: [pressed.entryNumber],
+            entryEpisodes: [episode.number],
           });
         }}
-        open={actionsOpen}
-        pointer={pressed?.pointer ?? null}
-        watched={pressed != null && watched.has(`1-${pressed.entryNumber}`)}
+        open={actions?.open ?? false}
+        pointer={actions?.pointer ?? null}
+        watched={actions != null && watched.has(`1-${actions.pointer.episode.number}`)}
       />
     </>
   );

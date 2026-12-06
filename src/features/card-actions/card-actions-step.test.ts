@@ -1,0 +1,61 @@
+import { describe, expect, test } from 'bun:test';
+
+import type { LogRequest } from '@/features/log-media/log-request';
+import type { WatchlistRemovalTarget } from '@/features/watchlist/find-watchlist-removal';
+
+import { type CardActionsStep, syncStep } from './card-actions-step';
+
+const request = {
+  title: 'Log',
+  description: '',
+  item: { id: 'a' },
+} as LogRequest;
+const removal = {
+  entry: { item: { id: 'a' } },
+  errors: [],
+  incomplete: [],
+} as unknown as WatchlistRemovalTarget;
+const closed: CardActionsStep = {
+  open: false,
+  itemId: 'a',
+  view: { kind: 'actions' },
+};
+
+describe('syncStep', () => {
+  test('opening resets to the actions view', () => {
+    const left: CardActionsStep = {
+      open: false,
+      itemId: 'a',
+      view: { kind: 'log', request },
+    };
+    expect(syncStep(left, true, 'a').view).toEqual({ kind: 'actions' });
+  });
+
+  test('closing keeps the view and its payload', () => {
+    const open: CardActionsStep = {
+      open: true,
+      itemId: 'a',
+      view: { kind: 'watchlist-remove', removal },
+    };
+    const next = syncStep(open, false, 'a');
+    expect(next).toEqual({ ...open, open: false });
+    expect(next.view.kind === 'watchlist-remove' && next.view.removal).toBe(removal);
+  });
+
+  test('a new item resets to the actions view', () => {
+    const open: CardActionsStep = {
+      open: true,
+      itemId: 'a',
+      view: { kind: 'more' },
+    };
+    expect(syncStep(open, true, 'b')).toEqual({
+      open: true,
+      itemId: 'b',
+      view: { kind: 'actions' },
+    });
+  });
+
+  test('an unchanged sync returns the same state', () => {
+    expect(syncStep(closed, false, 'a')).toBe(closed);
+  });
+});

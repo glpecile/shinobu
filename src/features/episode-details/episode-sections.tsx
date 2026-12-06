@@ -148,13 +148,11 @@ function EpisodeCredits({
   number: number;
 }) {
   const { data } = useSuspenseTmdbEpisodeQuery({ tmdbId, season, number });
-  const [credit, setCredit] = useState<PersonCredit | null>(null);
-  const [creditOpen, setCreditOpen] = useState(false);
+  const [sheet, setSheet] = useState<{ credit: PersonCredit; open: boolean } | null>(null);
 
-  function openCredit(next: PersonCredit) {
+  function openCredit(credit: PersonCredit) {
     haptics.selection();
-    setCredit(next);
-    setCreditOpen(true);
+    setSheet({ credit, open: true });
   }
 
   return (
@@ -183,7 +181,11 @@ function EpisodeCredits({
         }))}
         title="Crew"
       />
-      <PersonCreditSheet credit={credit} onClose={() => setCreditOpen(false)} open={creditOpen} />
+      <PersonCreditSheet
+        credit={sheet?.credit ?? null}
+        onClose={() => setSheet((s) => s && { ...s, open: false })}
+        open={sheet?.open ?? false}
+      />
     </>
   );
 }

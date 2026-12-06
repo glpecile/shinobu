@@ -10,6 +10,7 @@ let requestPermission = async (): Promise<{ granted: boolean }> => {
   throw new Error('Permission request failed');
 };
 let refresh = async () => {};
+const refreshOptions: unknown[] = [];
 const errors: string[] = [];
 mock.module('expo-notifications', () => ({ requestPermissionsAsync: () => requestPermission() }));
 mock.module('react-native', () => ({ Linking: { openSettings: () => {} } }));
@@ -60,7 +61,10 @@ mock.module('@/state/prefs/storage', () => ({
 mock.module('@/state/queries/up-next', () => ({ upNextQueryKeys: { inputs: () => [] } }));
 mock.module('@/features/notifications/refresh', () => ({
   createRefreshDeps: () => ({}),
-  refreshNotifications: () => refresh(),
+  refreshNotifications: (_deps: unknown, options: unknown) => {
+    refreshOptions.push(options);
+    return refresh();
+  },
 }));
 mock.module('@/features/notifications/scheduler', () => ({
   cancelAllScheduledNotifications: async () => {},
@@ -93,6 +97,7 @@ test('permission and scheduling failures keep Settings mounted and allow retry',
     await waitFor(() => expect(toggle.hasAttribute('disabled')).toBe(false));
     expect(view.getByText('Release alerts')).toBeDefined();
     expect(errors).toEqual(['Could not update notifications', 'Could not update notifications']);
+    expect(refreshOptions).toEqual([{ throttle: false }, { throttle: false }]);
   } finally {
     view.unmount();
     client.clear();

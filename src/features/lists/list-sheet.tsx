@@ -19,15 +19,17 @@ import { listMeta, type ListSummary } from './list-summary';
 import { PosterStack } from './poster-stack';
 
 export function useListSheet() {
-  const [list, setList] = useState<ListSummary | null>(null);
-  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState<{ list: ListSummary; open: boolean } | null>(null);
   return {
-    openList: (next: ListSummary) => {
+    openList: (list: ListSummary) => {
       haptics.selection();
-      setList(next);
-      setOpen(true);
+      setSheet({ list, open: true });
     },
-    sheetProps: { list, open, onClose: () => setOpen(false) },
+    sheetProps: {
+      list: sheet?.list ?? null,
+      open: sheet?.open ?? false,
+      onClose: () => setSheet((s) => s && { ...s, open: false }),
+    },
   };
 }
 

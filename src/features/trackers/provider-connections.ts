@@ -15,19 +15,16 @@ export function splitProviders(connectedIds: readonly ProviderId[]): ProviderSpl
   return split;
 }
 
-export interface SheetAutoCloseInput {
-  open: boolean;
-  sheetId: ProviderId | null;
+export interface ProviderSheetState {
+  id: ProviderId;
   openedConnected: boolean;
-  connectedIds: readonly ProviderId[];
+  open: boolean;
 }
 
-export function shouldAutoCloseSheet({
-  open,
-  sheetId,
-  openedConnected,
-  connectedIds,
-}: SheetAutoCloseInput): boolean {
-  if (!open || sheetId == null || openedConnected) return false;
-  return connectedIds.includes(sheetId);
+export function shouldAutoCloseSheet(
+  sheet: ProviderSheetState | null,
+  connectedIds: readonly ProviderId[],
+): boolean {
+  if (sheet == null || !sheet.open || sheet.openedConnected) return false;
+  return connectedIds.includes(sheet.id);
 }

@@ -60,9 +60,7 @@ describe('diaryStates', () => {
     const [state] = diaryStates([{ slices: { anilist: { entries: [], next: 1, error: 'boom' } } }]);
     expect(state).toMatchObject({
       provider: 'anilist',
-      failed: true,
-      hasMore: false,
-      error: 'boom',
+      posture: { kind: 'failed', error: 'boom' },
     });
   });
 
@@ -75,7 +73,7 @@ describe('diaryStates', () => {
     for (const page of pages) Object.freeze(page.slices.trakt!.entries);
     const [state] = diaryStates(pages);
     expect(state.entries.map((entry) => entry.item.id)).toEqual(['a', 'b']);
-    expect(state).toMatchObject({ failed: false, hasMore: true, error: 'boom' });
+    expect(state.posture).toEqual({ kind: 'paging', next: 3, error: 'boom' });
     expect(nextDiaryCursor(pages)).toEqual({ trakt: 3 });
   });
 
@@ -85,10 +83,19 @@ describe('diaryStates', () => {
       { slices: { anilist: { entries: [], next: 2, error: 'boom' } } },
     ]);
     expect(state).toMatchObject({
-      failed: false,
-      hasMore: true,
+      posture: { kind: 'paging', next: 2, error: 'boom' },
       readTo: '2026-07-10T00:00:00.000Z',
     });
+  });
+
+  test('an empty first page whose next page throws keeps paging and retries it', () => {
+    const pages: DiaryPage[] = [
+      { slices: { hardcover: { entries: [], next: 2 } } },
+      { slices: { hardcover: { entries: [], next: 2, error: 'boom' } } },
+    ];
+    const [state] = diaryStates(pages);
+    expect(state.posture).toEqual({ kind: 'paging', next: 2, error: 'boom' });
+    expect(nextDiaryCursor(pages)).toEqual({ hardcover: 2 });
   });
 
   test('readTo keeps the oldest across pages', () => {

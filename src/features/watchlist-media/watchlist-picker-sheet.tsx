@@ -7,7 +7,10 @@ import { FieldLabel } from '@/components/field-label';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Sheet } from '@/components/sheet';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
-import { findWatchlistRemoval } from '@/features/watchlist/find-watchlist-removal';
+import {
+  findWatchlistRemoval,
+  type WatchlistRemovalTarget,
+} from '@/features/watchlist/find-watchlist-removal';
 import type { WatchlistEntry, WatchlistInputs } from '@/features/watchlist/types';
 import { watchlistSourcesFor } from '@/features/watchlist/use-is-watchlisted';
 import type { WriteReportLike } from '@/features/write-sheet/is-clean-report';
@@ -69,7 +72,7 @@ export function WatchlistAddPicker({
       removal: data == null ? null : findWatchlistRemoval(data, item, cachedMangaList(queryClient)),
     };
   });
-  const [removing, setRemoving] = useState(false);
+  const [removing, setRemoving] = useState<WatchlistRemovalTarget | null>(null);
   const writable = split.writable.filter((id) => !held.includes(id));
   const alreadyOn = split.writable.filter((id) => held.includes(id));
   const { manual } = split;
@@ -87,13 +90,13 @@ export function WatchlistAddPicker({
     watchlist.mutate({ providers }, step.callbacks);
   }
 
-  if (removing && removal != null) {
+  if (removing != null) {
     return (
       <WatchlistRemovePicker
-        entry={removal.entry}
-        errors={removal.errors}
-        incomplete={removal.incomplete}
-        onCancel={() => setRemoving(false)}
+        entry={removing.entry}
+        errors={removing.errors}
+        incomplete={removing.incomplete}
+        onCancel={() => setRemoving(null)}
         onCleanClose={onCleanClose}
       />
     );
@@ -107,7 +110,7 @@ export function WatchlistAddPicker({
           errorLine="Could not add."
           item={item}
           onDone={onCleanClose}
-          onRetry={() => write(step.thrown ? selected : [...(step.report?.failed ?? [])])}
+          onRetry={() => write([...step.retry])}
           pending={pending}
           pendingLabel={copy.pending}
           step={step}
@@ -162,7 +165,7 @@ export function WatchlistAddPicker({
                 label="Remove"
                 onPress={() => {
                   haptics.selection();
-                  setRemoving(true);
+                  setRemoving(removal);
                 }}
                 size="sm"
                 variant="quiet"
@@ -250,7 +253,7 @@ export function WatchlistRemovePicker({
           errorLine="Could not remove."
           item={entry.item}
           onDone={onCleanClose}
-          onRetry={() => write(step.thrown ? (reviewed ?? []) : [...(step.report?.failed ?? [])])}
+          onRetry={() => write([...step.retry])}
           pending={pending}
           pendingLabel={copy.pending}
           step={step}

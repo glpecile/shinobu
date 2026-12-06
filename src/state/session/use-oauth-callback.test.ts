@@ -176,7 +176,7 @@ describe('handleOAuthReturn — Simkl marker routing (plan 0034 U5)', () => {
     expect(statuses).toEqual(['error']);
   });
 
-  test('a bare ?oauth=simkl visit (no code, no error) is a no-op', async () => {
+  test('a bare ?oauth=simkl visit (no code, no error) only strips the marker', async () => {
     stubWindow('http://localhost:8081/?oauth=simkl');
     setProviderClientId('simkl', 'simkl-cid');
     const { statuses, setStatus } = recordStatuses();
@@ -186,7 +186,7 @@ describe('handleOAuthReturn — Simkl marker routing (plan 0034 U5)', () => {
     expect(simklExchangeCalls).toHaveLength(0);
     expect(traktExchangeCalls).toHaveLength(0);
     expect(statuses).toEqual([]);
-    expect(replacedUrls).toHaveLength(0);
+    expect(replacedUrls).toEqual(['http://localhost:8081/']);
   });
 
   test('an AniList fragment return still wins before either code path', async () => {

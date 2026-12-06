@@ -10,6 +10,7 @@ import { SheetHeader } from '@/components/sheet-header';
 import { Skeleton } from '@/components/skeleton';
 import { CONNECT_BUTTONS } from '@/features/trackers/connect-buttons';
 import { LetterboxdAdvancedSetup } from '@/features/trackers/letterboxd-advanced-setup';
+import type { ProviderSheetState } from '@/features/trackers/provider-connections';
 import { capabilityLabels } from '@/features/trackers/provider-style';
 import { useProviderAccount } from '@/features/trackers/use-provider-account';
 import { haptics } from '@/lib/haptics';
@@ -21,19 +22,17 @@ import { useDisconnectProvider } from '@/state/session';
 
 /** Mount one per screen: multiple `ModalBottomSheet` instances under `SheetProvider` mismeasure `'content'` detents as full screen height. */
 export function ProviderSheet({
-  id,
-  connected,
-  open,
+  sheet,
   onClose,
 }: {
-  id: ProviderId | null;
-  connected: boolean;
-  open: boolean;
+  sheet: ProviderSheetState | null;
   onClose: () => void;
 }) {
   return (
-    <Sheet autoFocus onClose={onClose} open={open && id != null}>
-      {id != null && <ProviderSheetContent connected={connected} id={id} onDone={onClose} />}
+    <Sheet autoFocus onClose={onClose} open={sheet?.open ?? false}>
+      {sheet != null && (
+        <ProviderSheetContent connected={sheet.openedConnected} id={sheet.id} onDone={onClose} />
+      )}
     </Sheet>
   );
 }
