@@ -43,9 +43,9 @@ const ControlContext = createContext<{
 });
 
 export function CatchUpLogProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<CatchUpSession | null>(null);
-  const [openId, setOpenId] = useState<number | null>(null);
-  const open = session != null && openId === session.id;
+  const [sheet, setSheet] = useState<{ session: CatchUpSession; open: boolean } | null>(null);
+  const session = sheet?.session ?? null;
+  const open = sheet?.open ?? false;
   const [busy, setBusy] = useState<ReadonlyMap<string, number>>(new Map());
   const idRef = useRef(0);
   const { mutate: holdWatch } = useMutation({
@@ -75,8 +75,7 @@ export function CatchUpLogProvider({ children }: { children: ReactNode }) {
   const openLog = (request: LogRequest) => {
     haptics.selection();
     const id = (idRef.current += 1);
-    setSession({ id, request });
-    setOpenId(id);
+    setSheet({ session: { id, request }, open: true });
   };
   const openCatchUp = (entry: UpNextEpisodeEntry) =>
     openLog({
@@ -88,7 +87,12 @@ export function CatchUpLogProvider({ children }: { children: ReactNode }) {
         : { entryEpisodes: [entry.episode.number] }),
       entry,
     });
-  const closeCatchUp = () => setOpenId((current) => (current === session?.id ? null : current));
+  const closeCatchUp = () => {
+    const id = session?.id;
+    setSheet((current) =>
+      current == null || current.session.id !== id ? current : { ...current, open: false },
+    );
+  };
   const trackBusy = (itemId: string, work: Promise<unknown>) => {
     bump(itemId, 1);
     void work.then(

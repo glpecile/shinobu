@@ -381,7 +381,8 @@
         "shinobu/known-classes": "error",
         "shinobu/effect-boundary": "error",
         "shinobu/react-compiler-bailout": "error",
-        "shinobu/prefer-switch": "error"
+        "shinobu/prefer-switch": "error",
+        "shinobu/one-state-per-phase": "error"
       }
     },
     {

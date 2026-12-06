@@ -6,20 +6,25 @@ import { dismissKeyboardNow } from '@/lib/keyboard';
 import type { NormalizedMediaItem } from '@/types/media';
 
 export function useCardActions() {
-  const [item, setItem] = useState<NormalizedMediaItem | null>(null);
-  const [credit, setCredit] = useState<CardCredit | null>(null);
-  const [open, setOpen] = useState(false);
+  const [sheet, setSheet] = useState<{
+    item: NormalizedMediaItem;
+    credit: CardCredit | null;
+    open: boolean;
+  } | null>(null);
 
-  function openActions(next: NormalizedMediaItem, nextCredit?: CardCredit) {
+  function openActions(item: NormalizedMediaItem, credit?: CardCredit) {
     haptics.selection();
     dismissKeyboardNow();
-    setItem(next);
-    setCredit(nextCredit ?? null);
-    setOpen(true);
+    setSheet({ item, credit: credit ?? null, open: true });
   }
 
   return {
     openActions,
-    sheetProps: { item, credit, open, onClose: () => setOpen(false) },
+    sheetProps: {
+      item: sheet?.item ?? null,
+      credit: sheet?.credit ?? null,
+      open: sheet?.open ?? false,
+      onClose: () => setSheet((s) => s && { ...s, open: false }),
+    },
   };
 }

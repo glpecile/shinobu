@@ -96,8 +96,12 @@ export function MoreActionsCapsule({
   className?: string;
 }) {
   const { list, tracking } = useMoreActions(item);
-  const [open, setOpen] = useState(false);
-  const [opened, setOpened] = useState<{ session: number; mode: 'more' | 'list-add' } | null>(null);
+  const [opened, setOpened] = useState<{
+    session: number;
+    mode: 'more' | 'list-add';
+    open: boolean;
+  } | null>(null);
+  const open = opened?.open ?? false;
   if (!list && !tracking && !open)
     return children == null ? null : <View className={className}>{children}</View>;
   const label = tracking ? 'More actions' : 'Add to list';
@@ -109,10 +113,9 @@ export function MoreActionsCapsule({
       onOpen(mode);
       return;
     }
-    setOpened({ session: (opened?.session ?? 0) + 1, mode });
-    setOpen(true);
+    setOpened({ session: (opened?.session ?? 0) + 1, mode, open: true });
   }
-  const close = () => setOpen(false);
+  const close = () => setOpened((s) => s && { ...s, open: false });
   return (
     <>
       {children == null ? (

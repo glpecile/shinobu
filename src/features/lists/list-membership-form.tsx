@@ -405,9 +405,9 @@ export function AddToList({
   items: readonly NormalizedMediaItem[];
 }) {
   const insets = useSafeAreaInsets();
-  const [open, setOpen] = useState(false);
-  const [session, setSession] = useState(0);
+  const [sheet, setSheet] = useState({ session: 0, open: false });
   const [selected, setSelected] = useState<NormalizedMediaItem | null>(null);
+  const close = () => setSheet((s) => ({ ...s, open: false }));
   return (
     <>
       <View className="absolute end-6" style={{ bottom: Math.max(24, insets.bottom + 12) }}>
@@ -416,18 +416,17 @@ export function AddToList({
           label={copy(target.provider).fab}
           onPress={() => {
             setSelected(null);
-            setSession(session + 1);
-            setOpen(true);
+            setSheet({ session: sheet.session + 1, open: true });
           }}
         />
       </View>
-      <Sheet onClose={() => setOpen(false)} open={open}>
-        {session > 0 &&
+      <Sheet onClose={close} open={sheet.open}>
+        {sheet.session > 0 &&
           (selected == null ? (
             <ListSearch
               items={items}
-              key={`search-${session}`}
-              onClose={() => setOpen(false)}
+              key={`search-${sheet.session}`}
+              onClose={close}
               onSelect={setSelected}
               target={target}
             />
@@ -436,7 +435,7 @@ export function AddToList({
               item={selected}
               key="confirm"
               onBack={() => setSelected(null)}
-              onDone={() => setOpen(false)}
+              onDone={close}
               present
               target={target}
             />
