@@ -112,7 +112,7 @@ export function NotificationsSettingsSection() {
         setPermissionDenied(!granted);
         if (!granted) return;
         setNotificationsEnabled(true);
-        await refreshNotifications(createRefreshDeps(queryClient));
+        await refreshNotifications(createRefreshDeps(queryClient), { throttle: false });
       } catch {
         toast.error('Could not update notifications', 'Try toggling release alerts again.');
       }
