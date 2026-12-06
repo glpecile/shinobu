@@ -71,7 +71,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
   const [now, refreshNow] = useReducer(newDate, undefined, newDate);
   const { continueWatching, calendar } = useUpNextSections(now);
   useWakeAt(nextSplitChange(calendar, now), now, refreshNow);
-  const [day, setDay] = useState({ offset: 0, direction: 0 });
+  const [selection, setSelection] = useState({ offset: 0, direction: 0 });
   const reduceMotion = useReducedMotion();
   const { fontScale } = useWindowDimensions();
 
@@ -88,7 +88,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
 
   if (continueWatching.length === 0 && calendar.length === 0) return null;
 
-  const selected = week.find((entry) => entry.offset === day.offset) ?? week[0];
+  const selected = week.find((day) => day.offset === selection.offset) ?? week[0];
 
   const Root = startedEmpty ? SectionEnter : View;
   const ContinueWatchingRise = hadContinueWatching || startedEmpty ? Fragment : SectionEnter;
@@ -131,7 +131,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
           days={week}
           selectedOffset={selected.offset}
           onChange={(offset) => {
-            setDay({ offset, direction: offset > day.offset ? 1 : -1 });
+            setSelection({ offset, direction: offset > selection.offset ? 1 : -1 });
           }}
         />
 
@@ -142,7 +142,7 @@ export function UpNextSection({ onItemPress, onItemActions }: UpNextSectionProps
           <AnimatedView
             key={selected.groups.length === 0 ? 'empty' : selected.offset}
             className="flex-1"
-            entering={dayContentAnimation(day.direction, reduceMotion)}
+            entering={dayContentAnimation(selection.direction, reduceMotion)}
           >
             {selected.groups.length === 0 ? (
               <View className={EMPTY_DAY_GUTTER}>
