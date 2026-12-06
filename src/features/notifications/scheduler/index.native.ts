@@ -12,7 +12,7 @@ import {
   notificationKind,
 } from '@/features/notifications/compute-schedule';
 
-import { checkAndStoreHash, clearStoredHash } from './hash-guard';
+import { clearStoredHash, isCurrentHash, storeHash } from './hash-guard';
 import type { ScheduleResult } from './types';
 
 // Android persists per-channel user settings by id; keep 'new-episodes' stable.
@@ -88,13 +88,15 @@ export async function replaceScheduledNotifications(
 ): Promise<ScheduleResult> {
   return mutateSchedule(async () => {
     const hash = `grouped:${hashSchedule(candidates)}`;
-    if (checkAndStoreHash(hash) === 'skipped') return 'skipped';
+    if (isCurrentHash(hash)) return 'skipped';
 
+    clearStoredHash();
     await ensureChannels();
     await Notifications.cancelAllScheduledNotificationsAsync();
     for (const candidate of candidates) {
       await scheduleOne(candidate);
     }
+    storeHash(hash);
     return 'replaced';
   });
 }

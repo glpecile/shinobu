@@ -2,12 +2,12 @@ import { prefsStorage } from '@/state/prefs/storage';
 
 const HASH_KEY = 'notifications.scheduleHash';
 
-export type HashGuardResult = 'skipped' | 'replaced';
+export function isCurrentHash(hash: string): boolean {
+  return prefsStorage.getString(HASH_KEY) === hash;
+}
 
-export function checkAndStoreHash(hash: string): HashGuardResult {
-  if (prefsStorage.getString(HASH_KEY) === hash) return 'skipped';
+export function storeHash(hash: string): void {
   prefsStorage.set(HASH_KEY, hash);
-  return 'replaced';
 }
 
 export function clearStoredHash(): void {

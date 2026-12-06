@@ -71,3 +71,23 @@ test('a failed native write leaves the same batch retryable', async () => {
   expect(await replaceScheduledNotifications([candidate])).toBe('replaced');
   expect(pending).toEqual(['A release']);
 });
+
+test('the hash is stored only after every notification is scheduled', async () => {
+  store.clear();
+  store.set('notifications.scheduleHash', 'stale');
+  const started = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  schedule = async (title) => {
+    started.resolve();
+    await resume.promise;
+    pending.push(title);
+  };
+  const replacing = replaceScheduledNotifications([candidate]);
+  await started.promise;
+  expect(store.has('notifications.scheduleHash')).toBe(false);
+
+  resume.resolve();
+  expect(await replacing).toBe('replaced');
+  expect(store.has('notifications.scheduleHash')).toBe(true);
+  expect(await replaceScheduledNotifications([candidate])).toBe('skipped');
+});

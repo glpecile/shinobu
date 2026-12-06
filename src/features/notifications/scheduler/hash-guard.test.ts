@@ -11,22 +11,23 @@ mock.module('react-native-mmkv', () => ({
   }),
 }));
 
-const { checkAndStoreHash, clearStoredHash } = await import('./hash-guard');
+const { clearStoredHash, isCurrentHash, storeHash } = await import('./hash-guard');
 
-describe('checkAndStoreHash', () => {
+describe('hash guard', () => {
   beforeEach(() => {
     store.clear();
   });
 
-  test('a changed schedule reports "replaced" and updates the stored hash', () => {
-    checkAndStoreHash('first');
-    expect(checkAndStoreHash('second')).toBe('replaced');
-    expect(checkAndStoreHash('second')).toBe('skipped');
+  test('only a stored hash reads as current', () => {
+    expect(isCurrentHash('first')).toBe(false);
+    storeHash('first');
+    expect(isCurrentHash('first')).toBe(true);
+    expect(isCurrentHash('second')).toBe(false);
   });
 
-  test('clearStoredHash forces the next check to report "replaced"', () => {
-    checkAndStoreHash('a/1/2/2026-07-24T00:00:00.000Z');
+  test('clearStoredHash makes the same hash stale again', () => {
+    storeHash('a/1/2/2026-07-24T00:00:00.000Z');
     clearStoredHash();
-    expect(checkAndStoreHash('a/1/2/2026-07-24T00:00:00.000Z')).toBe('replaced');
+    expect(isCurrentHash('a/1/2/2026-07-24T00:00:00.000Z')).toBe(false);
   });
 });
