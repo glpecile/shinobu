@@ -33,7 +33,11 @@ import { MediaCard } from '@/components/media-card';
 import { NativePickerMenu } from '@/components/native-picker-menu';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
 import { RAIL_LINE, RAIL_W, RailHead } from '@/components/rail-head';
-import { useScrolledTitle, useScrolledTitleBarHeight } from '@/components/scrolled-title';
+import {
+  ScrolledTitle,
+  useScrolledTitle,
+  useScrolledTitleBarHeight,
+} from '@/components/scrolled-title';
 import { ScrollToTopFab, scrollToTopVisibility } from '@/components/scroll-to-top-fab';
 import { Section } from '@/components/section';
 import { SectionEnter } from '@/components/section-enter';
@@ -379,7 +383,7 @@ export function CreditTimeline({
         }
         ListHeaderComponent={
           <Column>
-            {header}
+            <ScrolledTitle.Content>{header}</ScrolledTitle.Content>
             <AnimatedView entering={sectionEntering}>
               <Section className="mt-2 mx-6">
                 <Section.Header>

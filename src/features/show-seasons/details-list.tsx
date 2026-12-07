@@ -5,7 +5,7 @@ import { css, useReducedMotion } from 'react-native-reanimated';
 import { AnimatedView } from '@/components/animated-view';
 import { List } from '@/components/List';
 import { RefreshableScrollView } from '@/components/refreshable-scroll-view';
-import { useScrolledTitle } from '@/components/scrolled-title';
+import { ScrolledTitle, useScrolledTitle } from '@/components/scrolled-title';
 import { cn } from '@/lib/cn';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useListDisclosure } from '@/lib/use-list-disclosure';
@@ -74,12 +74,12 @@ export function DetailsList({
       getItemType={(row) => row.kind}
       keyExtractor={(row) => row.key}
       ListHeaderComponent={
-        <View>
+        <ScrolledTitle.Content>
           {header}
           {episodeSection != null && (
             <View className="w-full max-w-4xl self-center px-6">{episodeSection.heading}</View>
           )}
-        </View>
+        </ScrolledTitle.Content>
       }
       sharedValues={process.env.EXPO_OS === 'web' ? undefined : { scrollOffset: scrollY }}
       onScroll={

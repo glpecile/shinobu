@@ -1,15 +1,12 @@
 import { createContext, type ReactNode, type RefObject, useContext, useRef } from 'react';
 import { Text, View, type ViewInstance } from 'react-native';
 import {
-  ReduceMotion,
   type SharedValue,
   useAnimatedReaction,
   useAnimatedScrollHandler,
   useAnimatedStyle,
-  useDerivedValue,
   useReducedMotion,
   useSharedValue,
-  withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -17,9 +14,9 @@ import { AnimatedView } from '@/components/animated-view';
 import {
   FLOATING_BACK_BUTTON_GAP,
   FLOATING_BACK_BUTTON_SIZE,
+  useFloatingBackButtonClearance,
   useFloatingBackButtonTop,
 } from '@/components/floating-back-button';
-import { DURATION, KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
 import { cn } from '@/lib/cn';
 
 interface AnchorFrame {
@@ -28,6 +25,7 @@ interface AnchorFrame {
 }
 
 interface ScrolledTitleContextValue {
+  contentRef: RefObject<ViewInstance | null>;
   anchorRef: RefObject<ViewInstance | null>;
   scrollY: SharedValue<number>;
   anchor: SharedValue<AnchorFrame>;
@@ -42,25 +40,25 @@ function useScrolledTitleContext(caller: string): ScrolledTitleContextValue {
   return context;
 }
 
-function covered(scrollY: number, anchor: AnchorFrame, barHeight: number): boolean {
+function clamp01(value: number): number {
   'worklet';
-  return anchor.height > 0 && scrollY > anchor.y - barHeight;
+  return Math.min(1, Math.max(0, value));
 }
 
 export function ScrolledTitle({ children }: { children: ReactNode }) {
-  const frameRef = useRef<ViewInstance>(null);
+  const contentRef = useRef<ViewInstance>(null);
   const anchorRef = useRef<ViewInstance>(null);
   const scrollY = useSharedValue(0);
   const anchor = useSharedValue<AnchorFrame>({ y: 0, height: 0 });
 
   function measure() {
-    const frame = frameRef.current;
-    if (frame == null) return;
-    anchorRef.current?.measureLayout(frame, (_x, y, _width, height) => {
+    const content = contentRef.current;
+    if (content == null) return;
+    anchorRef.current?.measureLayout(content, (_x, y, _width, height) => {
       // A screen parked under a pushed one lays out at zero (web hides it with
       // `display: none`); keep the real frame so the bar doesn't exit and re-enter.
       if (height === 0) return;
-      anchor.set({ y: y + scrollY.get(), height });
+      anchor.set({ y, height });
     });
   }
 
@@ -73,10 +71,8 @@ export function ScrolledTitle({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ScrolledTitleContext.Provider value={{ anchorRef, scrollY, anchor, measure }}>
-      <View className="flex-1 bg-background" ref={frameRef}>
-        {children}
-      </View>
+    <ScrolledTitleContext.Provider value={{ contentRef, anchorRef, scrollY, anchor, measure }}>
+      <View className="flex-1 bg-background">{children}</View>
     </ScrolledTitleContext.Provider>
   );
 }
@@ -87,6 +83,16 @@ export function useScrolledTitle() {
     scrollY.set(event.contentOffset.y);
   });
   return { scrollY, onScroll, scrollEventThrottle: 16 as const };
+}
+
+/** Wraps the scroll content used to measure the anchor. */
+function Content({ children }: { children: ReactNode }) {
+  const { contentRef } = useScrolledTitleContext('ScrolledTitle.Content');
+  return (
+    <View collapsable={false} ref={contentRef}>
+      {children}
+    </View>
+  );
 }
 
 function Anchor({ children, className }: { children: ReactNode; className?: string }) {
@@ -103,45 +109,51 @@ export function useScrolledTitleBarHeight(): number {
   return useFloatingBackButtonTop() + FLOATING_BACK_BUTTON_SIZE + FLOATING_BACK_BUTTON_GAP;
 }
 
-function useCovered(barHeight: number): SharedValue<number> {
-  const { scrollY, anchor } = useScrolledTitleContext('ScrolledTitle.Bar');
-  const progress = useSharedValue(0);
-  useAnimatedReaction(
-    () => covered(scrollY.get(), anchor.get(), barHeight),
-    (isCovered, wasCovered) => {
-      if (isCovered === wasCovered) return;
-      progress.set(
-        withTiming(isCovered ? 1 : 0, {
-          ...(isCovered
-            ? { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT }
-            : { duration: DURATION.exit, easing: KEYFRAME_EASE_EXIT }),
-          reduceMotion: ReduceMotion.Never,
-        }),
-      );
-    },
+const TITLE_TRAVEL = FLOATING_BACK_BUTTON_SIZE + FLOATING_BACK_BUTTON_GAP;
+/** Fade distance before content reaches the bar. */
+const BAR_FADE = 16;
+
+/** Fades artwork into the page before content reaches the bar. */
+function Artwork({ children, contentTop }: { children: ReactNode; contentTop: number }) {
+  const barHeight = useScrolledTitleBarHeight();
+  const { scrollY } = useScrolledTitleContext('ScrolledTitle.Artwork');
+  const style = useAnimatedStyle(() => ({
+    opacity: 1 - clamp01(scrollY.get() / (contentTop - barHeight)),
+  }));
+  return (
+    <AnimatedView className="size-full" style={style}>
+      {children}
+    </AnimatedView>
   );
-  return progress;
 }
 
-function Bar({ title, trailingAction = false }: { title: string; trailingAction?: boolean }) {
+/** Follows the scroll, with no timer: the title rises at scroll speed behind the large title. */
+function Bar({
+  title,
+  trailingAction = false,
+  contentTop,
+}: {
+  title: string;
+  trailingAction?: boolean;
+  /** Where content starts on a page with `ScrolledTitle.Artwork`. */
+  contentTop?: number;
+}) {
   const reduceMotion = useReducedMotion();
-  const rowTop = useFloatingBackButtonTop();
+  const clearance = useFloatingBackButtonClearance();
   const barHeight = useScrolledTitleBarHeight();
   const { scrollY, anchor } = useScrolledTitleContext('ScrolledTitle.Bar');
-  const shown = useCovered(barHeight);
-  // The title rises as the large title slides under the bar, in step with the
-  // scroll, so the large title hands over like a pushed section header.
-  const risen = useDerivedValue(() => {
+  const opaqueAt = (contentTop ?? clearance) - barHeight;
+  const barStyle = useAnimatedStyle(() => ({
+    opacity: clamp01(1 + (scrollY.get() - opaqueAt) / BAR_FADE),
+  }));
+  const titleStyle = useAnimatedStyle(() => {
     const { y, height } = anchor.get();
-    if (height === 0) return 0;
-    return Math.min(1, Math.max(0, (scrollY.get() - y + barHeight) / height));
+    const past = scrollY.get() - (y + height - barHeight);
+    const risen = height === 0 ? 0 : clamp01(past / TITLE_TRAVEL);
+    return reduceMotion
+      ? { opacity: risen }
+      : { transform: [{ translateY: (1 - risen) * TITLE_TRAVEL }] };
   });
-  const barStyle = useAnimatedStyle(() => ({ opacity: shown.get() }));
-  const titleStyle = useAnimatedStyle(() =>
-    reduceMotion
-      ? { opacity: risen.get() }
-      : { transform: [{ translateY: (1 - risen.get()) * rowTop }] },
-  );
   return (
     <AnimatedView
       aria-hidden
@@ -166,5 +178,7 @@ function Bar({ title, trailingAction = false }: { title: string; trailingAction?
   );
 }
 
+ScrolledTitle.Content = Content;
 ScrolledTitle.Anchor = Anchor;
+ScrolledTitle.Artwork = Artwork;
 ScrolledTitle.Bar = Bar;

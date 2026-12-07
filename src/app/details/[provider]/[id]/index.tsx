@@ -461,6 +461,9 @@ function DetailsSkeleton({ zoomPoster, backdrop }: { zoomPoster?: string; backdr
   );
 }
 
+/** Backdrop height minus the poster row's overlap. */
+const HERO_CONTENT_TOP = 224;
+
 export default function DetailsRoute() {
   return (
     <ScrolledTitle>
@@ -741,13 +744,15 @@ function DetailsScreen() {
         <View style={{ height: backButtonClearance }} />
       ) : (
         <View className="h-80 relative">
-          <Image
-            source={{ uri: backdrop }}
-            className="size-full"
-            contentFit="cover"
-            loading="eager"
-            priority="high"
-          />
+          <ScrolledTitle.Artwork contentTop={HERO_CONTENT_TOP}>
+            <Image
+              source={{ uri: backdrop }}
+              className="size-full"
+              contentFit="cover"
+              loading="eager"
+              priority="high"
+            />
+          </ScrolledTitle.Artwork>
           {/* Same-hue transparent start (`#rrggbb00`), not 'transparent':
               fading from transparent-black to white passes through gray. */}
           <LinearGradient
@@ -922,7 +927,11 @@ function DetailsScreen() {
       ) : (
         <DetailsList {...layout} key={shown.id} />
       )}
-      <ScrolledTitle.Bar title={shown.title} trailingAction />
+      <ScrolledTitle.Bar
+        contentTop={backdrop == null ? undefined : HERO_CONTENT_TOP}
+        title={shown.title}
+        trailingAction
+      />
       <CardActionsSheet canHide={false} {...sheetProps} />
       <FloatingBackButton onPress={goBack} />
       <FloatingShareButton href={routes.details(shown.id, shown.type)} />
