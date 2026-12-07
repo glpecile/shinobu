@@ -235,8 +235,8 @@
           "Skeleton": [".*"],
           "ZoomableImage": [".*"],
           "ActionableRow": ["^p[xytblrse]?-"],
-          "Rail": ["^p[xytblrse]?-"],
-          "PressableCard": ["^rounded"]
+          "Rail.Content": ["^p[xytblrse]?-"],
+          "PressableCard.Surface": ["^rounded"]
         }
       }
     ],
@@ -372,6 +372,7 @@
         "shinobu/no-hardcoded-routes": "error",
         "shinobu/log-color-only": "error",
         "shinobu/no-adhoc-tints": "error",
+        "shinobu/no-part-classnames": "error",
         "shinobu/no-pointer-events-prop": "error",
         "shinobu/no-provider-literals": "error",
         "shinobu/reanimated-no-deps": "error",

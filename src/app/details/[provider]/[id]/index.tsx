@@ -274,24 +274,26 @@ function StudiosList({ studios }: { studios: NormalizedStudio[] }) {
       <Section.Header>
         <Section.Title>Studios</Section.Title>
       </Section.Header>
-      <Rail contentContainerClassName="gap-4 web:pt-1">
-        {studios.map((entry) => (
-          <StudioCard
-            key={entry.id}
-            studio={entry}
-            onActions={canOpenStudios ? () => openStudio(entry) : undefined}
-            onPress={
-              canOpenStudios
-                ? () =>
-                    pushRoute(
-                      entry.tmdbId != null
-                        ? routes.studio(entry.tmdbId)
-                        : routes.studioLookup(entry.name),
-                    )
-                : () => openStudio(entry)
-            }
-          />
-        ))}
+      <Rail>
+        <Rail.Content className="gap-4 web:pt-1">
+          {studios.map((entry) => (
+            <StudioCard
+              key={entry.id}
+              studio={entry}
+              onActions={canOpenStudios ? () => openStudio(entry) : undefined}
+              onPress={
+                canOpenStudios
+                  ? () =>
+                      pushRoute(
+                        entry.tmdbId != null
+                          ? routes.studio(entry.tmdbId)
+                          : routes.studioLookup(entry.name),
+                      )
+                  : () => openStudio(entry)
+              }
+            />
+          ))}
+        </Rail.Content>
       </Rail>
       <StudioSheet
         onClose={() => setSheet((s) => s && { ...s, open: false })}

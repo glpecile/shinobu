@@ -140,18 +140,19 @@ export function SeasonHeader({
     <View className={cn(!first && 'mt-3')}>
       <PressableCard
         accessibilityState={{ expanded: open }}
-        cardClassName={cn('flex-row items-center', hasBody && 'rounded-b-none')}
         onPress={onToggle}
         pressBehavior="immediate"
       >
-        <DisclosureChevron from="forward" open={open} size={16} />
-        <View className="ml-3 flex-1">
-          <Text className="text-foreground font-sans-semibold text-base">{season.title}</Text>
-          <Text className="text-muted font-sans text-xs mt-0.5">
-            {season.episodes.length} {season.episodes.length === 1 ? 'episode' : 'episodes'}
-            {runtime > 0 ? ` · ${formatRuntime(runtime)}` : ''}
-          </Text>
-        </View>
+        <PressableCard.Surface className={cn('flex-row items-center', hasBody && 'rounded-b-none')}>
+          <DisclosureChevron from="forward" open={open} size={16} />
+          <View className="ml-3 flex-1">
+            <Text className="text-foreground font-sans-semibold text-base">{season.title}</Text>
+            <Text className="text-muted font-sans text-xs mt-0.5">
+              {season.episodes.length} {season.episodes.length === 1 ? 'episode' : 'episodes'}
+              {runtime > 0 ? ` · ${formatRuntime(runtime)}` : ''}
+            </Text>
+          </View>
+        </PressableCard.Surface>
       </PressableCard>
     </View>
   );

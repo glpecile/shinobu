@@ -67,15 +67,14 @@ export function ListsRowSkeleton({
       leading={<ProviderIcon id={provider} size={16} />}
       title={listsTitle(kind)}
     >
-      <Rail
-        contentContainerClassName="px-4"
-        style={{ height: CARD_WIDTH / POSTER_STACK_RATIO + LIST_CARD_TEXT_HEIGHT * fontScale }}
-      >
-        {[0, 1, 2].map((index) => (
-          <View className="w-60 mr-4" key={index}>
-            <ListCardSkeleton delay={staggerDelay(index)} />
-          </View>
-        ))}
+      <Rail style={{ height: CARD_WIDTH / POSTER_STACK_RATIO + LIST_CARD_TEXT_HEIGHT * fontScale }}>
+        <Rail.Content className="px-4">
+          {[0, 1, 2].map((index) => (
+            <View className="w-60 mr-4" key={index}>
+              <ListCardSkeleton delay={staggerDelay(index)} />
+            </View>
+          ))}
+        </Rail.Content>
       </Rail>
     </CollapsibleSection>
   );

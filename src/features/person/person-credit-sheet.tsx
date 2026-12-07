@@ -82,12 +82,7 @@ export function PersonCreditSheet({ credit, open, onClose }: PersonCreditSheetPr
       {credit != null && (
         <>
           <SheetHeader>
-            <PersonAvatar
-              className="size-20"
-              headshot={credit.headshot}
-              name={credit.name}
-              textClassName="text-xl"
-            />
+            <PersonAvatar headshot={credit.headshot} name={credit.name} size="lg" />
             <SheetHeader.Content>
               <SheetHeader.Title>{credit.name}</SheetHeader.Title>
               <SheetHeader.Subtitle>{creditRoleLine(credit)}</SheetHeader.Subtitle>

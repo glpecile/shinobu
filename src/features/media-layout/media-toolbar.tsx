@@ -29,7 +29,7 @@ export function MediaToolbar({
       <View className="flex-row items-center pointer-fine:items-start gap-3">
         <View className="flex-1 min-w-0">
           <Rail accessibilityLabel="Title controls">
-            <View className="min-h-11 flex-row items-center gap-2 pe-8">{children}</View>
+            <Rail.Content className="min-h-11 items-center gap-2 pe-8">{children}</Rail.Content>
           </Rail>
         </View>
         {view != null && (

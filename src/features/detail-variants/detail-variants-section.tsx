@@ -67,10 +67,12 @@ export function DetailVariantsSection({ item }: { item: NormalizedMediaItem }) {
       </PresstableOpacity>
       <Collapse open={open}>
         <View className="mt-4">
-          <Rail contentContainerClassName="gap-3">
-            {variants.map((variant) => (
-              <VariantPoster item={item} key={variant.id} variant={variant} />
-            ))}
+          <Rail>
+            <Rail.Content className="gap-3">
+              {variants.map((variant) => (
+                <VariantPoster item={item} key={variant.id} variant={variant} />
+              ))}
+            </Rail.Content>
           </Rail>
         </View>
       </Collapse>

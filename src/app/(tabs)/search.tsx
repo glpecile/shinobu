@@ -201,12 +201,7 @@ function EntityResultRow({
       onPress={() => onPress(row.href)}
     >
       {row.shape === 'face' ? (
-        <PersonAvatar
-          className="size-12"
-          headshot={row.image}
-          name={row.name}
-          textClassName="text-sm"
-        />
+        <PersonAvatar headshot={row.image} name={row.name} size="md" />
       ) : row.image !== '' ? (
         <Image
           className="size-12 rounded bg-logo-tile p-1"

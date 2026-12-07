@@ -5,10 +5,12 @@ import {
   type NativeSyntheticEvent,
   type ScrollViewProps,
   View,
+  type ViewProps,
 } from 'react-native';
 
 import { GestureScrollView } from '@/components/animated-view';
 import { List, type ListProps } from '@/components/List';
+import { cn } from '@/lib/cn';
 import { type ThemeColorToken, useThemeColor } from '@/lib/theme-color';
 
 import './rail.css';
@@ -57,7 +59,10 @@ function useRailFade(onScroll?: ScrollHandler) {
 }
 
 /** `nestedScrollEnabled` keeps Android's horizontal pager from stealing drags started on the rail. */
-export function Rail({ onScroll, ...rest }: ScrollViewProps) {
+export function Rail({
+  onScroll,
+  ...rest
+}: Omit<ScrollViewProps, 'contentContainerClassName' | 'contentContainerStyle'>) {
   const { scrollProps, fade } = useRailFade(onScroll);
   return (
     <View {...railScrollbarProps}>
@@ -72,6 +77,12 @@ export function Rail({ onScroll, ...rest }: ScrollViewProps) {
     </View>
   );
 }
+
+function RailContent({ className, ...rest }: ViewProps) {
+  return <View className={cn('flex-row', className)} {...rest} />;
+}
+
+Rail.Content = RailContent;
 
 /** Caller must supply a bounded cross-axis height. */
 export function VirtualizedRail<T>({ onScroll, ...props }: ListProps<T>) {
