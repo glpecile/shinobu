@@ -470,8 +470,6 @@ function CatchUpForm({
   const landed = clean.filter((row) => (resultOf(row)?.succeeded.length ?? 0) > 0).length;
   const saved = clean.length - landed;
   const sending = ledger.filter((row) => row.status === 'pending').length;
-  const simklQueued =
-    selectedProviders.includes(Provider.Simkl) && ledger.length > 1 && sending > 0;
 
   const [reported, setReported] = useState(false);
   if (allSettled && !allClean && !reported) setReported(true);
@@ -545,12 +543,6 @@ function CatchUpForm({
                 onPress={confirm}
               />
             </WriteSheet.Actions>
-          )}
-
-          {simklQueued && (
-            <Text className="text-muted font-sans text-xs text-center mt-3">
-              Simkl takes one write every 20 seconds, so the rest wait their turn — keep going.
-            </Text>
           )}
         </>
       )}
