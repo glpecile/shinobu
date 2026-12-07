@@ -1,32 +1,23 @@
-import type { ComponentProps, ReactNode } from 'react';
-import { View } from 'react-native';
+import type { ComponentProps } from 'react';
+import { View, type ViewProps } from 'react-native';
 
 import { PresstableScale } from '@/components/presstable';
 import { cn } from '@/lib/cn';
 
 export function PressableCard({
-  children,
   className,
-  cardClassName,
-  padded = true,
   ...rest
-}: Omit<ComponentProps<typeof PresstableScale>, 'minScale' | 'children'> & {
-  children: ReactNode;
-  className?: string;
-  cardClassName?: string;
-  padded?: boolean;
-}) {
+}: Omit<ComponentProps<typeof PresstableScale>, 'minScale'>) {
+  return <PresstableScale className={cn('rounded-lg', className)} minScale={0.99} {...rest} />;
+}
+
+function PressableCardSurface({ className, ...rest }: ViewProps) {
   return (
-    <PresstableScale className={cn('rounded-lg', className)} minScale={0.99} {...rest}>
-      <View
-        className={cn(
-          'bg-surface border border-border rounded-lg',
-          padded && 'px-4 py-3',
-          cardClassName,
-        )}
-      >
-        {children}
-      </View>
-    </PresstableScale>
+    <View
+      className={cn('bg-surface border border-border rounded-lg px-4 py-3', className)}
+      {...rest}
+    />
   );
 }
+
+PressableCard.Surface = PressableCardSurface;

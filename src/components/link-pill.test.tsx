@@ -9,7 +9,7 @@ const none = () => null;
 const slot = ({ children }: { children?: ReactNode }) => <span>{children}</span>;
 mock.module('react-native', () => ({ Text: slot, View: slot }));
 mock.module('@react-native-vector-icons/ionicons/static', () => ({ default: none }));
-mock.module('@/components/rail', () => ({ Rail: slot }));
+mock.module('@/components/rail', () => ({ Rail: Object.assign(slot, { Content: slot }) }));
 mock.module('@/components/spinner', () => ({ Spinner: none }));
 mock.module('@/components/presstable', () => ({
   PresstableOpacity: ({ accessibilityLabel }: { accessibilityLabel?: string }) => (

@@ -42,31 +42,33 @@ export function ExpandableText({
       onPress={() => setExpanded(!expanded)}
       pressBehavior="immediate"
     >
-      <View className="flex-row items-center justify-between mb-1.5">
-        <Text className="text-foreground font-sans-semibold text-base">{title}</Text>
-        {expandable && <DisclosureChevron open={expanded} size={18} />}
-      </View>
-      <AnimatedView
-        className="overflow-hidden"
-        style={{
-          height: expanded ? fullHeight : collapsed,
-          ...(reduceMotion
-            ? null
-            : {
-                transitionProperty: 'height',
-                transitionDuration: DURATION.toggle,
-                transitionTimingFunction: EASE_IN_OUT,
-              }),
-        }}
-      >
-        <View onLayout={(event) => setFullHeight(event.nativeEvent.layout.height)}>
-          {markdown == null ? (
-            <Text className="text-foreground font-sans text-base leading-relaxed">{text}</Text>
-          ) : (
-            <MarkdownText text={markdown} />
-          )}
+      <PressableCard.Surface>
+        <View className="flex-row items-center justify-between mb-1.5">
+          <Text className="text-foreground font-sans-semibold text-base">{title}</Text>
+          {expandable && <DisclosureChevron open={expanded} size={18} />}
         </View>
-      </AnimatedView>
+        <AnimatedView
+          className="overflow-hidden"
+          style={{
+            height: expanded ? fullHeight : collapsed,
+            ...(reduceMotion
+              ? null
+              : {
+                  transitionProperty: 'height',
+                  transitionDuration: DURATION.toggle,
+                  transitionTimingFunction: EASE_IN_OUT,
+                }),
+          }}
+        >
+          <View onLayout={(event) => setFullHeight(event.nativeEvent.layout.height)}>
+            {markdown == null ? (
+              <Text className="text-foreground font-sans text-base leading-relaxed">{text}</Text>
+            ) : (
+              <MarkdownText text={markdown} />
+            )}
+          </View>
+        </AnimatedView>
+      </PressableCard.Surface>
     </PressableCard>
   );
 }

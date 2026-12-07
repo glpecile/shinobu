@@ -60,12 +60,7 @@ function ProviderSheetContent({
       {account.loading === true ? (
         <Skeleton className="size-11 rounded-full" />
       ) : (
-        <PersonAvatar
-          className="size-11"
-          headshot={account.avatar ?? ''}
-          name={name}
-          textClassName="text-sm"
-        />
+        <PersonAvatar headshot={account.avatar ?? ''} name={name} size="sm" />
       )}
       <View className="flex-1 min-w-0">
         {account.loading === true ? (

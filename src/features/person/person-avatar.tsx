@@ -6,16 +6,23 @@ import { Skeleton } from '@/components/skeleton';
 import { cn } from '@/lib/cn';
 import { initials } from '@/lib/initials';
 
+const SIZES = {
+  xs: { box: 'size-10', initials: 'text-xs' },
+  sm: { box: 'size-11', initials: 'text-sm' },
+  md: { box: 'size-12', initials: 'text-sm' },
+  lg: { box: 'size-20', initials: 'text-lg' },
+};
+
 export function PersonAvatar({
   name,
   headshot,
+  size,
   className,
-  textClassName,
 }: {
   name: string;
   headshot: string;
+  size: keyof typeof SIZES;
   className?: string;
-  textClassName?: string;
 }) {
   const [settled, setSettled] = useState<{ uri: string; failed: boolean } | null>(null);
   const status = settled?.uri === headshot ? settled : null;
@@ -25,17 +32,21 @@ export function PersonAvatar({
       <View
         className={cn(
           'rounded-full bg-background border border-border items-center justify-center',
+          SIZES[size].box,
           className,
         )}
       >
-        <Text className={cn('text-muted font-sans-semibold', textClassName)} numberOfLines={1}>
+        <Text
+          className={cn('text-muted font-sans-semibold', SIZES[size].initials)}
+          numberOfLines={1}
+        >
           {initials(name)}
         </Text>
       </View>
     );
   }
   return (
-    <View className={cn('rounded-full bg-background overflow-hidden', className)}>
+    <View className={cn('rounded-full bg-background overflow-hidden', SIZES[size].box, className)}>
       <Skeleton animated={status == null} className="absolute inset-0" />
       <Image
         className="size-full"

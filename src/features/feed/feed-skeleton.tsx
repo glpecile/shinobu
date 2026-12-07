@@ -20,10 +20,12 @@ function SkeletonRail() {
   const { width } = useWindowDimensions();
   const cardCount = Math.ceil(width / (CARD_WIDTH + CARD_GAP)) + 1;
   return (
-    <Rail contentContainerClassName="px-4" style={{ height: 240 }}>
-      {Array.from({ length: cardCount }).map((_, index) => (
-        <SkeletonCard index={index} key={index} />
-      ))}
+    <Rail style={{ height: 240 }}>
+      <Rail.Content className="px-4">
+        {Array.from({ length: cardCount }).map((_, index) => (
+          <SkeletonCard index={index} key={index} />
+        ))}
+      </Rail.Content>
     </Rail>
   );
 }
@@ -88,14 +90,12 @@ export function LandscapeRowSkeleton() {
       leading={<ProviderIcon id={Provider.Serializd} size={16} />}
       title="Coming Soon"
     >
-      <Rail
-        contentContainerClassName="px-4"
-        contentContainerStyle={{ paddingTop: STACK_OFFSET * 2 }}
-        style={{ height: episodeCardRailHeight(fontScale, STACK_OFFSET * 2) }}
-      >
-        {Array.from({ length: cardCount }).map((_, index) => (
-          <SkeletonLandscapeCard index={index} key={index} />
-        ))}
+      <Rail style={{ height: episodeCardRailHeight(fontScale, STACK_OFFSET * 2) }}>
+        <Rail.Content className="px-4" style={{ paddingTop: STACK_OFFSET * 2 }}>
+          {Array.from({ length: cardCount }).map((_, index) => (
+            <SkeletonLandscapeCard index={index} key={index} />
+          ))}
+        </Rail.Content>
       </Rail>
     </CollapsibleSection>
   );
@@ -112,20 +112,19 @@ export function ReadingRowSkeleton() {
       leading={<CollapsibleSection.Icon name="book-outline" />}
       title="Continue Reading"
     >
-      <Rail
-        contentContainerClassName="px-4"
-        style={{ height: episodeCardRailHeight(fontScale, 48) }}
-      >
-        {Array.from({ length: cardCount }).map((_, index) => {
-          const delay = staggerDelay(index);
-          return (
-            <View className="w-32 mr-3" key={index}>
-              <Skeleton className="w-32 h-48 rounded-lg" delay={delay} />
-              <Skeleton className="h-4 w-2/3 rounded mt-2" delay={delay} />
-              <Skeleton className="h-3 w-1/2 rounded mt-1.5" delay={delay} />
-            </View>
-          );
-        })}
+      <Rail style={{ height: episodeCardRailHeight(fontScale, 48) }}>
+        <Rail.Content className="px-4">
+          {Array.from({ length: cardCount }).map((_, index) => {
+            const delay = staggerDelay(index);
+            return (
+              <View className="w-32 mr-3" key={index}>
+                <Skeleton className="w-32 h-48 rounded-lg" delay={delay} />
+                <Skeleton className="h-4 w-2/3 rounded mt-2" delay={delay} />
+                <Skeleton className="h-3 w-1/2 rounded mt-1.5" delay={delay} />
+              </View>
+            );
+          })}
+        </Rail.Content>
       </Rail>
     </CollapsibleSection>
   );
@@ -155,10 +154,12 @@ export function UpNextSectionSkeleton() {
         leading={<CollapsibleSection.Icon name="play-circle-outline" />}
         title="Continue Watching"
       >
-        <Rail contentContainerClassName="px-4" style={{ height: cardRailHeight }}>
-          {Array.from({ length: cardCount }).map((_, index) => (
-            <SkeletonLandscapeCard hasAction index={index} key={index} />
-          ))}
+        <Rail style={{ height: cardRailHeight }}>
+          <Rail.Content className="px-4">
+            {Array.from({ length: cardCount }).map((_, index) => (
+              <SkeletonLandscapeCard hasAction index={index} key={index} />
+            ))}
+          </Rail.Content>
         </Rail>
       </CollapsibleSection>
 
@@ -167,20 +168,20 @@ export function UpNextSectionSkeleton() {
         leading={<CollapsibleSection.Icon name="calendar-outline" />}
         title="This week"
       >
-        <Rail contentContainerClassName="pl-4 pr-2">
-          {Array.from({ length: dayCount }).map((_, index) => (
-            <SkeletonDayCell index={index} key={index} />
-          ))}
+        <Rail>
+          <Rail.Content className="pl-4 pr-2">
+            {Array.from({ length: dayCount }).map((_, index) => (
+              <SkeletonDayCell index={index} key={index} />
+            ))}
+          </Rail.Content>
         </Rail>
         <View className="mt-3">
-          <Rail
-            contentContainerClassName="px-4"
-            contentContainerStyle={{ paddingTop: STACK_OFFSET * 2 }}
-            style={{ height: episodeCardRailHeight(fontScale, STACK_OFFSET * 2) }}
-          >
-            {Array.from({ length: cardCount }).map((_, index) => (
-              <SkeletonLandscapeCard index={index} key={index} />
-            ))}
+          <Rail style={{ height: episodeCardRailHeight(fontScale, STACK_OFFSET * 2) }}>
+            <Rail.Content className="px-4" style={{ paddingTop: STACK_OFFSET * 2 }}>
+              {Array.from({ length: cardCount }).map((_, index) => (
+                <SkeletonLandscapeCard index={index} key={index} />
+              ))}
+            </Rail.Content>
           </Rail>
         </View>
       </CollapsibleSection>

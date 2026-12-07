@@ -260,10 +260,10 @@ export function CardActionsSheet({
             <View className="mt-4">
               <View className="flex-row items-center gap-3">
                 <PersonAvatar
-                  className="size-10 bg-surface"
+                  className="bg-surface"
                   headshot={credit.headshot}
                   name={credit.name}
-                  textClassName="text-xs"
+                  size="xs"
                 />
                 <View className="flex-1">
                   <Text className="text-foreground font-sans-semibold text-sm">{credit.name}</Text>

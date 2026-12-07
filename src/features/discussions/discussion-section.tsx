@@ -168,10 +168,12 @@ function DiscussionBody({
             variant="quiet"
           />
         </Section.Header>
-        <Rail contentContainerClassName="gap-4">
-          {threads.map(({ key, ...preview }) => (
-            <DiscussionCard key={key} {...preview} />
-          ))}
+        <Rail>
+          <Rail.Content className="gap-4">
+            {threads.map(({ key, ...preview }) => (
+              <DiscussionCard key={key} {...preview} />
+            ))}
+          </Rail.Content>
         </Rail>
         <Sheet onClose={() => onOpenChange(false)} open={open}>
           <Sheet.Header>

@@ -65,7 +65,11 @@ export function LinkPill({
 }
 
 function LinkPillRail({ children }: { children: ReactNode }) {
-  return <Rail contentContainerClassName="gap-2">{children}</Rail>;
+  return (
+    <Rail>
+      <Rail.Content className="gap-2">{children}</Rail.Content>
+    </Rail>
+  );
 }
 
 LinkPill.Rail = LinkPillRail;

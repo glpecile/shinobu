@@ -20,10 +20,10 @@ function PersonCardContent({ credit }: { credit: PersonCredit }) {
   return (
     <>
       <PersonAvatar
-        className="size-20 bg-surface"
+        className="bg-surface"
         headshot={credit.headshot}
         name={credit.name}
-        textClassName="text-lg"
+        size="lg"
       />
       <Text
         className="text-foreground font-sans-semibold text-xs text-center mt-2"

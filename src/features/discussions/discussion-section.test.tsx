@@ -45,7 +45,7 @@ mock.module('@/components/animated-view', () => ({ AnimatedView: Box }));
 mock.module('@/components/button', () => ({
   Button: Object.assign(() => null, { Icon: () => null }),
 }));
-mock.module('@/components/rail', () => ({ Rail: Box }));
+mock.module('@/components/rail', () => ({ Rail: Object.assign(Box, { Content: Box }) }));
 mock.module('@/components/section', () => ({
   Section: Object.assign(Box, { Header: Box, Title: Box }),
 }));
