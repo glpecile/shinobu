@@ -113,9 +113,9 @@ describe('logToSimkl', () => {
       { item: show, episodes: [{ season: 1, number: 2 }] },
       { item: anime, entryEpisodes: [3] },
     ];
-    const result = await Effect.runPromise(logToSimkl(deps, entries));
+    const results = await Effect.runPromise(logToSimkl(deps, entries));
 
-    expect(result.status).toBe('ok');
+    expect(results).toEqual([{ status: 'ok' }, { status: 'ok' }, { status: 'ok' }]);
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url.pathname).toBe('/sync/history');
     expect(calls[0]!.init?.method).toBe('POST');
@@ -232,12 +232,12 @@ describe('logToSimkl', () => {
 
   test('a canonically-numbered anime episode with no mapping table is a reasoned skip, not a guess', async () => {
     const { deps, calls } = makeDeps(() => okHistoryResponse());
-    const result = await Effect.runPromise(
+    const [result] = await Effect.runPromise(
       logToSimkl(deps, [{ item: anime, episodes: [{ season: 2, number: 3 }] }]),
     );
-    expect(result.status).toBe('skipped');
-    if (result.status === 'skipped') {
-      expect(result.reason).toContain('ani.zip');
+    expect(result!.status).toBe('skipped');
+    if (result!.status === 'skipped') {
+      expect(result!.reason).toContain('ani.zip');
     }
     expect(calls).toHaveLength(0);
   });
@@ -245,7 +245,7 @@ describe('logToSimkl', () => {
   test('a canonical anime episode absent from the table skips the whole entry (all-or-nothing)', async () => {
     const episodeMap: AniZipEpisodeMap = new Map([[15, { season: 2, number: 3 }]]);
     const { deps, calls } = makeDeps(() => okHistoryResponse());
-    const result = await Effect.runPromise(
+    const [result] = await Effect.runPromise(
       logToSimkl(deps, [
         {
           item: anime,
@@ -257,7 +257,7 @@ describe('logToSimkl', () => {
         },
       ]),
     );
-    expect(result.status).toBe('skipped');
+    expect(result!.status).toBe('skipped');
     expect(calls).toHaveLength(0);
   });
 
@@ -274,8 +274,8 @@ describe('logToSimkl', () => {
   test('an entry with no Simkl-resolvable id is a reasoned skip', async () => {
     const { deps, calls } = makeDeps(() => okHistoryResponse());
     const bare = item({ title: 'Unidentified', externalIds: {} });
-    const result = await Effect.runPromise(logToSimkl(deps, [{ item: bare }]));
-    expect(result.status).toBe('skipped');
+    const [result] = await Effect.runPromise(logToSimkl(deps, [{ item: bare }]));
+    expect(result!.status).toBe('skipped');
     expect(calls).toHaveLength(0);
   });
 
@@ -286,39 +286,94 @@ describe('logToSimkl', () => {
         not_found: {
           movies: [],
           shows: [],
-          episodes: [{ ids: { tmdb: 1396 }, season: 99, number: 1 }],
+          episodes: [{ ids: { tmdb: 1396 }, seasons: [{ number: 99, episodes: [{ number: 1 }] }] }],
         },
       }),
     );
-    const result = await Effect.runPromise(
+    const [result] = await Effect.runPromise(
       logToSimkl(deps, [{ item: show, episodes: [{ season: 99, number: 1 }] }]),
     );
-    expect(result.status).toBe('skipped');
-    if (result.status === 'skipped') {
-      expect(result.reason).toContain('match');
+    expect(result!.status).toBe('skipped');
+    if (result!.status === 'skipped') {
+      expect(result!.reason).toContain('match');
     }
   });
 
-  test('a partial not_found reason and a dropped-entry reason BOTH survive on the ok', async () => {
+  test('each entry of a batch reports its own outcome', async () => {
     const { deps } = makeDeps(() =>
       Response.json({
         added: { movies: 1, shows: 0, episodes: 0 },
         not_found: { movies: [], shows: [{ ids: { tmdb: 1396 } }], episodes: [] },
       }),
     );
+    const sameTmdbMovie = item({ externalIds: { tmdb: 1396 } });
     const bare = item({ title: 'Unidentified', externalIds: {} });
-    const result = await Effect.runPromise(
+    const results = await Effect.runPromise(
       logToSimkl(deps, [
-        { item: movie },
+        { item: sameTmdbMovie },
         { item: show, episodes: [{ season: 1, number: 2 }] },
         { item: bare },
       ]),
     );
-    expect(result.status).toBe('ok');
-    if (result.status === 'ok') {
-      expect(result.reason).toContain('could not match 1 of 2');
-      expect(result.reason).toContain('no Simkl-resolvable id');
-    }
+    expect(results).toEqual([
+      { status: 'ok' },
+      { status: 'skipped', reason: expect.stringContaining('could not match') },
+      { status: 'skipped', reason: expect.stringContaining('no Simkl-resolvable id') },
+    ]);
+  });
+
+  // The `not_found` rows are the live API's answer to one valid and one invalid episode.
+  const oneEpisodeMissed = () =>
+    Response.json(
+      {
+        added: { movies: 0, shows: 0, episodes: 1 },
+        not_found: {
+          movies: [],
+          shows: [],
+          episodes: [
+            {
+              ids: { tmdb: 1396 },
+              seasons: [{ number: 1, episodes: [{ number: 2 }] }],
+              rating: null,
+            },
+          ],
+        },
+      },
+      { status: 201 },
+    );
+
+  test('one missed episode of a folded show does not report the landed ones as skipped', async () => {
+    const { deps, calls } = makeDeps(oneEpisodeMissed);
+    const results = await Effect.runPromise(
+      logToSimkl(
+        deps,
+        [1, 2, 3].map((number) => ({ item: show, episode: { season: 1, number } })),
+      ),
+    );
+    expect(requestBody(calls[0]!).shows).toHaveLength(1);
+    expect(results.map((result) => result.status)).toEqual(['ok', 'skipped', 'ok']);
+    expect(results[0]).toEqual({ status: 'ok' });
+  });
+
+  test('a missed episode inside one entry is an ok with a reason', async () => {
+    const { deps } = makeDeps(oneEpisodeMissed);
+    const results = await Effect.runPromise(
+      logToSimkl(deps, [{ item: show, episodes: [1, 2].map((number) => ({ season: 1, number })) }]),
+    );
+    expect(results).toEqual([{ status: 'ok', reason: 'Simkl could not match 1 of 2 episodes' }]);
+  });
+
+  test('a miss that names no entry still shows on the whole batch', async () => {
+    const { deps } = makeDeps(() =>
+      Response.json({ not_found: { movies: [], shows: [{ ids: { slug: 'x' } }], episodes: [] } }),
+    );
+    const results = await Effect.runPromise(
+      logToSimkl(deps, [{ item: movie }, { item: anime, entryEpisodes: [3] }]),
+    );
+    expect(results).toEqual([
+      { status: 'ok', reason: 'Simkl could not match 1 of 2 submitted items' },
+      { status: 'ok', reason: 'Simkl could not match 1 of 2 submitted items' },
+    ]);
   });
 });
 

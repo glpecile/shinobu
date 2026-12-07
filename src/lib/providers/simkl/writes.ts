@@ -44,6 +44,11 @@ export interface SimklLogEntry {
 /** The id payload of one history/list entry — see `idsFor`. */
 type SimklWriteIds = Record<string, number | string>;
 
+interface SimklSeason {
+  number: number;
+  episodes?: Array<{ number: number }>;
+}
+
 function skip(reason: string): ProviderWriteResult {
   return { status: 'skipped', reason };
 }
@@ -113,24 +118,26 @@ function accessToken(deps: SimklDeps): Effect.Effect<string, ProviderAuthError> 
  * Simkl should see one show with five episodes, not the same show five times.
  * Different `watched_at`s stay apart: Simkl dates a whole item, not an episode.
  */
-function mergeSameItem(entries: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
-  const merged = new Map<string, Record<string, unknown>>();
-  for (const entry of entries) {
-    const key = JSON.stringify({ ids: entry.ids, watched_at: entry.watched_at });
+function mergeSameItem(
+  payloads: ReadonlyArray<BuiltEntry['payload']>,
+): Array<BuiltEntry['payload']> {
+  const merged = new Map<string, BuiltEntry['payload']>();
+  for (const payload of payloads) {
+    const key = JSON.stringify({ ids: payload.ids, watched_at: payload.watched_at });
     const existing = merged.get(key);
-    if (existing == null || !Array.isArray(existing.seasons) || !Array.isArray(entry.seasons)) {
-      merged.set(existing == null ? key : `${key}#${merged.size}`, entry);
+    if (existing?.seasons == null || payload.seasons == null) {
+      merged.set(existing == null ? key : `${key}#${merged.size}`, payload);
       continue;
     }
-    const seasons = existing.seasons as Array<{
-      number: number;
-      episodes: Array<{ number: number }>;
-    }>;
-    for (const season of entry.seasons as typeof seasons) {
-      const target = seasons.find((candidate) => candidate.number === season.number);
-      if (target == null) seasons.push(season);
-      else target.episodes.push(...season.episodes);
+    const seasons = new Map(existing.seasons.map((season) => [season.number, season]));
+    for (const season of payload.seasons) {
+      const episodes = [
+        ...(seasons.get(season.number)?.episodes ?? []),
+        ...(season.episodes ?? []),
+      ];
+      seasons.set(season.number, { number: season.number, episodes });
     }
+    merged.set(key, { ...existing, seasons: [...seasons.values()] });
   }
   return [...merged.values()];
 }
@@ -187,13 +194,19 @@ function animeEpisodeNumbers(entry: SimklLogEntry): number[] | string {
   return numbers;
 }
 
+/** One unmatched item: the ids it was sent under, and the episodes that missed. */
+interface SimklNotFoundRow {
+  ids?: SimklWriteIds;
+  seasons?: SimklSeason[];
+}
+
 /** The `added`/`not_found` summary every Simkl sync write answers with. */
 interface SimklNotFound {
-  movies?: unknown[];
-  shows?: unknown[];
-  anime?: unknown[];
-  seasons?: unknown[];
-  episodes?: unknown[];
+  movies?: SimklNotFoundRow[];
+  shows?: SimklNotFoundRow[];
+  anime?: SimklNotFoundRow[];
+  seasons?: SimklNotFoundRow[];
+  episodes?: SimklNotFoundRow[];
 }
 
 /**
@@ -224,7 +237,7 @@ function outcomeFromNotFound(
 ): ProviderWriteResult {
   const missed = notFoundCount(notFound);
   if (submitted > 0 && missed >= submitted) {
-    return skip('Simkl could not match any submitted item (not_found)');
+    return skip(NOT_FOUND_REASON);
   }
   if (missed > 0) {
     return {
@@ -235,18 +248,53 @@ function outcomeFromNotFound(
   return { status: 'ok' };
 }
 
+const NOT_FOUND_REASON = 'Simkl could not match any submitted item (not_found)';
+
+function episodeKeys(seasons: readonly SimklSeason[] = []): string[] {
+  return seasons.flatMap((season) =>
+    (season.episodes ?? []).map((episode) => `${season.number}-${episode.number}`),
+  );
+}
+
+/** What one entry of a batch got. Its `not_found` rows carry the ids it was sent under. */
+function entryOutcome(
+  { category, payload }: BuiltEntry,
+  notFound: SimklNotFound,
+): ProviderWriteResult {
+  const rowsFor = (rows: readonly SimklNotFoundRow[] = []) =>
+    rows.filter((row) =>
+      Object.entries(payload.ids).some(([key, id]) => String(row.ids?.[key]) === String(id)),
+    );
+  // TMDB numbers films and series separately. Simkl reports a missed anime under `shows`.
+  const items =
+    category === 'movies'
+      ? notFound.movies
+      : [...(notFound.shows ?? []), ...(notFound.anime ?? [])];
+  if (rowsFor(items).length > 0) return skip(NOT_FOUND_REASON);
+
+  const missed = new Set(rowsFor(notFound.episodes).flatMap((row) => episodeKeys(row.seasons)));
+  const sent = episodeKeys(payload.seasons);
+  const lost = sent.filter((key) => missed.has(key)).length;
+  if (lost === 0) return { status: 'ok' };
+  if (lost === sent.length) return skip(NOT_FOUND_REASON);
+  return { status: 'ok', reason: `Simkl could not match ${lost} of ${sent.length} episodes` };
+}
+
 interface SimklSyncHistoryResponse {
   added?: { movies?: number; shows?: number; episodes?: number } | null;
   not_found?: SimklNotFound | null;
+}
+
+interface BuiltEntry {
+  category: SimklCategory;
+  payload: { ids: SimklWriteIds; seasons?: SimklSeason[]; watched_at?: string };
 }
 
 /**
  * One entry's sync-body payload and the array it files under, or the reason
  * `logToSimkl` drops it.
  */
-function buildEntry(
-  entry: SimklLogEntry,
-): { category: SimklCategory; payload: Record<string, unknown> } | string {
+function buildEntry(entry: SimklLogEntry): BuiltEntry | string {
   const { item, watchedAt } = entry;
   const category = categoryFor(item);
   const ids = category == null ? null : idsFor(item);
@@ -299,42 +347,27 @@ export function simklEntryDropReason(entry: SimklLogEntry): string | null {
 
 /**
  * Batch all history entries in one POST to respect Simkl's per-user write lock. Anime uses
- * AniDB numbering. Unbuildable entries report a reason.
+ * AniDB numbering. Answers one result per entry, in order.
  */
 export function logToSimkl(
   deps: SimklDeps,
   entries: readonly SimklLogEntry[],
-): Effect.Effect<ProviderWriteResult, ProviderError> {
-  const movies: Array<Record<string, unknown>> = [];
-  const shows: Array<Record<string, unknown>> = [];
-  const anime: Array<Record<string, unknown>> = [];
-  const dropped: string[] = [];
-  const byCategory: Record<SimklCategory, Array<Record<string, unknown>>> = {
-    movies,
-    shows,
-    anime,
-  };
-
-  for (const entry of entries) {
-    const built = buildEntry(entry);
-    if (typeof built === 'string') {
-      dropped.push(built);
-      continue;
-    }
-    byCategory[built.category].push(built.payload);
+): Effect.Effect<ProviderWriteResult[], ProviderError> {
+  const built = entries.map(buildEntry);
+  const sent = built.filter((entry) => typeof entry !== 'string');
+  if (sent.length === 0) {
+    return Effect.succeed(built.map((entry) => skip(typeof entry === 'string' ? entry : '')));
   }
 
-  const mergedShows = mergeSameItem(shows);
-  const mergedAnime = mergeSameItem(anime);
-  const submitted = movies.length + mergedShows.length + mergedAnime.length;
-  if (submitted === 0) {
-    return Effect.succeed(skip(dropped[0] ?? 'nothing to log to Simkl'));
-  }
-
+  const payloads = (category: SimklCategory) =>
+    sent.filter((entry) => entry.category === category).map((entry) => entry.payload);
+  const movies = payloads('movies');
+  const shows = mergeSameItem(payloads('shows'));
+  const anime = mergeSameItem(payloads('anime'));
   const body = {
     ...(movies.length > 0 ? { movies } : {}),
-    ...(mergedShows.length > 0 ? { shows: mergedShows } : {}),
-    ...(mergedAnime.length > 0 ? { anime: mergedAnime } : {}),
+    ...(shows.length > 0 ? { shows } : {}),
+    ...(anime.length > 0 ? { anime } : {}),
   };
 
   return Effect.gen(function* () {
@@ -344,15 +377,19 @@ export function logToSimkl(
       body,
       accessToken: token,
     });
-    const outcome = outcomeFromNotFound(submitted, response.not_found);
-    if (outcome.status !== 'ok' || dropped.length === 0) return outcome;
-    // Entries the builder had to leave out are news too (R16) — appended, so
-    // a partial-not_found reason and a dropped-entry reason both survive
-    // (consumers render `reason` as one line; "; " keeps them readable).
-    const reason = [outcome.reason, dropped[0]]
-      .filter((part): part is string => part != null)
-      .join('; ');
-    return { status: 'ok', reason } satisfies ProviderWriteResult;
+    const notFound = response.not_found ?? {};
+    const outcomes = sent.map((entry) => entryOutcome(entry, notFound));
+    // A miss that names no entry still has to show: the whole batch carries it.
+    const unclaimed = outcomes.every(
+      (outcome) => outcome.status === 'ok' && outcome.reason == null,
+    );
+    const results =
+      unclaimed && notFoundCount(notFound) > 0
+        ? outcomes.map(() => outcomeFromNotFound(sent.length, notFound))
+        : outcomes;
+    return built.map((entry) =>
+      typeof entry === 'string' ? skip(entry) : results[sent.indexOf(entry)],
+    );
   });
 }
 
@@ -552,7 +589,7 @@ export function removeFromSimklWatchlist(
       accessToken: token,
     });
     if (notFoundCount(response.not_found) > 0) {
-      return skip('Simkl could not match any submitted item (not_found)');
+      return skip(NOT_FOUND_REASON);
     }
     return { status: 'ok' } satisfies ProviderWriteResult;
   });

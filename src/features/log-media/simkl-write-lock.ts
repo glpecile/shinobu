@@ -61,7 +61,7 @@ function backoffMs(attempts: number): number {
  * lock window (docs/solutions/anilist-rate-limit-retry-storm.md).
  */
 export function createSimklLogQueue(
-  send: (entries: SimklLogEntry[]) => Promise<ProviderWriteResult>,
+  send: (entries: SimklLogEntry[]) => Promise<ProviderWriteResult[]>,
   clock: QueueClock = REAL_CLOCK,
 ): SimklLogQueue {
   let lockedUntil = 0;
@@ -91,8 +91,8 @@ export function createSimklLogQueue(
     inFlight = true;
     let wait = SIMKL_WRITE_LOCK_MS;
     try {
-      const result = await send(batch.map((waiter) => waiter.entry));
-      for (const waiter of batch) waiter.resolve(result);
+      const results = await send(batch.map((waiter) => waiter.entry));
+      batch.forEach((waiter, index) => waiter.resolve(results[index]));
     } catch (error) {
       for (const waiter of batch) waiter.attempts += 1;
       const retry = isTransient(error)
