@@ -26,8 +26,7 @@ export async function removeWatchedFromWatchlist(
   if (removal == null) return;
 
   // Exclude Simkl: logging already moved the film out of `plantowatch`, and
-  // `/sync/history/remove` deletes watch history while colliding with Simkl's
-  // ~20s write lock (docs/solutions/simkl-rate-limits-and-write-lock.md).
+  // `/sync/history/remove` deletes watch history.
   const providers = removal.entry.sources.filter((id) => id !== Provider.Simkl);
   if (providers.length === 0) return;
 

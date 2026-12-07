@@ -4,7 +4,7 @@ import { ProviderRateLimitError } from '@/lib/providers/errors';
 import type { SimklLogEntry } from '@/lib/providers/simkl/writes';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import { SIMKL_WRITE_LOCK_MS, createSimklLogQueue, type QueueClock } from './simkl-write-lock';
+import { SIMKL_WRITE_GAP_MS, createSimklLogQueue, type QueueClock } from './simkl-write-lock';
 
 const item: NormalizedMediaItem = {
   id: 'simkl-1',
@@ -56,7 +56,7 @@ const settle = async () => {
 
 describe('createSimklLogQueue', () => {
   test('writes inside the lock coalesce into one POST when it lifts', async () => {
-    const send = mock(async (_entries: SimklLogEntry[]) => ok);
+    const send = mock(async (entries: SimklLogEntry[]) => entries.map(() => ok));
     const { clock, advance } = fakeClock();
     const queue = createSimklLogQueue(send, clock);
 
@@ -64,23 +64,42 @@ describe('createSimklLogQueue', () => {
     await settle();
     const second = queue.log(entry(2));
     const third = queue.log(entry(3));
-    await advance(5_000);
+    await advance(SIMKL_WRITE_GAP_MS / 2);
     const fourth = queue.log(entry(4));
     expect(send).toHaveBeenCalledTimes(1);
 
-    await advance(SIMKL_WRITE_LOCK_MS);
+    await advance(SIMKL_WRITE_GAP_MS);
     await settle();
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.calls[1][0]).toEqual([entry(2), entry(3), entry(4)]);
     await expect(Promise.all([first, second, third, fourth])).resolves.toEqual([ok, ok, ok, ok]);
   });
 
+  test('each write of a batch gets its own result', async () => {
+    const send = mock(async (entries: SimklLogEntry[]) =>
+      entries.map((sent) =>
+        sent.episode?.number === 3 ? { status: 'skipped' as const, reason: 'no match' } : ok,
+      ),
+    );
+    const { clock, advance } = fakeClock();
+    const queue = createSimklLogQueue(send, clock);
+    const first = queue.log(entry(1));
+    await settle();
+    const rest = [queue.log(entry(2)), queue.log(entry(3))];
+    await advance(SIMKL_WRITE_GAP_MS);
+    await expect(Promise.all([first, ...rest])).resolves.toEqual([
+      ok,
+      ok,
+      { status: 'skipped', reason: 'no match' },
+    ]);
+  });
+
   test('a write that arrives during an in-flight POST waits for the lock after it', async () => {
     let release: (() => void) | undefined;
     const send = mock(
       (_entries: SimklLogEntry[]) =>
-        new Promise<typeof ok>((resolve) => {
-          release = () => resolve(ok);
+        new Promise<Array<typeof ok>>((resolve) => {
+          release = () => resolve([ok]);
         }),
     );
     const { clock, advance } = fakeClock();
@@ -92,7 +111,7 @@ describe('createSimklLogQueue', () => {
     release?.();
     await settle();
     await expect(first).resolves.toEqual(ok);
-    await advance(SIMKL_WRITE_LOCK_MS - 1);
+    await advance(SIMKL_WRITE_GAP_MS - 1);
     expect(send).toHaveBeenCalledTimes(1);
     await advance(1);
     await settle();
@@ -129,7 +148,7 @@ describe('createSimklLogQueue', () => {
     const boom = new Error('ProviderNetworkError: offline');
     const send = mock(async (entries: SimklLogEntry[]) => {
       if (entries[0]?.episode?.number === 1) throw boom;
-      return ok;
+      return [ok];
     });
     const { clock, advance } = fakeClock();
     const queue = createSimklLogQueue(send, clock);
@@ -141,7 +160,7 @@ describe('createSimklLogQueue', () => {
     await settle();
     const second = queue.log(entry(2));
     await expect(first).resolves.toBe(boom);
-    await advance(SIMKL_WRITE_LOCK_MS);
+    await advance(SIMKL_WRITE_GAP_MS);
     await settle();
     await expect(second).resolves.toEqual(ok);
     expect(send).toHaveBeenCalledTimes(2);

@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, mock, test } from 'bun:test';
 
 import type { NormalizedMediaItem } from '@/types/media';
@@ -30,7 +30,9 @@ mock.module('expo-crypto', () => ({
   digestStringAsync: async () => 'unused',
 }));
 
-const { invalidateAfterLog } = await import('./use-log-media');
+const { invalidateAfterLog, logAdapters } = await import('./use-log-media');
+const { setProviderSession } = await import('@/state/session/tokens');
+const { simklQueryKeys } = await import('@/state/queries/simkl');
 const { watchlistQueryKeys } = await import('@/state/queries/watchlist');
 const { letterboxdQueryKeys } = await import('@/state/queries/letterboxd');
 const { hardcoverQueryKeys } = await import('@/state/queries/hardcover');
@@ -101,6 +103,55 @@ describe('invalidateAfterLog (plan 0019 U4)', () => {
     invalidateAfterLog(client, ITEM, ['letterboxd']);
     expect(keys).not.toContain('up-next/inputs');
     expect(keys).not.toContain('watchlist/inputs');
+  });
+
+  test('logs that share a Simkl POST share one library download', async () => {
+    const client = new QueryClient();
+    let downloads = 0;
+    client.setQueryData(simklQueryKeys.allItems(), {});
+    const stop = new QueryObserver(client, {
+      queryKey: simklQueryKeys.allItems(),
+      staleTime: Infinity,
+      queryFn: () => {
+        downloads += 1;
+        return new Promise(() => {});
+      },
+    }).subscribe(() => {});
+    const watching = simklQueryKeys.allItems(undefined, 'watching');
+    let gathers = 0;
+    const gather = () =>
+      void client.prefetchQuery({
+        queryKey: watching,
+        staleTime: Infinity,
+        queryFn: () => {
+          gathers += 1;
+          return new Promise(() => {});
+        },
+      });
+    const logged = film({ simkl: 1 });
+    let settled = 0;
+    const settle = () =>
+      void invalidateAfterLog(client, logged, ['simkl']).then(() => {
+        settled += 1;
+      });
+
+    settle();
+    settle();
+    settle();
+    gather();
+    gather();
+    expect([downloads, gathers]).toEqual([1, 1]);
+
+    setProviderSession('simkl', { accessToken: 'token' });
+    await logAdapters(client).simkl!({ item: logged });
+    settle();
+    gather();
+    settle();
+    gather();
+    await Bun.sleep(0);
+    expect([downloads, gathers, settled]).toEqual([2, 2, 0]);
+    stop();
+    client.clear();
   });
 
   test('a Simkl-only film log makes provider and gathered caches stale without a derived removal', () => {

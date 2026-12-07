@@ -3,6 +3,7 @@ import {
   onlineManager,
   useMutation,
   useQueryClient,
+  type InvalidateOptions,
   type InvalidateQueryFilters,
   type QueryClient,
 } from '@tanstack/react-query';
@@ -300,21 +301,23 @@ export function simklLogAdapter(
       episodeMap: episodeMap === 'unverified' ? null : anidbEpisodeMap(episodeMap),
     };
     const dropReason = simklEntryDropReason(entry);
-    // An unbuildable entry would be dropped inside a coalesced POST and inherit
-    // the other entries' ok; alone it is a reasoned skip with the manual link.
     if (dropReason != null) return { status: 'skipped', reason: dropReason };
     return log(entry);
   };
 }
+
+let simklPostedSinceRefetch = false;
 
 /**
  * The one gate every Simkl history write passes through (see
  * `simkl-write-lock.ts`). Module-level on purpose: the lock is per user
  * account, not per sheet or per mutation.
  */
-const simklLogQueue = createSimklLogQueue((entries) =>
-  Effect.runPromise(logToSimkl(simklDeps(), entries)),
-);
+const simklLogQueue = createSimklLogQueue(async (entries) => {
+  const results = await Effect.runPromise(logToSimkl(simklDeps(), entries));
+  simklPostedSinceRefetch = true;
+  return results;
+});
 
 export function logAdapters(
   queryClient: QueryClient,
@@ -848,8 +851,8 @@ export function invalidateAfterLog(
   skipped: readonly ProviderId[] = [],
 ): Promise<void> {
   const refetches: Promise<void>[] = [];
-  const invalidate = (filters: InvalidateQueryFilters) => {
-    refetches.push(queryClient.invalidateQueries(filters));
+  const invalidate = (filters: InvalidateQueryFilters, options?: InvalidateOptions) => {
+    refetches.push(queryClient.invalidateQueries(filters, options));
   };
   // Invalidate with the enriched identity so provider reads can also match ids discovered
   // during the write.
@@ -888,7 +891,10 @@ export function invalidateAfterLog(
   if (succeeded.includes(Provider.Simkl)) {
     // A history write can move an item between Simkl library buckets. Invalidate every filter
     // and the activities signal that gates refetch.
-    invalidate({ queryKey: simklQueryKeys.allItemsRoot() });
+    const queryKey = simklQueryKeys.allItemsRoot();
+    if (simklPostedSinceRefetch) void queryClient.cancelQueries({ queryKey }, { silent: true });
+    simklPostedSinceRefetch = false;
+    invalidate({ queryKey }, { cancelRefetch: false });
     invalidate({ queryKey: simklQueryKeys.activities() });
   }
   if (succeeded.includes(Provider.Hardcover)) {

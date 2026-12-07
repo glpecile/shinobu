@@ -2,13 +2,8 @@ import type { ProviderWriteResult } from '@/lib/providers/types';
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
 import type { SimklLogEntry } from '@/lib/providers/simkl/writes';
 
-/**
- * Simkl's ~20-second per-user write lock, plus a margin: a second `/sync/*`
- * POST inside it answers `400 rate_limit`
- * (docs/solutions/simkl-rate-limits-and-write-lock.md). Measured from the
- * previous POST *completing*, the conservative end.
- */
-export const SIMKL_WRITE_LOCK_MS = 21_000;
+/** The pause between two Simkl history POSTs, from the end of the first one. */
+export const SIMKL_WRITE_GAP_MS = 2_000;
 
 interface Waiter {
   entry: SimklLogEntry;
@@ -56,12 +51,11 @@ function backoffMs(attempts: number): number {
 }
 
 /**
- * Coalesces concurrent Simkl history writes into a single batched POST after
- * the ~20s write lock clears, retrying only transient failures outside the
- * lock window (docs/solutions/anilist-rate-limit-retry-storm.md).
+ * Coalesces Simkl history writes that arrive within the gap into one POST, and
+ * retries only transient failures.
  */
 export function createSimklLogQueue(
-  send: (entries: SimklLogEntry[]) => Promise<ProviderWriteResult>,
+  send: (entries: SimklLogEntry[]) => Promise<ProviderWriteResult[]>,
   clock: QueueClock = REAL_CLOCK,
 ): SimklLogQueue {
   let lockedUntil = 0;
@@ -89,10 +83,10 @@ export function createSimklLogQueue(
 
   async function fire(batch: Waiter[]) {
     inFlight = true;
-    let wait = SIMKL_WRITE_LOCK_MS;
+    let wait = SIMKL_WRITE_GAP_MS;
     try {
-      const result = await send(batch.map((waiter) => waiter.entry));
-      for (const waiter of batch) waiter.resolve(result);
+      const results = await send(batch.map((waiter) => waiter.entry));
+      batch.forEach((waiter, index) => waiter.resolve(results[index]));
     } catch (error) {
       for (const waiter of batch) waiter.attempts += 1;
       const retry = isTransient(error)

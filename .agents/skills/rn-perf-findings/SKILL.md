@@ -83,6 +83,7 @@ in #573. Read them with `git show d7abc240^:<path>`.
 - Write the confirmed result into the cache, so the tick shows before the refetch. (#296)
 - Draw a confirmed log before the provider answers. A mutation of its own in `CatchUpLogProvider` holds it until the log's refetches land (`LogMediaResult.settled`), and a failed write ends it. Do not hold it in an async transition: React 19 joins them, so one log ends only when every log does. Show only an episode the data proves. (#497, #515)
 - Cancel reads that started before a write. If you do not, they put old data back. (#329)
+- `invalidateQueries` does not cancel a read that only `fetchQuery` made, because it has no observer. Use `cancelQueries` with `silent: true`, and make the reader retry on a `CancelledError`. (#601)
 
 ## Prefetch
 

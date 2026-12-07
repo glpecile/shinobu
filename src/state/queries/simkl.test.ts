@@ -1,3 +1,4 @@
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import { normalizeAllItems } from '@/lib/providers/simkl/normalize';
 import { simklEpisodeIsWatched } from '@/lib/providers/simkl/episode-state';
@@ -25,8 +26,14 @@ mock.module('expo-crypto', () => ({
   digestStringAsync: async () => 'unused',
 }));
 
-const { findLibraryEntry, findLibraryEpisodeState, findLibraryProgress, simklDeps } =
-  await import('./simkl');
+const {
+  fetchSimklLibrary,
+  findLibraryEntry,
+  findLibraryEpisodeState,
+  findLibraryProgress,
+  simklDeps,
+  simklQueryKeys,
+} = await import('./simkl');
 const { clearProviderClientId, setProviderClientId } = await import('@/state/session/tokens');
 
 // bun loads .env files — pin the env id per test so precedence is deterministic.
@@ -80,6 +87,23 @@ const entry = (
 
 const library = (over: Record<string, unknown>) =>
   ({ shows: [], movies: [], anime: [], ...over }) as never;
+
+test('a library read that two logs cancel reads the library again', async () => {
+  const client = new QueryClient();
+  const queryKey = simklQueryKeys.allItems();
+  const before = new Promise<never>(() => {});
+  const after = { shows: [], movies: [], anime: [] };
+  const queryFn = mock()
+    .mockReturnValueOnce(before)
+    .mockReturnValueOnce(before)
+    .mockResolvedValueOnce(after);
+  const read = fetchSimklLibrary(client, { queryKey, queryFn });
+  await client.cancelQueries({ queryKey }, { silent: true });
+  await Bun.sleep(0);
+  await client.cancelQueries({ queryKey }, { silent: true });
+  expect(await read).toEqual(after);
+  client.clear();
+});
 
 describe('findLibraryEntry', () => {
   test('two lookups on one snapshot build one index', () => {
