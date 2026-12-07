@@ -66,7 +66,7 @@ function BookListsSkeleton() {
         title="Lists"
       >
         <Rail
-          className="px-4"
+          contentContainerClassName="px-4"
           style={{ height: CARD_WIDTH / POSTER_STACK_RATIO + LIST_CARD_TEXT_HEIGHT * fontScale }}
         >
           {[0, 1, 2].map((index) => (

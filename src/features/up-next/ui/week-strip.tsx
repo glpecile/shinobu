@@ -28,7 +28,7 @@ export function WeekStrip({
     days.findIndex((day) => day.offset === selectedOffset),
   );
   return (
-    <Rail className="px-4">
+    <Rail contentContainerClassName="pl-4 pr-2">
       <View>
         <View className="absolute inset-0 flex-row" style={{ pointerEvents: 'none' }}>
           {days.map((day) => (
