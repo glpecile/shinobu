@@ -46,7 +46,7 @@ import { anilistQueryKeys, fetchCurrentAnimeEntries } from './anilist';
 import { fetchLetterboxdReleaseInputs, letterboxdQueryKeys } from './letterboxd';
 import { cachedAniZipIds } from './mapping';
 import { none, settle, streamLegs } from './settle';
-import { simklDeps, simklQueryKeys, simklWatchingLibraryQuery } from './simkl';
+import { fetchSimklLibrary, simklDeps, simklQueryKeys, simklWatchingLibraryQuery } from './simkl';
 import { traktDeps, traktQueryKeys } from './trakt';
 import { UP_NEXT_QUERY_ROOT } from './up-next-cache';
 import { WATCHLIST_STALE_MS } from './watchlist';
@@ -214,7 +214,7 @@ const SIMKL_CALENDAR_STALE_MS = 60 * 60_000;
  * screen's per-show entry hook shares this exact cache entry.
  */
 function simklWatchingLibrary(queryClient: QueryClient): Promise<SimklLibrary> {
-  return queryClient.fetchQuery(simklWatchingLibraryQuery());
+  return fetchSimklLibrary(queryClient, simklWatchingLibraryQuery());
 }
 
 /**
@@ -223,7 +223,7 @@ function simklWatchingLibrary(queryClient: QueryClient): Promise<SimklLibrary> {
  * window): when both surfaces gather in one session, the second read is free.
  */
 function simklPlannedLibrary(queryClient: QueryClient): Promise<SimklLibrary> {
-  return queryClient.fetchQuery({
+  return fetchSimklLibrary(queryClient, {
     queryKey: simklQueryKeys.allItems(undefined, 'plantowatch'),
     queryFn: ({ signal }) =>
       Effect.runPromise(getAllItems(simklDeps(), { status: 'plantowatch' }), { signal }),

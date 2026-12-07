@@ -308,14 +308,18 @@ export function simklLogAdapter(
   };
 }
 
+let simklPostedSinceRefetch = false;
+
 /**
  * The one gate every Simkl history write passes through (see
  * `simkl-write-lock.ts`). Module-level on purpose: the lock is per user
  * account, not per sheet or per mutation.
  */
-const simklLogQueue = createSimklLogQueue((entries) =>
-  Effect.runPromise(logToSimkl(simklDeps(), entries)),
-);
+const simklLogQueue = createSimklLogQueue(async (entries) => {
+  const results = await Effect.runPromise(logToSimkl(simklDeps(), entries));
+  simklPostedSinceRefetch = true;
+  return results;
+});
 
 export function logAdapters(
   queryClient: QueryClient,
@@ -597,7 +601,8 @@ async function resolveLogPlan(
     );
   }
   if (entryInput == null) {
-    const simklEntryEpisodes = found != null && found !== 'unmapped' ? found.simklEntry : undefined;
+    const simklEntryEpisodes =
+      found != null && found !== 'unmapped' ? found.simklEntry : undefined;
     return {
       item,
       targets,
@@ -841,9 +846,6 @@ async function serializdDiaryHasEpisode(
   return diaryHasEpisode(page.entries, params);
 }
 
-/** The last Simkl POST each client started its library refetch for. */
-const simklRefetched = new WeakMap<QueryClient, number>();
-
 export function invalidateAfterLog(
   queryClient: QueryClient,
   item: NormalizedMediaItem,
@@ -891,13 +893,10 @@ export function invalidateAfterLog(
   if (succeeded.includes(Provider.Simkl)) {
     // A history write can move an item between Simkl library buckets. Invalidate every filter
     // and the activities signal that gates refetch.
-    // Logs that share a POST share its refetch. Only a read from before the POST is restarted.
-    const landed = simklLogQueue.landed();
-    invalidate(
-      { queryKey: simklQueryKeys.allItemsRoot() },
-      { cancelRefetch: simklRefetched.get(queryClient) !== landed },
-    );
-    simklRefetched.set(queryClient, landed);
+    const queryKey = simklQueryKeys.allItemsRoot();
+    if (simklPostedSinceRefetch) void queryClient.cancelQueries({ queryKey }, { silent: true });
+    simklPostedSinceRefetch = false;
+    invalidate({ queryKey }, { cancelRefetch: false });
     invalidate({ queryKey: simklQueryKeys.activities() });
   }
   if (succeeded.includes(Provider.Hardcover)) {
@@ -908,7 +907,8 @@ export function invalidateAfterLog(
       predicate: ({ state }) => {
         if (bookId == null) return true;
         const data = state.data as
-          { pages?: { entries?: { item?: NormalizedMediaItem }[] }[] } | undefined;
+          | { pages?: { entries?: { item?: NormalizedMediaItem }[] }[] }
+          | undefined;
         return (
           !Array.isArray(data?.pages) ||
           data.pages.some(

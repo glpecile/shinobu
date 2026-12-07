@@ -21,7 +21,7 @@ import { anilistQueryKeys, fetchWatchlistAnime, fetchWatchlistManga } from './an
 import { fetchHardcoverWantToRead, hardcoverQueryKeys } from './hardcover';
 import { letterboxdQueryKeys, letterboxdWatchlistPagesOptions } from './letterboxd';
 import { none, settle, streamLegs } from './settle';
-import { simklDeps, simklQueryKeys } from './simkl';
+import { fetchSimklLibrary, simklDeps, simklQueryKeys } from './simkl';
 import { traktDeps, traktQueryKeys } from './trakt';
 import { WATCHLIST_QUERY_ROOT } from './watchlist-cache';
 
@@ -142,7 +142,7 @@ async function letterboxdInputs(queryClient: QueryClient): Promise<WatchlistInpu
 
 /** Simkl applies the bare status filter to every media bucket. */
 async function simklInputs(queryClient: QueryClient): Promise<WatchlistInput[]> {
-  const library = await queryClient.fetchQuery({
+  const library = await fetchSimklLibrary(queryClient, {
     queryKey: simklQueryKeys.allItems(undefined, 'plantowatch'),
     queryFn: ({ signal }) =>
       Effect.runPromise(getAllItems(simklDeps(), { status: 'plantowatch' }), { signal }),

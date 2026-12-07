@@ -1,4 +1,11 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import {
+  isCancelledError,
+  useQuery,
+  useSuspenseQuery,
+  type FetchQueryOptions,
+  type QueryClient,
+  type QueryKey,
+} from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
 import { httpFetch } from '@/lib/http/client';
@@ -209,6 +216,18 @@ export function useSimklEpisodeStateQuery(params: {
     ...simklLibraryQuery(),
     enabled: params.enabled,
     select: (library: SimklLibrary) => findLibraryEpisodeState(library, params.item),
+  });
+}
+
+/** Reads a library snapshot. When a log cancels the read, it reads again. */
+export async function fetchSimklLibrary<Key extends QueryKey>(
+  queryClient: QueryClient,
+  options: FetchQueryOptions<SimklLibrary, Error, SimklLibrary, Key>,
+): Promise<SimklLibrary> {
+  const read = () => queryClient.fetchQuery(options);
+  return read().catch((error: unknown) => {
+    if (isCancelledError(error)) return read();
+    throw error;
   });
 }
 

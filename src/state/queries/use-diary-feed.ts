@@ -37,7 +37,7 @@ import { letterboxdDeps, letterboxdQueryKeys } from './letterboxd';
 import { cachedAniZipIds, cachedSimklAnimeIds } from './mapping';
 import { serializdDeps } from './serializd';
 import type { ProviderFailure } from './settle';
-import { simklLibraryQuery, simklQueryKeys } from './simkl';
+import { fetchSimklLibrary, simklLibraryQuery, simklQueryKeys } from './simkl';
 import { traktDeps } from './trakt';
 
 // History is append-mostly. Cache it across diary and detail navigation to stay within
@@ -213,7 +213,7 @@ const FETCH_SLICE: Record<ProviderId, FetchSlice> = {
   },
   // Simkl's diary is projected from an all-items snapshot, so it has no next page.
   simkl: async (queryClient) => ({
-    entries: simklDiaryEntries(await queryClient.fetchQuery(simklLibraryQuery())),
+    entries: simklDiaryEntries(await fetchSimklLibrary(queryClient, simklLibraryQuery())),
     next: undefined,
   }),
   hardcover: async (queryClient, page, signal) => {

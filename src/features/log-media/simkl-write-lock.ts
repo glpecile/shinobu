@@ -2,12 +2,7 @@ import type { ProviderWriteResult } from '@/lib/providers/types';
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
 import type { SimklLogEntry } from '@/lib/providers/simkl/writes';
 
-/**
- * The pause between two Simkl history POSTs, from the end of the first one.
- * Simkl's 20-second lock is a timeout, not a pause: it clears when the running
- * write ends. The limit that binds is one POST per second, which V1 may count
- * for the whole app. At 2 s, two people who log at the same time stay under it.
- */
+/** The pause between two Simkl history POSTs, from the end of the first one. */
 export const SIMKL_WRITE_GAP_MS = 2_000;
 
 interface Waiter {
@@ -19,8 +14,6 @@ interface Waiter {
 
 export interface SimklLogQueue {
   log: (entry: SimklLogEntry) => Promise<ProviderWriteResult>;
-  /** How many POSTs landed so far. */
-  landed: () => number;
 }
 
 export interface QueueClock {
@@ -67,7 +60,6 @@ export function createSimklLogQueue(
 ): SimklLogQueue {
   let lockedUntil = 0;
   let inFlight = false;
-  let landed = 0;
   let flushScheduled = false;
   let pending: Waiter[] = [];
 
@@ -94,7 +86,6 @@ export function createSimklLogQueue(
     let wait = SIMKL_WRITE_GAP_MS;
     try {
       const results = await send(batch.map((waiter) => waiter.entry));
-      landed += 1;
       batch.forEach((waiter, index) => waiter.resolve(results[index]));
     } catch (error) {
       for (const waiter of batch) waiter.attempts += 1;
@@ -116,7 +107,6 @@ export function createSimklLogQueue(
   }
 
   return {
-    landed: () => landed,
     log(entry) {
       return new Promise<ProviderWriteResult>((resolve, reject) => {
         const waiter: Waiter = { entry, resolve, reject, attempts: 0 };

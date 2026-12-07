@@ -117,20 +117,39 @@ describe('invalidateAfterLog (plan 0019 U4)', () => {
         return new Promise(() => {});
       },
     }).subscribe(() => {});
+    const watching = simklQueryKeys.allItems(undefined, 'watching');
+    let gathers = 0;
+    const gather = () =>
+      void client.prefetchQuery({
+        queryKey: watching,
+        staleTime: Infinity,
+        queryFn: () => {
+          gathers += 1;
+          return new Promise(() => {});
+        },
+      });
     const logged = film({ simkl: 1 });
-    const settle = () => void invalidateAfterLog(client, logged, ['simkl']);
+    let settled = 0;
+    const settle = () =>
+      void invalidateAfterLog(client, logged, ['simkl']).then(() => {
+        settled += 1;
+      });
 
     settle();
     settle();
     settle();
-    expect(downloads).toBe(1);
+    gather();
+    gather();
+    expect([downloads, gathers]).toEqual([1, 1]);
 
-    // The download above started before this POST, so it cannot show the new log.
     setProviderSession('simkl', { accessToken: 'token' });
     await logAdapters(client).simkl!({ item: logged });
     settle();
+    gather();
     settle();
-    expect(downloads).toBe(2);
+    gather();
+    await Bun.sleep(0);
+    expect([downloads, gathers, settled]).toEqual([2, 2, 0]);
     stop();
     client.clear();
   });
@@ -163,9 +182,11 @@ describe('invalidateAfterLog (plan 0019 U4)', () => {
       pages: [{ entries: [{ item: { externalIds: { hardcover: 8 } } }] }],
       pageParams: [1],
     });
-    invalidateAfterLog(client, { ...ITEM, type: 'BOOK', externalIds: { hardcover: 7 } }, [
-      'hardcover',
-    ]);
+    invalidateAfterLog(
+      client,
+      { ...ITEM, type: 'BOOK', externalIds: { hardcover: 7 } },
+      ['hardcover'],
+    );
     expect(client.getQueryState(hardcoverQueryKeys.list(42))?.isInvalidated).toBe(true);
     expect(client.getQueryState(hardcoverQueryKeys.list(43))?.isInvalidated).toBe(false);
     client.clear();
