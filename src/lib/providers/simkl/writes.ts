@@ -129,15 +129,10 @@ function mergeSameItem(
       merged.set(existing == null ? key : `${key}#${merged.size}`, payload);
       continue;
     }
-    const seasons = new Map(existing.seasons.map((season) => [season.number, season]));
-    for (const season of payload.seasons) {
-      const episodes = [
-        ...(seasons.get(season.number)?.episodes ?? []),
-        ...(season.episodes ?? []),
-      ];
-      seasons.set(season.number, { number: season.number, episodes });
-    }
-    merged.set(key, { ...existing, seasons: [...seasons.values()] });
+    const episodes = [...existing.seasons, ...payload.seasons].flatMap((season) =>
+      (season.episodes ?? []).map(({ number }) => ({ season: season.number, number })),
+    );
+    merged.set(key, { ...existing, seasons: seasonsFor(episodes) });
   }
   return [...merged.values()];
 }
@@ -194,34 +189,22 @@ function animeEpisodeNumbers(entry: SimklLogEntry): number[] | string {
   return numbers;
 }
 
-/** One unmatched item: the ids it was sent under, and the episodes that missed. */
 interface SimklNotFoundRow {
   ids?: SimklWriteIds;
   seasons?: SimklSeason[];
 }
 
+const NOT_FOUND_KINDS = ['movies', 'shows', 'anime', 'seasons', 'episodes'] as const;
+
 /** The `added`/`not_found` summary every Simkl sync write answers with. */
-interface SimklNotFound {
-  movies?: SimklNotFoundRow[];
-  shows?: SimklNotFoundRow[];
-  anime?: SimklNotFoundRow[];
-  seasons?: SimklNotFoundRow[];
-  episodes?: SimklNotFoundRow[];
-}
+type SimklNotFound = Partial<Record<(typeof NOT_FOUND_KINDS)[number], SimklNotFoundRow[]>>;
 
 /**
  * Count unmatched sub-items as well as whole items. An episode miss must produce a manual
  * link.
  */
 function notFoundCount(notFound: SimklNotFound | null | undefined): number {
-  if (notFound == null) return 0;
-  return (
-    (notFound.movies?.length ?? 0) +
-    (notFound.shows?.length ?? 0) +
-    (notFound.anime?.length ?? 0) +
-    (notFound.seasons?.length ?? 0) +
-    (notFound.episodes?.length ?? 0)
-  );
+  return NOT_FOUND_KINDS.reduce((count, kind) => count + (notFound?.[kind]?.length ?? 0), 0);
 }
 
 /**
@@ -250,22 +233,20 @@ function outcomeFromNotFound(
 
 const NOT_FOUND_REASON = 'Simkl could not match any submitted item (not_found)';
 
-function episodeKeys(seasons: readonly SimklSeason[] = []): string[] {
-  return seasons.flatMap((season) =>
+function episodeKeys(seasons?: readonly SimklSeason[] | null): string[] {
+  return (seasons ?? []).flatMap((season) =>
     (season.episodes ?? []).map((episode) => `${season.number}-${episode.number}`),
   );
 }
 
-/** What one entry of a batch got. Its `not_found` rows carry the ids it was sent under. */
 function entryOutcome(
   { category, payload }: BuiltEntry,
   notFound: SimklNotFound,
 ): ProviderWriteResult {
-  const rowsFor = (rows: readonly SimklNotFoundRow[] = []) =>
-    rows.filter((row) =>
-      Object.entries(payload.ids).some(([key, id]) => String(row.ids?.[key]) === String(id)),
+  const rowsFor = (rows?: readonly SimklNotFoundRow[] | null) =>
+    (rows ?? []).filter((row) =>
+      Object.entries(payload.ids).every(([key, id]) => String(row.ids?.[key]) === String(id)),
     );
-  // TMDB numbers films and series separately. Simkl reports a missed anime under `shows`.
   const items =
     category === 'movies'
       ? notFound.movies
@@ -278,6 +259,23 @@ function entryOutcome(
   if (lost === 0) return { status: 'ok' };
   if (lost === sent.length) return skip(NOT_FOUND_REASON);
   return { status: 'ok', reason: `Simkl could not match ${lost} of ${sent.length} episodes` };
+}
+
+function batchOutcomes(
+  sent: readonly BuiltEntry[],
+  submitted: number,
+  notFound: SimklNotFound,
+): ProviderWriteResult[] {
+  const missesEntry = (entry: BuiltEntry, rows: SimklNotFound) => {
+    const outcome = entryOutcome(entry, rows);
+    return outcome.status !== 'ok' || outcome.reason != null;
+  };
+  const hasUnclaimedRow = NOT_FOUND_KINDS.some((kind) =>
+    notFound[kind]?.some((row) => !sent.some((entry) => missesEntry(entry, { [kind]: [row] }))),
+  );
+  return sent.map((entry) =>
+    hasUnclaimedRow ? outcomeFromNotFound(submitted, notFound) : entryOutcome(entry, notFound),
+  );
 }
 
 interface SimklSyncHistoryResponse {
@@ -356,7 +354,7 @@ export function logToSimkl(
   const built = entries.map(buildEntry);
   const sent = built.filter((entry) => typeof entry !== 'string');
   if (sent.length === 0) {
-    return Effect.succeed(built.map((entry) => skip(typeof entry === 'string' ? entry : '')));
+    return Effect.succeed(built.filter((entry) => typeof entry === 'string').map(skip));
   }
 
   const payloads = (category: SimklCategory) =>
@@ -377,16 +375,8 @@ export function logToSimkl(
       body,
       accessToken: token,
     });
-    const notFound = response.not_found ?? {};
-    const outcomes = sent.map((entry) => entryOutcome(entry, notFound));
-    // A miss that names no entry still has to show: the whole batch carries it.
-    const unclaimed = outcomes.every(
-      (outcome) => outcome.status === 'ok' && outcome.reason == null,
-    );
-    const results =
-      unclaimed && notFoundCount(notFound) > 0
-        ? outcomes.map(() => outcomeFromNotFound(sent.length, notFound))
-        : outcomes;
+    const submitted = movies.length + shows.length + anime.length;
+    const results = batchOutcomes(sent, submitted, response.not_found ?? {});
     return built.map((entry) =>
       typeof entry === 'string' ? skip(entry) : results[sent.indexOf(entry)],
     );

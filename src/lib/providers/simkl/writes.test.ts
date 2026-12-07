@@ -322,7 +322,6 @@ describe('logToSimkl', () => {
     ]);
   });
 
-  // The `not_found` rows are the live API's answer to one valid and one invalid episode.
   const oneEpisodeMissed = () =>
     Response.json(
       {
@@ -374,6 +373,42 @@ describe('logToSimkl', () => {
       { status: 'ok', reason: 'Simkl could not match 1 of 2 submitted items' },
       { status: 'ok', reason: 'Simkl could not match 1 of 2 submitted items' },
     ]);
+    const folded = await Effect.runPromise(
+      logToSimkl(
+        deps,
+        [1, 2].map((number) => ({ item: show, episode: { season: 1, number } })),
+      ),
+    );
+    expect(folded.map((result) => result.status)).toEqual(['skipped', 'skipped']);
+  });
+
+  test('a miss that names its entry does not hide one that names none', async () => {
+    const { deps } = makeDeps(() =>
+      Response.json({
+        not_found: { movies: [{ ids: { tmdb: 1396 } }], seasons: [{ ids: { tmdb: 1396 } }] },
+      }),
+    );
+    const results = await Effect.runPromise(
+      logToSimkl(deps, [
+        { item: item({ externalIds: { tmdb: 1396 } }) },
+        { item: show, episode: { season: 99, number: 1 } },
+      ]),
+    );
+    expect(results.map((result) => result.status)).toEqual(['skipped', 'skipped']);
+  });
+
+  test('a miss is not charged to an entry that shares only one of its ids', async () => {
+    const cour = (anilist: number) => item({ type: 'ANIME', externalIds: { anilist, tmdb: 100 } });
+    const { deps } = makeDeps(() =>
+      Response.json({ not_found: { shows: [{ ids: { anilist: 1, tmdb: 100 } }] } }),
+    );
+    const results = await Effect.runPromise(
+      logToSimkl(deps, [
+        { item: cour(1), entryEpisodes: [3] },
+        { item: cour(2), entryEpisodes: [3] },
+      ]),
+    );
+    expect(results.map((result) => result.status)).toEqual(['skipped', 'ok']);
   });
 });
 
