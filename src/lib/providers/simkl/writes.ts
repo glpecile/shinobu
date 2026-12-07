@@ -333,11 +333,7 @@ function buildEntry(entry: SimklLogEntry): BuiltEntry | string {
   return { category, payload: { ids, seasons: seasonsFor(batch), ...watched } };
 }
 
-/**
- * Why `logToSimkl` would drop this entry, or null when it can be written.
- * Depends only on the entry, so the log queue asks before coalescing: an
- * unbuildable entry must report its own skip, not ride a batch's `ok`.
- */
+/** Why `logToSimkl` would drop this entry, or null when it can be written. */
 export function simklEntryDropReason(entry: SimklLogEntry): string | null {
   const built = buildEntry(entry);
   return typeof built === 'string' ? built : null;

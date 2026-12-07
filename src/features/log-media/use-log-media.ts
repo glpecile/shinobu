@@ -301,8 +301,6 @@ export function simklLogAdapter(
       episodeMap: episodeMap === 'unverified' ? null : anidbEpisodeMap(episodeMap),
     };
     const dropReason = simklEntryDropReason(entry);
-    // An unbuildable entry would be dropped inside a coalesced POST and inherit
-    // the other entries' ok; alone it is a reasoned skip with the manual link.
     if (dropReason != null) return { status: 'skipped', reason: dropReason };
     return log(entry);
   };

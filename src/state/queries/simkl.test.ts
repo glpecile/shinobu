@@ -88,13 +88,18 @@ const entry = (
 const library = (over: Record<string, unknown>) =>
   ({ shows: [], movies: [], anime: [], ...over }) as never;
 
-test('a library read that a log cancels reads the library again', async () => {
+test('a library read that two logs cancel reads the library again', async () => {
   const client = new QueryClient();
   const queryKey = simklQueryKeys.allItems();
   const before = new Promise<never>(() => {});
   const after = { shows: [], movies: [], anime: [] };
-  const queryFn = mock().mockReturnValueOnce(before).mockResolvedValueOnce(after);
+  const queryFn = mock()
+    .mockReturnValueOnce(before)
+    .mockReturnValueOnce(before)
+    .mockResolvedValueOnce(after);
   const read = fetchSimklLibrary(client, { queryKey, queryFn });
+  await client.cancelQueries({ queryKey }, { silent: true });
+  await Bun.sleep(0);
   await client.cancelQueries({ queryKey }, { silent: true });
   expect(await read).toEqual(after);
   client.clear();

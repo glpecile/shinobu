@@ -224,9 +224,8 @@ export async function fetchSimklLibrary<Key extends QueryKey>(
   queryClient: QueryClient,
   options: FetchQueryOptions<SimklLibrary, Error, SimklLibrary, Key>,
 ): Promise<SimklLibrary> {
-  const read = () => queryClient.fetchQuery(options);
-  return read().catch((error: unknown) => {
-    if (isCancelledError(error)) return read();
+  return queryClient.fetchQuery(options).catch((error: unknown) => {
+    if (isCancelledError(error)) return fetchSimklLibrary(queryClient, options);
     throw error;
   });
 }
