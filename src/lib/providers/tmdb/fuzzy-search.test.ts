@@ -69,6 +69,15 @@ describe('searchTitlesFuzzy', () => {
     ['breakinng bad', 'bad', 'Breaking Bad'],
     ['spirited awya', 'spirited', 'Spirited Away'],
     ['matrx', 'matr', 'The Matrix'],
+    ['isidious', 'insidious', 'Insidious'],
+    ['perfectblue', 'perfect blue', 'Perfect Blue'],
+    ['pnik flody the wall', 'pink floyd the wall', 'Pink Floyd: The Wall'],
+    ['the ark knight rises', 'rises the', 'The Dark Knight Rises'],
+    ['saving private rain', 'saving', 'Saving Private Ryan'],
+    ['attack in titan', 'titan', 'Attack on Titan'],
+    ['cidde de deus', 'cidade de deus', 'Cidade de Deus'],
+    ['overlord 2nd seasn', 'overlord 2nd season', 'Overlord 2nd Season'],
+    ['snow cuontry 1957', 'snow country', 'Snow Country'],
   ])('recovers %s from a broader candidate query', async (query, fallback, title) => {
     const requests: string[] = [];
     const results = await Effect.runPromise(
@@ -89,7 +98,7 @@ describe('searchTitlesFuzzy', () => {
       ),
     );
     expect(results.map((item) => item.title)).toEqual([title]);
-    expect(requests.length).toBeLessThanOrEqual(3);
+    expect(requests.length).toBeLessThanOrEqual(query.endsWith('1957') ? 5 : 3);
   });
 
   test('keeps a literal typo-shaped title first, dedupes suggestions by kind/id, and rejects unrelated supplements', async () => {
@@ -143,10 +152,7 @@ describe('searchTitlesFuzzy', () => {
         movieHit(10, 'Blade Runner 2049: Black Out 2022', 2017),
         movieHit(6, 'Blade Runner 2049', 2017),
       ],
-      'multi Blade Runner ': [
-        movieHit(5, 'Blade Runner', 1982),
-        movieHit(7, 'Blade Runner', 2049),
-      ],
+      'multi Blade Runner ': [movieHit(5, 'Blade Runner', 1982), movieHit(7, 'Blade Runner', 2049)],
       'multi It ': [movieHit(11, 'In the Fade', 2017), movieHit(12, 'It', 1990)],
       'movie It 2017': [movieHit(13, 'It', 2017)],
     };
@@ -214,7 +220,7 @@ describe('searchTitlesFuzzy', () => {
         { query: 'Room 11984' },
       ),
     );
-    expect(unseparatedRequests).toEqual(['multi Room 11984 ', 'multi 11984 ', 'multi room ']);
+    expect(unseparatedRequests).toEqual(['multi Room 11984 ', 'multi room ', 'multi 11984 ']);
   });
 
   test('matches original movie and TV titles even when the display title is translated', async () => {
@@ -313,6 +319,7 @@ describe('searchTitlesFuzzy', () => {
           fetch: searchFetch(
             {
               interstelar: [{ id: 1, media_type: 'movie', title: 'Interstelar' }],
+              interstellar: 500,
               interste: 500,
             },
             requests,
@@ -322,7 +329,7 @@ describe('searchTitlesFuzzy', () => {
       ),
     );
     expect(results.map((item) => item.title)).toEqual(['Interstelar']);
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(3);
   });
 
   test('a primary failure surfaces without starting fallback requests', async () => {

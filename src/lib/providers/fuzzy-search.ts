@@ -59,6 +59,36 @@ function titleScore(query: string, item: NormalizedMediaItem): number {
   );
 }
 
+const MAX_FALLBACKS = 2;
+
+const fallbackQueries = Effect.fnUntraced(function* (words: string[]) {
+  const spelling = yield* Effect.tryPromise(() => import('./title-spelling'));
+  const isKnown = (word: string) => word.length < 3 || spelling.isTitleWord(word);
+  const suggest = (word: string) =>
+    isKnown(word) || /\d/u.test(word) ? [] : spelling.suggestWords(word);
+  let queries: string[];
+  if (words.length === 1) {
+    const characters = Array.from(words[0]);
+    const prefix = characters.slice(0, Math.max(4, Math.ceil(characters.length * 0.65)));
+    queries = [...suggest(words[0]), prefix.join('')];
+  } else {
+    const rarestFirst = [...new Set(words)]
+      .filter((word) => word.length >= 3)
+      .sort((a, b) => spelling.titleWordRank(b) - spelling.titleWordRank(a));
+    const disjointHalves = [0, 1].map((half) =>
+      rarestFirst.filter((_, index) => index % 2 === half),
+    );
+    queries = [
+      words.map((word) => suggest(word)[0] ?? word),
+      words.filter(isKnown),
+      ...disjointHalves,
+    ].map((kept) => kept.join(' '));
+  }
+  return [...new Set(queries)]
+    .filter((query) => query.length >= 3 && query !== words.join(' '))
+    .slice(0, MAX_FALLBACKS);
+});
+
 /**
  * ponytail: first-page candidates only; widen retrieval if misses justify more
  * API traffic.
@@ -77,20 +107,11 @@ const searchTitleFuzzy = Effect.fnUntraced(function* (
 
   const ranked = new Map(direct.map((item) => [item.id, { item, score: titleScore(key, item) }]));
   if (direct.length < 5) {
-    const fallbacks =
-      words.length === 1
-        ? // Keep roughly two thirds, but at least four code points to avoid overly broad prefixes.
-          characters.length >= 5
-          ? [characters.slice(0, Math.max(4, Math.ceil(characters.length * 0.65))).join('')]
-          : []
-        : [...new Set(words)]
-            .filter((word) => word.length >= 3)
-            .sort((a, b) => b.length - a.length)
-            .slice(0, 2);
+    const fallbacks = yield* fallbackQueries(words).pipe(Effect.catch(() => Effect.succeed([])));
     const supplements = yield* Effect.forEach(
       fallbacks,
       (word) => search(word).pipe(Effect.catch(() => Effect.succeed([]))),
-      { concurrency: 2 },
+      { concurrency: MAX_FALLBACKS },
     );
     for (const item of supplements.flat()) {
       if (ranked.has(item.id)) continue;
