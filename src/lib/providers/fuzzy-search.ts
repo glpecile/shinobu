@@ -46,6 +46,7 @@ function titleScore(query: string, item: NormalizedMediaItem): number {
       if (key === query) return 1;
       if (key.startsWith(query)) return 0.98;
       if (key.includes(query)) return 0.95;
+      if (queryLength < 4) return 0;
       const distance = wordSpanDistance(query, normalized);
       const titleLength = Array.from(key).length;
       // At most two edits; shorter words cannot afford the same ambiguity.
@@ -59,13 +60,10 @@ function titleScore(query: string, item: NormalizedMediaItem): number {
 }
 
 /**
- * Typo-tolerant title search over a provider's literal `search`, for the
- * search tab only. Discovery suggestions only — never use fuzzy results to
- * resolve an identity.
  * ponytail: first-page candidates only; widen retrieval if misses justify more
- * API traffic. Sparse responses get at most two word searches or one prefix.
+ * API traffic.
  */
-export const searchFuzzy = Effect.fnUntraced(function* (
+const searchTitleFuzzy = Effect.fnUntraced(function* (
   rawQuery: string,
   search: (query: string) => Effect.Effect<NormalizedMediaItem[], ProviderError>,
 ): Effect.fn.Return<NormalizedMediaItem[], ProviderError> {
@@ -99,6 +97,69 @@ export const searchFuzzy = Effect.fnUntraced(function* (
       const score = titleScore(key, item);
       if (score > 0) ranked.set(item.id, { item, score });
     }
+  }
+  return [...ranked.values()].sort((a, b) => b.score - a.score).map(({ item }) => item);
+});
+
+const TRAILING_YEAR = /((?:18|19|20)\d\d)[)\]]?$/u;
+const YEAR_SEPARATOR = /[\s,([]/u;
+
+function splitTrailingYear(query: string): { title: string; year: number } | null {
+  const match = TRAILING_YEAR.exec(query);
+  if (match == null) return null;
+  let end = match.index;
+  while (end > 0 && YEAR_SEPARATOR.test(query.charAt(end - 1))) end -= 1;
+  if (end === match.index || end === 0) return null;
+  return { title: query.slice(0, end), year: Number(match[1]) };
+}
+
+/**
+ * Typo-tolerant title search over a provider's literal `search`, for the
+ * search tab only. Discovery suggestions only — never use fuzzy results to
+ * resolve an identity.
+ */
+export const searchFuzzy = Effect.fnUntraced(function* (
+  rawQuery: string,
+  search: (query: string) => Effect.Effect<NormalizedMediaItem[], ProviderError>,
+  searchYear?: (title: string, year: number) => Effect.Effect<NormalizedMediaItem[], ProviderError>,
+): Effect.fn.Return<NormalizedMediaItem[], ProviderError> {
+  const query = rawQuery.trim();
+  const split =
+    query.length <= 240 && Array.from(query).length <= 120 ? splitTrailingYear(query) : null;
+  if (split == null) return yield* searchTitleFuzzy(query, search);
+
+  const { title, year } = split;
+  const key = titleKey(title).replaceAll(' ', '');
+  if (key === '') return yield* searchTitleFuzzy(query, search);
+
+  const [literal, bare, byYear] = yield* Effect.all(
+    [
+      Effect.result(search(query)),
+      Effect.result(searchTitleFuzzy(title, search)),
+      searchYear?.(title, year).pipe(Effect.catch(() => Effect.succeed([]))) ?? Effect.succeed([]),
+    ],
+    { concurrency: 3 },
+  );
+  const items = [
+    ...(literal._tag === 'Success' ? literal.success : []),
+    ...(bare._tag === 'Success' ? bare.success : []),
+    ...byYear,
+  ];
+  if (items.length === 0) {
+    if (literal._tag === 'Failure') return yield* Effect.fail(literal.failure);
+    if (bare._tag === 'Failure') return yield* Effect.fail(bare.failure);
+  }
+  const queryKey = titleKey(query).replaceAll(' ', '');
+  const score = (item: NormalizedMediaItem) => {
+    const queryScore = titleScore(queryKey, item);
+    if (queryScore >= 0.95) return 3 + queryScore;
+    const baseScore = titleScore(key, item);
+    if (baseScore > 0) return baseScore + (item.year === year ? 2 : 0);
+    return item.year === year ? 0.01 : 0;
+  };
+  const ranked = new Map<string, { item: NormalizedMediaItem; score: number }>();
+  for (const item of items) {
+    if (!ranked.has(item.id)) ranked.set(item.id, { item, score: score(item) });
   }
   return [...ranked.values()].sort((a, b) => b.score - a.score).map(({ item }) => item);
 });
