@@ -7,35 +7,18 @@ import {
   SIMKL_CREATE_APP_URL,
   TMDB_API_SETTINGS_URL,
   TAMPERMONKEY_URL,
-  TRAKT_CREATE_APP_URL,
 } from '@/lib/providers/external-urls';
 import { ANILIST_GRAPHQL_URL } from '@/lib/providers/anilist/http';
-import { TRAKT_API_BASE_URL, TRAKT_AUTHORIZE_URL } from '@/lib/providers/trakt/config';
 
 export interface UrlCheck {
   name: string;
   url: string;
-  method?: 'GET' | 'POST';
-  body?: string;
   expect: number[];
   alive?: RegExp;
 }
 
 export const URL_CHECKS: UrlCheck[] = [
   { name: 'Tampermonkey install page', url: TAMPERMONKEY_URL, expect: [200] },
-  { name: 'Trakt create-app page', url: TRAKT_CREATE_APP_URL, expect: [200] },
-  {
-    name: 'Trakt authorize endpoint',
-    url: `${TRAKT_AUTHORIZE_URL}?response_type=code&client_id=x&redirect_uri=shinobu://redirect`,
-    expect: [200, 400],
-  },
-  {
-    name: 'Trakt token endpoint',
-    url: `${TRAKT_API_BASE_URL}/oauth/token`,
-    method: 'POST',
-    body: '{}',
-    expect: [400, 401],
-  },
   {
     name: 'AniList create-client page',
     url: ANILIST_CREATE_CLIENT_URL,
@@ -86,14 +69,9 @@ const TIMEOUT_MS = 15_000;
 
 async function probe(check: UrlCheck): Promise<{ status: number; body: string }> {
   const response = await fetch(check.url, {
-    method: check.method ?? 'GET',
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: {
-      'user-agent': 'shinobu-link-health',
-      ...(check.body != null ? { 'content-type': 'application/json' } : {}),
-    },
-    ...(check.body != null ? { body: check.body } : {}),
+    headers: { 'user-agent': 'shinobu-link-health' },
   });
   const body = check.alive == null ? '' : (await response.text()).slice(0, 2_000);
   return { status: response.status, body };

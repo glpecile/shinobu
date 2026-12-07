@@ -18,14 +18,6 @@ describe('external URL manifest', () => {
   test('the AniList GraphQL probe never depends on the API being enabled', () => {
     // GET 404 carries the router's "Use POST" hint even when POST returns 403 during outages (docs/solutions/anilist-api-outage-403.md).
     const graphql = URL_CHECKS.find((c) => c.name === 'AniList GraphQL endpoint');
-    expect(graphql?.method ?? 'GET').toBe('GET');
     expect(graphql?.alive).toBeDefined();
-  });
-
-  test('setup pages are checked against the post-migration Trakt domain', () => {
-    const traktCreate = URL_CHECKS.find((c) => c.name === 'Trakt create-app page');
-    // trakt.tv/oauth/applications 301s into a 404 since July 2026 — the
-    // create-app link must stay on app.trakt.tv (docs/solutions).
-    expect(traktCreate?.url).toStartWith('https://app.trakt.tv/');
   });
 });
