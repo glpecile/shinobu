@@ -20,7 +20,7 @@ function SkeletonRail() {
   const { width } = useWindowDimensions();
   const cardCount = Math.ceil(width / (CARD_WIDTH + CARD_GAP)) + 1;
   return (
-    <Rail className="px-4" style={{ height: 240 }}>
+    <Rail contentContainerClassName="px-4" style={{ height: 240 }}>
       {Array.from({ length: cardCount }).map((_, index) => (
         <SkeletonCard index={index} key={index} />
       ))}
@@ -89,7 +89,7 @@ export function LandscapeRowSkeleton() {
       title="Coming Soon"
     >
       <Rail
-        className="px-4"
+        contentContainerClassName="px-4"
         contentContainerStyle={{ paddingTop: STACK_OFFSET * 2 }}
         style={{ height: episodeCardRailHeight(fontScale, STACK_OFFSET * 2) }}
       >
@@ -112,7 +112,10 @@ export function ReadingRowSkeleton() {
       leading={<CollapsibleSection.Icon name="book-outline" />}
       title="Continue Reading"
     >
-      <Rail className="px-4" style={{ height: episodeCardRailHeight(fontScale, 48) }}>
+      <Rail
+        contentContainerClassName="px-4"
+        style={{ height: episodeCardRailHeight(fontScale, 48) }}
+      >
         {Array.from({ length: cardCount }).map((_, index) => {
           const delay = staggerDelay(index);
           return (
@@ -152,7 +155,7 @@ export function UpNextSectionSkeleton() {
         leading={<CollapsibleSection.Icon name="play-circle-outline" />}
         title="Continue Watching"
       >
-        <Rail className="px-4" style={{ height: cardRailHeight }}>
+        <Rail contentContainerClassName="px-4" style={{ height: cardRailHeight }}>
           {Array.from({ length: cardCount }).map((_, index) => (
             <SkeletonLandscapeCard hasAction index={index} key={index} />
           ))}
@@ -164,14 +167,14 @@ export function UpNextSectionSkeleton() {
         leading={<CollapsibleSection.Icon name="calendar-outline" />}
         title="This week"
       >
-        <Rail className="px-4">
+        <Rail contentContainerClassName="pl-4 pr-2">
           {Array.from({ length: dayCount }).map((_, index) => (
             <SkeletonDayCell index={index} key={index} />
           ))}
         </Rail>
         <View className="mt-3">
           <Rail
-            className="px-4"
+            contentContainerClassName="px-4"
             contentContainerStyle={{ paddingTop: STACK_OFFSET * 2 }}
             style={{ height: episodeCardRailHeight(fontScale, STACK_OFFSET * 2) }}
           >
