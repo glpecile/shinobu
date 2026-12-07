@@ -6,6 +6,24 @@ import { searchTitlesFuzzy } from './fuzzy-search';
 
 type Hit = NonNullable<TmdbSearchResponse['results']>[number];
 
+function movieHit(id: number, title: string, year: number): Hit {
+  return { id, media_type: 'movie', title, release_date: `${year}-01-01` };
+}
+
+function endpointFetch(pages: Record<string, Hit[] | number>, requests: string[] = []) {
+  return (input: RequestInfo | URL): Promise<Response> => {
+    const { pathname, searchParams } = new URL(String(input));
+    const key = `${pathname.split('/').at(-1)} ${searchParams.get('query')} ${searchParams.get('primary_release_year') ?? ''}`;
+    requests.push(key);
+    const result = pages[key] ?? [];
+    return Promise.resolve(
+      typeof result === 'number'
+        ? new Response('', { status: result })
+        : Response.json({ results: result }),
+    );
+  };
+}
+
 function searchFetch(results: Record<string, Hit[] | number>, requests: string[]) {
   return (input: RequestInfo | URL): Promise<Response> => {
     const query = new URL(String(input)).searchParams.get('query') ?? '';
@@ -106,6 +124,97 @@ describe('searchTitlesFuzzy', () => {
     ]);
     expect(results[0]?.year).toBe(2025);
     expect(requests).toHaveLength(3);
+  });
+
+  test('reads a trailing year as a release year, after titles that contain it', async () => {
+    const pages: Record<string, Hit[]> = {
+      'multi Snow Country ': [
+        movieHit(1, 'Snow Country', 2022),
+        movieHit(2, 'Snow Country', 1957),
+        movieHit(3, 'Snow Country', 1965),
+      ],
+      'movie Snow Country 1957': [
+        movieHit(2, 'Snow Country', 1957),
+        movieHit(4, 'The Law of the Snow Country', 1957),
+        movieHit(8, 'An Unrelated Film', 1957),
+      ],
+      'multi Blade Runner 2049 ': [
+        movieHit(9, 'The Making of Blade Runner 2049', 2017),
+        movieHit(10, 'Blade Runner 2049: Black Out 2022', 2017),
+        movieHit(6, 'Blade Runner 2049', 2017),
+      ],
+      'multi Blade Runner ': [
+        movieHit(5, 'Blade Runner', 1982),
+        movieHit(7, 'Blade Runner', 2049),
+      ],
+      'multi It ': [movieHit(11, 'In the Fade', 2017), movieHit(12, 'It', 1990)],
+      'movie It 2017': [movieHit(13, 'It', 2017)],
+    };
+    const fetch = endpointFetch(pages);
+    for (const query of ['Snow Country 1957', 'Snow Country (1957)', 'Snow Country, 1957']) {
+      const items = await Effect.runPromise(searchTitlesFuzzy({ token: 'test', fetch }, { query }));
+      expect(items.map((item) => item.externalIds.tmdb)).toEqual([2, 4, 1, 3, 8]);
+    }
+    const bladeRunner = await Effect.runPromise(
+      searchTitlesFuzzy({ token: 'test', fetch }, { query: 'Blade Runner 2049' }),
+    );
+    expect(bladeRunner.map((item) => item.externalIds.tmdb)).toEqual([6, 10, 9, 7, 5]);
+
+    const shortTitle = await Effect.runPromise(
+      searchTitlesFuzzy({ token: 'test', fetch }, { query: 'It 2017' }),
+    );
+    expect(shortTitle.map((item) => item.externalIds.tmdb)).toEqual([13, 12, 11]);
+  });
+
+  test('isolates branch failures and skips year splitting for year-only or oversized queries', async () => {
+    const partial = await Effect.runPromise(
+      searchTitlesFuzzy(
+        {
+          token: 'test',
+          fetch: endpointFetch({
+            'multi Snow Country 1957 ': 500,
+            'multi Snow Country ': [movieHit(2, 'Snow Country', 1957)],
+            'movie Snow Country 1957': 500,
+          }),
+        },
+        { query: 'Snow Country 1957' },
+      ),
+    );
+    expect(partial.map((item) => item.externalIds.tmdb)).toEqual([2]);
+
+    const authError = await Effect.runPromise(
+      Effect.flip(
+        searchTitlesFuzzy(
+          {
+            token: 'test',
+            fetch: endpointFetch({
+              'multi Snow Country 1957 ': 401,
+              'multi Snow Country ': 401,
+              'movie Snow Country 1957': 401,
+            }),
+          },
+          { query: 'Snow Country 1957' },
+        ),
+      ),
+    );
+    expect(authError._tag).toBe('ProviderAuthError');
+
+    for (const query of ['1984', '... 1984', `${'x'.repeat(121)} 2020`]) {
+      const requests: string[] = [];
+      await Effect.runPromise(
+        searchTitlesFuzzy({ token: 'test', fetch: endpointFetch({}, requests) }, { query }),
+      );
+      expect(requests).toEqual([`multi ${query} `]);
+    }
+
+    const unseparatedRequests: string[] = [];
+    await Effect.runPromise(
+      searchTitlesFuzzy(
+        { token: 'test', fetch: endpointFetch({}, unseparatedRequests) },
+        { query: 'Room 11984' },
+      ),
+    );
+    expect(unseparatedRequests).toEqual(['multi Room 11984 ', 'multi 11984 ', 'multi room ']);
   });
 
   test('matches original movie and TV titles even when the display title is translated', async () => {
