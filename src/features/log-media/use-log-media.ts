@@ -3,6 +3,7 @@ import {
   onlineManager,
   useMutation,
   useQueryClient,
+  type InvalidateOptions,
   type InvalidateQueryFilters,
   type QueryClient,
 } from '@tanstack/react-query';
@@ -596,8 +597,7 @@ async function resolveLogPlan(
     );
   }
   if (entryInput == null) {
-    const simklEntryEpisodes =
-      found != null && found !== 'unmapped' ? found.simklEntry : undefined;
+    const simklEntryEpisodes = found != null && found !== 'unmapped' ? found.simklEntry : undefined;
     return {
       item,
       targets,
@@ -841,6 +841,9 @@ async function serializdDiaryHasEpisode(
   return diaryHasEpisode(page.entries, params);
 }
 
+/** The last Simkl POST each client started its library refetch for. */
+const simklRefetched = new WeakMap<QueryClient, number>();
+
 export function invalidateAfterLog(
   queryClient: QueryClient,
   item: NormalizedMediaItem,
@@ -848,8 +851,8 @@ export function invalidateAfterLog(
   skipped: readonly ProviderId[] = [],
 ): Promise<void> {
   const refetches: Promise<void>[] = [];
-  const invalidate = (filters: InvalidateQueryFilters) => {
-    refetches.push(queryClient.invalidateQueries(filters));
+  const invalidate = (filters: InvalidateQueryFilters, options?: InvalidateOptions) => {
+    refetches.push(queryClient.invalidateQueries(filters, options));
   };
   // Invalidate with the enriched identity so provider reads can also match ids discovered
   // during the write.
@@ -888,7 +891,13 @@ export function invalidateAfterLog(
   if (succeeded.includes(Provider.Simkl)) {
     // A history write can move an item between Simkl library buckets. Invalidate every filter
     // and the activities signal that gates refetch.
-    invalidate({ queryKey: simklQueryKeys.allItemsRoot() });
+    // Logs that share a POST share its refetch. Only a read from before the POST is restarted.
+    const landed = simklLogQueue.landed();
+    invalidate(
+      { queryKey: simklQueryKeys.allItemsRoot() },
+      { cancelRefetch: simklRefetched.get(queryClient) !== landed },
+    );
+    simklRefetched.set(queryClient, landed);
     invalidate({ queryKey: simklQueryKeys.activities() });
   }
   if (succeeded.includes(Provider.Hardcover)) {
@@ -899,8 +908,7 @@ export function invalidateAfterLog(
       predicate: ({ state }) => {
         if (bookId == null) return true;
         const data = state.data as
-          | { pages?: { entries?: { item?: NormalizedMediaItem }[] }[] }
-          | undefined;
+          { pages?: { entries?: { item?: NormalizedMediaItem }[] }[] } | undefined;
         return (
           !Array.isArray(data?.pages) ||
           data.pages.some(

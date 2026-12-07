@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { describe, expect, mock, test } from 'bun:test';
 
 import type { NormalizedMediaItem } from '@/types/media';
@@ -30,7 +30,9 @@ mock.module('expo-crypto', () => ({
   digestStringAsync: async () => 'unused',
 }));
 
-const { invalidateAfterLog } = await import('./use-log-media');
+const { invalidateAfterLog, logAdapters } = await import('./use-log-media');
+const { setProviderSession } = await import('@/state/session/tokens');
+const { simklQueryKeys } = await import('@/state/queries/simkl');
 const { watchlistQueryKeys } = await import('@/state/queries/watchlist');
 const { letterboxdQueryKeys } = await import('@/state/queries/letterboxd');
 const { hardcoverQueryKeys } = await import('@/state/queries/hardcover');
@@ -103,6 +105,36 @@ describe('invalidateAfterLog (plan 0019 U4)', () => {
     expect(keys).not.toContain('watchlist/inputs');
   });
 
+  test('logs that share a Simkl POST share one library download', async () => {
+    const client = new QueryClient();
+    let downloads = 0;
+    client.setQueryData(simklQueryKeys.allItems(), {});
+    const stop = new QueryObserver(client, {
+      queryKey: simklQueryKeys.allItems(),
+      staleTime: Infinity,
+      queryFn: () => {
+        downloads += 1;
+        return new Promise(() => {});
+      },
+    }).subscribe(() => {});
+    const logged = film({ simkl: 1 });
+    const settle = () => void invalidateAfterLog(client, logged, ['simkl']);
+
+    settle();
+    settle();
+    settle();
+    expect(downloads).toBe(1);
+
+    // The download above started before this POST, so it cannot show the new log.
+    setProviderSession('simkl', { accessToken: 'token' });
+    await logAdapters(client).simkl!({ item: logged });
+    settle();
+    settle();
+    expect(downloads).toBe(2);
+    stop();
+    client.clear();
+  });
+
   test('a Simkl-only film log makes provider and gathered caches stale without a derived removal', () => {
     const client = new QueryClient();
     const keys = [
@@ -131,11 +163,9 @@ describe('invalidateAfterLog (plan 0019 U4)', () => {
       pages: [{ entries: [{ item: { externalIds: { hardcover: 8 } } }] }],
       pageParams: [1],
     });
-    invalidateAfterLog(
-      client,
-      { ...ITEM, type: 'BOOK', externalIds: { hardcover: 7 } },
-      ['hardcover'],
-    );
+    invalidateAfterLog(client, { ...ITEM, type: 'BOOK', externalIds: { hardcover: 7 } }, [
+      'hardcover',
+    ]);
     expect(client.getQueryState(hardcoverQueryKeys.list(42))?.isInvalidated).toBe(true);
     expect(client.getQueryState(hardcoverQueryKeys.list(43))?.isInvalidated).toBe(false);
     client.clear();

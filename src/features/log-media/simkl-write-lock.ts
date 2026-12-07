@@ -19,6 +19,8 @@ interface Waiter {
 
 export interface SimklLogQueue {
   log: (entry: SimklLogEntry) => Promise<ProviderWriteResult>;
+  /** How many POSTs landed so far. */
+  landed: () => number;
 }
 
 export interface QueueClock {
@@ -66,6 +68,7 @@ export function createSimklLogQueue(
 ): SimklLogQueue {
   let lockedUntil = 0;
   let inFlight = false;
+  let landed = 0;
   let flushScheduled = false;
   let pending: Waiter[] = [];
 
@@ -92,6 +95,7 @@ export function createSimklLogQueue(
     let wait = SIMKL_WRITE_LOCK_MS;
     try {
       const results = await send(batch.map((waiter) => waiter.entry));
+      landed += 1;
       batch.forEach((waiter, index) => waiter.resolve(results[index]));
     } catch (error) {
       for (const waiter of batch) waiter.attempts += 1;
@@ -113,6 +117,7 @@ export function createSimklLogQueue(
   }
 
   return {
+    landed: () => landed,
     log(entry) {
       return new Promise<ProviderWriteResult>((resolve, reject) => {
         const waiter: Waiter = { entry, resolve, reject, attempts: 0 };
