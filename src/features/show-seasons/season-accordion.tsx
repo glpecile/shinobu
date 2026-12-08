@@ -2,6 +2,7 @@ import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 
+import { AnimatedView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { DisclosureChevron } from '@/components/disclosure-chevron';
 import { OverlayActionsButton } from '@/components/overlay-actions-button';
@@ -9,6 +10,7 @@ import { PressableCard } from '@/components/pressable-card';
 import { PresstableOpacity } from '@/components/presstable';
 import { usePointerHover } from '@/components/use-pointer-hover';
 import { cn } from '@/lib/cn';
+import { DURATION, EASE_OUT } from '@/lib/motion';
 import { formatAirDate } from '@/features/episode-details/episode-label';
 import { useThemeColor } from '@/lib/theme-color';
 import { hasAired } from '@/lib/time/has-aired';
@@ -61,7 +63,18 @@ export function EpisodeRow({
     .join(' · ');
   const label = (
     <>
-      {isWatched ? <Ionicons color={accent} name="eye" size={16} /> : <View className="w-4" />}
+      <AnimatedView
+        aria-hidden={!isWatched}
+        className="w-4"
+        style={{
+          opacity: isWatched ? 1 : 0,
+          transitionProperty: 'opacity',
+          transitionDuration: DURATION.swap,
+          transitionTimingFunction: EASE_OUT,
+        }}
+      >
+        <Ionicons color={accent} name="eye" size={16} />
+      </AnimatedView>
       <View className="ml-3 flex-1 pr-3">
         <Text
           className="font-sans text-sm"

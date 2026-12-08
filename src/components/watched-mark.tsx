@@ -16,17 +16,18 @@ import { useThemeColor } from '@/lib/theme-color';
 import { watchedLabel } from '@/lib/watched-label';
 import type { NormalizedMediaItem } from '@/types/media';
 
-export function WatchedMark({
-  item,
-  state,
-  poster = false,
-  showProgress = false,
-}: {
+type WatchedMarkProps = {
   item: NormalizedMediaItem;
   state: MediaProgress;
   poster?: boolean;
   showProgress?: boolean;
-}) {
+};
+
+export function WatchedMark(props: WatchedMarkProps) {
+  return <Mark key={props.item.id} {...props} />;
+}
+
+function Mark({ item, state, poster = false, showProgress = false }: WatchedMarkProps) {
   const accent = useThemeColor('--color-accent');
   const watched = state.watched;
   const unit = state.unit === 'chapter' ? 'ch' : state.unit === 'season' ? 'seasons' : 'ep';
