@@ -27,7 +27,7 @@ import { CatchUpLogSheet } from '@/features/log-media/session/catch-up-log-sheet
 import { CatchUpLogProvider } from '@/features/log-media/session/state';
 import { PendingLogReplayer } from '@/features/log-media/pending-log-replayer';
 import { watchConnectivity } from '@/lib/online';
-import { usePageEnterStyle } from '@/lib/page-transition';
+import { PageEnter } from '@/lib/page-transition';
 import { SheetProvider } from '@/components/sheet';
 import { Platform, useColorScheme } from 'react-native';
 // Expo TaskManager.defineTask must run at module-evaluation time for headless background launches.
@@ -75,7 +75,6 @@ export default function Layout() {
           colors: { ...navigationBase.colors, background: backgroundColor },
         }
       : navigationBase;
-  const pageEnter = usePageEnterStyle();
 
   const fontsReady = fontsLoaded || fontError != null;
   const [splashPainted, setSplashPainted] = useState(Platform.OS === 'web');
@@ -98,9 +97,10 @@ export default function Layout() {
                     <ThemeProvider value={navigationTheme}>
                       <AppShell>
                         <Stack
+                          screenLayout={({ children }) => <PageEnter>{children}</PageEnter>}
                           screenOptions={{
                             headerShown: false,
-                            contentStyle: [{ backgroundColor }, pageEnter],
+                            contentStyle: { backgroundColor },
                           }}
                         >
                           <Stack.Screen name="(tabs)" options={{ title: 'Shinobu' }} />

@@ -40,7 +40,7 @@ export function SectionEnter({
   arrival?: { id: string; seen: Set<string> };
 }) {
   const reduceMotion = useReducedMotion();
-  const [animate] = useState(() => arrival == null || !arrival.seen.has(arrival.id));
+  const [animate, setAnimate] = useState(() => arrival == null || !arrival.seen.has(arrival.id));
 
   return (
     <AnimatedView
@@ -48,6 +48,13 @@ export function SectionEnter({
       onCSSAnimationStart={() => {
         if (arrival != null) arrival.seen.add(arrival.id);
       }}
+      onCSSAnimationEnd={
+        process.env.EXPO_OS === 'web'
+          ? () => {
+              setAnimate(false);
+            }
+          : undefined
+      }
       style={{
         animationName: animate ? (reduceMotion ? sectionFading : sectionEntering) : 'none',
         animationDuration: `${DURATION.swap}ms`,
