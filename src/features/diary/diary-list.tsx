@@ -1,16 +1,16 @@
 import { useReducer, useRef, useState } from 'react';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 
 import { ActionableRow } from '@/components/actionable-row';
-import { AnimatedView } from '@/components/animated-view';
+import { AnimatedView, OffsetScrollView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { CenteredNotice } from '@/components/centered-notice';
 import { List, type LegendListRef } from '@/components/List';
 import { RAIL_LINE, RAIL_W, RailHead } from '@/components/rail-head';
-import { ScrollToTopFab, scrollToTopVisibility } from '@/components/scroll-to-top-fab';
+import { ScrollToTopFab } from '@/components/scroll-to-top-fab';
 import { RefreshControl } from '@/components/refresh-control';
 import { SectionEnter } from '@/components/section-enter';
 import { Poster } from '@/components/poster';
@@ -572,7 +572,7 @@ export function DiaryList({
 }: DiaryListProps) {
   const reduceMotion = useReducedMotion();
   const listRef = useRef<LegendListRef>(null);
-  const [showScrollTop, setShowScrollTop] = useState(false);
+  const scrollY = useSharedValue(0);
   const { expanded, toggle: toggleCluster } = useListDisclosure();
   const collapsedDays = useCollapsedDiaryDays();
   const inPages = useReadingInPages();
@@ -659,11 +659,6 @@ export function DiaryList({
     }
   }
 
-  function handleScroll(event: NativeSyntheticEvent<NativeScrollEvent>) {
-    const visible = scrollToTopVisibility(event.nativeEvent.contentOffset.y);
-    if (visible != null && visible !== showScrollTop) setShowScrollTop(visible);
-  }
-
   const sideMonth = visibleMonth ?? (days[0]?.key ?? today).slice(0, 7);
   const allHidden = format === 'ALL' && days.length > 0;
   const showAll = format !== 'ALL' && onSelectFormat != null;
@@ -674,7 +669,16 @@ export function DiaryList({
       <View className="flex-1">
         <List
           ref={listRef}
-          onScroll={handleScroll}
+          onScroll={
+            process.env.EXPO_OS === 'web'
+              ? (event) => scrollY.set(event.nativeEvent.contentOffset.y)
+              : undefined
+          }
+          renderScrollComponent={
+            process.env.EXPO_OS === 'web'
+              ? undefined
+              : (props) => <OffsetScrollView {...props} offset={scrollY} />
+          }
           data={items}
           extraData={[inPages, isFetchingNextPage]}
           keyExtractor={(item) => item.key}
@@ -807,7 +811,7 @@ export function DiaryList({
           onPress={() =>
             void listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion })
           }
-          visible={showScrollTop}
+          scrollY={scrollY}
         />
       </View>
       {wide && (

@@ -1,30 +1,24 @@
-import { useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   Platform,
   Text,
   View,
   type LayoutChangeEvent,
-  type ScrollViewInstance,
   type ViewStyle,
 } from 'react-native';
 import {
   interpolate,
   ReduceMotion,
-  useAnimatedReaction,
-  useAnimatedRef,
   useAnimatedStyle,
   useReducedMotion,
-  useScrollOffset,
   useSharedValue,
   withTiming,
   type EntryOrExitLayoutType,
-  type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scheduleOnRN } from 'react-native-worklets';
 
 import { ActionableRow } from '@/components/actionable-row';
-import { AnimatedView, GestureScrollView } from '@/components/animated-view';
+import { AnimatedView, OffsetScrollView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { CenteredNotice } from '@/components/centered-notice';
 import { Image } from '@/components/image';
@@ -38,7 +32,7 @@ import {
   useScrolledTitle,
   useScrolledTitleBarHeight,
 } from '@/components/scrolled-title';
-import { ScrollToTopFab, scrollToTopVisibility } from '@/components/scroll-to-top-fab';
+import { ScrollToTopFab } from '@/components/scroll-to-top-fab';
 import { Section } from '@/components/section';
 import { SectionEnter } from '@/components/section-enter';
 import { NativeSegmentedControl } from '@/components/native-segmented-control';
@@ -221,30 +215,6 @@ function TimelineEntry({
   );
 }
 
-function TimelineScrollToTop({
-  scrollY,
-  onPress,
-}: {
-  scrollY: SharedValue<number>;
-  onPress: () => void;
-}) {
-  const insets = useSafeAreaInsets();
-  const [visible, setVisible] = useState(false);
-  useAnimatedReaction(
-    () => scrollToTopVisibility(scrollY.get()),
-    (next, previous) => {
-      if (next != null && next !== previous) scheduleOnRN(setVisible, next);
-    },
-  );
-  return (
-    <ScrollToTopFab
-      onPress={onPress}
-      style={{ bottom: Math.max(24, insets.bottom + 12) }}
-      visible={visible}
-    />
-  );
-}
-
 export interface CreditTimelineProps {
   filmography: Filmography;
   header: ReactNode;
@@ -252,29 +222,6 @@ export interface CreditTimelineProps {
   sectionEntering?: EntryOrExitLayoutType;
   onItemPress: (item: NormalizedMediaItem) => void;
   onItemActions: (credit: Credit, roles: string) => void;
-}
-
-/**
- * Writes the scroll offset to `offset` on the UI thread. It replaces Legend
- * List's `sharedValues`, whose Reanimated sticky view logs a deps warning.
- */
-function OffsetScrollView({
-  offset,
-  ref,
-  ...props
-}: ComponentProps<typeof GestureScrollView> & { offset: SharedValue<number> }) {
-  const scrollRef = useAnimatedRef<ScrollViewInstance>();
-  useScrollOffset(scrollRef, offset);
-  return (
-    <GestureScrollView
-      {...props}
-      ref={(node: ScrollViewInstance | null) => {
-        scrollRef(node);
-        if (typeof ref === 'function') ref(node);
-        else if (ref != null) ref.current = node;
-      }}
-    />
-  );
 }
 
 export function CreditTimeline({
@@ -501,9 +448,10 @@ export function CreditTimeline({
           </Column>
         )}
       />
-      <TimelineScrollToTop
+      <ScrollToTopFab
         onPress={() => void listRef.current?.scrollToOffset({ offset: 0, animated: !reduceMotion })}
         scrollY={scrollY}
+        style={{ bottom: Math.max(24, insets.bottom + 12) }}
       />
       {Platform.OS === 'web' && (
         <RoleSheet

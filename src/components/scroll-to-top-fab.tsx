@@ -1,5 +1,12 @@
+import { useState } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
-import { Keyframe, useReducedMotion } from 'react-native-reanimated';
+import {
+  Keyframe,
+  useAnimatedReaction,
+  useReducedMotion,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Fab } from '@/components/fab';
@@ -14,7 +21,7 @@ const HIDE_BELOW = 200;
  * it keeps its state. One threshold would replay the enter and exit on every
  * crossing while a slow scroll hovers near it.
  */
-export function scrollToTopVisibility(offsetY: number): boolean | null {
+function scrollToTopVisibility(offsetY: number): boolean | null {
   'worklet';
   return offsetY > SHOW_PAST ? true : offsetY < HIDE_BELOW ? false : null;
 }
@@ -48,16 +55,23 @@ const fabFadingOut = fadeOut(DURATION.exit);
  * clears the safe area; a tab screen moves it above its tab bar with `className`.
  */
 export function ScrollToTopFab({
-  visible,
+  scrollY,
   onPress,
   className,
   style,
 }: {
-  visible: boolean;
+  scrollY: SharedValue<number>;
   onPress: () => void;
   className?: string;
   style?: StyleProp<ViewStyle>;
 }) {
+  const [visible, setVisible] = useState(false);
+  useAnimatedReaction(
+    () => scrollToTopVisibility(scrollY.get()),
+    (next, previous) => {
+      if (next != null && next !== previous) scheduleOnRN(setVisible, next);
+    },
+  );
   // Reanimated web pins custom-Keyframe rects, so web only fades.
   const fadeOnly = useReducedMotion() || process.env.EXPO_OS === 'web';
   if (!visible) return null;
