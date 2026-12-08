@@ -13,12 +13,11 @@ import { screenHeaderTopPadding } from '@/components/screen-header-spacing';
 import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { filterWatchlistEntries, parseWatchlistProvider } from '@/features/watchlist/filter';
-import { PosterWall } from '@/features/media-layout/poster-wall';
+import { MediaLayout } from '@/features/media-layout/media-layout';
 import { WallSkeleton } from '@/features/anime-seasons/wall-skeleton';
 import { MediaToolbarSkeleton } from '@/features/media-layout/media-toolbar';
 import type { WatchlistEntry } from '@/features/watchlist/types';
 import { useSuspenseWatchlistQuery } from '@/features/watchlist/use-watchlist-entries';
-import { WatchlistRows } from '@/features/media-layout/watchlist-rows';
 import { WatchlistToolbar } from '@/features/watchlist/watchlist-toolbar';
 import { sortMediaEntries } from '@/lib/media-sort';
 import { useMediaSort } from '@/state/prefs/media-sort';
@@ -86,7 +85,6 @@ function WatchlistGrid({
   const pages = useLetterboxdWatchlistPagesQuery();
   const view = useWatchlistView();
   const sort = useMediaSort('watchlist');
-  const Layout = view === 'grid' ? PosterWall : WatchlistRows;
   const enriched = entries.map((entry, index) => ({ ...entry, item: metadata.items[index] }));
   const shown = sortMediaEntries(filterWatchlistEntries(enriched, provider), sort);
   const onItemActions = (item: NormalizedMediaItem) => {
@@ -152,7 +150,7 @@ function WatchlistGrid({
         />
       </CenteredNotice>
     ) : (
-      <Layout
+      <MediaLayout
         entries={shown}
         footer={
           <LoadMoreFooter

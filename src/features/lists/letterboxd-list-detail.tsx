@@ -9,8 +9,7 @@ import { Skeleton } from '@/components/skeleton';
 import { WallSkeleton } from '@/features/anime-seasons/wall-skeleton';
 import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
-import { PosterWall } from '@/features/media-layout/poster-wall';
-import { WatchlistRows } from '@/features/media-layout/watchlist-rows';
+import { MediaLayout } from '@/features/media-layout/media-layout';
 import { MediaSortControl, SortingLoadedNotice } from '@/features/media-layout/media-sort-control';
 import { MediaToolbar, MediaToolbarSkeleton } from '@/features/media-layout/media-toolbar';
 import { DURATION } from '@/lib/motion';
@@ -50,7 +49,6 @@ export function LetterboxdListFilms({
   const view = useWatchlistView();
   const sort = useMediaSort('lists');
   const reducedMotion = useReducedMotion();
-  const Layout = view === 'grid' ? PosterWall : WatchlistRows;
   const loaded = [
     ...new Map(
       (pages.data?.pages.flatMap((page) => page.items) ?? []).map((item) => [item.id, item]),
@@ -135,7 +133,7 @@ export function LetterboxdListFilms({
           </CenteredNotice.Actions>
         </CenteredNotice>
       ) : (
-        <Layout
+        <MediaLayout
           showActions={target != null}
           itemLayoutAnimation={
             Platform.OS === 'web' || reducedMotion ? undefined : membershipLayout

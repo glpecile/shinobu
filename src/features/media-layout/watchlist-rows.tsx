@@ -128,10 +128,12 @@ export function WatchlistRows({
   watched,
   showActions,
   itemLayoutAnimation,
+  start,
 }: MediaLayoutProps) {
   const paddingBottom = useListEndPadding(showActions);
   return (
     <List
+      {...start}
       className="flex-1"
       contentContainerStyle={{ paddingTop: 4, paddingBottom }}
       data={entries}
