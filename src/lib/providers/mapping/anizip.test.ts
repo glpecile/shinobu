@@ -5,8 +5,7 @@ import { fetchAniZipEpisodeMap, fetchAniZipIds } from './anizip';
 
 /**
  * Fixtures are trimmed captures of real `api.ani.zip/mappings` responses
- * (probed 2026-07-26/27), not hand-written interfaces — the discipline
- * docs/solutions/trakt-progress-episodes-have-no-season-field.md exists for.
+ * (probed 2026-07-26/27), not hand-written interfaces.
  * Only `overview`/`summary`/`image`/`rating` and the non-English titles were
  * dropped; every field the decoder reads is verbatim.
  */

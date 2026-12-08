@@ -66,7 +66,7 @@ function isGraphqlQuery(body: string): boolean {
 
 /**
  * Idempotent reads only. Simkl's API host replays just `/sync/activities`:
- * `/sync/all-items` must stay gated on it (docs/solutions/simkl-rate-limits-and-write-lock.md).
+ * `/sync/all-items` must stay gated on it.
  */
 function isReplayable(url: string, method: string, body: string | undefined): boolean {
   if (method === 'POST') return url === ANILIST_GRAPHQL_URL && body != null && isGraphqlQuery(body);

@@ -58,7 +58,7 @@ export function ScrollToTopFab({
   className?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  // docs/solutions/reanimated-web-keyframe-pins-position.md
+  // Reanimated web pins custom-Keyframe rects, so web only fades.
   const fadeOnly = useReducedMotion() || process.env.EXPO_OS === 'web';
   if (!visible) return null;
   return (

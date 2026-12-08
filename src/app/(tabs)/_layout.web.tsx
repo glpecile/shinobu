@@ -7,7 +7,7 @@ function TabPage() {
   return (
     <View className="flex-1" key={state.routes[state.index].key}>
       {/* `Navigator.Slot` alone never reports its screen focused, so every tab's
-          `<Head>` stayed unmounted (docs/solutions/web-tab-titles-never-set.md). */}
+          `<Head>` stayed unmounted. */}
       <NavigationContent>
         <Navigator.Slot />
       </NavigationContent>

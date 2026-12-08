@@ -30,8 +30,7 @@ import type { NormalizedMediaItem } from '@/types/media';
  * This file *does* still import the real `./mapping` (relative) while other
  * suites (`enrich.test.ts`, `use-log-media.test.ts`, …) fake the whole
  * module via `mock.module('@/state/queries/mapping', …)` — that combination
- * needs `bun test --isolate` to pass as a full suite; see
- * docs/solutions/bun-test-mock-module-cross-file-leak.md.
+ * needs `bun test --isolate` to pass as a full suite.
  */
 
 const store = new Map<string, string>();
@@ -79,8 +78,8 @@ mock.module('expo-crypto', () => ({
   digestStringAsync: async () => 'unused',
 }));
 
-// `tmdbToken()` is gated on `isServer()` (`typeof window === 'undefined'`,
-// docs/solutions/expo-web-ssr-mmkv-storage-on-server.md) and bun has no
+// `tmdbToken()` is gated on `isServer()` (`typeof window === 'undefined'`)
+// and bun has no
 // `window` by default — faked in here (the `letterboxd.test.ts`/
 // `up-next.test.ts` precedent) so `movieSearchQuery`'s TMDB fallback actually
 // resolves a token instead of reading as permanently server-side. Removed

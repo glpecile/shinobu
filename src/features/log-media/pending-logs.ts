@@ -40,7 +40,7 @@ const listeners = new Set<() => void>();
 let storage: MMKV | null = null;
 let snapshot: readonly PendingLog[] | null = null;
 
-/** Never on the server: MMKV is `localStorage` on web (docs/solutions/expo-web-ssr-mmkv-storage-on-server.md). */
+/** Never on the server: MMKV is `localStorage` on web. */
 function store(): MMKV | null {
   if (typeof window === 'undefined') return null;
   if (storage == null) {

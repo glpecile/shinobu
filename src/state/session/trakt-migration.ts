@@ -52,8 +52,7 @@ export function hardcoverListsGranted(): boolean {
 /**
  * True when a connect made since lists shipped still lacks the list scopes.
  * Hardcover caps a grant at what the app registration allows, so another
- * connect changes nothing until the registration allows them
- * (docs/solutions/hardcover-list-scopes.md).
+ * connect changes nothing until the registration allows them.
  */
 export function hardcoverListsRefused(): boolean {
   return getProviderSession(Provider.Hardcover)?.scopes != null && !hardcoverListsGranted();

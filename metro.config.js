@@ -14,7 +14,6 @@ const uniwindConfig = withUniwindConfig(config, {
 
 // Uniwind 1.13 swaps `react-native` for a re-export that lacks RN 0.88's
 // `AssetRegistry`, so expo-asset (Android tab-icon fonts) gets undefined.
-// (docs/solutions/uniwind-rn-088-missing-asset-registry.md)
 const uniwindResolveRequest = uniwindConfig.resolver.resolveRequest;
 uniwindConfig.resolver.resolveRequest = (context, moduleName, platform) =>
   platform !== 'web' &&
@@ -30,7 +29,7 @@ uniwindConfig.transformer.getTransformOptions = async (...args) => {
 };
 
 // Metro has no Cloudflare Worker, so /api/* proxy routes 404 in web dev.
-// Forward them to local `wrangler dev` (docs/solutions/local-web-dev-proxy-middleware.md).
+// Forward them to local `wrangler dev`.
 const WORKER_DEV_ORIGIN = process.env.SHINOBU_WORKER_DEV_ORIGIN ?? 'http://localhost:8787';
 const WORKER_PROXY_PREFIXES = [
   '/api/serializd/',

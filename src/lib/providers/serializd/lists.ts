@@ -186,7 +186,7 @@ const Editor = Schema.Struct({
  * Saves through `/list/edit`, which replaces the whole list: every setting and
  * entry (with its note) comes from a fresh, complete read, overridden by `edit`.
  * Entries and collaborators go out in the editor's write shape, not the read
- * shape; the read shape answers 500 (docs/solutions/list-membership-write-endpoints.md).
+ * shape; the read shape answers 500.
  */
 const saveSerializdEditor = Effect.fn('serializd.saveEditor')(function* (
   deps: SerializdDeps,

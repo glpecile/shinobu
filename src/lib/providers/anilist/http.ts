@@ -24,7 +24,7 @@ export const ANILIST_GRAPHQL_URL = 'https://graphql.anilist.co';
 const cooldowns = new WeakMap<AniListDeps['fetch'], number>();
 
 /**
- * AniList's edge returns 403 without a `Referer` (docs/solutions/anilist-api-outage-403.md).
+ * AniList's edge returns 403 without a `Referer`.
  * Browsers ignore forbidden headers and send the real origin; native needs this explicitly.
  */
 export const ANILIST_REFERER = `${SHINOBU_WEB_DOMAIN}/`;

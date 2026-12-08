@@ -43,8 +43,8 @@ mock.module('expo-crypto', () => ({
   digestStringAsync: async () => 'unused',
 }));
 
-// The TMDB token read is gated on `isServer()` (`typeof window === 'undefined'`,
-// docs/solutions/expo-web-ssr-mmkv-storage-on-server.md) and bun has no
+// The TMDB token read is gated on `isServer()` (`typeof window === 'undefined'`)
+// and bun has no
 // `window`. That gate is also what makes the no-token case testable at all:
 // `tmdbToken()` memoizes the first *client* read for the process, so the
 // no-token suite below runs first, while `window` is still absent, and the
@@ -368,8 +368,8 @@ describe('fetchLetterboxdReleaseInputs', () => {
       watchlist: [film('the-odyssey', 'The Odyssey', 2026)],
     });
 
-    // The id leg's year gate returns null rather than Kubrick's back catalogue
-    // (docs/solutions/trakt-text-search-wrong-movie-match.md); a null id has to
+    // The id leg's year gate returns null rather than Kubrick's back catalogue;
+    // a null id has to
     // stop the resolve dead instead of falling through to some other film.
     expect(await fetchLetterboxdReleaseInputs(client, NOW)).toEqual([]);
   });

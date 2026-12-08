@@ -96,7 +96,7 @@ function DiaryScreen() {
       </CenteredNotice>
     );
   } else if (diary.isLoading) {
-    // Wait for all providers before revealing so staggered arrivals don't reshuffle rows (docs/solutions/diary-reshuffles-while-providers-land.md).
+    // Wait for all providers before revealing so staggered arrivals don't reshuffle rows.
     filter = formatControl;
     content = <DiaryListSkeleton reading={reading} />;
   } else if (diary.allFailed) {

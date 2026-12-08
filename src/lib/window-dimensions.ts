@@ -13,8 +13,7 @@ function subscribe(onChange: () => void): () => void {
  * The window size, like React Native's `useWindowDimensions`. On web,
  * hydration reads the prerender's 0 × 0 and the next commit reads the real
  * window. A first render at the real width would branch away from the static
- * HTML and throw React's hydration error #418
- * (docs/solutions/web-hydration-error-418.md).
+ * HTML and throw React's hydration error #418.
  */
 export function useWindowDimensions(): ScaledSize {
   return useSyncExternalStore(

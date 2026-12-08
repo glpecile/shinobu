@@ -49,8 +49,7 @@ export function MediaCarousel({
         data={items}
         estimatedItemSize={CARD_WIDTH + CARD_GAP}
         keyExtractor={(item) => item.id}
-        // Legend List drops horizontal `contentContainerStyle` padding on web
-        // (docs/solutions/legend-list-horizontal-content-padding-web.md).
+        // Legend List drops horizontal `contentContainerStyle` padding on web.
         ListHeaderComponent={<View style={{ width: EDGE_GUTTER }} />}
         ListFooterComponent={<View style={{ width: EDGE_GUTTER - CARD_GAP }} />}
         renderItem={({ item }) => {

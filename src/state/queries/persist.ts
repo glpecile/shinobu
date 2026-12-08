@@ -28,8 +28,8 @@ let cache: MMKV | null = null;
 
 /**
  * Lazy and never on the server: MMKV falls back to `localStorage` on web,
- * which doesn't exist during Expo Router's SSR pass
- * (docs/solutions/expo-web-ssr-mmkv-storage-on-server.md). Every op degrades
+ * which doesn't exist during Expo Router's SSR pass.
+ * Every op degrades
  * to a no-op there, so a server render simply restores nothing.
  */
 function storage(): MMKV | null {

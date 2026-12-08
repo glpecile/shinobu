@@ -7,7 +7,7 @@ import { redditSearch } from '@/lib/http/worker-api/discussions';
  * headers, redirects, cookies, CORS headers, JSON API, comments, media, writes,
  * or logging. Only an Atom feed is served under the app origin, with nosniff
  * and a locked CSP. Upstream latency is bounded; successful reads cache for ten
- * minutes. See docs/solutions/reddit-logged-out-json-blocked.md.
+ * minutes.
  */
 export function isRedditProxyRequest(url: URL): boolean {
   return url.pathname.startsWith(redditSearch.prefix);

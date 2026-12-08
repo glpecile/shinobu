@@ -47,7 +47,7 @@ function buildSimklUrl(clientId: string, baseUrl: string, path: string): string 
  * `rate_limit` body (plan 0034 KTD-3), distinct from the 429 request-rate cap.
  * Both must map to `ProviderRateLimitError` so the retry predicate treats them
  * identically — a blind retry inside the lock window can only collide again
- * (the AniList lesson, docs/solutions/anilist-rate-limit-retry-storm.md).
+ * (the AniList lesson).
  */
 function isRateLimitBody(text: string): boolean {
   try {

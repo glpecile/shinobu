@@ -293,8 +293,7 @@ describe('the movie calendars', () => {
 
     for (const [read, path, kind] of [
       [getMyMoviesCalendar, '/calendars/my/movies/2026-07-27/7?extended=full,images', 'theatrical'],
-      // `streaming`, not `digital` — the type name is confirmed live in
-      // docs/solutions/trakt-streaming-calendar-path.md.
+      // `streaming`, not `digital` — the type name is confirmed live.
       [
         getMyStreamingCalendar,
         '/calendars/my/streaming/2026-07-27/7?extended=full,images',

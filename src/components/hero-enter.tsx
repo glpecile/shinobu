@@ -11,7 +11,7 @@ import { PROVIDERS } from '@/lib/providers/registry';
 export const COPY_STAGGER = 60;
 const HERO_ENTER_DURATION = 450;
 
-/** Native `filter` re-rasterizes the view every frame it animates (docs/solutions/season-switch-jank-remount-and-blur-on-native.md). */
+/** Native `filter` re-rasterizes the view every frame it animates. */
 const heroEntering =
   process.env.EXPO_OS === 'web'
     ? {

@@ -57,9 +57,9 @@ export default function Layout() {
   });
   const [persister] = useState(createQueryPersister);
 
-  // React Navigation paints its own default background inline (docs/solutions/web-fouc-on-boot.md).
+  // React Navigation paints its own default background inline.
   // Web uses var() because static prerender has no matchMedia and React doesn't patch hydrated
-  // inline styles (docs/solutions/web-prerender-bakes-js-resolved-colors.md).
+  // inline styles.
   const colorScheme = useColorScheme();
   const backgroundColor =
     Platform.OS === 'web'

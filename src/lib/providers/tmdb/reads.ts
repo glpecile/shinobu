@@ -323,8 +323,8 @@ export function getStudio(
 /**
  * Title → candidate movies, for items that carry no cross-provider id at all
  * (a Letterboxd watchlist film is slug + title + year). The caller picks the
- * real film with `pickMovieMatch`'s year gate — never the raw top hit
- * (docs/solutions/trakt-text-search-wrong-movie-match.md) — then reads its
+ * real film with `pickMovieMatch`'s year gate — never the raw top hit —
+ * then reads its
  * `externalIds.tmdb`. Unlike the Trakt text-search path, this needs only the
  * builder TMDB token, so a Letterboxd-only user still gets metadata.
  *

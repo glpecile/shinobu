@@ -10,7 +10,7 @@ export { longPressAction, type PressBehavior } from './press-behavior';
 
 /*
  * Web: react-native-web's Pressable, not pressto, whose gesture handler and
- * Reanimated mappers run in JS here (docs/solutions/web-pressables-skip-gesture-handler.md).
+ * Reanimated mappers run in JS here.
  */
 
 const ACTIVE_OPACITY = 0.5;
@@ -48,8 +48,7 @@ function WebPresstable({
   const state = rest.accessibilityState;
   return (
     <Pressable
-      // react-native-web drops `accessibilityState`
-      // (docs/solutions/pressto-accessibility-state-not-mapped-on-web.md).
+      // react-native-web drops `accessibilityState`.
       aria-busy={state?.busy}
       aria-disabled={state?.disabled}
       aria-expanded={state?.expanded}

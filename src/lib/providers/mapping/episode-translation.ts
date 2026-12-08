@@ -210,7 +210,7 @@ function extrapolate(
  * pair first, then the gap-free `absolute` axis for the single-continuous-season case
  * (a tracker that keeps one season yields canonical `{1, absolute}`). `null` on
  * a miss *or* an ambiguous match — a wrong episode number is worse than no
- * write (docs/solutions/trakt-text-search-wrong-movie-match.md).
+ * write.
  */
 export function entryNumberFor(
   map: AniZipEpisodeMap,

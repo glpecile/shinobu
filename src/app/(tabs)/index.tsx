@@ -115,7 +115,7 @@ function FeedScreen() {
     warmProviderConnections(connected);
   }, [connected]);
   const watchlistConnected = watchlistReadProviders(connected).length > 0;
-  // Gate on feedProviders (empty on SSR) so MMKV isn't read during web SSR (docs/solutions/expo-web-ssr-mmkv-storage-on-server.md).
+  // Gate on feedProviders (empty on SSR) so MMKV isn't read during web SSR.
   const letterboxdUsername = feedProviders.includes(Provider.Letterboxd)
     ? getLetterboxdUsername()
     : null;

@@ -29,8 +29,7 @@ const CHIP_STAGGER_STEPS = 5;
 
 /**
  * Must stay a Reanimated preset (`FadeIn`), never a custom `Keyframe`: on web,
- * custom keyframes pin elements to `position: absolute` after cleanup
- * (docs/solutions/reanimated-web-keyframe-pins-position.md).
+ * custom keyframes pin elements to `position: absolute` after cleanup.
  */
 const chipEntering = Array.from({ length: CHIP_STAGGER_STEPS }, (_, step) =>
   fadeIn(DURATION.swap).delay(step * CHIP_STAGGER),
@@ -45,7 +44,7 @@ function chipAnimation(index: number, reduceMotion: boolean): EntryOrExitLayoutT
 
 const ROW_EPSILON = 2;
 
-/** Pre-measurement fallback height so the sheet opens clipped rather than at full expanded height (docs/solutions/sheet-scroller-swap-render-loop.md). */
+/** Pre-measurement fallback height so the sheet opens clipped rather than at full expanded height. */
 const ESTIMATED_ROW_HEIGHT = 36;
 
 const MAX_MEASURED_LISTS = 64;

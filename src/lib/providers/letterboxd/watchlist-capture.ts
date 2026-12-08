@@ -15,7 +15,7 @@
  * so you can drive the site's own control by hand, in both directions.
  *
  * **Deliberately not wired to anything in the app.** Its output is a recorded
- * finding in `docs/solutions/letterboxd-watchlist-write.md`, and only that
+ * finding, and only that
  * finding may unlock the adapter and the registry flip.
  *
  * ## What must come out of it, before any adapter is written
@@ -30,8 +30,7 @@
  * stay `'manual'`** — and the page-1 watchlist cache is not an acceptable
  * mitigation, because a wrong heuristic there *removes* rather than duplicates.
  *
- * Web stays banned regardless: no Worker rule is added
- * (`docs/solutions/letterboxd-web-proxy.md`).
+ * Web stays banned regardless: no Worker rule is added.
  */
 
 /** One observed request/response pair, already redacted. */
@@ -171,8 +170,7 @@ export function buildCaptureScript(): string {
 }
 
 /**
- * The captures as the markdown that lands in
- * `docs/solutions/letterboxd-watchlist-write.md`. Built here rather than in the
+ * The captures as markdown. Built here rather than in the
  * screen so the deliverable is the same whether you copy it off the device or
  * read it off a log.
  */

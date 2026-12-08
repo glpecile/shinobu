@@ -37,8 +37,7 @@ function optsOut(body: readonly ESTree.Node[] | undefined): boolean {
   return false;
 }
 
-// React Compiler silently ships uncompiled functions instead of failing the build
-// (docs/solutions/react-compiler-silent-bailouts.md).
+// React Compiler silently ships uncompiled functions instead of failing the build.
 export default defineRule({
   meta: {
     type: 'problem',

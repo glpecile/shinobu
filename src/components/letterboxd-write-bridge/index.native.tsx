@@ -11,8 +11,7 @@ import { useHasLetterboxdWriteSession } from '@/state/session/letterboxd';
 
 /**
  * Runs Letterboxd writes inside a WebView sharing the native login cookie
- * store; replayed cookies land as signed-out at the origin
- * (docs/solutions/letterboxd-no-api-fallback.md).
+ * store; replayed cookies land as signed-out at the origin.
  */
 export function LetterboxdWriteBridge() {
   const hasSession = useHasLetterboxdWriteSession();

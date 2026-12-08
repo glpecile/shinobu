@@ -68,8 +68,8 @@ export function Sheet({ open, onClose, children, lazy }: SheetProps) {
       }}
       scrimColor={scrim}
       settleDuration={settleDuration}
-      // Move the host above the keyboard, never the content, which crashes Fabric
-      // (docs/solutions/bottom-sheet-content-detent-clips-tall-content.md). The lib
+      // Move the host above the keyboard, never the content, which crashes Fabric.
+      // The lib
       // types `style` as static, but `wrapNativeView` forwards animated styles to it.
       style={lift as unknown as ViewStyle}
       wrapNativeView={createAnimatedComponent}
@@ -106,8 +106,7 @@ function subscribeNothing() {
 /**
  * Keeps one `ScrollView` mounted with an explicit measured height: a `ScrollView`
  * without an explicit height pins the native `'content'` detent to full cap, and
- * swapping between `ScrollView` and `View` unmounts children into a layout loop
- * (docs/solutions/sheet-scroller-swap-render-loop.md).
+ * swapping between `ScrollView` and `View` unmounts children into a layout loop.
  */
 function SheetContent({ open, children }: { open: boolean; children: ReactNode }) {
   // Closed sheets stay mounted, so only the open one listens: otherwise a

@@ -15,7 +15,7 @@ import type {
   UpNextInputs,
 } from './types';
 
-/** Capped by Trakt's 1000 req / 5 min authed rate limit (docs/solutions/trakt-watched-endpoints-2026-api-changes.md). */
+/** Capped by Trakt's 1000 req / 5 min authed rate limit. */
 const UP_NEXT_POOL_SIZE = 20;
 
 export const UP_NEXT_WINDOW_DAYS = 7;
