@@ -22,14 +22,25 @@ export function NativeSwitch({
   // Cast: react-native-web's on-state thumb prop, which React Native's types lack.
   const activeThumb = { activeThumbColor: accentForeground } as object;
   return (
-    <Switch
-      {...activeThumb}
-      accessibilityLabel={accessibilityLabel}
-      disabled={disabled}
-      onValueChange={onValueChange}
-      thumbColor={muted}
-      trackColor={{ false: border, true: accent }}
-      value={value}
-    />
+    <label
+      style={{
+        alignItems: 'center',
+        cursor: disabled ? 'default' : 'pointer',
+        display: 'inline-flex',
+        minHeight: 44,
+        touchAction: 'manipulation',
+      }}
+    >
+      <Switch
+        {...activeThumb}
+        accessibilityLabel={accessibilityLabel}
+        disabled={disabled}
+        onValueChange={onValueChange}
+        style={{ height: 24, width: 48 }}
+        thumbColor={muted}
+        trackColor={{ false: border, true: accent }}
+        value={value}
+      />
+    </label>
   );
 }
