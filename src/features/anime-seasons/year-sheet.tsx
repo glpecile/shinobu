@@ -28,7 +28,7 @@ export function YearSheet({
       <Sheet.Header className="items-center mb-3">
         <Eyebrow>Jump to year</Eyebrow>
       </Sheet.Header>
-      <View className="flex-row flex-wrap gap-2">
+      <View className="grid grid-cols-4 gap-2">
         {years.map((year) => {
           const selected = year === value;
           return (
@@ -36,8 +36,7 @@ export function YearSheet({
               accessibilityRole="button"
               accessibilityState={{ selected }}
               className={cn(
-                // Four to a row with the wrap gap.
-                'w-[23%] py-2.5 items-center rounded-lg border border-border',
+                'py-2.5 items-center rounded-lg border border-border',
                 selected && 'bg-foreground border-foreground',
               )}
               key={year}
