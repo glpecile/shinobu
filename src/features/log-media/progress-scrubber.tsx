@@ -61,8 +61,8 @@ export function ProgressScrubber({
   const pan = usePanGesture({
     runOnJS: true,
     enabled: !disabled,
-    activeOffsetX: [-4, 4],
-    failOffsetY: [-12, 12],
+    activeOffsetX: [-8, 8],
+    failOffsetY: [-8, 8],
     onUpdate: (event) => seek(event.x),
     onFinalize: () => {
       snapped.current = null;
