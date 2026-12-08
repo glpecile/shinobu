@@ -113,7 +113,7 @@ export function HardcoverListItems({ id }: { id: number }) {
         leading={
           <>
             {list.ranked && (
-              <Text className="text-muted font-display text-base w-8 mr-3 text-right tabular-nums">
+              <Text className="text-muted font-display text-base w-8 shrink-0 mr-3 text-right tabular-nums">
                 {entry.position}
               </Text>
             )}

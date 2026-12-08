@@ -225,13 +225,13 @@ export default function AnimeSeasonsScreen() {
       <Head>
         <title>{`${animeSeasonLabel(window)} Anime — Shinobu`}</title>
       </Head>
-      <View className={cn('flex-row items-center gap-3 px-6', screenHeaderTopPadding, 'pb-2')}>
+      <View className={cn('flex-row items-center gap-1 xs:gap-3 px-6', screenHeaderTopPadding, 'pb-2')}>
         <BackButton className="-ml-2" onPress={goBack} />
         <Text className="text-2xl font-display text-foreground">Anime</Text>
         <YearStepper className="ml-auto -mr-3" onChange={setWindow} window={window} />
       </View>
-      <View className="sm:flex-row sm:items-center">
-        <View className="px-6 pb-3 sm:pe-0">
+      <View className="lg:flex-row lg:items-center">
+        <View className="px-6 pb-3 lg:pe-0">
           <SeasonStrip
             className="sm:w-96"
             onChange={setWindow}
@@ -239,7 +239,7 @@ export default function AnimeSeasonsScreen() {
             window={window}
           />
         </View>
-        <View className="sm:flex-1">
+        <View className="lg:flex-1">
           <MediaToolbar view={view}>
             <NativeSegmentedControl
               accessibilityLabel="Format"

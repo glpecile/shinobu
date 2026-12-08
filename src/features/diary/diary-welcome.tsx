@@ -19,11 +19,16 @@ import { DiaryList } from './diary-list';
 import { dayKeyForInstant } from './merge';
 
 const BEAT = 1800;
+/** Copy right edge, including horizontal padding. */
+const COPY_END = 512;
+const COPY_FADE = 200;
 
 export function DiaryWelcome({ timeZone }: { timeZone: string }) {
   // `useCSSVariable`, not `useThemeColor`: the fades compose a transparent stop.
   const background = useCSSVariable('--color-background');
-  const wide = useWindowDimensions().width >= 768;
+  const { width, height } = useWindowDimensions();
+  const wide = width >= 1024;
+  const showSample = wide || height >= 600;
   const focused = useIsFocused();
   const reduceMotion = useReducedMotion();
   const [step, setStep] = useState(0);
@@ -51,7 +56,7 @@ export function DiaryWelcome({ timeZone }: { timeZone: string }) {
         className="absolute inset-0 opacity-75"
         style={[{ pointerEvents: 'none' }, wide && { left: 'auto', width: '70%', maxWidth: 960 }]}
       >
-        {hydrated && (
+        {hydrated && showSample && (
           <DiaryList
             days={sampleDiaryDays(new Date(), timeZone, landed)}
             failedProviders={[]}
@@ -75,6 +80,22 @@ export function DiaryWelcome({ timeZone }: { timeZone: string }) {
           />
         )}
       </View>
+      {wide && fade != null && (
+        <LinearGradient
+          colors={[fade, fade, `${fade}00`]}
+          end={{ x: 1, y: 0.5 }}
+          locations={[0, COPY_END / (COPY_END + COPY_FADE), 1]}
+          start={{ x: 0, y: 0.5 }}
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            width: COPY_END + COPY_FADE,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
       {!wide && fade != null && (
         <LinearGradient
           colors={[`${fade}00`, `${fade}E6`, fade]}
@@ -84,9 +105,9 @@ export function DiaryWelcome({ timeZone }: { timeZone: string }) {
       )}
       <GestureScrollView
         className="flex-1"
-        contentContainerClassName="grow justify-end md:justify-center"
+        contentContainerClassName="grow justify-end lg:justify-center"
       >
-        <View className="w-full max-w-2xl px-6 pt-4 pb-8 ios:pb-28 md:px-16 md:pb-0">
+        <View className="w-full max-w-2xl px-6 pt-4 pb-8 ios:pb-28 lg:px-16 lg:pb-0">
           <HeroEnter className="mb-5">
             <HeroProviders />
           </HeroEnter>
