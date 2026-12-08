@@ -160,6 +160,7 @@ export function PosterWall({
   watched,
   showActions,
   itemLayoutAnimation,
+  start,
 }: MediaLayoutProps) {
   const { columns, rowHeight } = useWallMetrics();
   const paddingBottom = useListEndPadding(showActions);
@@ -169,6 +170,7 @@ export function PosterWall({
       // Column count is baked into cell geometry — remount so no row keeps a
       // stale span after a rotation or window resize.
       key={`columns-${columns}`}
+      {...start}
       className="flex-1"
       contentContainerStyle={{
         paddingHorizontal: EDGE_PAD - GAP / 2,
