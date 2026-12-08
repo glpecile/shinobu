@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import {
   GestureDetector,
@@ -6,7 +6,10 @@ import {
   usePanGesture,
   useTapGesture,
 } from 'react-native-gesture-handler';
+import { useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
+import { AnimatedView } from '@/components/animated-view';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { pageAt, percentRead, stepPage } from './reading-share';
@@ -27,23 +30,36 @@ export function ProgressScrubber({
   onStep: (by: 1 | -1) => void;
   disabled: boolean;
 }) {
-  const track = useRef({ x: 0, width: 0 });
-  const snapped = useRef<number | null>(null);
+  const track = useSharedValue({ x: 0, width: 0 });
+  const snapped = useSharedValue<number | null>(null);
   // The page this gesture last sent.
-  const sent = useRef<number | null>(null);
+  const sent = useSharedValue<number | null>(null);
   const share = (page / total) * 100;
   const percent = percentRead(page, total);
+  const at = useSharedValue(share);
+  const drag = useSharedValue(0);
+  const [settledDrag, setSettledDrag] = useState(0);
+  const shown = useDerivedValue(() => (drag.get() === settledDrag ? share : at.get()));
+  const fillStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: `${shown.get() - 100}%` }],
+  }));
+  const thumbStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: `${shown.get()}%` }],
+  }));
 
   function seek(x: number) {
-    if (track.current.width === 0) return;
-    const at = Math.min(100, Math.max(0, ((x - track.current.x) / track.current.width) * 100));
-    const mark = [0, ...MARKS, 100].find((m) => Math.abs(at - m) < SNAP) ?? null;
-    if (mark != null && mark !== snapped.current) haptics.selection();
-    snapped.current = mark;
-    const next = pageAt(mark ?? at, total);
-    if (next === sent.current) return;
-    sent.current = next;
-    onChange(next);
+    'worklet';
+    const { x: left, width } = track.get();
+    if (width === 0) return;
+    const place = Math.min(100, Math.max(0, ((x - left) / width) * 100));
+    const mark = [0, ...MARKS, 100].find((m) => Math.abs(place - m) < SNAP) ?? null;
+    if (mark != null && mark !== snapped.get()) scheduleOnRN(haptics.selection);
+    snapped.set(mark);
+    const next = pageAt(mark ?? place, total);
+    if (next === sent.get()) return;
+    sent.set(next);
+    at.set((next / total) * 100);
+    scheduleOnRN(onChange, next);
   }
 
   function jump(by: number) {
@@ -51,22 +67,26 @@ export function ProgressScrubber({
   }
 
   const tap = useTapGesture({
-    runOnJS: true,
     enabled: !disabled,
     onActivate: (event) => {
       seek(event.x);
-      sent.current = null;
+      sent.set(null);
+      snapped.set(null);
     },
   });
   const pan = usePanGesture({
-    runOnJS: true,
     enabled: !disabled,
     activeOffsetX: [-8, 8],
     failOffsetY: [-8, 8],
+    onActivate: (event) => {
+      drag.set(drag.get() + 1);
+      seek(event.x);
+    },
     onUpdate: (event) => seek(event.x),
     onFinalize: () => {
-      snapped.current = null;
-      sent.current = null;
+      snapped.set(null);
+      sent.set(null);
+      scheduleOnRN(setSettledDrag, drag.get());
     },
   });
   const gesture = useCompetingGestures(pan, tap);
@@ -128,13 +148,13 @@ export function ProgressScrubber({
           className="flex-1 justify-center"
           onLayout={(event) => {
             const { x, width } = event.nativeEvent.layout;
-            track.current = { x, width };
+            track.set({ x, width });
           }}
         >
           <View className="h-1.5 rounded-full bg-border overflow-hidden">
-            <View
-              className={cn('h-full', page >= total ? 'bg-success' : 'bg-foreground')}
-              style={{ width: `${share}%` }}
+            <AnimatedView
+              className={cn('size-full', page >= total ? 'bg-success' : 'bg-foreground')}
+              style={fillStyle}
             />
           </View>
           {MARKS.map((mark) => (
@@ -144,10 +164,12 @@ export function ProgressScrubber({
               style={{ left: `${mark}%` }}
             />
           ))}
-          <View
-            className="absolute size-6 -ml-3 rounded-full bg-foreground shadow-md"
-            style={{ left: `${share}%` }}
-          />
+          <AnimatedView
+            className="absolute inset-0 justify-center"
+            style={[{ pointerEvents: 'none' }, thumbStyle]}
+          >
+            <View className="size-6 -ml-3 rounded-full bg-foreground shadow-md" />
+          </AnimatedView>
         </View>
       </View>
     </GestureDetector>

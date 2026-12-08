@@ -97,7 +97,7 @@ in #573. Read them with `git show d7abc240^:<path>`.
 - On a virtualized list, scroll jank comes from the cost to mount rows. `recycleItems` is off by default. Turn it on only for a list that measurably needs it. When it is on, derive cell state from props. (#37, #427)
 - When recycling is on, key cells by column. Set `getItemType` when cells differ in kind. Give images a `recyclingKey`. (#427)
 - Tune `drawDistance` for each list. Grid view uses 8 rows on the active page and 2 rows on neighbor pages. Details uses 50 px to match the first pool of Legend List. (#411, #427)
-- Keep state that changes during a scroll out of the cells. Examples are the pinned shelf, the sticky date and the scroll-to-top button. The diary keeps this state in `DiaryList`, which owns the list. `DiaryList` also keeps the list's props memoized. (#276, #411, #427)
+- Keep state that changes during a scroll out of the cells. Examples are the pinned shelf, the sticky date and the scroll-to-top button. The diary keeps the sticky date in `DiaryList`, which owns the list. `ScrollToTopFab` keeps its own. `DiaryList` also keeps the list's props memoized. (#276, #411, #427)
 - Pass a cell its `item` and stable callbacks. Do not pass a wrapper object that each render builds again. (#423)
 - Keep cell props out of JSX that depends on `pages`. TanStack returns `pages` as a new tracked result on every render. React Compiler then builds JSX that depends on `pages` again each time. (#423)
 - Compute `useQueries` results in `combine`, so values that did not change keep their identity. (#423)

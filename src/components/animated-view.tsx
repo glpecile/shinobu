@@ -6,12 +6,16 @@ import {
   type Ref,
   useState,
 } from 'react';
-import { TextInput } from 'react-native';
+import { TextInput, type ScrollViewInstance } from 'react-native';
 import {
   ScrollView as GestureHandlerScrollView,
   type NativeGesture,
 } from 'react-native-gesture-handler';
-import Animated, { useAnimatedRef, useScrollOffset } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedRef,
+  useScrollOffset,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import { PullScrollContext } from '@/components/refresh-control/pull-scroll';
 import { withUniwind } from '@/lib/with-uniwind';
@@ -89,6 +93,25 @@ const PullScrollView = withUniwind(function PullScrollView({
     </PullScrollContext>
   );
 });
+
+/** Writes the scroll offset to `offset` on the UI thread. */
+export function OffsetScrollView({
+  offset,
+  ref,
+  ...props
+}: ComponentProps<typeof GestureScrollView> & { offset: SharedValue<number> }) {
+  const scrollRef = useAnimatedRef<ScrollViewInstance>();
+  useScrollOffset(scrollRef, offset);
+  return (
+    <GestureScrollView
+      {...props}
+      ref={(node: ScrollViewInstance | null) => {
+        scrollRef(node);
+        assignRef(ref, node);
+      }}
+    />
+  );
+}
 
 function assignRef<T>(ref: Ref<T> | undefined, node: T) {
   if (typeof ref === 'function') ref(node);
