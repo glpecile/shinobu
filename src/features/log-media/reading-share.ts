@@ -5,6 +5,7 @@ export function percentRead(page: number, total: number): number {
 }
 
 export function pageAt(percent: number, total: number): number {
+  'worklet';
   if (percent <= 0) return 0;
   if (percent >= 100) return total;
   return Math.min(total - 1, Math.max(1, Math.round((percent / 100) * total)));
