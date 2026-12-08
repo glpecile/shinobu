@@ -424,7 +424,7 @@ const TAGS_GC_MS = 24 * 60 * 60_000;
 export function useLetterboxdTagsQuery() {
   const connected = useConnectedProviders();
   // Same SSR gate as the watchlist hooks: `connected` is empty in the server
-  // snapshot (docs/solutions/expo-web-ssr-mmkv-storage-on-server.md), so the
+  // snapshot, so the
   // MMKV username read below only ever runs on the client.
   const username = connected.includes(Provider.Letterboxd) ? (getLetterboxdUsername() ?? '') : '';
 

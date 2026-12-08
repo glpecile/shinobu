@@ -2,8 +2,7 @@
  * A web tab that outlives a deploy still runs the old bundle, and the old
  * route chunks are gone: the Worker answers their hashes with the 404 page,
  * so Expo's chunk loader throws `AsyncRequireError` ("Loading module … failed").
- * Retrying asks for the same missing file, so only a reload recovers
- * (docs/solutions/web-stale-route-chunks-after-deploy.md).
+ * Retrying asks for the same missing file, so only a reload recovers.
  */
 export function isStaleBundleError(error: unknown): boolean {
   return (

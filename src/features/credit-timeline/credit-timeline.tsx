@@ -256,8 +256,7 @@ export interface CreditTimelineProps {
 
 /**
  * Writes the scroll offset to `offset` on the UI thread. It replaces Legend
- * List's `sharedValues`, whose Reanimated sticky view logs a deps warning
- * (docs/solutions/reanimated-dependency-warnings-from-libraries.md).
+ * List's `sharedValues`, whose Reanimated sticky view logs a deps warning.
  */
 function OffsetScrollView({
   offset,

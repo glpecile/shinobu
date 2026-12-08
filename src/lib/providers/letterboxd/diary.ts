@@ -15,8 +15,8 @@ import type { LetterboxdDeps } from './deps';
 /**
  * One diary `<item>` scraped off the public RSS feed. The RSS window is the
  * whole Letterboxd diary source (plan 0016 U3): deeper history via the HTML
- * diary pages is Cloudflare-walled beyond page 1
- * (docs/solutions/letterboxd-diary-html-cloudflare-walled.md), and RSS carries
+ * diary pages is Cloudflare-walled beyond page 1,
+ * and RSS carries
  * real TMDB ids the HTML rows lack anyway.
  */
 export interface LetterboxdDiaryItem {

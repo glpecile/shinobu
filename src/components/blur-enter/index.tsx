@@ -7,8 +7,7 @@ import { DURATION, EASE_OUT } from '@/lib/motion';
 /**
  * Native: a fade and a short rise. The web variant resolves out of a blur as
  * well; a `filter` here is a SwiftUI-backed effect that re-rasterizes the whole
- * scroll view every frame it animates
- * (docs/solutions/season-switch-jank-remount-and-blur-on-native.md).
+ * scroll view every frame it animates.
  */
 const entering = css.keyframes({
   from: { opacity: 0, transform: [{ translateY: 8 }] },

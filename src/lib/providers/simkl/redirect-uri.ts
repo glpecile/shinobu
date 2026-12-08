@@ -23,8 +23,8 @@ function withSimklMarker(origin: string): string {
 
 /**
  * Every redirect URI the Simkl app registration must carry, byte-for-byte —
- * a mismatch was Trakt's classic connect failure
- * (docs/solutions/trakt-oauth-setup.md). The localhost entry only concerns
+ * a mismatch was Trakt's classic connect failure.
+ * The localhost entry only concerns
  * developers, so production builds don't surface it.
  */
 export const SIMKL_REDIRECT_URIS: readonly string[] = [

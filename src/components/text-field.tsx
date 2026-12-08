@@ -23,7 +23,7 @@ export function TextField({
   const muted = useThemeColor('--color-muted');
   const accent = useThemeColor('--color-accent');
   const border = useThemeColor('--color-border');
-  // API 28 and below keep React Native's blur, which guards against refocus (docs/solutions/android-done-key-in-log-sheets.md).
+  // API 28 and below keep React Native's blur, which guards against refocus.
   const dismissOnDone =
     Platform.OS === 'android' &&
     Platform.Version > 28 &&

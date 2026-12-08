@@ -16,8 +16,7 @@ const DEFAULT_TRANSITION: ImageProps['transition'] = {
 
 /**
  * On Android, expo-image's `disk` default sets Glide's `skipMemoryCache(true)`
- * and re-decodes from disk on every remount
- * (docs/solutions/android-home-carousel-fling-remounts-every-card.md).
+ * and re-decodes from disk on every remount.
  */
 const DEFAULT_CACHE_POLICY: ImageProps['cachePolicy'] = 'memory-disk';
 

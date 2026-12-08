@@ -12,7 +12,7 @@ import type {
 /**
  * Run native writes in the authenticated WebView. Replayed cookies do not authenticate Nitro
  * Fetch. Use document-start injection because imperative evaluateJavaScript crashes WebKit on
- * iOS (docs/solutions/letterboxd-no-api-fallback.md).
+ * iOS.
  */
 
 /** Page-load transport exposed by the mounted React bridge. Each write gets

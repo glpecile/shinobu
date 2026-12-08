@@ -25,7 +25,7 @@ const MAX_SUGGESTIONS = 24;
 
 const ROW_EPSILON = 2;
 
-/** Pre-measurement fallback height so the sheet opens clipped rather than at full expanded height (docs/solutions/sheet-scroller-swap-render-loop.md). */
+/** Pre-measurement fallback height so the sheet opens clipped rather than at full expanded height. */
 const ESTIMATED_ROW_HEIGHT = 36;
 
 const MAX_MEASURED_LISTS = 64;

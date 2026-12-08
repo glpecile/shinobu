@@ -162,7 +162,7 @@ export function SeasonList({
       ListFooterComponent={footer}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}
-      // docs/solutions/diary-scroll-jank-is-row-mount-cost.md — poster cells are keyed by column for reuse.
+      // Poster cells are keyed by column for reuse.
       recycleItems
       stickyHeaderIndices={rows.flatMap((row, index) => (row.kind === 'head' ? [index] : []))}
       ListHeaderComponent={

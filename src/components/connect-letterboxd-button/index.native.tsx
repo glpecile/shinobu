@@ -12,8 +12,7 @@ import { connectLetterboxdSession } from '@/state/session/letterboxd';
 
 /**
  * Letterboxd binds its session cookies to the WebView User-Agent (`captureUserAgent`),
- * and login detection is cookie-based so any post-login redirect works
- * (docs/solutions/letterboxd-no-api-fallback.md).
+ * and login detection is cookie-based so any post-login redirect works.
  */
 function storeLetterboxdSession(captured: CapturedLetterboxdLogin) {
   connectLetterboxdSession({

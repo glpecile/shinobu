@@ -17,7 +17,7 @@ export interface SheetScrollMetrics {
 /**
  * Keep the scroller mounted and only vary `height`/`scrollEnabled`; swapping
  * between a `ScrollView` and `View` remounts children and causes an infinite
- * layout loop (docs/solutions/sheet-scroller-swap-render-loop.md).
+ * layout loop.
  */
 export function sheetScrollMetrics(
   contentHeight: number | null,

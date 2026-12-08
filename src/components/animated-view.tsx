@@ -18,8 +18,7 @@ import { withUniwind } from '@/lib/with-uniwind';
 
 /**
  * Reanimated's Animated.View with uniwind className support — className on a
- * raw third-party component is silently dropped on native
- * (docs/solutions/uniwind-classname-third-party-components.md).
+ * raw third-party component is silently dropped on native.
  */
 export const AnimatedView = withUniwind(Animated.View);
 
@@ -31,8 +30,7 @@ export const AnimatedScrollView = withUniwind(Animated.ScrollView);
  * A scroll surface whose rows are pressables. Pressables are
  * gesture-handler buttons, and only gesture-handler's ScrollView cancels them
  * when a drag becomes a scroll; inside React Native's own, a finger that stops
- * a fling or starts a scroll lifts as a press
- * (docs/solutions/ghost-taps-while-scrolling.md).
+ * a fling or starts a scroll lifts as a press.
  */
 export function GestureScrollView(props: GestureScrollViewProps) {
   if (props.refreshControl == null || process.env.EXPO_OS === 'web')

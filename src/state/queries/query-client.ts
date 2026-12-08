@@ -6,7 +6,7 @@ import { ProviderNetworkError } from '@/lib/providers/errors';
  * Failures a blind retry can never fix — and would make worse. The provider
  * layer owns whether a 429's Retry-After permits a retry,
  * so retrying again from TanStack Query just burns
- * more of the same rate budget (docs/solutions/anilist-rate-limit-retry-storm.md).
+ * more of the same rate budget.
  * Auth failures need a reconnect, not a replay. Effect.runPromise rejects with
  * the provider error, whose name carries the tagged-error tag.
  */
@@ -19,8 +19,7 @@ const NEVER_RETRY = /ProviderRateLimitError|ProviderAuthError/;
  * is usually gone within a second or two. The home feed fires ~7 concurrent
  * Trakt reads over one multiplexed HTTP/2 connection (watched-shows + the Up
  * Next progress fan-out + trending), so a single connection drop fails them all
- * at once; giving this class a couple extra attempts rides that out
- * (docs/solutions/trakt-transient-network-errors.md).
+ * at once; giving this class a couple extra attempts rides that out.
  */
 const TRANSIENT = /ProviderNetworkError/;
 

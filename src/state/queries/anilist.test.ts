@@ -254,8 +254,7 @@ function mangaMedia(id: number) {
 }
 
 /**
- * The regression gate (plan 0031 R28, widened by plan 0035 R2), naming
- * `docs/solutions/anilist-shared-list-query-status-gate.md` on purpose: one
+ * The regression gate (plan 0031 R28, widened by plan 0035 R2): one
  * request carries both statuses, and every consumer takes a *slice*. A future
  * "simplification" that deletes `compute.ts`'s PLANNING gate on the grounds
  * that plan-to-watch is displayed now anyway floods Continue

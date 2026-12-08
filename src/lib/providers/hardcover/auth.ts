@@ -28,8 +28,7 @@ const provider = Provider.Hardcover;
 /**
  * How long refreshes stay off after the token endpoint answers 429 without a
  * readable `Retry-After`. That is every 429 on a deployed web origin, where
- * the endpoint exposes no response headers
- * (docs/solutions/web-cors-hardcover.md).
+ * the endpoint exposes no response headers.
  */
 const REFRESH_BACKOFF_MS = 60_000;
 

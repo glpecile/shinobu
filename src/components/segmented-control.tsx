@@ -128,8 +128,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     // Each segment is a `button` with `selected` state, not a `tab` in a
-    // `tablist`: the web Presstable renders every role as a button
-    // (docs/solutions/web-pressables-skip-gesture-handler.md).
+    // `tablist`: the web Presstable renders every role as a button.
     <View
       accessibilityLabel={accessibilityLabel}
       className={cn('flex-row rounded-full border border-border p-0.5', className)}

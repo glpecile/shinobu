@@ -1,7 +1,7 @@
 import { beforeEach } from 'bun:test';
 
 // `bun test --isolate` reloads this preload per file, so `Bun.main !== first`
-// only in a shared process (docs/solutions/bun-test-mock-module-cross-file-leak.md).
+// only in a shared process.
 let first: string | undefined;
 beforeEach(() => {
   first ??= Bun.main;

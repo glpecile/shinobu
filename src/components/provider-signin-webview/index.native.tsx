@@ -131,8 +131,7 @@ export function ProviderSigninWebView<T>({
       {/* Modal has a separate native hierarchy: its close button needs its own
           gesture root. */}
       {/* Plain `style`, no className — uniwind drops className on third-party
-          components on native
-          (docs/solutions/uniwind-classname-third-party-components.md). */}
+          components on native. */}
       <GestureHandlerRootView style={{ flex: 1 }}>
         <View className="flex-1 bg-background">
           {/* Insets come from the modal's own window, not the app root's: an

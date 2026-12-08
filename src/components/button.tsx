@@ -61,7 +61,6 @@ const SLOT_ENTER = fadeIn(DURATION.swap);
 // re-parenting it into an absolutely positioned clone, which takes the icon
 // out of the flex flow and recenters the label flush against it for the frames
 // the sheet around it is closing. The slot simply drops out on web instead.
-// docs/solutions/reanimated-web-exiting-pulls-child-out-of-flow.md
 const SLOT_EXIT = Platform.OS === 'web' ? undefined : fadeOut(DURATION.exit);
 const COLOR_TRANSITION: CSSTransitionProperties = {
   transitionProperty: ['backgroundColor', 'borderColor', 'opacity'],
@@ -303,7 +302,7 @@ export function Button({
               layout={BOX_LAYOUT}
             >
               {/* Dim sits inside the FadeIn node: Reanimated entering animations own
-                  opacity (docs/solutions/reanimated-fade-overwrites-static-opacity.md). */}
+                  opacity. */}
               <AnimatedView
                 className={cn(overlay ? 'opacity-0' : unavailable && 'opacity-60')}
                 style={contentTransition}

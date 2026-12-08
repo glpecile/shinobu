@@ -112,7 +112,7 @@ export function SerializdListItems({
         className="flex-1"
         data={rows}
         // Four rows ahead and recycled, as `WatchlistRows`: mounting fresh rows
-        // mid-fling is what blanks the list (docs/solutions/diary-scroll-jank-is-row-mount-cost.md).
+        // mid-fling is what blanks the list.
         drawDistance={92 * 4}
         estimatedItemSize={92}
         recycleItems

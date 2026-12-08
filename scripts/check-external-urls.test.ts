@@ -16,7 +16,7 @@ describe('external URL manifest', () => {
   });
 
   test('the AniList GraphQL probe never depends on the API being enabled', () => {
-    // GET 404 carries the router's "Use POST" hint even when POST returns 403 during outages (docs/solutions/anilist-api-outage-403.md).
+    // GET 404 carries the router's "Use POST" hint even when POST returns 403 during outages.
     const graphql = URL_CHECKS.find((c) => c.name === 'AniList GraphQL endpoint');
     expect(graphql?.alive).toBeDefined();
   });

@@ -276,8 +276,7 @@ export function PosterWall({ subject = 'titles' }: { subject?: WallSubject }) {
   const [hovered, setHovered] = useState<number | null>(null);
   // `useCSSVariable`, not `useThemeColor`: the fade composes a transparent stop
   // (`${background}00`), which web's `var(--token)` can't. Wait for hydration
-  // so the wall and this colour are client-only
-  // (docs/solutions/web-prerender-bakes-js-resolved-colors.md).
+  // so the wall and this colour are client-only.
   const background = useCSSVariable('--color-background');
   const foreground = useThemeColor('--color-foreground');
 

@@ -10,8 +10,7 @@ export const PROVIDERS: Record<ProviderId, ProviderDescriptor> = {
     canWrite: true,
     watchlistWrite: 'write',
     watchlistRemove: 'write',
-    // Trakt's hidden/dropped endpoint has unverified effects on history and progress
-    // (docs/solutions/tracking-status-provider-support.md).
+    // Trakt's hidden/dropped endpoint has unverified effects on history and progress.
     trackingStatus: 'manual',
     communityScore: false,
   },
@@ -38,8 +37,7 @@ export const PROVIDERS: Record<ProviderId, ProviderDescriptor> = {
     canWrite: true,
     // Web defaults to manual. Routing enables each write supported by the detected userscript.
     unsupportedWritePlatforms: ['web'],
-    // Letterboxd sets watchlist membership explicitly, making repeat adds idempotent
-    // (docs/solutions/letterboxd-watchlist-write.md).
+    // Letterboxd sets watchlist membership explicitly, making repeat adds idempotent.
     watchlistWrite: 'write',
     watchlistRemove: 'write',
     trackingStatus: 'none',
@@ -55,12 +53,10 @@ export const PROVIDERS: Record<ProviderId, ProviderDescriptor> = {
     canRead: true,
     canWrite: true,
     // Serializd remove stays manual until its watchlist read can supply membership. Its
-    // season-scoped add can coexist with watched progress
-    // (docs/solutions/serializd-watchlist-clears-watched.md).
+    // season-scoped add can coexist with watched progress.
     watchlistWrite: 'write',
     watchlistRemove: 'manual',
-    // Serializd pauses and drops whole shows by show_id
-    // (docs/solutions/tracking-status-provider-support.md).
+    // Serializd pauses and drops whole shows by show_id.
     trackingStatus: 'write',
     // Its API has no average; only the www page shows one (#318).
     communityScore: false,

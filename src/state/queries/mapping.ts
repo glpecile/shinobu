@@ -100,7 +100,7 @@ function seasonLayoutVia(): SeasonLayoutVia {
  * TMDB token live in the same MMKV file (`state/session/tokens.ts`), so saving
  * either re-renders the hooks below with the new key — an already-mounted
  * details screen refetches instead of waiting for a remount. Server snapshots
- * never touch MMKV (docs/solutions/expo-web-ssr-mmkv-storage-on-server.md):
+ * never touch MMKV:
  * post-detachment there are no builder Trakt credentials (plan 0034 R12), so
  * only the builder TMDB token can be known during SSR.
  */
@@ -558,8 +558,8 @@ export function cachedTraktLookup(
  * otherwise (plan 0034 KTD-8 — Simkl's reads surface has no title search, so
  * TMDB is the actual substitute here, not a fallback of convenience). Which
  * result counts as *the* film is always `pickMovieMatch`'s year-gated call —
- * never the raw top hit
- * (docs/solutions/trakt-text-search-wrong-movie-match.md). A miss, or no
+ * never the raw top hit.
+ * A miss, or no
  * usable source at all, resolves to `null`.
  */
 function movieSearchQuery(title: string, year: number | undefined, via: MovieSearchVia) {
@@ -695,7 +695,7 @@ async function searchTmdbMovieId(
  *
  * Forever-cached **including the miss** — a `null` here means "AniList has no
  * film under that title+year", which won't change, and re-asking would spend
- * the 30 req/min budget (docs/solutions/anilist-rate-limit-retry-storm.md) on
+ * the 30 req/min budget on
  * every ordinary movie the user logs.
  */
 export function cachedAniListFilmId(
@@ -800,7 +800,7 @@ export async function cachedAniListLaterCours(
  * its public film page's typed movie/TV resolution instead. Disabled once the item already has a Trakt id
  * (it *is* a catalogue record then), or a TMDB id — those take the exact
  * `useTraktIdentityQuery` id lookup instead of this fuzzy title+year text
- * search (wrong-match risk: docs/solutions/trakt-text-search-wrong-movie-match.md).
+ * search (wrong-match risk).
  * Merge the result with `mergeCatalogueMetadata` (lib/providers/merge-metadata.ts).
  */
 export function useMovieCatalogueQuery(item: NormalizedMediaItem | undefined) {

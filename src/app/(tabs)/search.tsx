@@ -357,7 +357,7 @@ function SearchScreen() {
   const [query, setQuery] = useState(initialQuery);
   const [scopeOpen, setScopeOpen] = useState(false);
   // Seeded from `?scope=`, like `input` from `?q=`: a tab tap wipes route
-  // params (docs/solutions/native-tab-press-wipes-route-params.md).
+  // params.
   const [selectedScope, setSelectedScope] = useState(params.scope);
   const muted = useThemeColor('--color-muted');
   const inputRef = useRef<TextInputInstance>(null);

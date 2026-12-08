@@ -7,8 +7,8 @@ const CONTROL = '[tabindex="0"]';
 /**
  * Backs the ref callbacks below for a web modal's overlay. On `animationstart`
  * it focuses the first match of `selectors`, tried in order, because focus on a
- * modal that is still entering is dropped
- * (docs/solutions/web-sheet-autofocus-dropped.md). It stops once focus is inside
+ * modal that is still entering is dropped.
+ * It stops once focus is inside
  * the overlay, so a later child animation can't pull focus back.
  */
 function focusOnReveal(view: ViewInstance | null, selectors: readonly string[]) {

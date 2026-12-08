@@ -420,7 +420,7 @@ export function namesMatch(a: string, b: string): boolean {
 
 /**
  * Which search hit counts as *the* person — never blindly the top hit
- * (docs/solutions/trakt-text-search-wrong-movie-match.md, same class of
+ * (same class of
  * problem for people). Exact folded-name matches win first, then word-order
  * swaps (AniList romanizes Japanese names family-name-first while TMDB is
  * given-name-first), then TMDB's own relevance order as the fuzzy fallback —
@@ -603,8 +603,8 @@ function tmdbPersonId(id: number): string {
 /**
  * Billing-ordered cast, one entry per person — TMDB credits a person once per
  * character, so a respelled character is a second credit and was a second
- * card with the same key
- * (docs/solutions/tmdb-credits-one-person-twice.md). Characters merge, the
+ * card with the same key.
+ * Characters merge, the
  * better billing wins, same as `normalizeCrewEntries`.
  */
 function normalizeCastEntries(

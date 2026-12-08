@@ -14,10 +14,8 @@ export type { LegendListRef } from '@legendapp/list/react-native';
 /**
  * Defaults `recycleItems={false}` (Legend List warns when omitted),
  * `onStartReachedThreshold={0}` to avoid Legend List >= 3.3.3 closing the
- * shared edge gate on mount
- * (docs/solutions/legend-list-end-reached-never-fires-after-a-fast-scroll.md),
- * and gesture-handler's ScrollView to prevent ghost taps when stopping a fling
- * (docs/solutions/ghost-taps-while-scrolling.md).
+ * shared edge gate on mount,
+ * and gesture-handler's ScrollView to prevent ghost taps when stopping a fling.
  */
 export function List<T>({
   recycleItems = false,

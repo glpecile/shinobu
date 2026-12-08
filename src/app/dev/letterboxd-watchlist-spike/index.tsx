@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { screenHeaderTopPadding } from '@/components/screen-header-spacing';
 import { cn } from '@/lib/cn';
 
-// Native-only: replayed cookies land signed-out (docs/solutions/letterboxd-no-api-fallback.md, docs/solutions/letterboxd-web-proxy.md).
+// Native-only: replayed cookies land signed-out.
 export default function LetterboxdWatchlistSpikeWebScreen() {
   return (
     <View className={cn('flex-1 bg-background px-6', screenHeaderTopPadding)}>

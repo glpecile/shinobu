@@ -264,7 +264,7 @@ describe('normalizeSeason', () => {
 /**
  * `/shows/:id/progress/watched` response, copied verbatim from Trakt's API
  * blueprint (fixture from the real payload shape, never from our own
- * interfaces — docs/solutions/trakt-progress-episodes-have-no-season-field.md).
+ * interfaces).
  * Note what it proves: episodes carry no `season`, and specials never appear
  * (the app doesn't send `specials=true`).
  */

@@ -40,8 +40,8 @@ const forbiddenBody = Schema.Struct({
 
 /**
  * Takes the scopes a 403 `insufficient_scope` names out of the stored
- * session, so list surfaces ask for a reconnect
- * (docs/solutions/hardcover-list-scopes.md). The session stays usable: the
+ * session, so list surfaces ask for a reconnect.
+ * The session stays usable: the
  * library and logging need none of them. Any other 403 changes nothing.
  */
 function dropRefusedScopes(deps: HardcoverDeps, response: Response): Effect.Effect<void> {

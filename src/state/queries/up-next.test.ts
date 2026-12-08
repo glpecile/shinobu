@@ -387,7 +387,7 @@ describe('fetchUpNextInputs — the my-calendars sources (U4/U5)', () => {
 
   test('the streaming calendar failing keeps the theatrical rows (R7)', async () => {
     // `/calendars/my/streaming` is the one path plan 0030 could not confirm
-    // against an authed response (docs/solutions/trakt-streaming-calendar-path.md),
+    // against an authed response,
     // so it is precisely the read that must not be able to take another one
     // with it — the two movie calendars settle separately for that reason.
     const { client } = fakeClient({
@@ -486,7 +486,7 @@ describe('fetchUpNextInputs — the Simkl legs (plan 0034 U8)', () => {
     expect(byId.get('simkl-4')?.nextEpisodeAiredByCount).toBeUndefined();
   });
 
-  // docs/solutions/simkl-caught-up-shows-vanish-at-air-time.md
+  // A caught-up show must not vanish at its air time.
   test('a caught-up row takes its pointer from the calendar’s earliest unwatched airing', async () => {
     const { client } = fakeClient({
       simklLibraries: {

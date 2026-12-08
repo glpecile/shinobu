@@ -9,7 +9,7 @@ export type { DiscussionSubreddit } from '@/lib/http/worker-api/discussions';
 
 /**
  * One subreddit per item: logged-out Reddit allows about one search a minute
- * per IP (`docs/solutions/reddit-logged-out-json-blocked.md`).
+ * per IP.
  */
 export function discussionSubreddit(item: NormalizedMediaItem): DiscussionSubreddit {
   if (item.type === 'ANIME' || item.externalIds.anilist != null || item.externalIds.mal != null)

@@ -1,4 +1,4 @@
-// Standing Serializd watchlist/watched exclusivity probe (docs/solutions/serializd-watchlist-clears-watched.md).
+// Standing Serializd watchlist/watched exclusivity probe.
 import {
   SERIALIZD_APP_HEADERS,
   SERIALIZD_UPSTREAM_BASE_URL,

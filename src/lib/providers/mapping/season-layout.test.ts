@@ -4,8 +4,7 @@ import { placeInLayout, watchedKeysInLayout, type SeasonLayout } from './season-
 
 /**
  * Every layout below is a real one, probed against both Trakt and TMDB on
- * 2026-07-27 — the two agreed on all six shows sampled. Evidence:
- * `docs/solutions/anizip-tvdb-seasons-vs-tracker-seasons.md`.
+ * 2026-07-27 — the two agreed on all six shows sampled.
  */
 
 describe('placeInLayout', () => {

@@ -5,7 +5,7 @@ export const prefsStorage = createMMKV({ id: 'prefs' });
 
 /**
  * MMKV's web fallback is localStorage, which must not be touched during
- * server rendering (docs/solutions/expo-web-ssr-mmkv-storage-on-server.md) —
+ * server rendering —
  * every read in this directory goes through this guard.
  */
 export function isServer(): boolean {

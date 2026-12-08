@@ -3,8 +3,7 @@ import { beforeEach, describe, expect, mock, test } from 'bun:test';
 import type { NormalizedMediaItem } from '@/types/media';
 
 // Import-time stub: MMKV doesn't load under bun. API-identical to the other
-// suites' stubs, because `mock.module` is process-wide
-// (docs/solutions/bun-mock-module-leaks-across-suites.md).
+// suites' stubs, because `mock.module` is process-wide.
 const store = new Map<string, string>();
 const storageIds: unknown[] = [];
 mock.module('react-native-mmkv', () => ({

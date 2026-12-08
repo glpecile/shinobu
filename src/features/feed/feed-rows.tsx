@@ -69,8 +69,7 @@ export function ContinueReadingRow({ onItemActions }: FeedRowCallbacks) {
       title="Continue Reading"
     >
       <VirtualizedRail
-        // Legend List drops horizontal padding on web; spacers match px-4
-        // (docs/solutions/legend-list-horizontal-content-padding-web.md).
+        // Legend List drops horizontal padding on web; spacers match px-4.
         ListHeaderComponent={<View className="w-4" />}
         ListFooterComponent={<View className="w-1" />}
         data={items}

@@ -204,7 +204,7 @@ test('a manga chapter range costs the entry read and one save at its last chapte
  * Real Dan Da Dan S2 data: ani.zip maps the entry's 1..12 to TVDB S02E01..12,
  * absolute 13..24 — while Trakt *and* TMDB both hold one continuous
  * 24-episode season. So episode 3 of this entry is S01E15 on both trackers,
- * not S02E03 (docs/solutions/anizip-tvdb-seasons-vs-tracker-seasons.md).
+ * not S02E03.
  */
 function sequelMap(): AniZipEpisodeMap {
   return new Map(

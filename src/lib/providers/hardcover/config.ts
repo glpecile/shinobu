@@ -1,7 +1,7 @@
 /**
  * Hardcover API constants (plan 0117). Free of RN/Expo imports, like
- * `simkl/config.ts`. Every endpoint answers a browser origin
- * (docs/solutions/web-cors-hardcover.md), so web and native share them.
+ * `simkl/config.ts`. Every endpoint answers a browser origin,
+ * so web and native share them.
  */
 
 /** The API origin, and the `iss` every authorize redirect must carry (RFC 9207). */
@@ -12,7 +12,7 @@ export const HARDCOVER_TOKEN_URL = `${HARDCOVER_ISSUER}/oauth2/token`;
 export const HARDCOVER_REVOKE_URL = `${HARDCOVER_ISSUER}/oauth2/revoke`;
 export const HARDCOVER_GRAPHQL_URL = `${HARDCOVER_ISSUER}/v1/graphql`;
 
-/** A list read needs the first and a list write the second (docs/solutions/hardcover-list-scopes.md). */
+/** A list read needs the first and a list write the second. */
 export const HARDCOVER_LIST_SCOPES = ['read:lists', 'write:lists'] as const;
 
 /**
