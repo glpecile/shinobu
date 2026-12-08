@@ -25,7 +25,7 @@ export function WatchedAtField({
   const today = toInputValue(new Date());
   return (
     <View className="mt-4 flex-row items-center gap-2">
-      <View className="h-11 flex-1 flex-row items-center justify-between border border-border rounded-full px-4">
+      <View className="h-11 flex-1 flex-row items-center justify-between gap-2 border border-border rounded-full px-3 xs:px-4">
         <Text className="text-muted font-sans text-sm">{label}</Text>
         <input
           aria-label={label}
