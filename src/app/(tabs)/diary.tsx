@@ -9,7 +9,7 @@ import { DeferredTab } from '@/components/deferred-tab';
 import Head from '@/components/head';
 import { OfflineBanner } from '@/components/offline-banner';
 import { homeHeaderClassName, homeHeaderTitleSize } from '@/components/screen-header-spacing';
-import { SectionEnter } from '@/components/section-enter';
+import { SectionEnter, useArrivalHistory } from '@/components/section-enter';
 import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { DiaryList, DiaryListSkeleton } from '@/features/diary/diary-list';
@@ -67,6 +67,8 @@ function DiaryScreen() {
   const pushRoute = usePushRoute();
   const connected = useConnectedProviders();
   const diary = useDiaryFeedQuery();
+  const seen = useArrivalHistory(diary.isLoading ? [] : ['content']);
+  const phase = diary.isLoading ? 'skeleton' : 'content';
   const retry = useMutation({ mutationFn: diary.refetch });
   const { openActions, sheetProps } = useCardActions();
   const [picked, setPicked] = useState<DiaryFormat>('ALL');
@@ -99,13 +101,16 @@ function DiaryScreen() {
     // Wait for all providers before revealing so staggered arrivals don't reshuffle rows (docs/solutions/diary-reshuffles-while-providers-land.md).
     filter = formatControl;
     content = <DiaryListSkeleton reading={reading} />;
-  } else if (diary.allFailed) {
+  } else if (
+    diary.allFailed ||
+    (diary.entryCount === 0 && !diary.hasNextPage && diary.errors.length > 0)
+  ) {
     content = (
       <CenteredNotice className="mb-16">
         <CenteredNotice.Icon name="cloud-offline-outline" />
         <CenteredNotice.Title>Couldn’t load your diary</CenteredNotice.Title>
         <CenteredNotice.Body>
-          Your trackers didn’t respond. Check your connection and try again.
+          {diary.allFailed ? 'Your trackers' : 'Some of your trackers'} didn’t respond. Check your connection and try again.
         </CenteredNotice.Body>
         <CenteredNotice.Action
           icon={<Button.Icon name="refresh" />}
@@ -166,7 +171,7 @@ function DiaryScreen() {
         </View>
       </DiaryHeader>
       <OfflineBanner />
-      <SectionEnter className="flex-1" key={diary.isLoading ? 'skeleton' : 'content'}>
+      <SectionEnter arrival={{ id: phase, seen }} className="flex-1" key={phase}>
         {content}
       </SectionEnter>
       <CardActionsSheet {...sheetProps} canWatchlist={false} hideLabel="Hide from diary" />
