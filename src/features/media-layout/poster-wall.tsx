@@ -24,7 +24,6 @@ const EDGE_PAD = 12;
 const TARGET_COLUMN_PITCH = 132;
 const MIN_COLUMNS = 3;
 const CAPTION_SCRIM_HEIGHT = 96;
-const NOTE_SCRIM_HEIGHT = 48;
 const MAX_COLUMNS = 8;
 const NO_SOURCES: readonly ProviderId[] = [];
 export const WEB_SIDEBAR_WIDTH = 241;
@@ -96,14 +95,15 @@ export function PosterCell({
   ) : note != null ? (
     <View className="absolute bottom-0 left-0 right-0">
       <LinearGradient
-        colors={['transparent', 'rgba(0,0,0,0.85)']}
-        style={{ bottom: 0, height: NOTE_SCRIM_HEIGHT, left: 0, position: 'absolute', right: 0 }}
+        colors={['transparent', 'rgba(0,0,0,0.6)', 'rgba(0,0,0,0.85)']}
+        locations={[0, 0.3, 1]}
+        style={{ bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 }}
       />
       <Text
-        className="text-on-scrim font-sans-semibold text-xs px-2 pb-1.5"
-        numberOfLines={1}
+        className="text-on-scrim font-sans-semibold text-xs px-2 pt-6 pb-1.5"
+        numberOfLines={3}
       >
-        {note}
+        {note.replace(' · ', '\n')}
       </Text>
     </View>
   ) : undefined;
