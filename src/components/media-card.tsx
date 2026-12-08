@@ -6,6 +6,7 @@ import { Pressable } from 'react-native';
 import { Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
 import { OverlayActionsButton } from '@/components/overlay-actions-button';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
@@ -14,6 +15,7 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { useNewTabPress } from '@/components/use-new-tab-press';
 import { usePointerHover } from '@/components/use-pointer-hover';
 import { cn } from '@/lib/cn';
+import { DURATION, EASE_OUT } from '@/lib/motion';
 import { allowRoutePush, usePushRoute } from '@/lib/navigation';
 import { sourceProviderOf } from '@/lib/providers/provider-links';
 import { PROVIDERS } from '@/lib/providers/registry';
@@ -89,7 +91,7 @@ export function MediaCard({ item, className, subtitle, onActionsPress }: MediaCa
     );
 
   const content = (
-    <View className="size-full rounded-lg overflow-hidden border border-hairline">
+    <View className="size-full rounded-lg overflow-hidden border border-hairline bg-surface">
       {zoom ? <Link.AppleZoom>{poster}</Link.AppleZoom> : poster}
       <LinearGradient
         colors={['transparent', 'rgba(0,0,0,0.85)']}
@@ -126,7 +128,7 @@ export function MediaCard({ item, className, subtitle, onActionsPress }: MediaCa
       .filter(Boolean)
       .join(' · '),
     onLongPress: () => onActionsPress(item),
-    className: 'w-full h-full',
+    className: 'w-full h-full rounded-lg',
   };
 
   return (
@@ -149,9 +151,20 @@ export function MediaCard({ item, className, subtitle, onActionsPress }: MediaCa
             {...pressProps}
             {...longPressAction(pressProps.onLongPress)}
             accessibilityRole="link"
-            style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
           >
-            {content}
+            {({ pressed }) => (
+              <AnimatedView
+                className="size-full"
+                style={{
+                  opacity: pressed ? 0.8 : 1,
+                  transitionProperty: 'opacity',
+                  transitionDuration: pressed ? DURATION.color : DURATION.exit,
+                  transitionTimingFunction: EASE_OUT,
+                }}
+              >
+                {content}
+              </AnimatedView>
+            )}
           </Pressable>
         </Link>
       ) : (

@@ -102,7 +102,13 @@ export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenPro
                       showTitle={item.title}
                     />
                     <EpisodeLogs className="mt-3" logs={logs} />
-                    {wide && <EpisodeOverview className="mt-4" episode={view.episode} />}
+                    {wide && (
+                      <EpisodeOverview
+                        className="mt-4"
+                        episode={view.episode}
+                        key={`${season}-${number}`}
+                      />
+                    )}
                   </>
                 )}
               </View>
@@ -129,7 +135,13 @@ export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenPro
                   season={season}
                   watched={logs.length > 0}
                 />
-                {!wide && <EpisodeOverview className="mt-6" episode={view.episode} />}
+                {!wide && (
+                  <EpisodeOverview
+                    className="mt-6"
+                    episode={view.episode}
+                    key={`${season}-${number}`}
+                  />
+                )}
               </>
             )}
             <EpisodeCreditsSection number={number} season={season} tmdbId={view.tmdbId} />

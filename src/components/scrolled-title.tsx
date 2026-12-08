@@ -170,7 +170,11 @@ function Bar({
         className="justify-center"
         style={[{ height: FLOATING_BACK_BUTTON_SIZE }, titleStyle]}
       >
-        <Text className="font-display text-lg text-foreground" numberOfLines={1}>
+        <Text
+          className="font-display text-lg text-foreground"
+          maxFontSizeMultiplier={1.4}
+          numberOfLines={1}
+        >
           {title}
         </Text>
       </AnimatedView>

@@ -49,7 +49,6 @@ import { MediaToolbar } from '@/features/media-layout/media-toolbar';
 import { WEB_SIDEBAR_WIDTH } from '@/features/media-layout/poster-wall';
 import { cn } from '@/lib/cn';
 import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
-import { usePageEnterStyle } from '@/lib/page-transition';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { routes } from '@/lib/routes';
 import { useSidebarCollapsed } from '@/state/prefs/sidebar';
@@ -131,7 +130,7 @@ function TimelineHead({
       <RailHead.Title muted={upcoming} showRail={showRail}>
         {upcoming ? 'TBA' : year}
       </RailHead.Title>
-      <RailHead.Count>{label}</RailHead.Count>
+      <RailHead.Count key={year ?? 'tba'}>{label}</RailHead.Count>
     </RailHead>
   );
 }
@@ -286,7 +285,6 @@ export function CreditTimeline({
   onItemPress,
   onItemActions,
 }: CreditTimelineProps) {
-  const enter = usePageEnterStyle();
   const reduceMotion = useReducedMotion();
   const settle = useSharedValue(1);
   const settleStyle = useAnimatedStyle(() => ({
@@ -343,7 +341,7 @@ export function CreditTimeline({
   });
 
   return (
-    <View className="flex-1" onLayout={onLayout} style={enter}>
+    <View className="flex-1" onLayout={onLayout}>
       <List
         style={{ flex: 1 }}
         ref={listRef}
@@ -367,8 +365,14 @@ export function CreditTimeline({
             <SectionEnter>
               <CenteredNotice className="flex-none my-10">
                 <CenteredNotice.Icon name="film-outline" />
-                <CenteredNotice.Title>Nothing for this filter</CenteredNotice.Title>
-                <CenteredNotice.Body>Try another format or role.</CenteredNotice.Body>
+                <CenteredNotice.Title>
+                  {filmography.credits.length === 0 ? 'No credits yet' : 'Nothing for this filter'}
+                </CenteredNotice.Title>
+                <CenteredNotice.Body>
+                  {filmography.credits.length === 0
+                    ? 'Nothing is listed here yet.'
+                    : 'Try another format or role.'}
+                </CenteredNotice.Body>
               </CenteredNotice>
             </SectionEnter>
           </Column>

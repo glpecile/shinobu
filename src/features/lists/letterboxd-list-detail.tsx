@@ -130,7 +130,9 @@ export function LetterboxdListFilms({
               ? 'Use the + button to add your first film.'
               : 'Films added to this list on Letterboxd will appear here.'}
           </CenteredNotice.Body>
-          <ProviderListLink provider={Provider.Letterboxd} url={url} />
+          <CenteredNotice.Actions>
+            <ProviderListLink provider={Provider.Letterboxd} url={url} />
+          </CenteredNotice.Actions>
         </CenteredNotice>
       ) : (
         <Layout

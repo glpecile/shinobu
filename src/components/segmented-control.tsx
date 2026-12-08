@@ -27,6 +27,10 @@ export interface SegmentedControlProps<T extends string> {
 
 const segmentClass = (size: 'sm' | 'md') =>
   cn('flex-1 items-center justify-center rounded-full', size === 'sm' ? 'py-1' : 'py-1.5');
+const touchClass = (size: 'sm' | 'md') =>
+  size === 'sm'
+    ? "web:pointer-coarse:before:absolute web:pointer-coarse:before:inset-x-0 web:pointer-coarse:before:-inset-y-2.5 web:pointer-coarse:before:content-['']"
+    : "web:pointer-coarse:before:absolute web:pointer-coarse:before:inset-x-0 web:pointer-coarse:before:-inset-y-1.5 web:pointer-coarse:before:content-['']";
 const labelClass = (size: 'sm' | 'md') =>
   cn('font-sans-semibold', size === 'sm' ? 'text-xs' : 'text-sm');
 
@@ -134,7 +138,7 @@ export function SegmentedControl<T extends string>({
           accessibilityLabel={option.accessibilityLabel ?? option.label}
           accessibilityRole="button"
           accessibilityState={{ selected: option.value === value }}
-          className={segmentClassName}
+          className={cn(segmentClassName, touchClass(size))}
           key={option.value}
           onPress={() => select(option.value)}
         >

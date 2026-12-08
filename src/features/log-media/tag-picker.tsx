@@ -1,7 +1,6 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { useDeferredValue, useState } from 'react';
 import { type LayoutChangeEvent, Text, View } from 'react-native';
-import { type EntryOrExitLayoutType, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { DisclosureChevron } from '@/components/disclosure-chevron';
@@ -9,7 +8,7 @@ import { PresstableOpacity } from '@/components/presstable';
 import { Skeleton } from '@/components/skeleton';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
-import { DURATION, EASE_OUT, fadeIn } from '@/lib/motion';
+import { DURATION, EASE_OUT } from '@/lib/motion';
 import type { LetterboxdTag } from '@/lib/providers/letterboxd/tags';
 import { useThemeColor } from '@/lib/theme-color';
 import { useRecentTags } from '@/state/prefs/recent-tags';
@@ -23,24 +22,6 @@ import {
 } from './parse-tags';
 
 const MAX_SUGGESTIONS = 24;
-
-const CHIP_STAGGER = 20;
-const CHIP_STAGGER_STEPS = 5;
-
-/**
- * Must stay a Reanimated preset (`FadeIn`), never a custom `Keyframe`: on web,
- * custom keyframes pin elements to `position: absolute` after cleanup.
- */
-const chipEntering = Array.from({ length: CHIP_STAGGER_STEPS }, (_, step) =>
-  fadeIn(DURATION.swap).delay(step * CHIP_STAGGER),
-);
-
-const chipFading = fadeIn(DURATION.swap);
-
-function chipAnimation(index: number, reduceMotion: boolean): EntryOrExitLayoutType {
-  if (reduceMotion) return chipFading;
-  return chipEntering[Math.min(index, CHIP_STAGGER_STEPS - 1)];
-}
 
 const ROW_EPSILON = 2;
 
@@ -107,56 +88,51 @@ function TagChip({
   selected,
   onToggle,
   onMeasure,
-  entering,
 }: {
   tag: string;
   selected: boolean;
   onToggle: () => void;
   onMeasure?: (height: number) => void;
-  entering: EntryOrExitLayoutType;
 }) {
   const accent = useThemeColor('--color-accent');
   const muted = useThemeColor('--color-muted');
 
   return (
-    // pressto's wrapper forwards neither entering nor a Reanimated ref.
-    <AnimatedView entering={entering}>
-      <PresstableOpacity
-        accessibilityLabel={selected ? `Remove tag ${tag}` : `Add tag ${tag}`}
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
-        hitSlop={4}
-        onPress={onToggle}
+    <PresstableOpacity
+      accessibilityLabel={selected ? `Remove tag ${tag}` : `Add tag ${tag}`}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      hitSlop={4}
+      onPress={onToggle}
+    >
+      {/* onLayout sits on the chip's own box, not the pressable: pressto's
+          wrapper does not forward it. */}
+      <View
+        className="flex-row items-center gap-1.5 rounded-full px-4 py-2"
+        onLayout={
+          onMeasure == null
+            ? undefined
+            : (event: LayoutChangeEvent) => onMeasure(event.nativeEvent.layout.height)
+        }
       >
-        {/* onLayout sits on the chip's own box, not the pressable: pressto's
-            wrapper does not forward it. */}
-        <View
-          className="flex-row items-center gap-1.5 rounded-full px-4 py-2"
-          onLayout={
-            onMeasure == null
-              ? undefined
-              : (event: LayoutChangeEvent) => onMeasure(event.nativeEvent.layout.height)
-          }
-        >
-          <View className="absolute inset-0 rounded-full border border-border bg-surface" />
-          <AnimatedView
-            className="absolute inset-0 rounded-full border border-accent bg-accent-tonal"
-            style={{
-              opacity: selected ? 1 : 0,
-              transitionProperty: 'opacity',
-              transitionDuration: DURATION.color,
-              transitionTimingFunction: EASE_OUT,
-            }}
-          />
-          <Ionicons
-            color={selected ? accent : muted}
-            name={selected ? 'checkmark-circle' : 'ellipse-outline'}
-            size={14}
-          />
-          <Text className="text-foreground font-sans text-sm">{tag}</Text>
-        </View>
-      </PresstableOpacity>
-    </AnimatedView>
+        <View className="absolute inset-0 rounded-full border border-border bg-surface" />
+        <AnimatedView
+          className="absolute inset-0 rounded-full border border-accent bg-accent-tonal"
+          style={{
+            opacity: selected ? 1 : 0,
+            transitionProperty: 'opacity',
+            transitionDuration: DURATION.color,
+            transitionTimingFunction: EASE_OUT,
+          }}
+        />
+        <Ionicons
+          color={selected ? accent : muted}
+          name={selected ? 'checkmark-circle' : 'ellipse-outline'}
+          size={14}
+        />
+        <Text className="text-foreground font-sans text-sm">{tag}</Text>
+      </View>
+    </PresstableOpacity>
   );
 }
 
@@ -169,7 +145,6 @@ export function TagPicker({
 }) {
   const letterboxdTags = useLetterboxdTagsQuery();
   const recentTags = useRecentTags();
-  const reduceMotion = useReducedMotion();
   const [openedWith] = useState(value);
   const [expanded, setExpanded] = useState(false);
   const [rowHeight, setRowHeight] = useState(0);
@@ -230,7 +205,6 @@ export function TagPicker({
               ))
             : suggestions.map((tag, index) => (
                 <TagChip
-                  entering={chipAnimation(index, reduceMotion)}
                   key={tag.toLowerCase()}
                   onMeasure={index === 0 ? measureRow : undefined}
                   onToggle={() => {

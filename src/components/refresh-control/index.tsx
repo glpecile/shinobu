@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { type ComponentProps, useTransition } from 'react';
 import { RefreshControl as GestureRefreshControl } from 'react-native-gesture-handler';
 import { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
@@ -29,6 +30,7 @@ export function RefreshControl({ onRefresh, tab, ...rest }: RefreshControlProps)
   function refresh() {
     // Swallowed here: a rejected async transition would reach the error boundary.
     startRefresh(async () => {
+      if (!onlineManager.isOnline()) return;
       await onRefresh().catch(() => undefined);
     });
   }

@@ -200,11 +200,13 @@ function RailLine({ stop = false }: { stop?: boolean }) {
 }
 
 function DiaryDayHead({
+  dayKey,
   parts,
   summary,
   collapsed,
   onToggle,
 }: {
+  dayKey: string;
   parts: DiaryDayParts;
   summary: string;
   collapsed: boolean;
@@ -217,7 +219,7 @@ function DiaryDayHead({
       open={!collapsed}
     >
       <RailHead.Date day={parts.day} label={parts.label} today={parts.isToday} />
-      <RailHead.Count>{summary}</RailHead.Count>
+      <RailHead.Count key={dayKey}>{summary}</RailHead.Count>
     </RailHead>
   );
 }
@@ -693,6 +695,7 @@ export function DiaryList({
               case 'header':
                 return (
                   <DiaryDayHead
+                    dayKey={item.dayKey}
                     collapsed={item.collapsed}
                     summary={item.summary}
                     onToggle={() =>
@@ -816,9 +819,7 @@ export function DiaryList({
               providers={failedProviders}
             />
           )}
-          <SectionEnter key={sideMonth}>
-            <DiaryMonth month={sideMonth} {...activityProps} />
-          </SectionEnter>
+          <DiaryMonth key={sideMonth} month={sideMonth} {...activityProps} />
         </View>
       )}
     </View>

@@ -39,6 +39,7 @@ function WebPresstable({
   pressBehavior = 'prevent-repeat',
   style,
   pressedStyle,
+  focusable,
   ...rest
 }: PresstableProps & { pressedStyle: ViewStyle }) {
   const handlePress = usePressHandler(onPress, pressBehavior);
@@ -54,6 +55,7 @@ function WebPresstable({
       aria-expanded={state?.expanded}
       aria-pressed={state?.selected}
       {...rest}
+      tabIndex={focusable === false ? -1 : undefined}
       // Always a button: react-native-web skips Enter on a `link` div and Space
       // on any role but button. It also drops `accessibilityActions`, so the
       // long-press action is native only.

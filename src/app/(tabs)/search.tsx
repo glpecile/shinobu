@@ -528,6 +528,7 @@ function SearchScreen() {
     rows.flatMap((row) => (row.kind === 'result' ? [row.item] : [])),
   );
   const fetching = searchable && sections.some((section) => section.search.isFetching);
+  const stale = sections.some((section) => section.search.isPlaceholderData);
 
   const state = !searchable
     ? 'idle'
@@ -660,16 +661,15 @@ function SearchScreen() {
                 <AnimatedView
                   className="flex-1"
                   style={{
-                    opacity: sections.some((section) => section.search.isPlaceholderData) ? 0.6 : 1,
+                    opacity: stale ? 0.6 : 1,
                     transitionProperty: 'opacity',
                     transitionDuration: DURATION.swap,
+                    transitionDelay: stale ? 150 : 0,
                     transitionTimingFunction: EASE_OUT,
                   }}
                 >
                   <List
-                    contentContainerStyle={
-                      process.env.EXPO_OS === 'web' ? undefined : { paddingBottom: 96 }
-                    }
+                    contentContainerStyle={{ paddingBottom: 96 }}
                     data={rows}
                     estimatedItemSize={92}
                     extraData={libraries}

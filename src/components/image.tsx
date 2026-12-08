@@ -11,6 +11,7 @@ const StyledImage = withUniwind(ExpoImage);
 const DEFAULT_TRANSITION: ImageProps['transition'] = {
   duration: DURATION.swap,
   effect: 'cross-dissolve',
+  skipOnCacheHit: 'memory',
 };
 
 /**

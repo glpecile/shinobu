@@ -30,8 +30,8 @@ export function ExpandableText({
   const [expanded, setExpanded] = useState(false);
   const [fullHeight, setFullHeight] = useState(0);
   const reduceMotion = useReducedMotion();
-  const collapsed =
-    fullHeight === 0 ? lines * LINE_HEIGHT : Math.min(lines * LINE_HEIGHT, fullHeight);
+  const measured = fullHeight > 0;
+  const collapsed = measured ? Math.min(lines * LINE_HEIGHT, fullHeight) : lines * LINE_HEIGHT;
   const expandable = fullHeight > collapsed + 1;
 
   return (
@@ -50,7 +50,7 @@ export function ExpandableText({
         <AnimatedView
           className="overflow-hidden"
           style={{
-            height: expanded ? fullHeight : collapsed,
+            ...(measured ? { height: expanded ? fullHeight : collapsed } : { maxHeight: collapsed }),
             ...(reduceMotion
               ? null
               : {
