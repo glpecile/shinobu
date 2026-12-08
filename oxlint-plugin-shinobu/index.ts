@@ -15,6 +15,7 @@ import noPointerEventsProp from './rules/no-pointer-events-prop.ts';
 import noProviderLiterals from './rules/no-provider-literals.ts';
 
 import oneStatePerPhase from './rules/one-state-per-phase.ts';
+import noTestSleep from './rules/no-test-sleep.ts';
 import noTemplateClassnames from './rules/no-template-classnames.ts';
 import noUnguardedPush from './rules/no-unguarded-push.ts';
 import preferSwitch from './rules/prefer-switch.ts';
@@ -23,6 +24,7 @@ export default definePlugin({
   meta: { name: 'shinobu' },
   rules: {
     'no-template-classnames': noTemplateClassnames,
+    'no-test-sleep': noTestSleep,
     'no-unguarded-push': noUnguardedPush,
     'immediate-disclosures': immediateDisclosures,
     'known-classes': knownClasses,

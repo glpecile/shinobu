@@ -389,7 +389,8 @@
     {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
-        "design-system/one-way-imports": "off"
+        "design-system/one-way-imports": "off",
+        "shinobu/no-test-sleep": "error"
       }
     }
   ],

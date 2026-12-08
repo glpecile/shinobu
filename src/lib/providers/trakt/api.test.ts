@@ -52,7 +52,7 @@ function raceDeps(options: { refreshStatus?: number } = {}) {
       const path = new URL(String(input)).pathname;
       if (path === '/oauth/token') {
         refreshCalls += 1;
-        await new Promise((resolve) => setTimeout(resolve, 20));
+        await Bun.sleep(0);
         if (options.refreshStatus != null && options.refreshStatus !== 200) {
           return json({ error: 'invalid_grant' }, options.refreshStatus);
         }

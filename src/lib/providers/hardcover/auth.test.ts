@@ -81,7 +81,7 @@ function rotatingServer() {
   let generation = 1;
   return async (call: Call): Promise<Response> => {
     if (call.url === HARDCOVER_TOKEN_URL) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await Bun.sleep(0);
       generation += 1;
       return rotated(generation);
     }
