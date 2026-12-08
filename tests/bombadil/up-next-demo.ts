@@ -22,8 +22,8 @@ export {
   bootSplashDismisses,
   boundedDomNodes,
   neverStuckBlank,
+  noCutOffControls,
   noErrorBoundary,
-  noHorizontalOverflow,
 } from './shared.ts';
 
 export const demoTitlePresent = onRoutes(
