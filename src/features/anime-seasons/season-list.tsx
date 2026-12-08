@@ -170,7 +170,7 @@ export function SeasonList({
           <View className="items-center mt-3 mb-4">
             <Button
               icon={<Button.Icon name="refresh" />}
-              label="Couldn’t load your library"
+              label="Retry loading your library"
               onPress={() => {
                 void Promise.all(failedLibraries.map((query) => query.refetch()));
               }}

@@ -135,7 +135,9 @@ export function SerializdListItems({
             <CenteredNotice>
               <CenteredNotice.Title>More items on Serializd</CenteredNotice.Title>
               <CenteredNotice.Body>{`Serializd returned ${list.entries.length} of ${list.itemCount} items. Open the original list to see the rest.`}</CenteredNotice.Body>
-              <ProviderListLink provider={Provider.Serializd} url={url} />
+              <CenteredNotice.Actions>
+                <ProviderListLink provider={Provider.Serializd} url={url} />
+              </CenteredNotice.Actions>
             </CenteredNotice>
           ) : undefined
         }
@@ -149,7 +151,9 @@ export function SerializdListItems({
                   ? 'Use the + button to add your first show.'
                   : 'Items added on Serializd will appear here.'}
               </CenteredNotice.Body>
-              <ProviderListLink provider={Provider.Serializd} url={url} />
+              <CenteredNotice.Actions>
+                <ProviderListLink provider={Provider.Serializd} url={url} />
+              </CenteredNotice.Actions>
             </CenteredNotice>
           ) : undefined
         }

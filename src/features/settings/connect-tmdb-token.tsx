@@ -172,7 +172,10 @@ export function ConnectTmdbTokenSection() {
                   accessibilityLabel="TMDB API Read Access Token"
                   editable={!check.isPending}
                   onBlur={field.onBlur}
-                  onChangeText={field.onChange}
+                  onChangeText={(text) => {
+                    check.reset();
+                    field.onChange(text);
+                  }}
                   onSubmitEditing={() => void submit()}
                   placeholder="API Read Access Token"
                   returnKeyType="done"

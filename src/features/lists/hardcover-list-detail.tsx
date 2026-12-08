@@ -178,7 +178,9 @@ export function HardcoverListItems({ id }: { id: number }) {
               ? 'Use the + button to add your first book.'
               : 'Books added to this list on Hardcover will appear here.'}
           </CenteredNotice.Body>
-          <ProviderListLink provider={Provider.Hardcover} url={url} />
+          <CenteredNotice.Actions>
+            <ProviderListLink provider={Provider.Hardcover} url={url} />
+          </CenteredNotice.Actions>
         </CenteredNotice>
       ) : (
         <List
