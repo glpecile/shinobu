@@ -4,6 +4,8 @@
     scrollbar-color: color-mix(in srgb, var(--color-foreground) 20%, transparent) transparent;
     box-sizing: content-box;
     padding-bottom: 12px;
+    padding-top: 4px;
+    margin-top: -4px;
   }
 
   @supports not (scrollbar-color: auto) {

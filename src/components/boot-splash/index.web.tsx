@@ -4,6 +4,7 @@ export function dismissBootSplash() {
   const node = document.getElementById('boot-loader');
   if (!node || node.dataset.dismissing) return;
   node.dataset.dismissing = 'true';
+  node.style.pointerEvents = 'none';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const options = {
     duration: reduced ? 120 : 300,

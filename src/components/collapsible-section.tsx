@@ -155,8 +155,11 @@ export function CollapsibleSection({
           accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${title}`}
           accessibilityRole="button"
           accessibilityState={{ expanded: !collapsed }}
-          className={cn('flex-row items-center gap-2 shrink', action && 'min-h-11')}
-          hitSlop={action == null ? TITLE_HIT_SLOP : undefined}
+          className={cn(
+            'flex-row items-center gap-2 shrink',
+            action ? 'min-h-11' : "web:pointer-coarse:before:absolute web:pointer-coarse:before:inset-x-0 web:pointer-coarse:before:-inset-y-2 web:pointer-coarse:before:content-['']",
+          )}
+          hitSlop={action ? undefined : TITLE_HIT_SLOP}
           onPress={toggle}
           pressBehavior="immediate"
         >

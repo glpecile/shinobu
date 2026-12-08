@@ -235,6 +235,9 @@ export function Button({
         SHAPE[shape],
         'web:focus-visible:outline-2 web:focus-visible:outline-foreground web:focus-visible:outline-offset-2',
         iconOnly && 'min-w-11 min-h-11 items-center justify-center',
+        !iconOnly &&
+          size === 'sm' &&
+          "web:pointer-coarse:before:absolute web:pointer-coarse:before:inset-x-0 web:pointer-coarse:before:-inset-y-1 web:pointer-coarse:before:content-['']",
         className,
       )}
       disabled={unavailable}
