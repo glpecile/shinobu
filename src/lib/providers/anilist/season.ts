@@ -38,6 +38,12 @@ export function maxAnimeYear(now: Date): number {
   return now.getFullYear() + 1;
 }
 
+/** The same season a year away, except that Fall steps forward to Winter and Winter back to Fall. */
+export function stepAnimeYear({ season, year }: AnimeSeasonWindow, step: 1 | -1): AnimeSeasonWindow {
+  const [edge, across]: AnimeSeason[] = step === 1 ? ['FALL', 'WINTER'] : ['WINTER', 'FALL'];
+  return { season: season === edge ? across : season, year: year + step };
+}
+
 /**
  * A season window out of route params (`?season=SUMMER&year=2026`). Anything
  * missing or malformed falls back field-by-field, so a shared link with a typo

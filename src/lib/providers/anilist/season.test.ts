@@ -5,6 +5,7 @@ import {
   animeSeasonLabel,
   parseAnimeFormatFilter,
   parseAnimeSeasonWindow,
+  stepAnimeYear,
 } from './season';
 
 describe('animeSeasonAt', () => {
@@ -31,6 +32,19 @@ describe('animeSeasonLabel', () => {
   it('formats the season name and year', () => {
     expect(animeSeasonLabel({ season: 'SUMMER', year: 2026 })).toBe('Summer 2026');
     expect(animeSeasonLabel({ season: 'WINTER', year: 2027 })).toBe('Winter 2027');
+  });
+});
+
+describe('stepAnimeYear', () => {
+  it('crosses the year boundary between Fall and Winter', () => {
+    expect(stepAnimeYear({ season: 'FALL', year: 2026 }, 1)).toEqual({ season: 'WINTER', year: 2027 });
+    expect(stepAnimeYear({ season: 'WINTER', year: 2027 }, -1)).toEqual({ season: 'FALL', year: 2026 });
+  });
+
+  it('keeps any other season', () => {
+    expect(stepAnimeYear({ season: 'WINTER', year: 2026 }, 1)).toEqual({ season: 'WINTER', year: 2027 });
+    expect(stepAnimeYear({ season: 'FALL', year: 2026 }, -1)).toEqual({ season: 'FALL', year: 2025 });
+    expect(stepAnimeYear({ season: 'SUMMER', year: 2026 }, 1)).toEqual({ season: 'SUMMER', year: 2027 });
   });
 });
 

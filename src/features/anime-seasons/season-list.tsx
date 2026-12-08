@@ -1,7 +1,7 @@
-import { useReducer, type ReactElement } from 'react';
+import { useReducer, useState, type ReactElement } from 'react';
 import { View } from 'react-native';
 
-import { List } from '@/components/List';
+import { List, type LegendListRef } from '@/components/List';
 import { RailHead } from '@/components/rail-head';
 import { Button } from '@/components/button';
 import { RefreshControl } from '@/components/refresh-control';
@@ -88,6 +88,23 @@ function newDate(): Date {
   return new Date();
 }
 
+/** The first title showing below the sticky head, undefined at the top, or `previous` while the list is still placing itself. */
+function topItemId(list: LegendListRef, previous: string | undefined): string | undefined {
+  const { data, start, end, isAtStart, sizeAtIndex } = list.getState();
+  if (list.anchorVisibleContent({ hold: false }) == null) return previous;
+  if (isAtStart) return undefined;
+  const rows: readonly SeasonRow[] = data;
+  const inset = rows[0]?.kind === 'head' ? HEAD_HEIGHT : 0;
+  const top = rows.slice(start, end + 1).find((row, index) => {
+    if (row.kind === 'head') return false;
+    const above = list.anchorVisibleContent({ key: row.key, hold: false })?.offset;
+    return above != null && sizeAtIndex(start + index) / 2 - above > inset;
+  });
+  if (top == null || top.kind === 'head') return undefined;
+  if (top.kind === 'entry') return top.item.id;
+  return top.items.some((item) => item.id === previous) ? previous : top.items[0].id;
+}
+
 export function SeasonList({
   items,
   nextAiring,
@@ -108,6 +125,10 @@ export function SeasonList({
   onRefresh: () => Promise<unknown>;
 }) {
   const view = useWatchlistView();
+  const [list, setList] = useState<LegendListRef | null>(null);
+  const [start, setStart] = useState<{ view: typeof view; itemId?: string }>({ view });
+  if (start.view !== view)
+    setStart({ view, itemId: list == null ? undefined : topItemId(list, start.itemId) });
   const { columns, rowHeight } = useWallMetrics();
   const libraries = useProgressLibraries(items);
   const progress = useItemProgress(items, libraries);
@@ -129,6 +150,7 @@ export function SeasonList({
   const settling = [libraries.queries.anilist, libraries.queries.simkl].some(
     (query) => query.isEnabled && query.isPending,
   );
+  if (settling && start.itemId != null) setStart({ view });
   if (settling) return <SeasonSkeleton animated={active} />;
   const failedLibraries = [libraries.queries.anilist, libraries.queries.simkl].filter(
     (query) => query.isEnabled && query.isError,
@@ -147,10 +169,21 @@ export function SeasonList({
     { folded, now, ...(view === 'grid' ? { columns } : {}) },
   );
 
+  const startIndex = rows.findIndex((row) => {
+    if (row.kind === 'posters') return row.items.some((item) => item.id === start.itemId);
+    return row.kind === 'entry' && row.item.id === start.itemId;
+  });
+
   return (
     <List
       // Remount on view switch so recycled container sizes from poster rows don't carry into list rows.
       key={view}
+      ref={setList}
+      initialScrollIndex={
+        startIndex < 0
+          ? undefined
+          : { index: startIndex, viewOffset: rows[0].kind === 'head' ? HEAD_HEIGHT : 0 }
+      }
       className="flex-1"
       contentContainerStyle={{ paddingTop: 4 }}
       data={rows}
