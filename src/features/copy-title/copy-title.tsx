@@ -90,7 +90,7 @@ export function CopyTitle({ className, ...subject }: CopySubject & { className?:
         className={className}
         onPress={() => (single ? copy(subject.title) : setOpen(true))}
       >
-        <Text className="text-3xl font-display text-foreground web:text-balance">{subject.title}</Text>
+        <Text className="text-2xl xs:text-3xl font-display text-foreground web:text-balance">{subject.title}</Text>
       </PresstableOpacity>
       <Sheet onClose={() => setOpen(false)} open={open}>
         <CopyTitleOptions {...subject} onCopied={() => setOpen(false)} />

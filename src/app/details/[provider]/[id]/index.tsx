@@ -446,7 +446,7 @@ function DetailsSkeleton({ zoomPoster, backdrop }: { zoomPoster?: string; backdr
             {wide && <ExpandableText.Skeleton className="mt-4" />}
           </View>
           <Link.AppleZoomTarget>
-            <View className="w-32 h-48 md:w-48 md:h-72 rounded-lg overflow-hidden bg-surface">
+            <View className="w-24 h-36 xs:w-32 xs:h-48 md:w-48 md:h-72 rounded-lg overflow-hidden bg-surface">
               {zoomPoster != null ? (
                 <Image source={{ uri: zoomPoster }} className="size-full" transition={0} />
               ) : (
@@ -810,12 +810,12 @@ function DetailsScreen() {
             {overview != null && <View className="hidden md:flex mt-4">{overview}</View>}
           </View>
           <Link.AppleZoomTarget>
-            <View className="w-32 h-48 md:w-48 md:h-72">
+            <View className="w-24 h-36 xs:w-32 xs:h-48 md:w-48 md:h-72">
               <ZoomableImage
                 alt={shown.title}
                 uri={zoomPoster ?? (shown.coverImage || artwork.coverImage)}
                 type="image"
-                className="w-32 h-48 md:w-48 md:h-72 rounded-lg border border-hairline bg-surface"
+                className="w-24 h-36 xs:w-32 xs:h-48 md:w-48 md:h-72 rounded-lg border border-hairline bg-surface"
                 contentFit="cover"
                 loading="eager"
                 priority="high"
