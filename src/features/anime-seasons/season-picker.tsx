@@ -11,6 +11,7 @@ import {
   ANIME_SEASONS,
   MIN_ANIME_YEAR,
   maxAnimeYear,
+  stepAnimeYear,
   type AnimeSeason,
   type AnimeSeasonWindow,
 } from '@/lib/providers/anilist/season';
@@ -52,7 +53,7 @@ export function YearStepper({
         accessibilityState={{ disabled: !canGoBack }}
         className="size-11 items-center justify-center rounded-full"
         disabled={!canGoBack}
-        onPress={() => onChange({ ...window, year: window.year - 1 })}
+        onPress={() => onChange(stepAnimeYear(window, -1))}
         pressBehavior="immediate"
       >
         <Ionicons color={tint(canGoBack)} name="chevron-back" size={20} />
@@ -83,7 +84,7 @@ export function YearStepper({
         accessibilityState={{ disabled: !canGoForward }}
         className="size-11 items-center justify-center rounded-full"
         disabled={!canGoForward}
-        onPress={() => onChange({ ...window, year: window.year + 1 })}
+        onPress={() => onChange(stepAnimeYear(window, 1))}
         pressBehavior="immediate"
       >
         <Ionicons color={tint(canGoForward)} name="chevron-forward" size={20} />
