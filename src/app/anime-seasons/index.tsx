@@ -230,8 +230,8 @@ export default function AnimeSeasonsScreen() {
         <Text className="text-2xl font-display text-foreground">Anime</Text>
         <YearStepper className="ml-auto -mr-3" onChange={setWindow} window={window} />
       </View>
-      <View className="sm:flex-row sm:items-center">
-        <View className="px-6 pb-3 sm:pe-0">
+      <View className="lg:flex-row lg:items-center">
+        <View className="px-6 pb-3 lg:pe-0">
           <SeasonStrip
             className="sm:w-96"
             onChange={setWindow}
@@ -239,7 +239,7 @@ export default function AnimeSeasonsScreen() {
             window={window}
           />
         </View>
-        <View className="sm:flex-1">
+        <View className="lg:flex-1">
           <MediaToolbar view={view}>
             <NativeSegmentedControl
               accessibilityLabel="Format"
