@@ -56,6 +56,7 @@ export function Pager<T extends string>({
   const index = options.indexOf(value);
   const [settled, setSettled] = useState(index);
   const driven = useSharedValue(0);
+  const draggedFromIndex = useSharedValue(false);
 
   function scrollNode(): HTMLElement | null {
     return isWeb
@@ -112,13 +113,13 @@ export function Pager<T extends string>({
     if (width !== size.width || height !== size.height) setSize({ width, height });
   }
 
-  function settleAt(x: number) {
+  function settleAt(x: number, swiped: boolean) {
     if (size.width === 0) return;
     const page = Math.round(x / size.width);
     if (Math.abs(x - page * size.width) > BOUNDARY_TOLERANCE) return;
     const landed = options[page];
     if (landed == null) return;
-    if (Math.abs(page - index) > 1) {
+    if (!swiped && Math.abs(page - index) > 1) {
       scroller.current?.scrollTo({ x: index * size.width, animated: false });
       return;
     }
@@ -133,8 +134,12 @@ export function Pager<T extends string>({
       if (size.width === 0) return;
       progress.set(event.contentOffset.x / size.width);
     },
+    onBeginDrag: (event) => {
+      if (Math.round(event.contentOffset.x / size.width) === index) draggedFromIndex.set(true);
+    },
     onMomentumEnd: (event) => {
-      scheduleOnRN(settleAt, event.contentOffset.x);
+      scheduleOnRN(settleAt, event.contentOffset.x, draggedFromIndex.get());
+      draggedFromIndex.set(false);
     },
   });
 
