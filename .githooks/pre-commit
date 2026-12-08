@@ -1,0 +1,16 @@
+#!/bin/sh
+# Sweeps the web UI before a commit that changes it. `git commit --no-verify` skips it.
+git diff --cached --quiet -- ':(glob)src/**/*.tsx' ':(glob)src/**/*.css' \
+  ':(exclude,glob)src/**/*.test.tsx' && exit 0
+[ -d node_modules ] && command -v bun >/dev/null || exit 0
+
+passed=$(git rev-parse --git-path ui-sweep-passed)
+index=$(mktemp) || exit 1
+trap 'rm -f "$index"' EXIT
+cp "$(git rev-parse --git-path index)" "$index" || exit 1
+tree=$(GIT_INDEX_FILE="$index" sh -ec 'git add -A && git write-tree') || exit 1
+[ -n "$tree" ] && [ "$(cat "$passed" 2>/dev/null)" = "$tree" ] && exit 0
+
+echo 'Sweeping the UI (about 30 s)...'
+(unset $(git rev-parse --local-env-vars) && bun run --silent test:ui:sweep) || exit 1
+echo "$tree" > "$passed"

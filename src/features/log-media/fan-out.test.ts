@@ -54,14 +54,19 @@ describe('fanOutLog', () => {
 
   test('adapters run in parallel and outcomes keep target order', async () => {
     const started: string[] = [];
+    let releaseTrakt!: () => void;
+    const traktGate = new Promise<void>((resolve) => {
+      releaseTrakt = resolve;
+    });
     const result = await fanOutLog(
       {
         trakt: () => {
           started.push('trakt');
-          return new Promise((resolve) => setTimeout(() => resolve({ status: 'ok' as const }), 20));
+          return traktGate.then(() => ({ status: 'ok' as const }));
         },
         letterboxd: () => {
           started.push('letterboxd');
+          releaseTrakt();
           return Promise.resolve({ status: 'ok' as const });
         },
       },

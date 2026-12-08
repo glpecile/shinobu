@@ -112,11 +112,12 @@ bun lint               # conventions, imports, class names, guarded navigation
 bun typecheck          # bun check
 bun run test           # bun:test with per-file isolation
 bun run test:ui        # Bombadil property-based UI exploration against web
+bun run test:ui:sweep  # Bombadil sweep of every layout at every breakpoint, offline on fixtures
 bun run test:ui:demo   # Bombadil stress test on /up-next-demo (Demo/Worst/1,000 cards)
 bun check:links        # probe the provider URLs the app depends on
 ```
 
-[`ci.yml`](.github/workflows/ci.yml) runs `lint`, `typecheck`, and `test` on every PR and on every push to `main`. Provider URLs break on their own schedule, not because of a diff, so [`link-health.yml`](.github/workflows/link-health.yml) runs `check:links` daily and on PRs that touch the provider layer. `test:ui` runs locally on demand. It builds the web export and serves it through `wrangler dev`, so the `/api/*` proxies answer as in production. Pass `-- --headed`, `-- --time-limit 2m`, or `-- --url http://localhost:8081` to test a server that is already running. Bombadil ships binaries only for macOS on Apple silicon and for Linux.
+[`ci.yml`](.github/workflows/ci.yml) runs `lint`, `typecheck`, and `test` on every PR and on every push to `main`. Provider URLs break on their own schedule, not because of a diff, so [`link-health.yml`](.github/workflows/link-health.yml) runs `check:links` daily and on PRs that touch the provider layer. `test:ui:sweep` runs on your machine before each commit that changes the UI, once you turn the hook on with `git config core.hooksPath .githooks`. `test:ui` runs locally on demand. It builds the web export and serves it through `wrangler dev`, so the `/api/*` proxies answer as in production. Pass `-- --headed`, `-- --time-limit 2m`, or `-- --url http://localhost:8081` to test a server that is already running. Bombadil ships binaries only for macOS on Apple silicon and for Linux.
 
 Lint needs Node.js 24, which loads the TypeScript plugin natively. CI pins it.
 

@@ -11,8 +11,8 @@ export {
   bootSplashDismisses,
   boundedDomNodes,
   neverStuckBlank,
+  noCutOffControls,
   noErrorBoundary,
-  noHorizontalOverflow,
   shinobuActions,
 } from './shared.ts';
 
