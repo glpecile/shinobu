@@ -1,10 +1,11 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { useState, type PropsWithChildren } from 'react';
 
 GlobalRegistrator.register();
 afterAll(() => GlobalRegistrator.unregister());
 const { act, render } = await import('@testing-library/react');
+const { onlineManager } = await import('@tanstack/react-query');
 
 let pan: {
   onTouchesDown: (event: { handlerTag: number }) => void;
@@ -41,6 +42,9 @@ function shared(initial: number) {
 mock.module('react-native', () => ({ View }));
 mock.module('react-native-gesture-handler', () => ({
   GestureDetector: View,
+  RefreshControl: ({ onRefresh }: { onRefresh: () => void }) => (
+    <button onClick={onRefresh} type="button">Pull</button>
+  ),
   GestureStateManager: { fail: failGesture },
   usePanGesture: (config: typeof pan) => {
     pan = config;
@@ -76,6 +80,7 @@ mock.module('./refresh-mark', () => ({
   ),
 }));
 const { RefreshControl } = await import('./index.android');
+const { RefreshControl: NativeRefreshControl } = await import('./index');
 
 test('only downward pulls at the top compete with scrolling', () => {
   const view = render(<RefreshControl onRefresh={async () => {}} />);
@@ -339,6 +344,42 @@ test('pushing a pull back under the trigger cancels it, and a held pull rests be
     expect(withSpring.mock.calls[0]?.[0]).toBe(74);
   } finally {
     await act(async () => {});
+    view.unmount();
+  }
+});
+
+test('offline, a released pull skips the refetch and still returns to zero', async () => {
+  const onRefresh = mock(() => new Promise<void>(() => {}));
+  const view = render(<RefreshControl onRefresh={onRefresh} />);
+  onlineManager.setOnline(false);
+  try {
+    withTiming.mockClear();
+    await act(async () => {
+      pan.onUpdate({ changeY: 200, velocityY: 0 });
+      pan.onFinalize({ canceled: false });
+    });
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(withTiming.mock.calls.map(([value]) => value)).toEqual([0]);
+    expect(view.getByRole('status').textContent).toBe('Idle');
+  } finally {
+    onlineManager.setOnline(true);
+    view.unmount();
+  }
+});
+
+test('native offline refresh skips the paused refetch and settles without a frame wait', async () => {
+  const onRefresh = mock(() => new Promise<void>(() => {}));
+  const view = render(<NativeRefreshControl onRefresh={onRefresh} />);
+  const frame = spyOn(globalThis, 'requestAnimationFrame');
+  onlineManager.setOnline(false);
+  try {
+    await act(async () => view.getByRole('button', { name: 'Pull' }).click());
+    expect(frame).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(view.getByRole('status').textContent).toBe('Idle');
+  } finally {
+    frame.mockRestore();
+    onlineManager.setOnline(true);
     view.unmount();
   }
 });

@@ -1,3 +1,4 @@
+import { onlineManager } from '@tanstack/react-query';
 import { type ComponentProps, type ReactNode, useTransition } from 'react';
 import {
   GestureDetector,
@@ -71,7 +72,7 @@ export function RefreshControl({
   function run() {
     if (refreshing) return;
     startRefresh(async () => {
-      await onRefresh().catch(() => undefined);
+      if (onlineManager.isOnline()) await onRefresh().catch(() => undefined);
       pull.set(withTiming(0, settle));
     });
   }
