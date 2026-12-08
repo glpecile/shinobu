@@ -184,10 +184,10 @@ export function PosterWall({
       numColumns={columns}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}
-      // docs/solutions/diary-scroll-jank-is-row-mount-cost.md
+      // Mounting rows is what makes the scroll jank.
       recycleItems
       refreshControl={<RefreshControl onRefresh={onRefresh} />}
-      // No entering animation on virtualized cells (docs/solutions/entering-animation-on-virtualized-cells-replays.md).
+      // No entering animation on virtualized cells.
       renderItem={({ item: entry }) => (
         <PosterCell
           item={entry.item}

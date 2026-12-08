@@ -167,7 +167,7 @@ function EpisodePage({
   const logs = useEpisodeLogs(item, season, number, view.episode?.firstAired);
   const insets = useSafeAreaInsets();
   // `useCSSVariable`, not `useThemeColor`: composed into `${background}00`; web's `var(--token)` cannot be concatenated.
-  // Fallback handles prerender with no DOM (docs/solutions/web-prerender-bakes-js-resolved-colors.md).
+  // Fallback handles prerender with no DOM.
   const backgroundVariable = useCSSVariable('--color-background');
   const background = typeof backgroundVariable === 'string' ? backgroundVariable : '#0a0a0a';
   const hero = view.still || item.backdropImage || '';

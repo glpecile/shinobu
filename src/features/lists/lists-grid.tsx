@@ -133,8 +133,7 @@ export function ListsIndex({
           // 0.3, deliberately below the poster's 0.6: the end latch only
           // re-arms past 1.3× the band, and one 12-list page is three rows.
           // A wider band never clears on a landed page, so every page costs
-          // an exit-and-re-enter scroll; 0.3 re-arms on the landed page itself
-          // (docs/solutions/legend-list-threshold-vs-short-pages.md).
+          // an exit-and-re-enter scroll; 0.3 re-arms on the landed page itself.
           onEndReachedThreshold={0.3}
           refreshControl={<RefreshControl onRefresh={refetch} />}
           renderItem={({ item }) => (

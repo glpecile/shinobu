@@ -25,7 +25,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
 
         <ScrollViewStyleReset />
 
-        {/* Critical background CSS closes the FOUC window before Uniwind's stylesheet loads (docs/solutions/web-fouc-on-boot.md). */}
+        {/* Critical background CSS closes the FOUC window before Uniwind's stylesheet loads. */}
         <style
           dangerouslySetInnerHTML={{
             __html: `
@@ -120,7 +120,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         {children}
         {bodyNodes}
 
-        {/* Sibling of #root so React hydration doesn't touch it; covers FOUC until fonts load (docs/solutions/web-fouc-on-boot.md). */}
+        {/* Sibling of #root so React hydration doesn't touch it; covers FOUC until fonts load. */}
         <div
           id="boot-loader"
           aria-hidden="true"

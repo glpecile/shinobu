@@ -46,7 +46,7 @@ export function needsReleaseEnrichment(
   return filmReleaseStatus(item, now) === 'unknown';
 }
 
-/** AniList lists undated episodes for both announced and back-catalogue shows (docs/solutions/anilist-undated-episodes-arent-proof-of-airing.md). */
+/** AniList lists undated episodes for both announced and back-catalogue shows. */
 export function hasStartedAiring(
   item: Pick<NormalizedMediaItem, 'releaseDate' | 'year'>,
   episodes: readonly Pick<NormalizedEpisode, 'firstAired'>[],

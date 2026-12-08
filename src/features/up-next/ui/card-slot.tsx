@@ -12,16 +12,15 @@ import type { NormalizedMediaItem } from '@/types/media';
 import { EpisodeCard } from './episode-card';
 
 /**
- * iOS only. Android strands the neighbours mid-travel
- * (docs/solutions/android-layout-transition-strands-carousel-cards.md); on web
- * a `layout` transition scales the card's text
- * (docs/solutions/reanimated-web-layout-transition-scales-text.md).
+ * iOS only. Android strands the neighbours mid-travel;
+ * on web
+ * a `layout` transition scales the card's text.
  */
 const CARD_LAYOUT = Platform.OS === 'ios' ? LinearTransition.duration(DURATION.swap) : undefined;
 
 /**
- * Skip the exit fade on web, where Reanimated pulls the card out of the rail's flow
- * (docs/solutions/reanimated-web-exiting-pulls-child-out-of-flow.md). Callers also skip it under
+ * Skip the exit fade on web, where Reanimated pulls the card out of the rail's flow.
+ * Callers also skip it under
  * Reduce Motion, which turns off the neighbours' `layout` transition.
  */
 export const CARD_EXIT = Platform.OS === 'web' ? undefined : fadeOut(DURATION.exit);

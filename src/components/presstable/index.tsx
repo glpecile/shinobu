@@ -10,7 +10,7 @@ import { longPressAction, usePressHandler, type PressBehaviorProps } from './pre
 export { longPressAction, type PressBehavior } from './press-behavior';
 
 // `withUniwind` is required because Uniwind drops `className` on raw third-party components
-// on native (docs/solutions/uniwind-classname-third-party-components.md).
+// on native.
 
 const PRESS_ANIMATION = { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT };
 

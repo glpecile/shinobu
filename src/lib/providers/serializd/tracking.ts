@@ -41,8 +41,7 @@ const readList = (deps: SerializdDeps, list: SerializdShowList) =>
 
 /**
  * The account's Currently Watching, Paused and Dropped lists. Serializd has
- * no per-show status read, so one show's status needs every page of all three
- * (`docs/solutions/tracking-status-provider-support.md`).
+ * no per-show status read, so one show's status needs every page of all three.
  */
 export function getSerializdTrackingLists(
   deps: SerializdDeps,

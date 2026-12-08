@@ -18,8 +18,8 @@ const provider = Provider.Letterboxd;
 /**
  * Reads the `PATCH /api/v0/me/watchlist/{lid}` outcome. Success is a 204 with
  * an empty body — the state after the call is the state that was sent, not
- * "whatever the opposite of before was" (the capture's classification,
- * docs/solutions/letterboxd-watchlist-write.md). `status: 0` bodies are the
+ * "whatever the opposite of before was" (the capture's classification).
+ * `status: 0` bodies are the
  * injected script's own failure markers (`scriptFailure`).
  */
 function interpretWatchlistResponse(

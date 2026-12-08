@@ -81,7 +81,7 @@ function LogWatchButton({
   const isSeries = item.type === 'TV';
   const seriesNext = seriesNextState.status === 'ready' ? seriesNextState.episode : null;
   // The season layout is the only thing that tells "caught up, more coming"
-  // from "finished" (docs/solutions/trackers-cant-tell-caught-up-from-finished.md),
+  // from "finished",
   // so it is read only in the two states whose copy depends on it.
   const seasonsSource = useShowSeasonsSource(item);
   const upcomingNeeded = isSeries && (seriesNext?.rewatch === true || seriesNext?.unaired === true);

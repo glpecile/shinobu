@@ -73,8 +73,7 @@ export function connectAniListFromRedirect(url: string): boolean {
 }
 
 // Airing schedules shift on the order of days — revisiting a detail screen
-// inside this window rides the cache instead of the 30 req/min budget
-// (docs/solutions/anilist-rate-limit-retry-storm.md).
+// inside this window rides the cache instead of the 30 req/min budget.
 const EPISODES_STALE_MS = 5 * 60_000;
 
 // Personal detail keys change with the session without exposing tokens in devtools.
@@ -145,8 +144,7 @@ export const anilistQueryKeys = {
 /**
  * A name→id mapping does not change: AniList staff and studio ids are stable
  * for the life of the entry. Same tier as `tmdbQueryKeys.person`, and it is what
- * keeps a sheet that is opened, closed and re-opened off the 30 req/min budget
- * (docs/solutions/anilist-rate-limit-retry-storm.md).
+ * keeps a sheet that is opened, closed and re-opened off the 30 req/min budget.
  */
 const NAME_RESOLUTION_STALE_MS = 24 * 60 * 60_000;
 
@@ -205,8 +203,8 @@ export function fetchCurrentAnimeEntries(queryClient: QueryClient): Promise<AniL
  * statuses while every other consumer keeps its own narrower slice.
  *
  * Up Next's gate (`features/up-next/compute.ts`) excludes planned backlog but
- * admits recent premieres. The gate restricts what PLANNING may reach
- * (`docs/solutions/anilist-shared-list-query-status-gate.md`), so letting
+ * admits recent premieres. The gate restricts what PLANNING may reach,
+ * so letting
  * CURRENT reach one more read-only surface does not touch it. A new consumer
  * gets its own selector; widening an existing one re-opens that regression.
  *
@@ -288,8 +286,7 @@ export async function fetchWatchlistManga(
 /**
  * Continue Reading's manga: CURRENT and REPEATING, newest update first. Never
  * PLANNING, which may reach the reading list but no surface that means "you
- * are partway through this"
- * (`docs/solutions/anilist-shared-list-query-status-gate.md`).
+ * are partway through this".
  */
 export async function fetchReadingManga(queryClient: QueryClient): Promise<NormalizedMediaItem[]> {
   const entries = await queryClient.fetchQuery(currentMangaEntriesOptions(queryClient));
@@ -487,8 +484,8 @@ export function useAniListViewerQuery(options: { enabled?: boolean } = {}) {
  * Reading scope — the AniList half of the sectioned search screen. Same enable contract as `useTraktSearchQuery`
  * (the shared minimum-length constant lives there). Never stale: each type is
  * its own entry, and flipping between Titles and Reading must read the cache,
- * not spend the 30 req/min budget
- * (docs/solutions/anilist-rate-limit-retry-storm.md). gcTime still drops an
+ * not spend the 30 req/min budget.
+ * gcTime still drops an
  * entry once nothing shows it.
  */
 export function useAniListSearchQuery(params: {

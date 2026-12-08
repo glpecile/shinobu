@@ -14,7 +14,7 @@ export type { LegendListRef } from '@legendapp/list/react-native';
 /**
  * Legend List's web scroller renders a raw `<div>` (not RNW's ScrollView), so
  * native-only scroll/keyboard props leak as unknown DOM attributes unless
- * stripped (docs/solutions/web-list-strips-native-scroll-props.md), and
+ * stripped, and
  * vertical lists need explicit flex sizing to avoid mounting at height 0.
  * Isolates its stacking context.
  */

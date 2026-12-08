@@ -384,7 +384,7 @@ function CatchUpForm({
       write.then((result) => result.settled),
     );
 
-    // Await the Up Next refetch so busy clears only after the updated data lands (docs/solutions/quick-log-settle-refresh-to-update.md).
+    // Await the Up Next refetch so busy clears only after the updated data lands.
     trackBusy(
       item.id,
       write.then((result) =>

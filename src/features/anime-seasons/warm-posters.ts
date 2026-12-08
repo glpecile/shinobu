@@ -19,7 +19,7 @@ function warmPosters(items: NormalizedMediaItem[], count: number): Promise<void>
 
 /**
  * Suspends until the first `count` posters are cached to prevent a black flash on
- * wall swap (docs/solutions/wall-swap-black-flash-posters-not-decoded.md).
+ * wall swap.
  * Lives outside `state/queries/` because `components/image` pulls in `expo-image`
  * and React Native's Flow sources, which `bun test` cannot load.
  */

@@ -2,7 +2,7 @@ import type { HttpFetch } from '@/lib/http/types';
 
 /**
  * Signed-in web session harvested from the login WebView's cookie jar; username
- * comes from `letterboxd.signed.in.as` (docs/solutions/letterboxd-no-api-fallback.md).
+ * comes from `letterboxd.signed.in.as`.
  */
 export interface LetterboxdSession {
   cookie: string;
@@ -10,8 +10,7 @@ export interface LetterboxdSession {
   csrf: string;
   /**
    * Letterboxd binds the session to the login WebView's `User-Agent`; writes
-   * must replay it verbatim or the origin treats them as signed-out
-   * (docs/solutions/letterboxd-no-api-fallback.md).
+   * must replay it verbatim or the origin treats them as signed-out.
    */
   userAgent?: string;
 }
@@ -22,8 +21,7 @@ export interface LetterboxdDeps {
   session?: LetterboxdSession | null;
   /**
    * Native same-origin WebView write transport: replaying captured cookies over
-   * nitro-fetch is rejected as signed-out by Letterboxd
-   * (docs/solutions/letterboxd-no-api-fallback.md).
+   * nitro-fetch is rejected as signed-out by Letterboxd.
    */
   webFetch?: LetterboxdWebFetch;
   userscriptFetch?: LetterboxdWebFetch;
@@ -38,7 +36,7 @@ export interface LetterboxdDeps {
 
 /**
  * Diary write via `POST /api/v0/production-log-entries` (the legacy
- * `/s/save-diary-entry` form endpoint 404s; docs/solutions/letterboxd-no-api-fallback.md).
+ * `/s/save-diary-entry` form endpoint 404s).
  * Requires loading `filmPath` first for `window.supermodelCSRF` and the
  * `production:identifier` meta (film LID).
  */
@@ -60,7 +58,7 @@ export type LetterboxdWebFetch = (request: LetterboxdWebRequest) => Promise<Lett
 
 /**
  * Watchlist write via `PATCH /api/v0/me/watchlist/{lid}` with a fresh CSRF
- * token from `POST /ajax/letterboxd-metadata/` (docs/solutions/letterboxd-watchlist-write.md).
+ * token from `POST /ajax/letterboxd-metadata/`.
  * Declarative state set, not a toggle (idempotent).
  */
 export interface LetterboxdWatchlistWebRequest {

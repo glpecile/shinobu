@@ -35,7 +35,7 @@ function normalizeTitle(title: string): string {
     .trim();
 }
 
-// Letterboxd scrapes yield only {slug, title, year} with no TMDB id; match exact year on films only without fan-out resolution (docs/solutions/letterboxd-watchlist-release-resolve-cost.md).
+// Letterboxd scrapes yield only {slug, title, year} with no TMDB id; match exact year on films only without fan-out resolution.
 function titleKey(item: NormalizedMediaItem): string | null {
   if (!isFilmLike(item) || item.year == null) return null;
   return `title:${normalizeTitle(item.title)}|${item.year}`;

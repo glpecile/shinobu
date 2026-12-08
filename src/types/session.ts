@@ -1,7 +1,7 @@
 export interface ProviderSession {
   /** Empty string for tokenless sessions (Letterboxd). */
   accessToken: string;
-  /** Absent when refresh isn't supported (e.g. AniList implicit grant on web; see `docs/solutions/web-cors-anilist.md`). */
+  /** Absent when refresh isn't supported (e.g. AniList implicit grant on web). */
   refreshToken?: string;
   /** Epoch milliseconds when accessToken expires; absent = long-lived/unknown. */
   expiresAt?: number;
@@ -12,7 +12,7 @@ export interface ProviderSession {
   /**
    * Exact login WebView `User-Agent`, sent verbatim on writes: Letterboxd and
    * Cloudflare (`cf_clearance`) bind the session to it, so a different UA makes
-   * writes 404 (`docs/solutions/letterboxd-no-api-fallback.md`).
+   * writes 404.
    */
   userAgent?: string;
   /**
@@ -22,8 +22,7 @@ export interface ProviderSession {
   reconnectNeeded?: boolean;
   /**
    * Hardcover's granted OAuth scopes. Absent on a session from before lists,
-   * which therefore has no list scopes
-   * (docs/solutions/hardcover-list-scopes.md).
+   * which therefore has no list scopes.
    */
   scopes?: string[];
 }

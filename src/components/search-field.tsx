@@ -14,8 +14,7 @@ import { useThemeColor } from '@/lib/theme-color';
 /**
  * The search icon overlays the input and passes touches through, so a tap on it focuses the field.
  * The clear button sits beside TextInput (overlapping pressables lose touches to Android's EditText)
- * and the input has `min-w-0` so Firefox lets it shrink (docs/solutions/android-pressable-over-textinput.md,
- * docs/solutions/firefox-flex-input-wont-shrink.md).
+ * and the input has `min-w-0` so Firefox lets it shrink.
  */
 export function SearchField({
   value,

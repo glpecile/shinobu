@@ -103,7 +103,7 @@ const visuallyHidden = {
 /**
  * `var()` rather than `useCSSVariable`: static web prerender has no DOM, so
  * JS-resolved colors bake fallback values into exported HTML that hydration
- * never patches (docs/solutions/web-prerender-bakes-js-resolved-colors.md).
+ * never patches.
  */
 const COLOR = {
   accentOnTonal: 'var(--color-accent-on-tonal)',
@@ -305,7 +305,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           'pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-3',
           'md:h-full md:w-60 md:border-t-0 md:border-r md:pt-6 md:pb-0 md:flex-col',
           // Keep width `auto` below `md` (never `w-full`) so crossing `md` snaps instead
-          // of transitioning and latching Legend List's width (docs/solutions/web-breakpoint-cross-blanks-list.md).
+          // of transitioning and latching Legend List's width.
           // Tailwind has no width-only transition.
           animated && 'md:transition-[width] md:duration-220 md:motion-reduce:transition-none',
           collapsed && 'md:w-16',

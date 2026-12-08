@@ -27,3 +27,11 @@ test('no third-party dependency is patched without the owner approving it here',
   expect('patchedDependencies' in pkg).toBe(false);
   expect(existsSync('patches')).toBe(false);
 });
+
+test('every cited doc exists', async () => {
+  const cited = await Bun.$`git grep -ohE 'docs/[A-Za-z0-9_/-]+[.]md' -- ':!.agents' ':!.claude'`
+    .nothrow()
+    .text();
+  const missing = [...new Set(cited.split('\n'))].filter((path) => path !== '' && !existsSync(path));
+  expect(missing).toEqual([]);
+});

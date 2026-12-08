@@ -1,8 +1,8 @@
 /**
- * AniList's rate limit is 30 req/min (docs/solutions/web-cors-anilist.md),
+ * AniList's rate limit is 30 req/min,
  * each log costs two requests (`getEntryState` + `SaveMediaListEntry`), and
  * progress is a single overwritten counter per entry. Coalesce queued writes
- * per entry instead of retrying on 429 (docs/solutions/anilist-rate-limit-retry-storm.md).
+ * per entry instead of retrying on 429.
  * Within a burst, a write is never sent with a lower rank than one already sent
  * successfully for its key: its callers share that earlier outcome instead,
  * unless a later successful write named that key in `resets` (a rewatch).

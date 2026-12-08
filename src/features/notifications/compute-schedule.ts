@@ -214,7 +214,7 @@ function inWindow(candidate: RawCandidate, now: Date): boolean {
   return instant.getTime() < now.getTime() + WINDOW_MS;
 }
 
-// Numeric timestamp sort avoids mixed date/offset string bugs (docs/solutions/mixed-date-only-and-instant-ordering.md).
+// Numeric timestamp sort avoids mixed date/offset string bugs.
 function fireOrder(candidate: RawCandidate): number {
   return parseLocalInstant(candidate.fireInstant)?.getTime() ?? Number.POSITIVE_INFINITY;
 }

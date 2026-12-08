@@ -14,7 +14,7 @@ import type { NormalizedRating } from '@/types/media';
 const SPARQL_URL = 'https://query-next.wikidata.org/sparql';
 
 // Wikidata's user-agent policy; browsers can't set `User-Agent`, so the header
-// it reads in its place rides on every platform (docs/solutions/web-cors-wikidata.md).
+// it reads in its place rides on every platform.
 const API_USER_AGENT = 'Shinobu (https://github.com/glpecile/shinobu)';
 
 const ROTTEN_TOMATOES = 'Q105584';

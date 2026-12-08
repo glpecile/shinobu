@@ -21,8 +21,7 @@ import { haptics } from '@/lib/haptics';
 import { DURATION, TIMING_EASE_IN_OUT } from '@/lib/motion';
 
 /*
- * Neighbour pages stay mounted to avoid remounting Legend List mid-swipe
- * (docs/solutions/season-switch-jank-remount-and-blur-on-native.md).
+ * Neighbour pages stay mounted to avoid remounting Legend List mid-swipe.
  * On web, react-native-web never fires `onMomentumEnd`, Reanimated `scrollTo` is a no-op,
  * and `mandatory` scroll-snap overrides mid-animation `scrollLeft` writes, so web drives
  * `scrollLeft` directly with scroll-snap suspended.
@@ -143,8 +142,7 @@ export function Pager<T extends string>({
       {size.width > 0 && (
         <AnimatedScrollView
           className="flex-1"
-          // Android drops `scrollTo` called before child layout; `contentOffset` applies once laid out
-          // (docs/solutions/android-scrollview-drops-an-offset-set-before-layout.md).
+          // Android drops `scrollTo` called before child layout; `contentOffset` applies once laid out.
           contentOffset={{ x: settled * size.width, y: 0 }}
           horizontal
           onScroll={onScroll}

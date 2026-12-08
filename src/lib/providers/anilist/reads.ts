@@ -136,7 +136,7 @@ export function getCurrentAnime(
  * `getCurrentAnime`, and one request on the same 30 req/min budget, never one
  * per status. REPEATING rides along because a reread is in progress like a
  * first read. The Continue Reading rail and the reading list each take their
- * own status slice (`docs/solutions/anilist-shared-list-query-status-gate.md`).
+ * own status slice.
  * Sorted most recently updated first, the rail's order.
  */
 export function getCurrentManga(
@@ -186,8 +186,8 @@ interface ListActivityResponse {
  * One page of the viewer's media-list activity — AniList's diary equivalent
  * (plan 0016 U2). `type: MEDIA_LIST` + `sort: ID_DESC` gives newest-first log
  * updates; non-watch/read statuses (plan/pause/drop) drop out in normalization.
- * Reuses the cached `viewerId`. Page size stays inside the 30 req/min budget
- * (docs/solutions/anilist-rate-limit-retry-storm.md) — the caller sets a
+ * Reuses the cached `viewerId`. Page size stays inside the 30 req/min budget —
+ * the caller sets a
  * generous staleTime (plan 0016 KTD9). `readTo` is the oldest activity the
  * page read, dropped ones included, so a page that filters to nothing still
  * moves the diary's watermark.

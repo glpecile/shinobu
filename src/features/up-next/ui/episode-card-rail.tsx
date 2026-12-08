@@ -35,7 +35,6 @@ export function EpisodeCardRail({
     <VirtualizedRail
       // Horizontal Legend List padding does not offset items on web. Spacers
       // match the header's px-4; CardSlot already adds mr-3.
-      // See docs/solutions/legend-list-horizontal-content-padding-web.md.
       ListHeaderComponent={<View className="w-4" />}
       ListFooterComponent={<View className="w-1" />}
       contentContainerStyle={stacked ? { paddingTop: headroom } : undefined}

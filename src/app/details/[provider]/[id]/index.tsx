@@ -513,7 +513,7 @@ function DetailsScreen() {
   const queryClient = useQueryClient();
   const { openActions, sheetProps } = useCardActions();
   // Composed into `${background}00` for LinearGradient (web var() can't be concatenated);
-  // static prerender falls back to #0a0a0a (docs/solutions/web-prerender-bakes-js-resolved-colors.md).
+  // static prerender falls back to #0a0a0a.
   const backgroundVariable = useCSSVariable('--color-background');
   const background = typeof backgroundVariable === 'string' ? backgroundVariable : '#0a0a0a';
   const backButtonClearance = useFloatingBackButtonClearance();

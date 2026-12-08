@@ -142,7 +142,7 @@ export function useTraktItemQuery(traktId: number | null, type?: MediaType) {
  * watched feed arrive with an empty `coverImage`. Only those items trigger the
  * per-item catalogue fetch — trending/search items already carry art and
  * resolve without a request. Art never churns, so the cache entry never goes
- * stale (docs/solutions/trakt-watched-endpoints-2026-api-changes.md).
+ * stale.
  * `loading` includes an enabled recovery read pending its first result, even when paused offline.
  */
 export function useTraktMediaImages(

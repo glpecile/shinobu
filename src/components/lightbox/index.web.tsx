@@ -79,7 +79,7 @@ export function Lightbox() {
             />
           </>
         )}
-        {/* docs/solutions/reanimated-web-keyframe-pins-position.md */}
+        {/* CSS animation, not Keyframe: Reanimated web pins Keyframe rects. */}
         <AnimatedView
           className="absolute inset-0"
           style={{

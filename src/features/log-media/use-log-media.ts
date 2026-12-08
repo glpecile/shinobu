@@ -973,8 +973,8 @@ export function invalidateAfterLog(
     invalidate({ queryKey: watchlistQueryKeys.inputs() });
   }
   // Invalidate Up Next after its sources. The active gather starts synchronously and would
-  // otherwise reuse fresh pre-write data
-  // (docs/solutions/invalidate-order-strands-continue-watching.md). Skips also trigger it
+  // otherwise reuse fresh pre-write data.
+  // Skips also trigger it
   // because the provider can already be ahead of the cached cards.
   const touched = (provider: ProviderId) =>
     succeeded.includes(provider) || skipped.includes(provider);

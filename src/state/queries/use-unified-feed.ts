@@ -53,7 +53,7 @@ interface FeedQueryConfig {
   staleTime?: number;
 }
 
-// AniList's rate limit is 30 req/min (docs/solutions/anilist-rate-limit-retry-storm.md).
+// AniList's rate limit is 30 req/min.
 const CATALOGUE_STALE_MS = 15 * 60_000;
 
 export const feedOptions = {
@@ -110,7 +110,7 @@ function activeFeedConfigs(
 
   if (feedProviders.includes(Provider.Letterboxd)) {
     // The `feedProviders` gate also keeps this MMKV read out of web SSR renders
-    // (empty in the server snapshot — docs/solutions/expo-web-ssr-mmkv-storage-on-server.md).
+    // (empty in the server snapshot).
     const letterboxdUsername = getLetterboxdUsername();
     if (letterboxdUsername != null) {
       configs.push({

@@ -6,8 +6,7 @@ const ANIZIP_MAPPINGS_URL = 'https://api.ani.zip/mappings';
 /**
  * Identity bridge for one anime across provider id spaces — the `mappings`
  * block of an ani.zip document (the API face of the community anime-lists
- * dataset, plan 0011 decision 5; CORS-verified in
- * docs/solutions/web-cors-anizip.md).
+ * dataset, plan 0011 decision 5).
  */
 export interface AniZipIds {
   anilist?: number;
@@ -23,8 +22,7 @@ export interface AniZipIds {
  * Which TMDB id space a record's `tmdb` is in. ani.zip keeps one TMDB id per
  * anime without its kind, and movie and TV ids share numbers. A record tied
  * to a TVDB show carries that show's TV id, a film filed as its special
- * included; a record without one carries a movie id
- * (docs/solutions/anizip-tmdb-id-has-no-kind.md).
+ * included; a record without one carries a movie id.
  */
 export function aniZipTmdbKind(ids: { tvdb?: number | undefined }): 'movie' | 'tv' {
   return ids.tvdb != null ? 'tv' : 'movie';
@@ -45,8 +43,7 @@ export interface AniZipCanonicalEpisode {
    * ignoring seasons entirely. Load-bearing, not a nicety: TVDB splits anime
    * into broadcast seasons while Trakt and TMDB overwhelmingly keep one
    * continuous season, so for many shows this — not `{season, number}` — is
-   * what the trackers can actually resolve
-   * (docs/solutions/anizip-tvdb-seasons-vs-tracker-seasons.md).
+   * what the trackers can actually resolve.
    */
   absolute?: number;
   anidb?: number;

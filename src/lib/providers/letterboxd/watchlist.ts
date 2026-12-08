@@ -51,8 +51,8 @@ function splitNameAndYear(name: string): { title: string; year?: number } {
  * Parses the watchlist page's film grid. Each film renders as a `LazyPoster`
  * react-component div whose data attributes carry everything we need — the
  * real poster art only ever arrives via Cloudflare-challenged AJAX, so the
- * numeric id + cache key here feed the constructed CDN URL instead
- * (docs/solutions/letterboxd-no-api-fallback.md). Pure for fixture testing.
+ * numeric id + cache key here feed the constructed CDN URL instead.
+ * Pure for fixture testing.
  */
 export function parseWatchlistPage(html: string): LetterboxdWatchlistFilm[] {
   const components = html.match(/<div\b[^>]*data-component-class="LazyPoster"[^>]*>/g) ?? [];

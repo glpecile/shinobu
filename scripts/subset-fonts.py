@@ -13,8 +13,7 @@ adding an Ionicons name, loading another weight, turning on an OpenType feature
 Each font keeps every character it had, because titles, names and bios come
 from provider APIs, and loses unused features and hinting. Web gets one woff2
 per family, not a core plus a `unicode-range` extended file: kerning only
-applies within one file, and Inter kerns punctuation against Greek and Cyrillic
-(docs/solutions/font-subset-split-changes-kerning.md).
+applies within one file, and Inter kerns punctuation against Greek and Cyrillic.
 """
 
 import json

@@ -2,8 +2,7 @@ import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test';
 
 // Import-time stub only: MMKV doesn't load under bun. Kept API-identical to the
 // stub in hidden-items.test.ts — `mock.module` is a process-wide registry, so
-// whichever file registers first serves every prefs module in the run
-// (docs/solutions/bun-mock-module-leaks-across-suites.md).
+// whichever file registers first serves every prefs module in the run.
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
   createMMKV: () => ({
@@ -18,8 +17,7 @@ mock.module('react-native-mmkv', () => ({
 const { getRecentTags, mergeRecentTags, recordRecentTags } = await import('./recent-tags');
 // Asserted through the module's own storage handle, never the Map above: the
 // `mock.module` registry is process-wide, so in a full run the stub registered
-// by hidden-items.test.ts may be the one serving this module
-// (docs/solutions/bun-mock-module-leaks-across-suites.md).
+// by hidden-items.test.ts may be the one serving this module.
 const { prefsStorage } = await import('./storage');
 const KEY = 'recentTags';
 
@@ -49,7 +47,7 @@ describe('mergeRecentTags', () => {
 
 describe('recordRecentTags', () => {
   // Every read in state/prefs is gated on `isServer()` (`typeof window ===
-  // 'undefined'`, docs/solutions/expo-web-ssr-mmkv-storage-on-server.md), and
+  // 'undefined'`), and
   // bun has no `window` — so the store path only runs with one faked in. Scoped
   // to this suite and removed afterwards: bun shares one process across files.
   const globals = globalThis as { window?: unknown };

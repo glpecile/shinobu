@@ -1,6 +1,6 @@
 # Warm Android build caches on main so release tags can restore them.
 # This secretless workflow is their only writer. Signed APK builds consume these
-# caches as executable inputs (docs/solutions/android-ci-tag-cache-scoping.md).
+# caches as executable inputs.
 name: Android Warm Cache
 
 on:

@@ -3,7 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 import type { HttpFetch } from '@/lib/http/types';
 
 // Fake `httpFetch` instead of mocking `simkl/reads`: Bun's mock.module leaks across
-// files when another suite imports by relative path (docs/solutions/bun-test-mock-module-cross-file-leak.md).
+// files when another suite imports by relative path.
 
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({

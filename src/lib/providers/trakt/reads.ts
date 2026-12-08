@@ -149,9 +149,9 @@ export function getMediaStudios(
 
 /**
  * Trakt enforces pagination across `/sync/*` — on `/sync/watched/*` since
- * 2026-06-30 (docs/solutions/trakt-watched-endpoints-2026-api-changes.md) and
- * on `/sync/watchlist` per discussion #681
- * (docs/solutions/trakt-watchlist-pagination-2026.md). Loop pages until a short
+ * 2026-06-30 and
+ * on `/sync/watchlist` per discussion #681.
+ * Loop pages until a short
  * page, capped so a huge library can't turn one query into dozens of
  * round-trips.
  *
@@ -233,7 +233,7 @@ export function getWatchedShows(
 
 /**
  * Trakt's maximum page size since 2026-06-15 (cut from 1,000) — discussion
- * #681, `docs/solutions/trakt-watchlist-pagination-2026.md`. Sending it
+ * #681. Sending it
  * explicitly matters twice over: the ceiling is the fewest round-trips
  * available, and omitting `page`/`limit` silently drops the response to 100
  * items whatever the blueprint's `📄 Pagination Optional` badge still says.
@@ -465,7 +465,7 @@ export function traktCalendarRange(
  *
  * `extended=full,images` for the episode's title/runtime and the show's
  * poster — calendars still carry `images`, unlike `/sync/watched/*` since the
- * 2026 change (docs/solutions/trakt-watched-endpoints-2026-api-changes.md).
+ * 2026 change.
  */
 export function getMyShowsCalendar(
   deps: TraktDeps,
@@ -518,8 +518,8 @@ export function getMyMoviesCalendar(
 /**
  * Streaming (digital) release dates. `streaming` is the calendar *type* Trakt
  * actually names — `digital` 404s with "'type' is required", which is what the
- * published summaries disagreed about
- * (docs/solutions/trakt-streaming-calendar-path.md). If this ever stops
+ * published summaries disagreed about.
+ * If this ever stops
  * answering, KTD-4's fallback is TMDB's `releaseCalendar.digital`, which the
  * details screen already renders — no new normalization either way.
  */

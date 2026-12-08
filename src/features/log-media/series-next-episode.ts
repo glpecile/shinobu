@@ -121,7 +121,7 @@ export function seriesEpisodeLabel(episode: { season: number; number: number }):
   return episodeCode(episode.season, episode.number);
 }
 
-/** First unaired non-special episode; trackers report the same absent pointer for caught-up and finished shows (docs/solutions/trackers-cant-tell-caught-up-from-finished.md). */
+/** First unaired non-special episode; trackers report the same absent pointer for caught-up and finished shows. */
 export function firstUnairedEpisode(
   seasons: readonly NormalizedSeason[] | undefined,
   now: Date = new Date(),

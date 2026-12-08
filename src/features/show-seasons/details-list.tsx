@@ -49,8 +49,7 @@ export function DetailsList({
   const { scrollY } = useScrolledTitle();
   const reduceMotion = useReducedMotion();
   // The season whose rows play the unfold. Cleared once the user scrolls, so
-  // rows re-mounting into view never replay it
-  // (docs/solutions/entering-animation-on-virtualized-cells-replays.md).
+  // rows re-mounting into view never replay it.
   const [unfolding, setUnfolding] = useState<number | null>(null);
   function toggleSeason(season: number) {
     setUnfolding(expanded.has(season) ? null : season);

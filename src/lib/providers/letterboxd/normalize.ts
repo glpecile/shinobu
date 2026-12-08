@@ -7,8 +7,7 @@ import type { LetterboxdWatchlistFilm } from './watchlist';
  * to also work from watchlist-page data: the numeric film id split into
  * per-digit path segments, then `{id}-{slug}-…-crop.jpg`. The CDN validates
  * filename: some films use alternate slugs or unrelated upload paths. The
- * shared Image wrapper recovers failures from film-page JSON-LD instead
- * (docs/solutions/letterboxd-constructed-poster-403.md).
+ * shared Image wrapper recovers failures from film-page JSON-LD instead.
  */
 function posterUrl(filmId: number, slug: string, cacheBustingKey?: string): string {
   const digits = String(filmId).split('').join('/');

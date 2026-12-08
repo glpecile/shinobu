@@ -2,7 +2,7 @@ import { routeApiRequest } from './api';
 import { withPageMeta, type OgEnv } from './og';
 import { handleOgImage, isOgImageRequest } from './og-image';
 
-// Static-assets fallthrough keeps static export intact (docs/solutions/cloudflare-workers-static-web-deploy.md).
+// Static-assets fallthrough keeps static export intact.
 export interface Env extends OgEnv {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
 }

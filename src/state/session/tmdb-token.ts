@@ -26,7 +26,7 @@ function isServer(): boolean {
 function readToken(): string {
   // Same snapshot-caching + SSR-lazy contract as `useConnectedProviders`:
   // useSyncExternalStore compares by reference, and MMKV's web fallback is
-  // localStorage (docs/solutions/expo-web-ssr-mmkv-storage-on-server.md).
+  // localStorage.
   if (cachedToken == null && !isServer()) {
     cachedToken = resolveTmdbToken({
       builder: builderTmdbToken(),

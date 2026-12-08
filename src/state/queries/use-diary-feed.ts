@@ -195,8 +195,7 @@ const FETCH_SLICE: Record<ProviderId, FetchSlice> = {
     );
     return { entries, next: hasNextPage ? page + 1 : undefined, readTo };
   },
-  // Letterboxd supplies one RSS window. Deeper HTML pages are Cloudflare-walled
-  // (docs/solutions/letterboxd-diary-html-cloudflare-walled.md).
+  // Letterboxd supplies one RSS window. Deeper HTML pages are Cloudflare-walled.
   letterboxd: async (queryClient) => ({
     entries: await queryClient.fetchQuery(letterboxdDiaryQuery()),
     next: undefined,

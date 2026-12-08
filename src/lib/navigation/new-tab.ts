@@ -1,8 +1,8 @@
 /**
  * Cmd/Ctrl-click opens a route in a new tab (web). The app's pressables are
  * gesture-handler views, not anchors, and pressto reports a press with no DOM
- * event behind it, so the modifier can only come from the pointer stream
- * (docs/solutions/cmd-click-cant-open-a-pressable-in-a-new-tab.md). No
+ * event behind it, so the modifier can only come from the pointer stream.
+ * No
  * `document` on native or in the static export's prerender, so the listener
  * never attaches there.
  */

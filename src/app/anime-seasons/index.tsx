@@ -104,7 +104,7 @@ function SeasonWall({
 
   return (
     // Container-level CSS keyframes: per-cell entering replays on virtualized scroll
-    // (docs/solutions/entering-animation-on-virtualized-cells-replays.md) and Reanimated Keyframe pins web layout.
+    // and Reanimated Keyframe pins web layout.
     <AnimatedView
       className="flex-1"
       style={

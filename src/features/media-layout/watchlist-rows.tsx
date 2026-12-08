@@ -142,7 +142,7 @@ export function WatchlistRows({
       keyExtractor={(entry) => entry.id}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.6}
-      // docs/solutions/diary-scroll-jank-is-row-mount-cost.md
+      // Mounting rows is what makes the scroll jank.
       recycleItems
       refreshControl={<RefreshControl onRefresh={onRefresh} />}
       renderItem={({ item: entry }) => (
