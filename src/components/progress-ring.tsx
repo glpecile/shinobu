@@ -2,8 +2,8 @@ import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import {
   createAnimatedComponent,
+  ReduceMotion,
   useAnimatedProps,
-  useReducedMotion,
   withTiming,
 } from 'react-native-reanimated';
 
@@ -28,11 +28,11 @@ export function ProgressRing({
   const radius = (size - 3) / 2;
   const circumference = 2 * Math.PI * radius;
   const fraction = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
-  const reducedMotion = useReducedMotion();
   const animatedProps = useAnimatedProps(() => ({
     strokeDashoffset: withTiming(circumference * (1 - fraction), {
-      duration: reducedMotion ? 0 : DURATION.toggle,
+      duration: DURATION.toggle,
       easing: TIMING_EASE_IN_OUT,
+      reduceMotion: ReduceMotion.Never,
     }),
   }));
   return (

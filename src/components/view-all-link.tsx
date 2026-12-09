@@ -5,7 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
-import { EASE_OUT } from '@/lib/motion';
+import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
 export function ViewAllLink({ title, onPress }: { title: string; onPress: () => void }) {
@@ -35,7 +35,7 @@ export function ViewAllLink({ title, onPress }: { title: string; onPress: () => 
           style={{
             transform: [{ translateX: hovered && !reduceMotion ? 3 : 0 }],
             transitionProperty: 'transform',
-            transitionDuration: reduceMotion ? 0 : 160,
+            transitionDuration: reduceMotion ? 0 : DURATION.enter,
             transitionTimingFunction: EASE_OUT,
           }}
         >

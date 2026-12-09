@@ -2,7 +2,7 @@ import { useColorScheme } from 'react-native';
 import { Keyframe } from 'react-native-reanimated';
 import { Toaster } from 'sonner-native';
 
-import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
+import { DURATION, KEYFRAME_EASE_EXIT, KEYFRAME_EASE_OUT } from '@/lib/motion';
 
 const ENTER = new Keyframe({
   0: { opacity: 0, transform: [{ translateY: -16 }, { scale: 0.97 }] },
@@ -17,7 +17,7 @@ const EXIT = new Keyframe({
   100: {
     opacity: 0,
     transform: [{ translateY: -16 }, { scale: 0.97 }],
-    easing: KEYFRAME_EASE_OUT,
+    easing: KEYFRAME_EASE_EXIT,
   },
 }).duration(DURATION.exit);
 

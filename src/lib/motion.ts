@@ -27,6 +27,8 @@ export const CSS_EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 export const EASE_IN_OUT = cubicBezier(0.77, 0, 0.175, 1);
 /** `EASE_IN_OUT` for `withTiming`, which takes an `Easing` rather than a CSS curve. */
 export const TIMING_EASE_IN_OUT = Easing.bezier(0.77, 0, 0.175, 1);
+/** `EASE_IN_OUT` as a CSS string, for plain react-native-web `transition*` style keys. */
+export const CSS_EASE_IN_OUT = 'cubic-bezier(0.77, 0, 0.175, 1)';
 
 /**
  * Quick ease-out for exits. A bezier keeps predefined web layout animations

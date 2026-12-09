@@ -14,7 +14,7 @@ mock.module('react-native', () => ({
 }));
 mock.module('react-native-reanimated', () => ({
   LayoutAnimationConfig: slot,
-  LinearTransition: { duration: none },
+  LinearTransition: { duration: () => ({ easing: none }) },
   useReducedMotion: () => false,
 }));
 mock.module('react-native-svg', () => ({ default: none, Path: none }));
@@ -38,7 +38,13 @@ mock.module('@/components/presstable', () => ({
     children?: ReactNode;
   }) => <button aria-label={accessibilityLabel}>{children}</button>,
 }));
-mock.module('@/lib/motion', () => ({ DURATION: {}, EASE_OUT: '', fadeIn: none, fadeOut: none }));
+mock.module('@/lib/motion', () => ({
+  DURATION: {},
+  EASE_OUT: '',
+  fadeIn: none,
+  fadeOut: none,
+  TIMING_EASE_IN_OUT: none,
+}));
 mock.module('@/lib/theme-color', () => ({ useThemeColor: () => '#000' }));
 const { Button } = await import('./button');
 

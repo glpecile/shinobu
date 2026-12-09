@@ -6,7 +6,7 @@ import { AnimatedView } from '@/components/animated-view';
 import { SectionEnter } from '@/components/section-enter';
 import type { CardBadge } from '@/features/up-next/badges';
 import type { UpNextGroup } from '@/features/up-next/group';
-import { DURATION, fadeOut } from '@/lib/motion';
+import { DURATION, fadeOut, TIMING_EASE_IN_OUT } from '@/lib/motion';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { EpisodeCard } from './episode-card';
@@ -16,7 +16,7 @@ import { EpisodeCard } from './episode-card';
  * on web
  * a `layout` transition scales the card's text.
  */
-const CARD_LAYOUT = Platform.OS === 'ios' ? LinearTransition.duration(DURATION.swap) : undefined;
+const CARD_LAYOUT = Platform.OS === 'ios' ? LinearTransition.duration(DURATION.swap).easing(TIMING_EASE_IN_OUT) : undefined;
 
 /**
  * Skip the exit fade on web, where Reanimated pulls the card out of the rail's flow.

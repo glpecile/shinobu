@@ -12,7 +12,7 @@ import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { MediaLayout } from '@/features/media-layout/media-layout';
 import { MediaSortControl, SortingLoadedNotice } from '@/features/media-layout/media-sort-control';
 import { MediaToolbar, MediaToolbarSkeleton } from '@/features/media-layout/media-toolbar';
-import { DURATION } from '@/lib/motion';
+import { DURATION, TIMING_EASE_IN_OUT } from '@/lib/motion';
 import { sortMediaEntries } from '@/lib/media-sort';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { useMediaSort } from '@/state/prefs/media-sort';
@@ -29,7 +29,7 @@ import { ListLikeButton } from './list-like-button';
 import { ListProgress } from './list-progress';
 import { ListsLoadError } from './lists-page';
 
-const membershipLayout = LinearTransition.duration(DURATION.swap);
+const membershipLayout = LinearTransition.duration(DURATION.swap).easing(TIMING_EASE_IN_OUT);
 const NO_SOURCES: ProviderId[] = [];
 
 export function LetterboxdListFilms({

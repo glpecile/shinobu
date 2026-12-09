@@ -10,7 +10,7 @@ import { RailFadeColor } from '@/components/rail';
 import { focusControlOnReveal, focusFieldOnReveal } from '@/lib/focus-on-reveal';
 import {
   DURATION,
-  EASE_OUT,
+  EASE_IN_OUT,
   fadeIn,
   fadeOut,
   KEYFRAME_EASE_EXIT,
@@ -59,7 +59,7 @@ function SheetPanel({ children, reduceMotion }: { children: ReactNode; reduceMot
         height,
         transitionProperty: 'height',
         transitionDuration: reduceMotion ? 0 : DURATION.swap,
-        transitionTimingFunction: EASE_OUT,
+        transitionTimingFunction: EASE_IN_OUT,
       }}
     >
       <ScrollView
