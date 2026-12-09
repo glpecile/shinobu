@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 
-import { pageAt, percentRead, stepPage } from './reading-share';
+import { pageAt, percentRead, remainingPages, stepPage } from './reading-share';
 
 test('a share between the ends stays a progress log on a short book', () => {
   expect(pageAt(99, 50)).toBe(49);
@@ -13,6 +13,22 @@ test('only the last page reads as 100%', () => {
   expect(percentRead(299, 300)).toBe(99);
   expect(percentRead(300, 300)).toBe(100);
   expect(percentRead(1, 300)).toBe(1);
+  expect(percentRead(2, 160)).toBe(1);
+  expect(percentRead(0, 160)).toBe(0);
+  expect(percentRead(10, 0)).toBe(0);
+  expect(percentRead(Number.NaN, 160)).toBe(0);
+  expect(percentRead(10, Number.POSITIVE_INFINITY)).toBe(0);
+});
+
+test('remaining pages stay bounded to the book', () => {
+  expect(remainingPages(2, 160)).toBe(158);
+  expect(remainingPages(159, 160)).toBe(1);
+  expect(remainingPages(160, 160)).toBe(0);
+  expect(remainingPages(175, 160)).toBe(0);
+  expect(remainingPages(-5, 160)).toBe(160);
+  expect(remainingPages(Number.NaN, 160)).toBe(160);
+  expect(remainingPages(10, 0)).toBe(0);
+  expect(remainingPages(10, Number.NaN)).toBe(0);
 });
 
 test('a step moves one unit and stays on the book', () => {

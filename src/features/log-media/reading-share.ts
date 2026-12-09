@@ -1,7 +1,13 @@
 export function percentRead(page: number, total: number): number {
-  if (page <= 0) return 0;
+  if (!Number.isFinite(page) || !Number.isFinite(total) || total <= 0 || page <= 0) return 0;
   if (page >= total) return 100;
   return Math.min(99, Math.max(1, Math.round((page / total) * 100)));
+}
+
+export function remainingPages(page: number, total: number): number {
+  if (!Number.isFinite(total) || total <= 0) return 0;
+  const clamped = Number.isFinite(page) ? Math.max(0, page) : 0;
+  return Math.max(0, total - clamped);
 }
 
 export function pageAt(percent: number, total: number): number {
