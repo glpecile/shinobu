@@ -3,7 +3,7 @@ import { usePathname, useRouter } from 'expo-router';
 import type { MouseEvent, ReactNode } from 'react';
 import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { TextStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
 import { Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -14,7 +14,7 @@ import { useDelayedBusy } from '@/components/use-delayed-busy';
 import { cn } from '@/lib/cn';
 import { emitTabReselect, useTabRefreshing } from '@/lib/navigation/tab-double-tap';
 import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
-import { CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
+import { CSS_EASE_IN_OUT, CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { routes } from '@/lib/routes';
 import { toggleSidebarCollapsed, useSidebarCollapsed } from '@/state/prefs/sidebar';
@@ -22,15 +22,19 @@ import { toggleSidebarCollapsed, useSidebarCollapsed } from '@/state/prefs/sideb
 const RAIL_WIDTH = 64;
 const ICON_COL = RAIL_WIDTH - 16;
 const opacityTransition = {
-  transitionDuration: '160ms',
+  transitionDuration: `${DURATION.toggle}ms`,
   transitionProperty: 'opacity',
-  transitionTimingFunction: 'ease',
+  transitionTimingFunction: CSS_EASE_OUT,
 } as const;
 const iconColorTransition = {
   transitionDuration: `${DURATION.color}ms`,
   transitionProperty: ['color', 'opacity'],
   transitionTimingFunction: CSS_EASE_OUT,
 } as TextStyle;
+const moveTiming = {
+  transitionDuration: `${DURATION.toggle}ms`,
+  transitionTimingFunction: CSS_EASE_IN_OUT,
+} as ViewStyle;
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -157,7 +161,7 @@ function PanelIcon({
     >
       <View
         className={cn(
-          animate && 'transition-transform duration-200 ease-in-out motion-reduce:transition-none',
+          animate && 'transition-transform motion-reduce:transition-none',
         )}
         style={{
           backgroundColor: color,
@@ -167,6 +171,7 @@ function PanelIcon({
           top: 0,
           transform: [{ translateX: collapsed ? 6 : 0 }],
           width: 1.75,
+          ...(animate ? moveTiming : null),
         }}
       />
     </View>
@@ -307,9 +312,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           // Keep width `auto` below `md` (never `w-full`) so crossing `md` snaps instead
           // of transitioning and latching Legend List's width.
           // Tailwind has no width-only transition.
-          animated && 'md:transition-[width] md:duration-220 md:motion-reduce:transition-none',
+          animated && 'md:transition-[width] md:motion-reduce:transition-none',
           collapsed && 'md:w-16',
         )}
+        style={animated ? moveTiming : undefined}
         onPointerDown={() => setNavAnimated(true)}
       >
         <PresstableOpacity

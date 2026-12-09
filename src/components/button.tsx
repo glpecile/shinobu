@@ -15,7 +15,7 @@ import { AnimatedView } from '@/components/animated-view';
 import { MorphText } from '@/components/morph-text';
 import { PresstableOpacity, type PressBehavior } from '@/components/presstable';
 import { cn } from '@/lib/cn';
-import { DURATION, EASE_OUT, fadeIn, fadeOut } from '@/lib/motion';
+import { DURATION, EASE_OUT, fadeIn, fadeOut, TIMING_EASE_IN_OUT } from '@/lib/motion';
 import { useThemeColor, type ThemeColorToken } from '@/lib/theme-color';
 
 type ButtonVariant = 'log' | 'primary' | 'quiet' | 'ghost';
@@ -55,7 +55,7 @@ const SPINNER_TOKEN: Record<ButtonVariant, ThemeColorToken> = {
   ghost: '--color-foreground',
 };
 
-const BOX_LAYOUT = Platform.OS === 'web' ? undefined : LinearTransition.duration(DURATION.swap);
+const BOX_LAYOUT = Platform.OS === 'web' ? undefined : LinearTransition.duration(DURATION.swap).easing(TIMING_EASE_IN_OUT);
 const SLOT_ENTER = fadeIn(DURATION.swap);
 // No exit fade on web: Reanimated implements an exiting element there by
 // re-parenting it into an absolutely positioned clone, which takes the icon
