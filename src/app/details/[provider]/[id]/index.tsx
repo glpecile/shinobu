@@ -75,6 +75,7 @@ import { formatAirDate } from '@/features/episode-details/episode-label';
 import { localDayKey } from '@/features/diary/merge';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
+import { HardcoverStatus } from '@/lib/providers/hardcover/reads';
 import { Provider } from '@/lib/providers/types';
 import { formatCalendarDate } from '@/lib/time/calendar-date';
 import { formatRelativeDay } from '@/lib/time/relative-day';
@@ -104,6 +105,7 @@ import {
   useSimklLibraryEntryQuery,
   useSimklProgressQuery,
 } from '@/state/queries/simkl';
+import { useHardcoverBookEntryQuery } from '@/state/queries/hardcover';
 import { traktQueryKeys, useTraktMediaImages } from '@/state/queries/trakt';
 import { useShowSeasonsQuery, useShowSeasonsSource } from '@/state/queries/show-seasons';
 import { useFilmPlaysQuery } from '@/state/queries/use-diary-feed';
@@ -555,6 +557,10 @@ function DetailsScreen() {
     item: onSimkl ? item : null,
     enabled: connected.includes(Provider.Simkl),
   });
+  const hardcoverEntry = useHardcoverBookEntryQuery({
+    bookId: item?.type === 'BOOK' ? item.externalIds.hardcover : undefined,
+    enabled: connected.includes(Provider.Hardcover),
+  });
   // Trakt dropped images from /sync/watched/*, so watched-feed items need lazy artwork.
   const artwork = useTraktMediaImages(item);
   const catalogueIds = mediaDetails.data?.catalogue?.externalIds;
@@ -689,20 +695,29 @@ function DetailsScreen() {
   const shown = applyPrimaryMetadata(item, mediaDetails.data?.catalogue);
   const alternates = alternateTitles(shown);
   const overview = shown.overview != null ? <ExpandableText text={shown.overview} /> : null;
-  const showProgress =
-    (shown.type !== 'MOVIE' && shown.type !== 'BOOK' && shown.isFilm !== true) ||
-    shown.currentProgress > 0;
   const bookSeries = mediaDetails.data?.series;
+  const hardcoverPages =
+    hardcoverEntry.data?.statusId === HardcoverStatus.Read
+      ? undefined
+      : hardcoverEntry.data?.openRead?.progressPages;
   const displayedProgress =
     shown.type === 'ANIME' && shown.isFilm !== true
       ? (anilistEntry.data?.entry?.progress ?? simklProgress.data ?? shown.currentProgress)
       : ((onAniList ? anilistEntry.data?.entry?.progress : undefined) ??
         simklProgress.data ??
+        hardcoverPages ??
         shown.currentProgress);
+  const showProgress =
+    (shown.type !== 'MOVIE' && shown.type !== 'BOOK' && shown.isFilm !== true) ||
+    displayedProgress > 0;
   const safeProgress = Number.isFinite(displayedProgress) ? Math.max(0, displayedProgress) : 0;
+  const displayedTotal =
+    shown.type === 'BOOK'
+      ? (hardcoverEntry.data?.pages || shown.totalEpisodes)
+      : shown.totalEpisodes;
   const progressTotal =
-    shown.totalEpisodes != null && Number.isFinite(shown.totalEpisodes) && shown.totalEpisodes > 0
-      ? shown.totalEpisodes
+    displayedTotal != null && Number.isFinite(displayedTotal) && displayedTotal > 0
+      ? displayedTotal
       : null;
   const headerEpisodes =
     tvSeasonsCache?.flatMap((season) => season.episodes) ?? animeSeasonCache?.episodes;
