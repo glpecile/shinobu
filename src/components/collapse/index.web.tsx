@@ -30,7 +30,14 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
         transitionTimingFunction: EASE_IN_OUT,
       }}
     >
-      <View onLayout={(event) => setFullHeight(event.nativeEvent.layout.height)}>{children}</View>
+      <View
+        onLayout={(event) => {
+          const { height } = event.nativeEvent.layout;
+          if (height > 0) setFullHeight(height);
+        }}
+      >
+        {children}
+      </View>
     </AnimatedView>
   );
 }
