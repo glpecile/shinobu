@@ -42,6 +42,7 @@ import {
   RelationsSection,
 } from '@/features/details-relations/relations-section';
 import { LogMediaButton } from '@/features/log-media/log-media-button';
+import { percentRead, remainingPages } from '@/features/log-media/reading-share';
 import { LetterboxdCompletionButton } from '@/features/log-media/letterboxd-completion-button';
 import {
   preAiringDisplay,
@@ -152,14 +153,28 @@ function anilistWatchedLabel(
 
 function ProgressOfTotal({ progress, total }: { progress: number; total: number }) {
   return (
-    <View className="flex-row items-baseline mt-0.5">
+    <View
+      className="flex-row flex-wrap items-baseline gap-x-1.5 mt-0.5 max-w-full"
+      style={{ direction: 'ltr' }}
+    >
       {/* Clamped: AniList counts a manga's extra chapters past its total (62 of 59). */}
       <MorphText className="text-foreground text-2xl font-sans-semibold tabular-nums">
-        {Math.min(progress, total)}
+        {Math.min(progress, total).toLocaleString()}
       </MorphText>
-      <Text className="text-muted text-2xl font-sans-semibold tabular-nums">{` / ${total}`}</Text>
+      <Text className="text-muted text-2xl font-sans-semibold tabular-nums">
+        {`/\u00A0${total.toLocaleString()}`}
+      </Text>
     </View>
   );
+}
+
+function progressUnitLabel(unit: NormalizedMediaItem['progressUnit'], count: number): string {
+  return count === 1 ? unit : `${unit}s`;
+}
+
+function remainingPagesCaption(progress: number, total: number): string {
+  const remaining = remainingPages(progress, total);
+  return remaining === 0 ? 'finished' : `${remaining.toLocaleString()} left`;
 }
 
 function WatchedLine({ item }: { item: NormalizedMediaItem }) {
@@ -684,6 +699,11 @@ function DetailsScreen() {
       : ((onAniList ? anilistEntry.data?.entry?.progress : undefined) ??
         simklProgress.data ??
         shown.currentProgress);
+  const safeProgress = Number.isFinite(displayedProgress) ? Math.max(0, displayedProgress) : 0;
+  const progressTotal =
+    shown.totalEpisodes != null && Number.isFinite(shown.totalEpisodes) && shown.totalEpisodes > 0
+      ? shown.totalEpisodes
+      : null;
   const headerEpisodes =
     tvSeasonsCache?.flatMap((season) => season.episodes) ?? animeSeasonCache?.episodes;
   const display = preAiringDisplay(shown, headerEpisodes, displayedProgress);
@@ -832,7 +852,7 @@ function DetailsScreen() {
         <WatchlistRow item={shown} />
 
         {display === 'hidden' ? null : display === 'countdown' ? (
-          <View className="flex-row gap-4">
+          <View className="flex-row flex-wrap gap-4">
             <StatTile
               caption={formatAirDate(premiere!)}
               label="Premieres"
@@ -841,29 +861,36 @@ function DetailsScreen() {
           </View>
         ) : (
           showProgress && (
-            <View className="flex-row gap-4">
+            <View className="flex-row flex-wrap gap-4">
               <StatTile
                 label="Progress"
                 value={
-                  shown.totalEpisodes == null ? (
-                    displayedProgress
+                  progressTotal == null ? (
+                    safeProgress.toLocaleString()
                   ) : (
-                    <ProgressOfTotal progress={displayedProgress} total={shown.totalEpisodes} />
+                    <ProgressOfTotal progress={safeProgress} total={progressTotal} />
                   )
                 }
-                caption={`${shown.progressUnit}s`}
+                caption={progressUnitLabel(shown.progressUnit, progressTotal ?? safeProgress)}
               />
               {shown.type === 'TV' && <SeriesRuntimeTile item={shown} />}
               {shown.type === 'ANIME' &&
                 shown.isFilm !== true &&
-                shown.totalEpisodes != null &&
+                progressTotal != null &&
                 shown.runtime != null && (
                   <StatTile
                     label="Total time"
-                    value={formatRuntime(shown.totalEpisodes * shown.runtime)}
+                    value={formatRuntime(progressTotal * shown.runtime)}
                     caption={`${shown.runtime}m each`}
                   />
                 )}
+              {shown.type === 'BOOK' && progressTotal != null && (
+                <StatTile
+                  label="Completed"
+                  value={`${percentRead(safeProgress, progressTotal)}%`}
+                  caption={remainingPagesCaption(safeProgress, progressTotal)}
+                />
+              )}
             </View>
           )
         )}
