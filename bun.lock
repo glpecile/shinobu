@@ -12,7 +12,7 @@
         "@legendapp/list": "^3.9.2",
         "@nandorojo/galeria": "^3.1.0",
         "@react-native-vector-icons/ionicons": "^14.0.0",
-        "@swmansion/react-native-bottom-sheet": "1.1.0",
+        "@swmansion/react-native-bottom-sheet": "1.1.1",
         "@tanstack/query-sync-storage-persister": "^5.108.5",
         "@tanstack/react-query": "^5.108.5",
         "@tanstack/react-query-persist-client": "^5.108.5",
@@ -712,7 +712,7 @@
 
     "@stryker-mutator/util": ["@stryker-mutator/util@10.1.1", "", {}, "sha512-Z0zDzsmhoSykE1gT3DvD1knFxySgNMfBlpSSs1j87kWvjEMfeMqfLOk0bqEPRg/rTFIUNSEXLZapxePUhZmfZA=="],
 
-    "@swmansion/react-native-bottom-sheet": ["@swmansion/react-native-bottom-sheet@1.1.0", "", { "peerDependencies": { "react": ">=19.1.1", "react-dom": ">=19.1.1", "react-native": ">=0.82.0", "react-native-web": ">=0.21.0" }, "optionalPeers": ["react-dom", "react-native-web"] }, "sha512-v5snAzLjR2MC7BnLMfztSk9/b5xPDOAL9RSrDF5kr2eVeDsPmdxouNcFa47O8IuxHeTr4+IXzwQmPj7rAQxKDw=="],
+    "@swmansion/react-native-bottom-sheet": ["@swmansion/react-native-bottom-sheet@1.1.1", "", { "peerDependencies": { "react": ">=19.1.1", "react-dom": ">=19.1.1", "react-native": ">=0.82.0", "react-native-web": ">=0.21.0" }, "optionalPeers": ["react-dom", "react-native-web"] }, "sha512-kGgi2Sy9PdzhMVOQavcRlD+qo+mqdUUx+UDUYDb6s4sVqe6Y/Xmnyfz1hOipne/foWM1sbObamFZKdP7oj3WHw=="],
 
     "@tailwindcss/node": ["@tailwindcss/node@4.3.3", "", { "dependencies": { "@jridgewell/remapping": "^2.3.5", "enhanced-resolve": "^5.24.1", "jiti": "^2.7.0", "lightningcss": "1.32.0", "magic-string": "^0.30.21", "source-map-js": "^1.2.1", "tailwindcss": "4.3.3" } }, "sha512-/T8IKEsf9VTU6tLjgC7+sv2mOPtQxzE2jMw7u4Tt40Tx+QSZxpzh95/H6cMKoja9XuW7iMdLJYBB0o9G1CaAgg=="],
 

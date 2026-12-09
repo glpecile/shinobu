@@ -29,3 +29,5 @@ export function sheetScrollMetrics(
     scrollEnabled: contentHeight > maxHeight,
   };
 }
+
+export const SHEET_GAP = 8;

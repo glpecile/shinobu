@@ -1,6 +1,7 @@
 import { BottomSheetProvider, ModalBottomSheet } from '@swmansion/react-native-bottom-sheet';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ScrollView, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import {
   KeyboardController,
@@ -17,13 +18,18 @@ import { RailFadeColor } from '@/components/rail';
 import { DURATION } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
-import { sheetScrollMetrics } from './metrics';
+import { SHEET_GAP, sheetScrollMetrics } from './metrics';
 import { SheetCloseContext } from './context';
 import { SheetDismissHeader } from './header';
 
 const SHEET_EXIT_MS = 150;
 // The library warns below 10 ms.
 const SHEET_REDUCED_MS = 16;
+// The host spans the window, so the gap clears the window's inset. A tab screen's
+// `useSafeAreaInsets()` also counts the tab bar.
+// ponytail: launch-time inset, misses a rotation or a nav-mode change while running.
+const SHEET_BOTTOM_GAP = Math.max(SHEET_GAP, initialWindowMetrics?.insets.bottom ?? 0);
+const SURFACE_SHAPE = { borderRadius: 32, borderCurve: 'continuous' } as const;
 
 export interface SheetProps {
   open: boolean;
@@ -40,7 +46,14 @@ export function Sheet({ open, onClose, children, lazy }: SheetProps) {
   const scrim = useThemeColor('--color-scrim');
   const keyboard = useReanimatedKeyboardAnimation();
   const lift = useAnimatedStyle(() => ({
-    transform: [{ translateY: open ? keyboard.height.get() : 0 }],
+    // Above a keyboard the window inset is gone, so drop to the plain gap.
+    transform: [
+      {
+        translateY: open
+          ? keyboard.height.get() + keyboard.progress.get() * (SHEET_BOTTOM_GAP - SHEET_GAP)
+          : 0,
+      },
+    ],
   }));
   // Only Android applies `settleDuration` before `index`, so a controlled dismissal
   // can use a shorter duration than opening.
@@ -57,7 +70,17 @@ export function Sheet({ open, onClose, children, lazy }: SheetProps) {
   return (
     <ModalBottomSheet
       animateContentHeight={!reduceMotion}
-      detents={[0, 'content']}
+      detents={[
+        0,
+        {
+          value: 'content',
+          insets: {
+            left: SHEET_GAP,
+            right: SHEET_GAP,
+            bottom: SHEET_BOTTOM_GAP,
+          },
+        },
+      ]}
       index={open ? 1 : 0}
       lazy={lazy}
       // Keep `windowOverlay` off: reparenting into a window dialog outside the gesture-handler root breaks pressto presses on Android.
@@ -73,7 +96,14 @@ export function Sheet({ open, onClose, children, lazy }: SheetProps) {
       // types `style` as static, but `wrapNativeView` forwards animated styles to it.
       style={lift as unknown as ViewStyle}
       wrapNativeView={createAnimatedComponent}
-      surface={<View className="absolute inset-0 bg-surface rounded-t-3xl border border-border" />}
+      surface={
+        <View
+          className="absolute inset-0 bg-surface rounded-4xl border border-border"
+          style={SURFACE_SHAPE}
+        />
+      }
+      // The host clips the fill and content to this shape; a radius on `surface` alone gets cut flat.
+      surfaceStyle={SURFACE_SHAPE}
     >
       <SheetContent open={open}>
         <SheetCloseContext.Provider value={close}>
@@ -86,7 +116,7 @@ export function Sheet({ open, onClose, children, lazy }: SheetProps) {
 
 Sheet.Header = SheetDismissHeader;
 
-const CONTENT_PADDING = 'p-6 pb-12';
+const CONTENT_PADDING = 'p-6';
 
 const MAX_SHEET_FRACTION = 0.85;
 
@@ -111,9 +141,8 @@ function subscribeNothing() {
 function SheetContent({ open, children }: { open: boolean; children: ReactNode }) {
   // Closed sheets stay mounted, so only the open one listens: otherwise a
   // keyboard re-renders and recommits every sheet on the screen.
-  const keyboardHeight = useSyncExternalStore(
-    open ? subscribeKeyboard : subscribeNothing,
-    () => (open && KeyboardController.isVisible() ? KeyboardController.state().height : 0),
+  const keyboardHeight = useSyncExternalStore(open ? subscribeKeyboard : subscribeNothing, () =>
+    open && KeyboardController.isVisible() ? KeyboardController.state().height : 0,
   );
   const keyboardVisible = keyboardHeight > 0;
   const maxHeight = Math.round(
