@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
@@ -16,7 +17,7 @@ import {
   KEYFRAME_EASE_OUT,
 } from '@/lib/motion';
 
-import { sheetScrollMetrics } from './metrics';
+import { SHEET_GAP, sheetScrollMetrics } from './metrics';
 import { SheetCloseContext } from './context';
 import { SheetDismissHeader } from './header';
 
@@ -53,7 +54,7 @@ function SheetPanel({ children, reduceMotion }: { children: ReactNode; reduceMot
 
   return (
     <AnimatedView
-      className="w-full max-w-xl self-center max-h-9/10 bg-surface border border-border rounded-t-3xl overflow-hidden"
+      className="w-full max-w-xl self-center max-h-9/10 bg-surface border border-border rounded-4xl overflow-hidden"
       style={{
         height,
         transitionProperty: 'height',
@@ -63,7 +64,7 @@ function SheetPanel({ children, reduceMotion }: { children: ReactNode; reduceMot
     >
       <ScrollView
         className="flex-1"
-        contentContainerClassName="p-6 pb-12"
+        contentContainerClassName="p-6"
         keyboardShouldPersistTaps="handled"
         onContentSizeChange={(_width, contentSize) => setContentHeight(Math.ceil(contentSize))}
       >
@@ -76,6 +77,7 @@ function SheetPanel({ children, reduceMotion }: { children: ReactNode; reduceMot
 export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
   const [mounted, setMounted] = useState(open);
   const reduceMotion = useReducedMotion();
+  const insets = useSafeAreaInsets();
 
   if (open && !mounted) setMounted(true);
   const scrimOut = fadeOut(EXIT_MS).withCallback(() => scheduleOnRN(setMounted, false));
@@ -97,7 +99,8 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
             />
             {/* `box-none` doesn't survive Reanimated `AnimatedView` on web, so the scrim close target lives inside this wrapper below the panel. */}
             <AnimatedView
-              className="flex-1 justify-end"
+              className="flex-1 justify-end px-2"
+              style={{ paddingBottom: Math.max(SHEET_GAP, insets.bottom) }}
               entering={reduceMotion ? fadingIn : panelEntering}
               exiting={reduceMotion ? fadingOut : panelExiting}
             >
