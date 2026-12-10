@@ -60,11 +60,11 @@ export function getSerializdDiary(
 }
 
 /** `Infinity` for an empty page. */
-export function oldestBackdate(reviews: readonly SerializdDiaryReview[]): number {
+function oldestBackdate(reviews: readonly SerializdDiaryReview[]): number {
   return Math.min(...reviews.map((review) => Date.parse(review.backdate ?? review.dateAdded)));
 }
 
-export function diaryPage(
+function diaryPage(
   deps: SerializdDeps,
   page: number,
 ): Effect.Effect<typeof DiaryResponse.Type, ProviderError> {

@@ -2,11 +2,10 @@ import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 
 import { serializdRoutes } from '@/lib/http/worker-api/serializd';
-import { ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
-import { Provider, type ProviderWriteResult } from '@/lib/providers/types';
+import type { ProviderError } from '@/lib/providers/errors';
+import type { ProviderWriteResult } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps } from './deps';
-import { diaryPage, oldestBackdate } from './diary';
 import { decodeSerializdJson, serializdHttp } from './http';
 import { isYearBasedSeason, resolveSeasonId } from './season-id';
 import { getSerializdShow } from './show';
@@ -227,30 +226,8 @@ const ReviewTags = Schema.Struct({ tags: Schema.Array(Schema.String) });
 
 const UNREAD = 'Serializd did not return the whole log, so nothing was sent';
 
-const DAY_MS = 24 * 60 * 60_000;
-
-function readReview(
-  deps: SerializdDeps,
-  reviewId: number,
-  loggedAt: string,
-): Effect.Effect<typeof EditableReview.Type, ProviderError> {
-  return Effect.gen(function* () {
-    const stopBelow = Date.parse(loggedAt) - DAY_MS;
-    for (let page = 1; ; page++) {
-      const raw = yield* diaryPage(deps, page);
-      const reviews = raw.reviews ?? [];
-      const match = reviews.find((review) => String(review.reviewId ?? review.id) === String(reviewId));
-      if (match != null) return yield* decodeSerializdJson(EditableReview, UNREAD)(match);
-      if (page >= (raw.totalPages ?? page) || oldestBackdate(reviews) < stopBelow) break;
-    }
-    return yield* new ProviderDecodeError({ provider: Provider.Serializd, detail: UNREAD });
-  });
-}
-
 export interface SerializdLogEdit {
   reviewId: number;
-  /** The log's current ISO instant. */
-  loggedAt: string;
   /** ISO instant, or null to keep the date. */
   watchedAt: string | null;
   liked?: boolean;
@@ -267,7 +244,9 @@ export function editSerializdLog(
   edit: SerializdLogEdit,
 ): Effect.Effect<ProviderWriteResult, ProviderError> {
   return Effect.gen(function* () {
-    const review = yield* readReview(deps, edit.reviewId, edit.loggedAt);
+    const review = yield* serializdHttp(deps, serializdRoutes.review.request(edit.reviewId), {
+      auth: true,
+    }).pipe(Effect.flatMap(decodeSerializdJson(EditableReview, UNREAD)));
     const current = yield* getSerializdReviewTags(deps, edit.reviewId);
     const changes = edit.tags;
     const tags =

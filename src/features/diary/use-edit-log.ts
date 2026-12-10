@@ -76,9 +76,7 @@ const EDITORS: Partial<
   },
   [Provider.Serializd]: async (edit) => {
     const reviewId = nativeLogId(edit.log) ?? missingId(Provider.Serializd);
-    return Effect.runPromise(
-      editSerializdLog(serializdDeps(), { ...edit, reviewId, loggedAt: edit.log.watchedAt }),
-    );
+    return Effect.runPromise(editSerializdLog(serializdDeps(), { ...edit, reviewId }));
   },
   [Provider.Letterboxd]: async (edit) => {
     const viewingId = nativeLogId(edit.log) ?? missingId(Provider.Letterboxd);
@@ -118,9 +116,7 @@ export function useEditLog() {
       if (written.length > 0) void invalidateAfterLog(queryClient, variables.entry.item, written);
       const inputs = [
         ...(remote.includes(Provider.Simkl) ? [simklQueryKeys.allItemsRoot()] : []),
-        ...(remote.includes(Provider.Letterboxd)
-          ? [letterboxdQueryKeys.diaryRoot()]
-          : []),
+        ...(remote.includes(Provider.Letterboxd) ? [letterboxdQueryKeys.diaryRoot()] : []),
       ];
       void Promise.all(
         [...inputs, DIARY_QUERY_ROOT].map((queryKey) =>
