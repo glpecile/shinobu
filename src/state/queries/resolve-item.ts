@@ -21,8 +21,8 @@ import { findInLetterboxdListsCache, useLetterboxdFilmQuery } from './letterboxd
 import { findInSerializdListsCache, findInSerializdUpcomingCache } from './serializd';
 import {
   useMovieCatalogueQuery,
-  useSimklAnimeIdsQuery,
-  useSimklLookupQuery,
+  useSimklItemQuery,
+  useTmdbByImdbQuery,
   useTraktIdentityQuery,
 } from './mapping';
 import { findInSearchCache } from './search-cache';
@@ -140,8 +140,19 @@ export function useResolvedMediaItem(
     findInTmdbCache(queryClient, id) ??
     findInSeasonalPagesCache(queryClient, id);
   const resolvedItem = mediaType == null || cachedItem?.type === mediaType ? cachedItem : undefined;
-  // On a cold deep link, a provider-qualified id is enough for the matching detail read.
-  const deepLink = resolvedItem == null ? parseTmdbItemId(id) : null;
+  const imdb = resolvedItem == null ? /^imdb-(tt[0-9]+)$/.exec(id)?.[1] : undefined;
+  // Serializd media ids are TMDB TV ids, not private tracker identities.
+  const serializd = resolvedItem == null ? /^serializd-([1-9][0-9]*)$/.exec(id)?.[1] : undefined;
+  const imdbMatch = useTmdbByImdbQuery(imdb ?? null);
+  // On a cold deep link, a provider-qualified id is enough for the matching
+  // detail read. IMDb and Serializd ids resolve to their TMDB record.
+  const deepLink =
+    resolvedItem == null
+      ? (parseTmdbItemId(id) ??
+        (serializd != null ? { kind: 'tv' as const, tmdbId: Number(serializd) } : null) ??
+        imdbMatch.data ??
+        null)
+      : null;
   // A Hardcover book rides the same query: its record is the book's catalogue.
   // A `hardcover.app/books/{slug}` link resolves its id first.
   const hardcoverSlug = resolvedItem == null ? parseHardcoverSlugItemId(id) : null;
@@ -160,17 +171,8 @@ export function useResolvedMediaItem(
   const anilistDeepLink = parseAniListItemId(id);
   const anilistDeepLinkItem = useAnimeByIdQuery(anilistDeepLink, mediaType ?? resolvedItem?.type);
   const simklDeepLink = resolvedItem == null ? parseSimklItemId(id) : null;
-  const simklLookup = useSimklLookupQuery(simklDeepLink != null ? { simkl: simklDeepLink } : null);
-  const simklAnimeIds = useSimklAnimeIdsQuery(
-    simklLookup.data?.type === 'ANIME' ? simklDeepLink : null,
-  );
-  const simklDeepLinkItem =
-    simklLookup.data != null && simklAnimeIds.data != null
-      ? {
-          ...simklLookup.data,
-          externalIds: { ...simklAnimeIds.data, ...simklLookup.data.externalIds },
-        }
-      : (simklLookup.data ?? undefined);
+  const simklLookup = useSimklItemQuery(simklDeepLink);
+  const simklDeepLinkItem = simklLookup.data ?? undefined;
   // A tracker's anime (a Simkl library row) carries art and ids, no synopsis,
   // genres or other titles. Its AniList record describes the same cour, which
   // TMDB's whole-series record does not. `isFilm` stays the tracker's: it routes writes.
@@ -192,25 +194,8 @@ export function useResolvedMediaItem(
     traktDeepLink == null ? null : Number(traktDeepLink),
     mediaType,
   );
-  const imdb = resolvedItem == null ? /^imdb-(tt[0-9]+)$/.exec(id)?.[1] : undefined;
   const letterboxd = /^letterboxd-([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(id)?.[1];
-  // Serializd media IDs are TMDB TV IDs, not private tracker identities.
-  const serializd = resolvedItem == null ? /^serializd-([1-9][0-9]*)$/.exec(id)?.[1] : undefined;
   const film = useLetterboxdFilmQuery(letterboxd ?? null);
-  const externalItem = useSimklLookupQuery(
-    imdb != null ? { imdb } : serializd != null ? { tmdb: Number(serializd), type: 'show' } : null,
-  );
-  const external =
-    externalItem.data == null
-      ? undefined
-      : {
-          ...externalItem.data,
-          externalIds: {
-            ...externalItem.data.externalIds,
-            ...(imdb != null ? { imdb } : {}),
-            ...(serializd != null ? { tmdb: Number(serializd) } : {}),
-          },
-        };
   const cachedOrFetched =
     (resolvedItem != null && film.data != null
       ? {
@@ -228,7 +213,6 @@ export function useResolvedMediaItem(
     anilistDeepLinkItem.data ??
     simklDeepLinkItem ??
     traktDeepLinkItem.data ??
-    external ??
     undefined;
   const catalogue = useMovieCatalogueQuery(cachedOrFetched);
   const traktIdentity = useTraktIdentityQuery(cachedOrFetched);
@@ -238,7 +222,7 @@ export function useResolvedMediaItem(
     hardcoverSlug != null && hardcoverSlugId,
     anilistDeepLink != null && resolvedItem == null && anilistDeepLinkItem,
     letterboxd != null && resolvedItem == null && film,
-    (imdb != null || serializd != null) && externalItem,
+    imdb != null && imdbMatch,
     traktDeepLinkItem.isEnabled && traktDeepLinkItem,
     simklDeepLink != null && simklLookup,
   ].filter((read) => read !== false);
@@ -264,7 +248,7 @@ export function useDeepLinkItem(id: string): NormalizedMediaItem | undefined {
   const details = useMediaDetailsQuery(tmdb != null ? tmdbStub(id, tmdb) : undefined);
   const anime = useAnimeByIdQuery(parseAniListItemId(id));
   const simkl = parseSimklItemId(id);
-  const simklItem = useSimklLookupQuery(simkl != null ? { simkl } : null);
+  const simklItem = useSimklItemQuery(simkl);
   return details.data?.catalogue ?? anime.data ?? simklItem.data ?? undefined;
 }
 
