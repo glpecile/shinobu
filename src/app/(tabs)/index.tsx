@@ -261,7 +261,7 @@ export default function App() {
           name="description"
         />
       </Head>
-      <View className={cn(homeHeaderClassName, process.env.EXPO_OS === 'web' && 'md:hidden')}>
+      <View className={cn(homeHeaderClassName, process.env.EXPO_OS === 'web' && 'h-auto pt-4 pb-1 md:hidden')}>
         <Text className={cn(homeHeaderTitleSize, 'font-display text-foreground tracking-tight')}>
           忍 Shinobu
         </Text>
