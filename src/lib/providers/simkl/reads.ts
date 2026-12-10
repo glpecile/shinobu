@@ -264,9 +264,8 @@ export function lookupByExternalId(
 }
 
 /**
- * One Simkl record with every id it links, by Simkl id. Public and quota-exempt:
- * AUTH V2 keeps catalog reads tokenless. `/tv/{id}` redirects to `/movies` or
- * `/anime` when the id names one, and answers an unknown id with `[]`.
+ * One Simkl record with every id it links, by Simkl id, or null for an unknown
+ * id. Needs no user token.
  */
 export function getSimklItem(
   deps: SimklDeps,

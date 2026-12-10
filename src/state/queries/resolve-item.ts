@@ -141,11 +141,9 @@ export function useResolvedMediaItem(
     findInSeasonalPagesCache(queryClient, id);
   const resolvedItem = mediaType == null || cachedItem?.type === mediaType ? cachedItem : undefined;
   const imdb = resolvedItem == null ? /^imdb-(tt[0-9]+)$/.exec(id)?.[1] : undefined;
-  // Serializd media ids are TMDB TV ids, not private tracker identities.
+  // Serializd media ids are TMDB TV ids.
   const serializd = resolvedItem == null ? /^serializd-([1-9][0-9]*)$/.exec(id)?.[1] : undefined;
   const imdbMatch = useTmdbByImdbQuery(imdb ?? null);
-  // On a cold deep link, a provider-qualified id is enough for the matching
-  // detail read. IMDb and Serializd ids resolve to their TMDB record.
   const deepLink =
     resolvedItem == null
       ? (parseTmdbItemId(id) ??
