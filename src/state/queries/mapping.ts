@@ -536,13 +536,6 @@ function identityLookupQuery(
     kind: 'movie' | 'show';
   },
 ): FetchQueryOptions<NormalizedMediaItem | null> {
-  if (via === 'none') {
-    return {
-      queryKey: mappingQueryKeys.traktLookup(params.source, params.id, params.kind, via),
-      queryFn: async () => null,
-      ...FOREVER,
-    };
-  }
   if (via === Provider.Trakt) {
     return {
       queryKey: mappingQueryKeys.traktLookup(params.source, params.id, params.kind, via),
@@ -560,7 +553,7 @@ function identityLookupQuery(
       ...(params.source === 'tmdb' ? { tmdb: Number(params.id) } : {}),
       ...(params.source === 'imdb' ? { imdb: String(params.id) } : {}),
     },
-    Provider.Simkl,
+    via,
   );
 }
 
@@ -767,11 +760,9 @@ export async function cachedSimklAnimeIds(
   queryClient: QueryClient,
   params: SimklLookupParams,
 ): Promise<NormalizedMediaItem['externalIds'] | null> {
-  const via = simklVia();
-  if (via === 'none') return null;
   // Not forever here: a premiere-day miss must not outlive Simkl linking the show.
   const match = await queryClient
-    .fetchQuery({ ...simklLookupQuery(params, via), staleTime: EPISODE_MAP_STALE_MS })
+    .fetchQuery({ ...simklLookupQuery(params, simklVia()), staleTime: EPISODE_MAP_STALE_MS })
     .catch(nullUnlessCancelled);
   const simklId = match?.type === 'ANIME' ? match.externalIds.simkl : undefined;
   if (simklId == null) return null;

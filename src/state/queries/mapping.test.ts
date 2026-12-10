@@ -298,6 +298,14 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
     }
   });
 
+  test('without Trakt credentials or a usable Simkl session, asks nothing', async () => {
+    clearProviderSession('simkl');
+    const client = freshClient();
+    expect(await cachedTraktLookup(client, { source: 'tmdb', id: 949, kind: 'movie' })).toBeNull();
+    expect(client.getQueryCache().getAll().map((query) => query.state.status)).toEqual(['success']);
+    expect(requestedUrls).toEqual([]);
+  });
+
   test('a Simkl miss (empty array) resolves to null, not an error', async () => {
     routes = [['api.simkl.com/search/id', []]];
 
