@@ -297,11 +297,7 @@ describe('addToSerializdWatchlist', () => {
   test('a season with no usable id or number is dropped rather than guessed at', async () => {
     const requests: Recorded[] = [];
     const deps = watchlistDeps({
-      seasons: [
-        { seasonNumber: 1 },
-        { id: 12 },
-        { id: 13, seasonNumber: 3 },
-      ],
+      seasons: [{ seasonNumber: 1 }, { id: 12 }, { id: 13, seasonNumber: 3 }],
       onRequest: (r) => requests.push(r),
     });
 
@@ -342,7 +338,7 @@ describe('addToSerializdWatchlist', () => {
   });
 });
 
-function editDeps(diaryReview: Record<string, unknown>, recorded: Recorded[]): SerializdDeps {
+function editDeps(stored: Record<string, unknown>, recorded: Recorded[]): SerializdDeps {
   return {
     baseUrl: 'https://api.test',
     session: SESSION,
@@ -352,9 +348,12 @@ function editDeps(diaryReview: Record<string, unknown>, recorded: Recorded[]): S
       recorded.push({
         url,
         method,
-        body: init?.body != null ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
+        body:
+          init?.body != null
+            ? (JSON.parse(String(init.body)) as Record<string, unknown>)
+            : undefined,
       });
-      if (url.includes('/diary')) return Response.json({ reviews: [diaryReview], totalPages: 1 });
+      if (url.endsWith('/review/41')) return Response.json(stored);
       if (url.endsWith('/review/41/tags')) return Response.json({ tags: ['shinobu'] });
       return Response.json({ id: 41 });
     },
@@ -382,7 +381,6 @@ describe('editSerializdLog', () => {
     await Effect.runPromise(
       editSerializdLog(editDeps(review, recorded), {
         reviewId: 41,
-        loggedAt: review.backdate,
         watchedAt: '2026-11-20T20:00:00.000Z',
       }),
     );
@@ -407,7 +405,6 @@ describe('editSerializdLog', () => {
     await Effect.runPromise(
       editSerializdLog(editDeps(review, recorded), {
         reviewId: 41,
-        loggedAt: review.backdate,
         watchedAt: null,
         tags: { add: ['cosy'], remove: ['gone'] },
       }),
@@ -423,35 +420,11 @@ describe('editSerializdLog', () => {
       Effect.runPromise(
         editSerializdLog(editDeps(partial, recorded), {
           reviewId: 41,
-          loggedAt: review.backdate,
           watchedAt: null,
           liked: false,
         }),
       ),
     ).rejects.toThrow('nothing was sent');
     expect(recorded.some((call) => call.method === 'POST')).toBe(false);
-  });
-
-  test('reads past page 5 for an older log, and stops below its date', async () => {
-    const pages: number[] = [];
-    const newer = { ...review, id: 9, backdate: '2026-12-05T20:00:00Z' };
-    const deps: SerializdDeps = {
-      baseUrl: 'https://api.test',
-      session: SESSION,
-      fetch: async (input) => {
-        const url = new URL(String(input));
-        if (url.pathname.includes('/diary')) {
-          const page = Number(url.searchParams.get('page'));
-          pages.push(page);
-          return Response.json({ reviews: [page === 8 ? review : newer], totalPages: 40 });
-        }
-        if (url.pathname.endsWith('/review/41/tags')) return Response.json({ tags: [] });
-        return Response.json({ id: 41 });
-      },
-    };
-    await Effect.runPromise(
-      editSerializdLog(deps, { reviewId: 41, loggedAt: review.backdate, watchedAt: null, liked: false }),
-    );
-    expect(pages).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 });
