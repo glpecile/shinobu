@@ -45,12 +45,13 @@ beforeEach(() => {
 });
 
 describe('simklDeps (plan 0034 U5)', () => {
-  test('an in-app override wins over the env id (Trakt-style precedence)', () => {
+  test('the bundled id wins over an id entered in the app, which may be a V1 id', () => {
     process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID = 'env-client-id';
-    setProviderClientId('simkl', 'override-client-id');
-    expect(simklDeps().clientId).toBe('override-client-id');
-    clearProviderClientId('simkl');
+    setProviderClientId('simkl', 'entered-client-id');
     expect(simklDeps().clientId).toBe('env-client-id');
+    process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID = '';
+    expect(simklDeps().clientId).toBe('entered-client-id');
+    clearProviderClientId('simkl');
   });
 });
 

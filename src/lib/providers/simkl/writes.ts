@@ -3,12 +3,12 @@ import * as Effect from 'effect/Effect';
 import type { ProviderWriteResult } from '@/lib/providers/types';
 import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
 import { entryNumberFor } from '@/lib/providers/mapping/episode-translation';
-import { ProviderAuthError, ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
+import { ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
 import { trackingStatusSkip } from '@/lib/providers/tracking-status';
 import { Provider, type TrackingStatus } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SimklDeps } from './deps';
-import { simklHttp } from './http';
+import { simklAuthedHttp } from './session';
 import type { SimklLibrary, SimklLibraryEntry, SimklWatchStatus } from './normalize';
 import { getAllItems } from './reads';
 
@@ -95,19 +95,6 @@ function idsFor(item: NormalizedMediaItem): SimklWriteIds | null {
   }
   if (tmdb == null && imdb == null) return null;
   return { ...(tmdb != null ? { tmdb } : {}), ...(imdb != null ? { imdb } : {}) };
-}
-
-/**
- * Read the stored session or fail. There is deliberately no refresh path
- * (plan 0034 KTD-2 — no refresh grant exists), so an absent session is the
- * same terminal "reconnect Simkl" state a 401 maps to.
- */
-function accessToken(deps: SimklDeps): Effect.Effect<string, ProviderAuthError> {
-  const token = deps.tokens.get()?.accessToken;
-  if (token == null || token === '') {
-    return Effect.fail(new ProviderAuthError({ provider, refreshFailed: true }));
-  }
-  return Effect.succeed(token);
 }
 
 /**
@@ -365,11 +352,9 @@ export function logToSimkl(
   };
 
   return Effect.gen(function* () {
-    const token = yield* accessToken(deps);
-    const response = yield* simklHttp<SimklSyncHistoryResponse>(deps, '/sync/history', {
+    const response = yield* simklAuthedHttp<SimklSyncHistoryResponse>(deps, '/sync/history', {
       method: 'POST',
       body,
-      accessToken: token,
     });
     const submitted = movies.length + shows.length + anime.length;
     const results = batchOutcomes(sent, submitted, response.not_found ?? {});
@@ -427,11 +412,9 @@ export function addToSimklWatchlist(
   }
 
   return Effect.gen(function* () {
-    const token = yield* accessToken(deps);
-    const response = yield* simklHttp<SimklAddToListResponse>(deps, '/sync/add-to-list', {
+    const response = yield* simklAuthedHttp<SimklAddToListResponse>(deps, '/sync/add-to-list', {
       method: 'POST',
       body,
-      accessToken: token,
     });
     return outcomeFromNotFound(1, response.not_found);
   });
@@ -475,11 +458,9 @@ export function setSimklTrackingStatus(
     return Effect.fail(noIdsError(entry.item, status === 'paused' ? 'pause' : 'drop'));
 
   return Effect.gen(function* () {
-    const token = yield* accessToken(deps);
-    const response = yield* simklHttp<SimklAddToListResponse>(deps, '/sync/add-to-list', {
+    const response = yield* simklAuthedHttp<SimklAddToListResponse>(deps, '/sync/add-to-list', {
       method: 'POST',
       body,
-      accessToken: token,
     });
     return outcomeFromNotFound(1, response.not_found);
   });
@@ -561,7 +542,6 @@ export function removeFromSimklWatchlist(
   }
 
   return Effect.gen(function* () {
-    const token = yield* accessToken(deps);
     const library = yield* getAllItems(deps, { status: 'plantowatch' });
     const entry = findPlanToWatchEntry(library, item);
     if (entry == null) return skip('was not on your Simkl watchlist');
@@ -569,10 +549,9 @@ export function removeFromSimklWatchlist(
       return skip(destructiveSkipReason(item));
     }
 
-    const response = yield* simklHttp<SimklHistoryRemoveResponse>(deps, '/sync/history/remove', {
+    const response = yield* simklAuthedHttp<SimklHistoryRemoveResponse>(deps, '/sync/history/remove', {
       method: 'POST',
       body,
-      accessToken: token,
     });
     if (notFoundCount(response.not_found) > 0) {
       return skip(NOT_FOUND_REASON);

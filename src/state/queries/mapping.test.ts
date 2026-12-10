@@ -115,7 +115,9 @@ const {
   mappingQueryKeys,
   useTraktIdentityQuery,
 } = await import('./mapping');
-const { setProviderClientId, clearProviderClientId } = await import('@/state/session/tokens');
+const { setProviderClientId, clearProviderClientId, setProviderSession } = await import(
+  '@/state/session/tokens'
+);
 const { clearTmdbToken } = await import('@/state/session/tmdb-token');
 
 beforeEach(() => {
@@ -128,6 +130,8 @@ beforeEach(() => {
   // stored client id is the whole gate; `store.clear()` above already wiped
   // it, this is belt-and-braces for readers.
   clearProviderClientId('trakt');
+  // AUTH V2 refuses Simkl lookups without a user token.
+  setProviderSession('simkl', { accessToken: 'at', refreshToken: 'rt' });
   // `tmdbToken()` caches its resolved value at module scope — reset both the
   // stored value and the cache so each test's env var actually takes effect
   // instead of leaking the previous test's (or the real dev `.env`'s) token.

@@ -80,7 +80,7 @@ describe('MigrationNeeded: token stored, no user creds (R13)', () => {
   test('other connected providers are unaffected by the Trakt gate', () => {
     setProviderSession('trakt', { accessToken: 'old-token' });
     setProviderSession('anilist', { accessToken: 'al-token' });
-    setProviderSession('simkl', { accessToken: 'sk-token' });
+    setProviderSession('simkl', { accessToken: 'sk-token', refreshToken: 'sk-refresh' });
 
     const usable = usableProviderIds();
     expect(usable).toContain('anilist');

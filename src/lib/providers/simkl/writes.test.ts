@@ -30,7 +30,7 @@ function makeDeps(handler: (url: string, init?: RequestInit) => Response): {
       return handler(String(input), init);
     },
     tokens: {
-      get: () => ({ accessToken: 'tok-1' }),
+      get: () => ({ accessToken: 'tok-1', refreshToken: 'rt-1' }),
       set: () => {},
       clear: () => {},
     },

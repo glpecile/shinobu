@@ -6,6 +6,7 @@ import { clearSimklAuthFlow } from '@/lib/providers/simkl/auth-flow';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { DIARY_QUERY_ROOT } from '@/state/queries/diary-pages';
 import { revokeHardcover } from '@/state/queries/hardcover';
+import { revokeSimkl } from '@/state/queries/simkl';
 import { UP_NEXT_QUERY_ROOT } from '@/state/queries/up-next-cache';
 import { WATCHLIST_QUERY_ROOT } from '@/state/queries/watchlist-cache';
 import {
@@ -19,6 +20,8 @@ import {
   hardcoverListsGranted,
   hardcoverListsRefused,
   hardcoverNeedsReconnect,
+  providerIsUsable,
+  simklNeedsReconnect,
   traktNeedsCredentials,
   usableProviderIds,
 } from './trakt-migration';
@@ -85,6 +88,15 @@ export function useHardcoverNeedsReconnect(): boolean {
   );
 }
 
+/** Reactive `simklNeedsReconnect`: drives the trackers-screen reconnect prompt. */
+export function useSimklNeedsReconnect(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => !isServer() && simklNeedsReconnect(),
+    () => false,
+  );
+}
+
 /**
  * Reactive: the Hardcover session may read and edit lists
  * (`hardcoverListsGranted`). List surfaces show a reconnect prompt while it
@@ -141,6 +153,7 @@ export function disconnectProvider(queryClient: QueryClient, id: ProviderId): vo
       clearHardcoverAuthFlow();
       break;
     case Provider.Simkl:
+      revokeSimkl();
       clearSimklAuthFlow();
       break;
     default:
@@ -153,23 +166,26 @@ export function disconnectProvider(queryClient: QueryClient, id: ProviderId): vo
 /**
  * Keeps the query cache in step with the session store for changes the
  * Disconnect button doesn't make: a provider clearing a dead token purges like
- * a disconnect; a fresh connect marks the merged gathers stale so the new
- * provider's rows appear. A token refresh overwrites a live session and does
- * nothing. Returns the unsubscribe.
+ * a disconnect; a session that becomes usable (a fresh connect, or a reconnect
+ * over one that needed it) marks the merged gathers stale so the provider's
+ * rows appear. A token refresh overwrites a live session and does nothing.
+ * Returns the unsubscribe.
  */
 export function syncQueryCacheWithSessions(queryClient: QueryClient): () => void {
   let known = new Set(connectedProviderIds());
+  let usable = new Set(usableProviderIds());
   return onSessionChange((key) => {
     // `clientId.*` and `tmdbToken` share this store; only session keys count.
     const id = PROVIDER_KEY_PATTERN.exec(key)?.[1] as ProviderId | undefined;
     if (id == null) return;
     const present = getProviderSession(id) != null;
     if (!present && known.has(id)) purgeProviderQueries(queryClient, id);
-    if (present && !known.has(id)) {
+    if (present && providerIsUsable(id) && !usable.has(id)) {
       void queryClient.invalidateQueries({ queryKey: [...UP_NEXT_QUERY_ROOT, 'inputs'] });
       void queryClient.invalidateQueries({ queryKey: [...WATCHLIST_QUERY_ROOT, 'inputs'] });
     }
     known = new Set(connectedProviderIds());
+    usable = new Set(usableProviderIds());
   });
 }
 

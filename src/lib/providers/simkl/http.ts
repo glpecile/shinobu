@@ -62,10 +62,8 @@ function isRateLimitBody(text: string): boolean {
 
 /**
  * Lowest layer: one Simkl HTTP round-trip mapped into the ProviderError
- * taxonomy. There is deliberately NO refresh/retry policy here or anywhere
- * above it — Simkl tokens live ~5 years with no refresh grant (KTD-2), so a
- * 401 is a dead session (`refreshFailed: true` → "reconnect Simkl"), never a
- * refresh trigger.
+ * taxonomy. A 401 is a refreshable auth error; `simklAuthedHttp` (auth.ts)
+ * owns the refresh and the retry.
  */
 export function simklHttp<A>(
   deps: SimklDeps,
@@ -92,15 +90,16 @@ export function simklHttp<A>(
     });
 
     if (response.status === 401) {
-      return yield* new ProviderAuthError({ provider, refreshFailed: true });
+      return yield* new ProviderAuthError({ provider, refreshFailed: false });
     }
     if (response.status === 429) {
       const text = yield* Effect.tryPromise({
         try: () => response.text(),
         catch: (cause) => new ProviderNetworkError({ provider, cause, status: 429 }),
       });
-      // On a burst rate_limit, Retry-After still carries the daily reset.
-      // Only quota responses should make the queue stop retrying shortly.
+      // A burst `rate_limit` clears at once; its Retry-After is ignored. A daily
+      // quota (`user_limit_exceeded`) keeps Retry-After, so the queue stops
+      // retrying until the reset.
       const retryAfterSeconds = Number(response.headers.get('Retry-After'));
       return yield* new ProviderRateLimitError({
         provider,

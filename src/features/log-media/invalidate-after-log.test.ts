@@ -142,7 +142,7 @@ describe('invalidateAfterLog (plan 0019 U4)', () => {
     gather();
     expect([downloads, gathers]).toEqual([1, 1]);
 
-    setProviderSession('simkl', { accessToken: 'token' });
+    setProviderSession('simkl', { accessToken: 'token', refreshToken: 'refresh' });
     await logAdapters(client).simkl!({ item: logged });
     settle();
     gather();

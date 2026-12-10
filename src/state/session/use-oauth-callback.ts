@@ -19,7 +19,7 @@ import { exchangeTraktCode } from '@/state/queries/trakt';
 
 import { takeOAuthFlow } from './oauth-flow';
 import { getClientIdForProvider, getClientSecretForProvider } from './provider-config';
-import { connectedProviderIds } from './tokens';
+import { usableProviderIds } from './trakt-migration';
 
 export type OAuthCallbackStatus = 'idle' | 'exchanging' | 'error';
 
@@ -150,7 +150,7 @@ async function completeSimklReturn(
   setStatus: SetStatus,
 ): Promise<void> {
   if (
-    connectedProviderIds().includes(Provider.Simkl) ||
+    usableProviderIds().includes(Provider.Simkl) ||
     getClientIdForProvider(Provider.Simkl) === ''
   ) {
     return;

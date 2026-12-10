@@ -38,15 +38,6 @@ mock.module('@/lib/http/client', () => ({
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
-// simkl/auth.ts imports expo-crypto at module load — mirror the surface it
-// consumes (lib/providers/simkl/auth.test.ts pattern); nothing here digests.
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
-
 const { disconnectProvider, syncQueryCacheWithSessions } = await import('./index');
 const {
   clearProviderSession,
@@ -143,6 +134,19 @@ describe('syncQueryCacheWithSessions', () => {
 
     expect(queryClient.getQueryData(['anilist', 'viewer'])).toBeUndefined();
     expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
+    unsubscribe();
+  });
+
+  test('a reconnect over a session that needed one marks the gathers stale', () => {
+    setProviderSession('simkl', { accessToken: 'v1' });
+    const queryClient = new QueryClient();
+    const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
+    queryClient.setQueryData(upNextKey, { progress: [] });
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+
+    setProviderSession('simkl', { accessToken: 'v2', refreshToken: 'rt' });
+
+    expect(queryClient.getQueryState(upNextKey)?.isInvalidated).toBe(true);
     unsubscribe();
   });
 
