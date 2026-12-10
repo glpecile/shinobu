@@ -315,38 +315,33 @@ async function resolveMedia(env: OgEnv, provider: MediaProvider, id: string): Pr
       const clientId = env.EXPO_PUBLIC_SIMKL_CLIENT_ID;
       if (!clientId) return null;
       const query = `client_id=${encodeURIComponent(clientId)}`;
-      // A bare Simkl id carries no type, and only the typed detail read has the overview.
-      const [hit] =
-        (await read<Array<{ type: string }>>(
-          `${SIMKL_API_BASE_URL}/search/id?simkl=${id}&${query}`,
-          {},
-          'json',
-        )) ?? [];
-      const path =
-        hit?.type === 'movie'
-          ? 'movies'
-          : hit?.type === 'anime'
-            ? 'anime'
-            : hit?.type === 'tv'
-              ? 'tv'
-              : null;
-      if (path == null) return null;
+      // AUTH V2 refuses /search/id without a user token, but the catalog read
+      // stays public: Simkl redirects /tv/{id} to /movies or /anime when the
+      // id names one, and answers an unknown id with `[]`.
       const item = await read<{
-        title: string;
+        type?: string;
+        title?: string;
         en_title?: string | null;
         year?: number;
         poster?: string;
         overview?: string;
-      }>(`${SIMKL_API_BASE_URL}/${path}/${id}?extended=full&${query}`, {}, 'json');
-      if (!item) return null;
+      }>(`${SIMKL_API_BASE_URL}/tv/${id}?extended=full&${query}`, {}, 'json');
+      const kind =
+        item?.type === 'movie'
+          ? 'Movie'
+          : item?.type === 'anime'
+            ? 'Anime'
+            : item?.type === 'show' || item?.type === 'tv'
+              ? 'TV'
+              : null;
+      if (item?.title == null || kind == null) return null;
       return {
         title: item.en_title || item.title,
-        eyebrow: join([path === 'movies' ? 'Movie' : path === 'anime' ? 'Anime' : 'TV', item.year]),
+        eyebrow: join([kind, item.year]),
         description: item.overview || undefined,
         posters: item.poster ? [`https://simkl.in/posters/${item.poster}_m.jpg`] : [],
       };
-    }
-    case 'letterboxd':
+    }    case 'letterboxd':
       return letterboxdFilm(id);
     case 'trakt':
     case 'hardcover':
