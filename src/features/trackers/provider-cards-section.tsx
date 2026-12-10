@@ -63,7 +63,7 @@ export function ProviderCardsSection() {
       case Provider.Hardcover:
         return hardcoverNeedsReconnect ? "Hardcover’s sign-in expired." : undefined;
       case Provider.Simkl:
-        return simklNeedsReconnect ? 'Sign in to Simkl again.' : undefined;
+        return simklNeedsReconnect ? "Simkl’s sign-in expired." : undefined;
       default:
         return undefined;
     }

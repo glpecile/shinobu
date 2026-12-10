@@ -96,7 +96,9 @@ function EmptyFeed({ connectFailed }: { connectFailed: boolean }) {
                 </Text>
               </HeroEnter>
             )}
-            <SimklReconnectBanner className="mt-6" />
+            <HeroEnter delay={COPY_STAGGER * 3}>
+              <SimklReconnectBanner className="mt-6" />
+            </HeroEnter>
             <HeroEnter className="mt-6" delay={COPY_STAGGER * 4}>
               <ConnectTrackerButton className="self-stretch md:self-start" />
             </HeroEnter>

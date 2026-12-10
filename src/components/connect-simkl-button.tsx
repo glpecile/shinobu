@@ -130,8 +130,8 @@ export function ConnectSimklButton() {
   return (
     <View className="w-full gap-3">
       <Text className="text-muted font-sans text-sm">
-        You sign in on Simkl’s own site, and Shinobu keeps only the resulting access token on this
-        device — your password is never sent to Shinobu.
+        You sign in on Simkl’s own site, and Shinobu keeps only the resulting tokens on this device
+        — your password is never sent to Shinobu.
       </Text>
       {connect.isError && (
         <Text className="text-accent font-sans text-xs" role="alert">

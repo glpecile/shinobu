@@ -14,18 +14,19 @@ import { useSimklNeedsReconnect } from '@/state/session';
  * AUTH V2, or one whose refresh Simkl refused.
  */
 export function SimklReconnectBanner({ className }: { className?: string }) {
-  if (!useSimklNeedsReconnect()) return null;
-  return <Banner className={className} />;
+  const needsReconnect = useSimklNeedsReconnect();
+  return (
+    <View accessibilityLiveRegion="polite">
+      {needsReconnect && <Banner className={className} />}
+    </View>
+  );
 }
 
 function Banner({ className }: { className?: string }) {
   const { connect, clientId } = useSimklConnect();
   const pushRoute = usePushRoute();
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      className={cn('gap-3 rounded-xl bg-surface p-3', className)}
-    >
+    <View className={cn('gap-3 rounded-xl bg-surface p-3', className)}>
       <View className="flex-row items-center gap-2">
         <ProviderIcon id={Provider.Simkl} size={16} />
         <Text className="flex-1 font-sans text-sm text-foreground">
@@ -47,7 +48,6 @@ function Banner({ className }: { className?: string }) {
           clientId === '' ? pushRoute(routes.settings) : connect.mutate(clientId)
         }
         size="sm"
-        variant="quiet"
       />
     </View>
   );
