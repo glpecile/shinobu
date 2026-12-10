@@ -285,6 +285,7 @@ export function normalizeListActivity(raw: AniListListActivity): NormalizedDiary
     provider: Provider.AniList,
     watchedAt,
     item,
+    ...(/^re(watched|read)/i.test(raw.status.trim()) ? { rewatch: true } : {}),
     ...(episodes.length > 0 ? { episodes } : {}),
   };
 }

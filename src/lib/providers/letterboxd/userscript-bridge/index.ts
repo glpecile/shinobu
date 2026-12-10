@@ -1,4 +1,5 @@
 import type {
+  LetterboxdEditWebFetch,
   LetterboxdListCreateFetch,
   LetterboxdListRenameFetch,
   LetterboxdListMembershipFetch,
@@ -16,7 +17,8 @@ export function hasLetterboxdUserscript(
     | 'list-like'
     | 'list-membership'
     | 'list-create'
-    | 'list-rename' = 'log',
+    | 'list-rename'
+    | 'edit' = 'log',
 ): boolean {
   return false;
 }
@@ -30,7 +32,8 @@ export function useLetterboxdUserscript(
     | 'list-like'
     | 'list-membership'
     | 'list-create'
-    | 'list-rename' = 'log',
+    | 'list-rename'
+    | 'edit' = 'log',
 ): boolean {
   return false;
 }
@@ -72,5 +75,11 @@ export function getLetterboxdUserscriptListCreateFetch(
 export function getLetterboxdUserscriptListRenameFetch(
   _username: string | null,
 ): LetterboxdListRenameFetch | undefined {
+  return undefined;
+}
+
+export function getLetterboxdUserscriptEditFetch(
+  _username: string | null,
+): LetterboxdEditWebFetch | undefined {
   return undefined;
 }

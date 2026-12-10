@@ -52,7 +52,8 @@ import { useConnectedProviders } from '@/state/session';
 import { useTraktMediaImages } from '@/state/queries/trakt';
 import { useLetterboxdFilmQuery } from '@/state/queries/letterboxd';
 import { useMediaDetailsQuery } from '@/state/queries/media-details';
-import type { NormalizedMediaItem } from '@/types/media';
+import { EditLogSheet, useEditTargets } from '@/features/diary/edit-log-sheet';
+import type { MergedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
 export type CardCredit = Pick<PersonCredit, 'name' | 'headshot' | 'role' | 'kind'> & {
   tvCredits?: readonly TvCredit[];
@@ -69,6 +70,8 @@ interface CardActionsSheetProps {
   canHide?: boolean;
   canWatchlist?: boolean;
   credit?: CardCredit | null;
+  /** A diary row's log: adds "Edit log". */
+  diaryEntry?: MergedDiaryEntry | null;
   watchlistRemoval?: WatchlistRemovalTarget | null;
 }
 
@@ -88,11 +91,13 @@ export function CardActionsSheet({
   canHide = true,
   canWatchlist = true,
   credit = null,
+  diaryEntry = null,
   watchlistRemoval = null,
   listRemoval = null,
 }: CardActionsSheetProps) {
   const pushRoute = usePushRoute();
   const connected = useConnectedProviders();
+  const canEditLog = useEditTargets(diaryEntry).length > 0;
   const muted = useThemeColor('--color-muted');
   const film = useLetterboxdFilmQuery(sourceItem?.externalIds.letterboxd ?? null, open);
   const resolved =
@@ -207,6 +212,15 @@ export function CardActionsSheet({
           request={view.request}
         />
       )}
+      {item != null && view.kind === 'edit-log' && diaryEntry != null && (
+        <EditLogSheet
+          entry={diaryEntry}
+          key={`edit-${diaryEntry.id}`}
+          onBack={back}
+          onDone={onClose}
+          open={open}
+        />
+      )}
       {item != null && view.kind === 'copy-title' && (
         <CopyTitleOptions
           alternates={alternateTitles(item)}
@@ -293,6 +307,15 @@ export function CardActionsSheet({
                 item={item}
                 key={item.id}
                 onOpenRequest={(request) => go({ kind: 'log', request })}
+              />
+            )}
+            {canEditLog && (
+              <Button
+                className="mb-3"
+                icon={<Button.Icon name="create-outline" />}
+                label="Edit log"
+                onPress={() => go({ kind: 'edit-log' })}
+                variant="quiet"
               />
             )}
             <WatchlistRow item={item} onOpenView={go} removal={removal} verb={watchlistVerb} />

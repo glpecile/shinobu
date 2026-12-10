@@ -340,6 +340,7 @@ function toMerged(bucket: CollapseBucket): MergedDiaryEntry {
     providers: [...bucket.providers].sort((a, b) => PROVIDER_PRIORITY[a] - PROVIDER_PRIORITY[b]),
     item,
     sourceIds: [...new Set(contributors.map((entry) => entry.item.id))],
+    logs: contributors,
     episodes,
     ...(season != null ? { season } : {}),
     watchedAt: newest.watchedAt,

@@ -276,6 +276,7 @@ function sampleEntry(log: SampleLog, id: string, at: Date): MergedDiaryEntry {
     id,
     providers: log.providers,
     sourceIds: [itemId],
+    logs: [],
     item: {
       id: itemId,
       title: log.title,

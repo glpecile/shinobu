@@ -313,7 +313,7 @@ function DiaryRow({
   last: boolean;
   inPages: boolean;
   onOpen: (href: string) => void;
-  onActions: (item: NormalizedMediaItem) => void;
+  onActions: (item: NormalizedMediaItem, entry?: MergedDiaryEntry) => void;
 }) {
   const detail = formatEpisodeDetail({ ...entry, type: entry.item.type, inPages });
   const href = entryHref(entry);
@@ -338,7 +338,7 @@ function DiaryRow({
             </View>
           </>
         }
-        onActions={onActions}
+        onActions={(item) => onActions(item, entry)}
         onPress={() => onOpen(href)}
         trailing={
           <RowTrailing
@@ -415,7 +415,7 @@ function DiaryChildRow({
   last: boolean;
   inPages: boolean;
   onOpen: (href: string) => void;
-  onActions: (item: NormalizedMediaItem) => void;
+  onActions: (item: NormalizedMediaItem, entry?: MergedDiaryEntry) => void;
 }) {
   const detail = formatEpisodeDetail({ ...entry, type: entry.item.type, inPages });
   const href = entryHref(entry);
@@ -432,7 +432,7 @@ function DiaryChildRow({
             {detail !== '' ? detail : entry.item.title}
           </Text>
         }
-        onActions={onActions}
+        onActions={(item) => onActions(item, entry)}
         onPress={() => onOpen(href)}
         trailing={
           <RowTrailing
@@ -550,7 +550,8 @@ export interface DiaryListProps {
   onRetry: () => void;
   onRefresh: () => Promise<unknown>;
   onOpen: (href: string) => void;
-  onItemActions: (item: NormalizedMediaItem) => void;
+  /** `entry` is the row's log; a cluster passes none. */
+  onItemActions: (item: NormalizedMediaItem, entry?: MergedDiaryEntry) => void;
   /** Sets the format filter from a month's split stats and the empty state. */
   onSelectFormat?: (format: DiaryFormat) => void;
 }

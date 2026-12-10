@@ -5,6 +5,7 @@ import type { LetterboxdWebRequest } from './deps';
 import {
   getLetterboxdWebFetch,
   handleLetterboxdMessage,
+  letterboxdEditWebFetch,
   letterboxdWebFetch,
   letterboxdWatchlistWebFetch,
   letterboxdListLikeWebFetch,
@@ -617,5 +618,90 @@ test('list rename resends the editor settings and follows a new slug', async () 
     tags: ['top 10'],
     entries: [],
   });
+  dom.close();
+});
+
+test.each([
+  {
+    name: 'edits the date and sends back the tags and like it read',
+    viewing: {
+      tags: ['imax'],
+      liked: true,
+      rewatch: false,
+      viewingDateStr: '2026-11-01',
+      viewingLid: 'readLid',
+    },
+    body: { diaryDetails: { diaryDate: '2026-11-02', rewatch: false }, tags: ['imax'], like: true },
+  },
+  {
+    name: 'applies tag changes to the tags it read',
+    request: { addTags: ['cosy', 'imax'], removeTags: ['cinema'] },
+    viewing: {
+      tags: ['imax', 'cinema'],
+      liked: false,
+      rewatch: false,
+      viewingDateStr: '2026-11-01',
+      viewingLid: 'readLid',
+    },
+    body: {
+      diaryDetails: { diaryDate: '2026-11-02', rewatch: false },
+      tags: ['imax', 'cosy'],
+      like: false,
+    },
+  },
+  {
+    name: 'sends nothing when the read has no tags',
+    viewing: { liked: true, rewatch: false, viewingDateStr: '2026-11-01' },
+    body: null,
+  },
+  {
+    name: 'sends nothing when the read has no rewatch flag',
+    viewing: { tags: ['imax'], liked: true, viewingDateStr: '2026-11-01' },
+    body: null,
+  },
+])('native log edit $name', async ({ request, viewing, body }) => {
+  const webView = fakeWebView();
+  registerLetterboxdWebView(webView.ref);
+  const pending = letterboxdEditWebFetch({
+    filmPath: '/film/tuner/',
+    viewingId: 1621285235,
+    viewingLid: 'hHdtwz',
+    diaryDate: '2026-11-02',
+    ...request,
+  });
+  const dom = new Window({ url: 'https://letterboxd.com/film/tuner/' });
+  dom.document.head.innerHTML = '<meta name="production:identifier" content=\'{"lid":"pageLid"}\'>';
+  const requests: Array<{ url: string; init: RequestInit }> = [];
+  const window = {
+    location: dom.location,
+    stop: () => {},
+    supermodelCSRF: 'page-csrf',
+    ReactNativeWebView: { postMessage: handleLetterboxdMessage },
+  };
+  const fetch = async (url: string, init: RequestInit) => {
+    requests.push({ url, init });
+    if (url === '/viewing/1621285235/json/') return Response.json({ ...viewing, rating: 8 });
+    return new Response('{"logEntry":{"id":"readLid"},"messages":[]}', { status: 200 });
+  };
+  const storage = new Map<string, string>();
+  new Function('window', 'document', 'sessionStorage', 'fetch', webView.pages[0].script)(
+    window,
+    dom.document,
+    {
+      getItem: (key: string) => storage.get(key),
+      setItem: (key: string, value: string) => storage.set(key, value),
+    },
+    fetch,
+  );
+  const response = await pending;
+  if (body == null) {
+    expect(response).toEqual({ status: 0, body: 'no-viewing' });
+    expect(requests).toHaveLength(1);
+  } else {
+    expect(response.status).toBe(200);
+    expect(requests[1].url).toBe('/api/v0/production-log-entry/readLid');
+    expect(requests[1].init.method).toBe('PATCH');
+    expect(JSON.parse(String(requests[1].init.body))).toEqual(body);
+  }
   dom.close();
 });

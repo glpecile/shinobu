@@ -53,6 +53,8 @@ export const serializdRoutes = {
   login: write('/login'),
   validateToken: write('/validateauthtoken'),
   addReview: write('/show/reviews/add'),
+  updateReview: write('/show/reviews/update'),
+  reviewTags: read((id: number) => `/review/${id}/tags`, `/review/${ID}/tags`),
   addEpisodeLog: write('/episode_log/add'),
   updateWatchlist: write('/watchlist_v2'),
   addWatching: write('/currently_watching'),

@@ -364,3 +364,36 @@ export function deleteAniListEntry(
     return { status: 'ok' } satisfies ProviderWriteResult;
   });
 }
+
+/** Sets a film's finish date. A film that is not on the list fails and sends nothing. */
+export function setAniListCompletedAt(
+  deps: AniListDeps,
+  mediaId: number,
+  day: string,
+): Effect.Effect<void, ProviderError> {
+  const [year, month, date] = day.split('-').map(Number);
+  return Effect.gen(function* () {
+    const { entry } = yield* getEntryState(deps, { mediaId });
+    if (entry?.id == null) {
+      return yield* new ProviderDecodeError({
+        provider: Provider.AniList,
+        detail: 'This film is not on your AniList list. Nothing was sent.',
+      });
+    }
+    const result = yield* anilistAuthedRequest<SaveMediaListEntryResponse>(
+      deps,
+      `mutation ($id: Int, $completedAt: FuzzyDateInput) {
+        SaveMediaListEntry(id: $id, completedAt: $completedAt) {
+          id
+        }
+      }`,
+      { variables: { id: entry.id, completedAt: { year, month, day: date } } },
+    );
+    if (result.SaveMediaListEntry?.id == null) {
+      return yield* new ProviderDecodeError({
+        provider: Provider.AniList,
+        detail: 'AniList did not save the finish date',
+      });
+    }
+  });
+}

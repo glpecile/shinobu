@@ -192,6 +192,8 @@ export interface NormalizedDiaryEntry {
   watchedAt: string;
   dateOnly?: boolean;
   liked?: boolean;
+  /** An AniList rewatch or reread activity. */
+  rewatch?: boolean;
   item: NormalizedMediaItem;
   /** Episode/chapter numbers covered by this log, sorted ascending (AniList ranges expand into one array). */
   episodes?: number[];
@@ -207,6 +209,8 @@ export interface MergedDiaryEntry {
   item: NormalizedMediaItem;
   /** Every contributor's `item.id`. */
   sourceIds: string[];
+  /** Every provider's own log of this row, one per provider. */
+  logs: NormalizedDiaryEntry[];
   episodes: number[];
   season?: number;
   watchedAt: string;

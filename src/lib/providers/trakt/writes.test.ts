@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
+import type { NormalizedMediaItem } from '@/types/media';
 import type { ProviderSession } from '@/types/session';
 import {
   addToTraktWatchlist,
+  editTraktPlay,
   logToTrakt,
   removeFromTraktWatchlist,
   type TraktLogOptions,
@@ -496,6 +498,104 @@ describe('removeFromTraktWatchlist (plan 0031 R34)', () => {
     expect(result._tag).toBe('Failure');
     if (result._tag === 'Failure') {
       expect(result.failure.message).toContain('Sinners');
+    }
+  });
+});
+
+describe('editTraktPlay', () => {
+  const movie: NormalizedMediaItem = {
+    id: 'trakt-10',
+    title: 'Film',
+    coverImage: '',
+    type: 'MOVIE',
+    currentProgress: 0,
+    progressUnit: 'episode',
+    lastUpdated: '2026-12-01T00:00:00.000Z',
+    externalIds: { trakt: 10, tmdb: 20 },
+  };
+  const edit = (historyId: number) => ({
+    historyId,
+    item: movie,
+    watchedAt: '2026-11-20T20:30:00.000Z',
+  });
+
+  function deps(opts: { addedFirst?: number; removeFails?: boolean; oldGone?: boolean }) {
+    const calls: string[] = [];
+    let removes = 0;
+    const traktDeps: TraktDeps = {
+      tokens: TOKENS,
+      clientId: 'id',
+      clientSecret: 'secret',
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        calls.push(`${init?.method ?? 'GET'} ${url.pathname}`);
+        if (url.pathname === '/sync/history') {
+          return Response.json(
+            {
+              added: { movies: opts.addedFirst ?? 1, episodes: 0 },
+              not_found: { movies: [], shows: [], episodes: [] },
+            },
+            { status: 201 },
+          );
+        }
+        if (url.pathname === '/sync/history/remove') {
+          removes += 1;
+          if (opts.removeFails === true && removes === 1) return new Response('', { status: 500 });
+          const body = JSON.parse(String(init?.body)) as { ids: number[] };
+          return Response.json(
+            opts.oldGone === true
+              ? { deleted: { movies: 0, episodes: 0 }, not_found: { ids: body.ids } }
+              : { deleted: { movies: 1, episodes: 0 }, not_found: { ids: [] } },
+          );
+        }
+        throw new Error(`unexpected ${url.pathname}`);
+      },
+    };
+    return { traktDeps, calls };
+  }
+
+  test('adds the play at the new date before it removes the old play', async () => {
+    const { traktDeps, calls } = deps({});
+    expect(await Effect.runPromise(editTraktPlay(traktDeps, edit(501)))).toEqual({ status: 'ok' });
+    expect(calls).toEqual(['POST /sync/history', 'POST /sync/history/remove']);
+  });
+
+  test('with multiple plays disabled, fails and removes nothing', async () => {
+    const { traktDeps, calls } = deps({ addedFirst: 0 });
+    const exit = await Effect.runPromiseExit(editTraktPlay(traktDeps, edit(502)));
+    expect(exit._tag).toBe('Failure');
+    expect(calls).toEqual(['POST /sync/history']);
+  });
+
+  test('a failed or missed remove is final: it reports the kept old play, with no retry', async () => {
+    for (const opts of [{ removeFails: true }, { oldGone: true }]) {
+      const { traktDeps } = deps(opts);
+      const result = await Effect.runPromise(editTraktPlay(traktDeps, edit(503)));
+      expect(result).toMatchObject({ status: 'skipped' });
+    }
+  });
+
+  test('an add with no answer, a gateway error or an unreadable answer is final, and removes nothing', async () => {
+    for (const answer of [
+      () => {
+        throw new TypeError('Network request failed');
+      },
+      () => new Response('', { status: 524 }),
+      () => new Response('{"added":', { status: 201 }),
+    ]) {
+      const calls: string[] = [];
+      const traktDeps: TraktDeps = {
+        tokens: TOKENS,
+        clientId: 'id',
+        clientSecret: 'secret',
+        fetch: async (input) => {
+          calls.push(new URL(String(input)).pathname);
+          return answer();
+        },
+      };
+      const result = await Effect.runPromise(editTraktPlay(traktDeps, edit(505)));
+      expect(result).toMatchObject({ status: 'skipped' });
+      expect(calls).not.toContain('/sync/history/remove');
     }
   });
 });

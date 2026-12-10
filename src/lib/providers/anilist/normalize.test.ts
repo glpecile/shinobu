@@ -144,6 +144,16 @@ describe('normalizeListActivity', () => {
     expect(entry?.watchedAt).toBe(new Date(1_752_000_000 * 1000).toISOString());
   });
 
+  test('a rewatched activity is marked as a rewatch', () => {
+    const entry = normalizeListActivity({
+      id: 5009,
+      status: 'rewatched',
+      createdAt: 1_752_000_000,
+      media: SERIES,
+    });
+    expect(entry?.rewatch).toBe(true);
+  });
+
   test('a completed film activity carries no episode detail', () => {
     const activity: AniListListActivity = {
       id: 5002,

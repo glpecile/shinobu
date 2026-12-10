@@ -4,11 +4,12 @@ import * as Effect from 'effect/Effect';
 import type { NormalizedMediaItem } from '@/types/media';
 import type {
   LetterboxdDeps,
+  LetterboxdEditWebRequest,
   LetterboxdSession,
   LetterboxdWebRequest,
   LetterboxdWebResponse,
 } from './deps';
-import { logToLetterboxd } from './writes';
+import { editLetterboxdLog, logToLetterboxd, viewingLid } from './writes';
 
 const SESSION: LetterboxdSession = {
   cookie: 'letterboxd.signed.in.as=gian; com.xk72.webparts.csrf=csrf-token-123',
@@ -200,5 +201,83 @@ describe('logToLetterboxd', () => {
       Effect.flip(logToLetterboxd(deps, movie({ letterboxd: 'tuner' }))),
     );
     expect(outcome._tag).toBe('ProviderAuthError');
+  });
+});
+
+describe('editLetterboxdLog', () => {
+  test('encodes the viewing LID the way boxd.it does', () => {
+    expect(viewingLid(1621285235)).toBe('hHdtwz');
+    expect(viewingLid(1622448507)).toBe('hI0hJ5');
+  });
+
+  const log = {
+    id: 'letterboxd-letterboxd-watch-1621285235',
+    provider: 'letterboxd' as const,
+    watchedAt: '2026-11-01',
+    dateOnly: true,
+    item: movie({ letterboxd: 'tuner' }),
+  };
+
+  async function edit(params: {
+    watchedAt: string | null;
+    liked?: boolean;
+    tags?: { add: string[]; remove: string[] };
+  }) {
+    let captured: LetterboxdEditWebRequest | undefined;
+    const deps: LetterboxdDeps = {
+      username: 'gian',
+      fetch: async () => {
+        throw new Error('Edits run in the page');
+      },
+      userscriptEditFetch: async (request) => {
+        captured = request;
+        return { status: 200, body: '{"logEntry":{"id":"hHdtwz"},"messages":[]}' };
+      },
+    };
+    await Effect.runPromise(
+      editLetterboxdLog(deps, { log, day: '2026-11-02', viewingId: 1621285235, ...params }),
+    );
+    return captured;
+  }
+
+  test('sends the new day and keeps like and tags out when unchanged', async () => {
+    expect(await edit({ watchedAt: '2026-11-02T20:00:00.000Z' })).toEqual({
+      filmPath: '/film/tuner/',
+      viewingId: 1621285235,
+      viewingLid: 'hHdtwz',
+      diaryDate: '2026-11-02',
+    });
+  });
+
+  test('keeps the date when it does not move, and passes like and tags through', async () => {
+    expect(
+      await edit({ watchedAt: null, liked: false, tags: { add: [' cosy ', ''], remove: ['imax'] } }),
+    ).toMatchObject({
+      diaryDate: null,
+      liked: false,
+      addTags: ['cosy'],
+      removeTags: ['imax'],
+    });
+  });
+
+  test('reports an unreadable log as a decode error', async () => {
+    const deps: LetterboxdDeps = {
+      username: 'gian',
+      fetch: async () => {
+        throw new Error('unused');
+      },
+      userscriptEditFetch: async () => ({ status: 0, body: 'no-viewing' }),
+    };
+    const exit = await Effect.runPromiseExit(
+      editLetterboxdLog(deps, { log, watchedAt: null, day: '2026-11-01', viewingId: 1 }),
+    );
+    expect(JSON.stringify(exit)).toContain('Could not read the Letterboxd log');
+  });
+
+  test('fails as a dead session without an edit transport', async () => {
+    const exit = await Effect.runPromiseExit(
+      editLetterboxdLog(fakeDeps({}), { log, watchedAt: null, day: '2026-11-01', viewingId: 1 }),
+    );
+    expect(JSON.stringify(exit)).toContain('ProviderAuthError');
   });
 });

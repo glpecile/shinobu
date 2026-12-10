@@ -75,6 +75,28 @@ describe('createSimklLogQueue', () => {
     await expect(Promise.all([first, second, third, fourth])).resolves.toEqual([ok, ok, ok, ok]);
   });
 
+  test('a write that is not batchable goes out alone, in its turn', async () => {
+    const send = mock(async (entries: SimklLogEntry[]) => entries.map(() => ok));
+    const { clock, advance } = fakeClock();
+    const alone = entry(9);
+    const queue = createSimklLogQueue(send, clock, (sent) => sent !== alone);
+    const writes = [queue.log(entry(1))];
+    await settle();
+    writes.push(queue.log(entry(2)), queue.log(alone), queue.log(entry(3)));
+    for (const sent of [2, 3, 4]) {
+      await advance(SIMKL_WRITE_GAP_MS);
+      await settle();
+      expect(send).toHaveBeenCalledTimes(sent);
+    }
+    await expect(Promise.all(writes)).resolves.toEqual([ok, ok, ok, ok]);
+    expect(send.mock.calls.map(([sent]) => sent)).toEqual([
+      [entry(1)],
+      [entry(2)],
+      [alone],
+      [entry(3)],
+    ]);
+  });
+
   test('each write of a batch gets its own result', async () => {
     const send = mock(async (entries: SimklLogEntry[]) =>
       entries.map((sent) =>

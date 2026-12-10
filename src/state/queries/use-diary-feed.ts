@@ -20,6 +20,7 @@ import { getHistory, getMovieHistory } from '@/lib/providers/trakt/reads';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import type { DiaryDay, NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 import { groupDiaryEntries, mergeDiaryEntries } from '@/features/diary/merge';
+import { useDiaryDates, withDiaryDates } from '@/state/prefs/diary-dates';
 import { useConnectedProviders } from '@/state/session';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { getSerializdUsername } from '@/state/session/serializd';
@@ -283,6 +284,7 @@ export function useDiaryFeedQuery(): DiaryFeedResult {
   const queryClient = useQueryClient();
   // Device-local zone drives day grouping + headers (plan 0016 R4).
   const timeZone = useDeviceTimeZone();
+  const diaryDates = useDiaryDates();
 
   const readable = providersForFeed(connected);
   // The server snapshot has no readable providers, keeping username reads out of SSR.
@@ -332,7 +334,7 @@ export function useDiaryFeedQuery(): DiaryFeedResult {
     posture.kind === 'done' || posture.error == null ? [] : [{ provider, message: posture.error }],
   );
 
-  const days = groupDiaryEntries(bridged, timeZone);
+  const days = groupDiaryEntries(withDiaryDates(bridged, diaryDates), timeZone);
   return {
     days,
     timeZone,
@@ -391,6 +393,7 @@ export function useFilmPlaysQuery(item: NormalizedMediaItem) {
   const queryClient = useQueryClient();
   const providers = providersForFeed(useConnectedProviders());
   const { trakt, anilist, tmdb, letterboxd } = item.externalIds;
+  const diaryDates = useDiaryDates();
 
   return useQuery({
     // Only the ids the fetch reads: the catalogue merge adds others (IMDb) once
@@ -420,6 +423,7 @@ export function useFilmPlaysQuery(item: NormalizedMediaItem) {
       ]);
       return settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
     },
+    select: (plays) => withDiaryDates(plays, diaryDates),
     enabled: item.type === 'MOVIE' || item.isFilm === true,
     staleTime: DIARY_STALE_MS,
   });

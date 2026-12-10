@@ -3,6 +3,7 @@ import { defineRule } from '@oxlint/plugins';
 const ALLOWED_DIRECTORIES = ['/src/lib/providers/', '/src/lib/http/', '/src/state/queries/'];
 
 const ALLOWED_FILES = [
+  '/src/features/diary/use-edit-log.ts',
   '/src/features/log-media/use-log-media.ts',
   '/src/features/watchlist-media/use-watchlist-media.ts',
   '/src/features/watchlist-media/use-unwatchlist-media.ts',

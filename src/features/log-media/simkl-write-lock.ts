@@ -1,19 +1,18 @@
 import type { ProviderWriteResult } from '@/lib/providers/types';
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
-import type { SimklLogEntry } from '@/lib/providers/simkl/writes';
 
 /** The pause between two Simkl history POSTs, from the end of the first one. */
 export const SIMKL_WRITE_GAP_MS = 2_000;
 
-interface Waiter {
-  entry: SimklLogEntry;
+interface Waiter<E> {
+  entry: E;
   resolve: (result: ProviderWriteResult) => void;
   reject: (error: unknown) => void;
   attempts: number;
 }
 
-export interface SimklLogQueue {
-  log: (entry: SimklLogEntry) => Promise<ProviderWriteResult>;
+export interface SimklLogQueue<E> {
+  log: (entry: E) => Promise<ProviderWriteResult>;
 }
 
 export interface QueueClock {
@@ -51,17 +50,19 @@ function backoffMs(attempts: number): number {
 }
 
 /**
- * Coalesces Simkl history writes that arrive within the gap into one POST, and
- * retries only transient failures.
+ * Coalesces Simkl writes that arrive within the gap into one POST, and
+ * retries only transient failures. An entry that is not `batchable` goes out
+ * alone, in its turn.
  */
-export function createSimklLogQueue(
-  send: (entries: SimklLogEntry[]) => Promise<ProviderWriteResult[]>,
+export function createSimklLogQueue<E>(
+  send: (entries: E[]) => Promise<ProviderWriteResult[]>,
   clock: QueueClock = REAL_CLOCK,
-): SimklLogQueue {
+  batchable: (entry: E) => boolean = () => true,
+): SimklLogQueue<E> {
   let lockedUntil = 0;
   let inFlight = false;
   let flushScheduled = false;
-  let pending: Waiter[] = [];
+  let pending: Waiter<E>[] = [];
 
   function scheduleFlush() {
     if (flushScheduled || inFlight || pending.length === 0) return;
@@ -76,12 +77,16 @@ export function createSimklLogQueue(
       scheduleFlush();
       return;
     }
-    const batch = pending;
-    pending = [];
+    let size = 1;
+    if (batchable(pending[0].entry)) {
+      while (size < pending.length && batchable(pending[size].entry)) size += 1;
+    }
+    const batch = pending.slice(0, size);
+    pending = pending.slice(size);
     void fire(batch);
   }
 
-  async function fire(batch: Waiter[]) {
+  async function fire(batch: Waiter<E>[]) {
     inFlight = true;
     let wait = SIMKL_WRITE_GAP_MS;
     try {
@@ -109,7 +114,7 @@ export function createSimklLogQueue(
   return {
     log(entry) {
       return new Promise<ProviderWriteResult>((resolve, reject) => {
-        const waiter: Waiter = { entry, resolve, reject, attempts: 0 };
+        const waiter: Waiter<E> = { entry, resolve, reject, attempts: 0 };
         if (!inFlight && clock.now() >= lockedUntil && pending.length === 0) {
           void fire([waiter]);
           return;

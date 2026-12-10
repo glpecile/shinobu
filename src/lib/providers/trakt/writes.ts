@@ -301,3 +301,74 @@ export function removeFromTraktWatchlist(
     }),
   );
 }
+
+export interface TraktPlayEdit {
+  /** The play's history id. */
+  historyId: number;
+  item: NormalizedMediaItem;
+  episode?: { season: number; number: number };
+  /** ISO instant the play moves to. */
+  watchedAt: string;
+}
+
+const KEPT_OLD_PLAY =
+  'Trakt has the play at the new date but kept the old one. Remove the old play on Trakt.';
+
+function removePlay(deps: TraktDeps, historyId: number): Effect.Effect<void, ProviderError> {
+  return traktAuthedRequest<{ not_found?: { ids?: unknown[] } }>(deps, '/sync/history/remove', {
+    method: 'POST',
+    body: { ids: [historyId] },
+  }).pipe(
+    Effect.flatMap((response) =>
+      response.not_found?.ids?.includes(historyId) === true
+        ? Effect.fail(new ProviderDecodeError({ provider: Provider.Trakt, detail: KEPT_OLD_PLAY }))
+        : Effect.void,
+    ),
+  );
+}
+
+/**
+ * Adds a play at the new date, then removes the old play. A partial failure is
+ * a reasoned skip, not an error. With "Disable multiple plays" on, Trakt
+ * refuses the add, and nothing changes.
+ */
+export function editTraktPlay(
+  deps: TraktDeps,
+  edit: TraktPlayEdit,
+): Effect.Effect<ProviderWriteResult, ProviderError> {
+  return Effect.gen(function* () {
+    const added = yield* logToTrakt(deps, edit.item, {
+      watchedAt: edit.watchedAt,
+      ...(edit.episode != null ? { episode: edit.episode } : {}),
+    }).pipe(
+      Effect.map((result) => (result.status === 'ok' ? 'added' : 'refused')),
+      Effect.catchTags({
+        ProviderNetworkError: (error) =>
+          error.status == null || error.status >= 500
+            ? Effect.succeed('unanswered' as const)
+            : Effect.fail(error),
+        ProviderDecodeError: () => Effect.succeed('unanswered' as const),
+      }),
+    );
+    if (added === 'unanswered') {
+      return {
+        status: 'skipped',
+        reason:
+          'Trakt gave no clear answer, so it may have the play at the new date. Check Trakt before you edit this log again.',
+      } satisfies ProviderWriteResult;
+    }
+    if (added === 'refused') {
+      return yield* new ProviderDecodeError({
+        provider: Provider.Trakt,
+        detail:
+          'Trakt refused the play at the new date. Turn off "Disable multiple plays" in Trakt\'s settings, then try again. Nothing was changed.',
+      });
+    }
+    return yield* removePlay(deps, edit.historyId).pipe(
+      Effect.as<ProviderWriteResult>({ status: 'ok' }),
+      Effect.catch(() =>
+        Effect.succeed<ProviderWriteResult>({ status: 'skipped', reason: KEPT_OLD_PLAY }),
+      ),
+    );
+  });
+}
