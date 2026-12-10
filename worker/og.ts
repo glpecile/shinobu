@@ -338,7 +338,8 @@ async function resolveMedia(env: OgEnv, provider: MediaProvider, id: string): Pr
         description: item.overview || undefined,
         posters: item.poster ? [`https://simkl.in/posters/${item.poster}_m.jpg`] : [],
       };
-    }    case 'letterboxd':
+    }
+    case 'letterboxd':
       return letterboxdFilm(id);
     case 'trakt':
     case 'hardcover':
