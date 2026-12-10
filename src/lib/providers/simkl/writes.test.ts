@@ -472,13 +472,12 @@ describe('removeFromSimklWatchlist', () => {
       fetch: async (input, init) => {
         const url = new URL(String(input));
         if (url.pathname.startsWith('/sync/all-items')) {
-          // Account B connects while account A's library is in flight.
           session = { accessToken: 'at-b', refreshToken: 'rt-b' };
           return Response.json({
             movies: [planToWatchRow({ ids: { tmdb: 603 }, title: 'The Matrix' })],
           });
         }
-        removals.push(String((init?.headers as Record<string, string>).Authorization));
+        removals.push(new Headers(init?.headers).get('Authorization') ?? '');
         return okRemoveResponse();
       },
       tokens: { get: () => session, set: () => {}, clear: () => {} },
