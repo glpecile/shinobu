@@ -46,6 +46,10 @@ test('keeps unsupported old-script writes blocked and detects installed-script c
     expect(hasLetterboxdUserscript('list-like')).toBe(true);
     expect(hasLetterboxdUserscript('list-membership')).toBe(true);
     expect(hasLetterboxdUserscript('list-create')).toBe(true);
+    expect(hasLetterboxdUserscript('edit')).toBe(true);
+    app.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '11');
+    expect(hasLetterboxdUserscript('list-rename')).toBe(true);
+    expect(hasLetterboxdUserscript('edit')).toBe(false);
     app.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '9');
     expect(hasLetterboxdUserscript('list-create')).toBe(false);
   } finally {
@@ -91,7 +95,7 @@ test('attaches on a localhost dev port only after the trust-localhost opt-in', a
     expect(stored['shinobu-trust-localhost']).toBe(true);
     expect(reloaded).toBe(true);
     await run({ getValue: async () => true }, page);
-    expect(dev.document.documentElement.getAttribute('data-shinobu-letterboxd-bridge')).toBe('11');
+    expect(dev.document.documentElement.getAttribute('data-shinobu-letterboxd-bridge')).toBe('12');
   } finally {
     dev.close();
   }
@@ -613,4 +617,165 @@ test.each([
   expect(received).toContain(expected);
   app.close();
   tab.close();
+});
+
+test.each([
+  {
+    name: 'moves the date and sends back the tags and like it read',
+    request: { diaryDate: '2026-11-02' },
+    viewing: { tags: ['cosy'], liked: true, rewatch: true, viewingDateStr: '2026-11-01' },
+    body: { diaryDetails: { diaryDate: '2026-11-02', rewatch: true }, tags: ['cosy'], like: true },
+    message: 'hHdtwz',
+  },
+  {
+    name: 'keeps the date and applies tag changes and like',
+    request: { diaryDate: null, addTags: ['new', 'kept'], removeTags: ['old'], liked: false },
+    viewing: { tags: ['old', 'kept'], liked: true, rewatch: false, viewingDateStr: '2026-11-01' },
+    body: {
+      diaryDetails: { diaryDate: '2026-11-01', rewatch: false },
+      tags: ['kept', 'new'],
+      like: false,
+    },
+    message: 'hHdtwz',
+  },
+  {
+    name: 'sends nothing when the read has no tags',
+    request: { diaryDate: '2026-11-02' },
+    viewing: { liked: true, rewatch: false, viewingDateStr: '2026-11-01' },
+    body: null,
+    message: 'Could not read the Letterboxd log',
+  },
+  {
+    name: 'sends nothing when the read has no like and the edit sets none',
+    request: { diaryDate: '2026-11-02' },
+    viewing: { tags: ['cosy'], rewatch: true, viewingDateStr: '2026-11-01' },
+    body: null,
+    message: 'Could not read the Letterboxd log',
+  },
+])('log edit $name', async ({ request, viewing, body, message }) => {
+  const app = new Window({ url: 'https://shinobu.glpecile.xyz/' });
+  const tab = new Window({ url: `https://letterboxd.com/film/alien/#shinobu-log=${id}` });
+  tab.document.body.innerHTML = `<meta name="production:identifier" content='{"lid":"2awY","type":"film"}'>`;
+  const storage = new Map<string, unknown>();
+  let storageListener: ((key: string, old: unknown, value: unknown) => void) | undefined;
+  let appListener!: (event: unknown) => Promise<void>;
+  let receive!: (response: { status: number; body: string }) => void;
+  const response = new Promise<{ status: number; body: string }>((resolve) => {
+    receive = resolve;
+  });
+  const saves: Array<{ url: string; init: RequestInit }> = [];
+  const appPage = {
+    location: app.location,
+    document: app.document,
+    addEventListener: (_name: string, callback: typeof appListener) => {
+      appListener = callback;
+    },
+    postMessage: (data: { response: { status: number; body: string } }) => receive(data.response),
+  };
+  const tabPage = {
+    location: tab.location,
+    document: tab.document,
+    person: { loggedIn: true, username: 'gian' },
+    supermodelCSRF: 'page-csrf',
+    fetch: async (url: string, init?: RequestInit) => {
+      if (url === '/viewing/1621285235/json/')
+        return Response.json({ ...viewing, viewingLid: 'hHdtwz', csrf: 'viewing-csrf', rating: 8 });
+      saves.push({ url, init: init! });
+      return Response.json({ logEntry: { id: 'hHdtwz' }, messages: [] });
+    },
+  };
+  const gm = {
+    getValue: async (key: string) => storage.get(key),
+    setValue: async (key: string, value: unknown) => {
+      storage.set(key, value);
+      if (key.includes('response-')) storageListener?.(key, undefined, value);
+    },
+    deleteValue: async (key: string) => {
+      storage.delete(key);
+    },
+    addValueChangeListener: async (_key: string, callback: typeof storageListener) => {
+      storageListener = callback;
+      return 1;
+    },
+    removeValueChangeListener: async () => {
+      storageListener = undefined;
+    },
+    openInTab: async (url: string) => {
+      expect(url).toBe(`https://letterboxd.com/film/alien/#shinobu-log=${id}`);
+      await run(gm, tabPage);
+      return { close() {} };
+    },
+  };
+  await run(gm, appPage);
+  await appListener({
+    source: appPage,
+    origin: app.location.origin,
+    data: {
+      type: 'shinobu-letterboxd-edit',
+      id,
+      request: {
+        username: 'gian',
+        filmPath: '/film/alien/',
+        viewingId: 1621285235,
+        viewingLid: 'hHdtwz',
+        ...request,
+      },
+    },
+  });
+  const received = await response;
+  expect(received.body).toContain(message);
+  if (body == null) {
+    expect(saves).toHaveLength(0);
+  } else {
+    expect(saves).toHaveLength(1);
+    expect(saves[0].url).toBe('/api/v0/production-log-entry/hHdtwz');
+    expect(saves[0].init.method).toBe('PATCH');
+    expect(new Headers(saves[0].init.headers).get('X-CSRF-TOKEN')).toBe('viewing-csrf');
+    expect(JSON.parse(String(saves[0].init.body))).toEqual(body);
+  }
+  app.close();
+  tab.close();
+});
+
+test('refuses an edit with a malformed viewing id before opening a tab', async () => {
+  const app = new Window({ url: 'https://shinobu.glpecile.xyz/' });
+  let appListener!: (event: unknown) => Promise<void>;
+  let receive!: (response: { status: number; body: string }) => void;
+  const response = new Promise<{ status: number; body: string }>((resolve) => {
+    receive = resolve;
+  });
+  const appPage = {
+    location: app.location,
+    document: app.document,
+    addEventListener: (_name: string, callback: typeof appListener) => {
+      appListener = callback;
+    },
+    postMessage: (data: { response: { status: number; body: string } }) => receive(data.response),
+  };
+  let opened = false;
+  const gm = {
+    deleteValue: async () => {},
+    openInTab: async () => {
+      opened = true;
+    },
+  };
+  await run(gm, appPage);
+  await appListener({
+    source: appPage,
+    origin: app.location.origin,
+    data: {
+      type: 'shinobu-letterboxd-edit',
+      id,
+      request: {
+        username: 'gian',
+        filmPath: '/film/alien/',
+        viewingId: '1/../2',
+        viewingLid: 'hHdtwz',
+        diaryDate: null,
+      },
+    },
+  });
+  expect((await response).body).toContain('Invalid Shinobu write request');
+  expect(opened).toBe(false);
+  app.close();
 });

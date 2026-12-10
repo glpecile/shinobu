@@ -15,6 +15,7 @@ import {
 } from '@/lib/providers/serializd/lists';
 import { serializdBaseUrl, serializdFetch } from '@/lib/providers/serializd/transport';
 import { getSerializdDiary } from '@/lib/providers/serializd/diary';
+import { getSerializdReviewTags } from '@/lib/providers/serializd/writes';
 import { resolveSeasonId } from '@/lib/providers/serializd/season-id';
 import { loginToSerializd, validateAuthToken } from '@/lib/providers/serializd/auth';
 import type { SerializdDeps, SerializdSession } from '@/lib/providers/serializd/deps';
@@ -242,4 +243,15 @@ export function findInSerializdUpcomingCache(queryClient: QueryClient, id: strin
     })
     .flatMap(([, data]) => data ?? [])
     .find((episode) => episode.item.id === id)?.item;
+}
+
+/** The current tags of a Serializd log, for the edit sheet. */
+export function useSerializdReviewTagsQuery(reviewId: number | null) {
+  return useQuery({
+    queryKey: [...serializdQueryKeys.all, 'review-tags', reviewId] as const,
+    queryFn: ({ signal }) =>
+      Effect.runPromise(getSerializdReviewTags(serializdDeps(), reviewId ?? 0), { signal }),
+    enabled: reviewId != null,
+    staleTime: 0,
+  });
 }

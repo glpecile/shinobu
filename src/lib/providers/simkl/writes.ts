@@ -562,3 +562,76 @@ export function removeFromSimklWatchlist(
     return { status: 'ok' } satisfies ProviderWriteResult;
   });
 }
+
+export interface SimklDateEdit {
+  item: NormalizedMediaItem;
+  /** Simkl's own numbering of the episode, as its diary read it. Absent for a film. */
+  episode?: { season: number; number: number };
+  /** ISO instant. */
+  watchedAt: string;
+}
+
+interface SimklEditDatesResponse {
+  updated?: { movies?: number; episodes?: number } | null;
+  not_found?: SimklNotFound | null;
+  errors?: Array<{ error?: { code?: string } | null }> | null;
+}
+
+const EDIT_DATE_ERRORS: Record<string, string> = {
+  not_completed: 'Simkl changes the date only of a completed movie',
+  too_soon: 'Simkl refuses a rewatch within 2 days of another watch',
+  before_original: 'Simkl refuses a rewatch date before the first watch',
+};
+
+/** `POST /sync/history/edit-dates` (AUTH V2, `media:write`). */
+export function editSimklDate(
+  deps: SimklDeps,
+  edit: SimklDateEdit,
+): Effect.Effect<ProviderWriteResult, ProviderError> {
+  const category = categoryFor(edit.item);
+  const ids = category == null ? null : idsFor(edit.item);
+  if (category == null || ids == null) {
+    return Effect.fail(
+      new ProviderDecodeError({ provider, detail: `"${edit.item.title}" has no Simkl id` }),
+    );
+  }
+  const payload =
+    edit.episode == null
+      ? { ids, watched_at: edit.watchedAt }
+      : {
+          ids,
+          seasons: [
+            {
+              number: edit.episode.season,
+              episodes: [{ number: edit.episode.number, watched_at: edit.watchedAt }],
+            },
+          ],
+        };
+  return simklAuthedHttp<SimklEditDatesResponse>(deps, '/sync/history/edit-dates', {
+    method: 'POST',
+    body: { [category]: [payload] },
+  }).pipe(
+    Effect.flatMap((response): Effect.Effect<ProviderWriteResult, ProviderError> => {
+      const code = response.errors?.[0]?.error?.code;
+      if (code != null) {
+        return Effect.fail(
+          new ProviderDecodeError({
+            provider,
+            detail: EDIT_DATE_ERRORS[code] ?? `Simkl refused the date (${code})`,
+          }),
+        );
+      }
+      const updated = (response.updated?.movies ?? 0) + (response.updated?.episodes ?? 0);
+      if (updated > 0) return Effect.succeed({ status: 'ok' });
+      return Effect.fail(
+        new ProviderDecodeError({
+          provider,
+          detail:
+            notFoundCount(response.not_found) > 0
+              ? 'Simkl has no watched play of this to change'
+              : 'Simkl changed nothing',
+        }),
+      );
+    }),
+  );
+}

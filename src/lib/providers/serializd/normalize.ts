@@ -35,6 +35,12 @@ export const DiaryReview = Schema.Struct({
     ),
   ),
   posterPath: Schema.optional(Schema.NullOr(Schema.String)),
+  reviewText: Schema.optional(Schema.Unknown),
+  rating: Schema.optional(Schema.Unknown),
+  containsSpoiler: Schema.optional(Schema.Unknown),
+  isRewatch: Schema.optional(Schema.Unknown),
+  isLog: Schema.optional(Schema.Unknown),
+  allowsComments: Schema.optional(Schema.Unknown),
 });
 
 export type SerializdDiaryReview = typeof DiaryReview.Type;

@@ -1,11 +1,13 @@
 import * as Effect from 'effect/Effect';
+import * as Schema from 'effect/Schema';
 
 import { serializdRoutes } from '@/lib/http/worker-api/serializd';
-import type { ProviderError } from '@/lib/providers/errors';
-import type { ProviderWriteResult } from '@/lib/providers/types';
+import { ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
+import { Provider, type ProviderWriteResult } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps } from './deps';
-import { serializdHttp } from './http';
+import { diaryPage, oldestBackdate } from './diary';
+import { decodeSerializdJson, serializdHttp } from './http';
 import { isYearBasedSeason, resolveSeasonId } from './season-id';
 import { getSerializdShow } from './show';
 import { resumeOnSerializd } from './tracking';
@@ -205,4 +207,103 @@ export function addToSerializdWatchlist(
     });
     return { status: 'ok' } satisfies ProviderWriteResult;
   });
+}
+
+/** The fields `/show/reviews/update` replaces. */
+const EditableReview = Schema.Struct({
+  reviewText: Schema.NullOr(Schema.String),
+  rating: Schema.Number,
+  containsSpoiler: Schema.Boolean,
+  isRewatch: Schema.Boolean,
+  isLog: Schema.Boolean,
+  allowsComments: Schema.Boolean,
+  episodeNumber: Schema.optional(Schema.NullOr(Schema.Number)),
+  backdate: Schema.optional(Schema.NullOr(Schema.String)),
+  dateAdded: Schema.String,
+  like: Schema.optional(Schema.NullOr(Schema.Boolean)),
+});
+
+const ReviewTags = Schema.Struct({ tags: Schema.Array(Schema.String) });
+
+const UNREAD = 'Serializd did not return the whole log, so nothing was sent';
+
+const DAY_MS = 24 * 60 * 60_000;
+
+function readReview(
+  deps: SerializdDeps,
+  reviewId: number,
+  loggedAt: string,
+): Effect.Effect<typeof EditableReview.Type, ProviderError> {
+  return Effect.gen(function* () {
+    const stopBelow = Date.parse(loggedAt) - DAY_MS;
+    for (let page = 1; ; page++) {
+      const raw = yield* diaryPage(deps, page);
+      const reviews = raw.reviews ?? [];
+      const match = reviews.find((review) => String(review.reviewId ?? review.id) === String(reviewId));
+      if (match != null) return yield* decodeSerializdJson(EditableReview, UNREAD)(match);
+      if (page >= (raw.totalPages ?? page) || oldestBackdate(reviews) < stopBelow) break;
+    }
+    return yield* new ProviderDecodeError({ provider: Provider.Serializd, detail: UNREAD });
+  });
+}
+
+export interface SerializdLogEdit {
+  reviewId: number;
+  /** The log's current ISO instant. */
+  loggedAt: string;
+  /** ISO instant, or null to keep the date. */
+  watchedAt: string | null;
+  liked?: boolean;
+  /** Applied to the log's current tags. */
+  tags?: { add: readonly string[]; remove: readonly string[] };
+}
+
+/**
+ * Reads the review text, rating, spoiler, rewatch and comments settings, and
+ * sends them back unchanged. A failed read sends nothing.
+ */
+export function editSerializdLog(
+  deps: SerializdDeps,
+  edit: SerializdLogEdit,
+): Effect.Effect<ProviderWriteResult, ProviderError> {
+  return Effect.gen(function* () {
+    const review = yield* readReview(deps, edit.reviewId, edit.loggedAt);
+    const current = yield* getSerializdReviewTags(deps, edit.reviewId);
+    const changes = edit.tags;
+    const tags =
+      changes == null
+        ? current
+        : [
+            ...current.filter((tag) => !changes.remove.includes(tag)),
+            ...changes.add.filter((tag) => !current.includes(tag)),
+          ];
+    yield* serializdHttp(deps, serializdRoutes.updateReview.request(), {
+      auth: true,
+      body: {
+        review_id: edit.reviewId,
+        review_text: review.reviewText ?? '',
+        rating: review.rating,
+        contains_spoiler: review.containsSpoiler,
+        backdate: edit.watchedAt ?? review.backdate ?? review.dateAdded,
+        is_log: review.isLog,
+        is_rewatch: review.isRewatch,
+        episode_number: review.episodeNumber ?? null,
+        tags: tags.map((tag) => tag.trim()).filter((tag) => tag !== ''),
+        allows_comments: review.allowsComments,
+        like: edit.liked ?? review.like === true,
+      },
+    });
+    return { status: 'ok' } satisfies ProviderWriteResult;
+  });
+}
+
+/** The current tags of a Serializd log, for the edit sheet. */
+export function getSerializdReviewTags(
+  deps: SerializdDeps,
+  reviewId: number,
+): Effect.Effect<readonly string[], ProviderError> {
+  return serializdHttp(deps, serializdRoutes.reviewTags.request(reviewId), { auth: true }).pipe(
+    Effect.flatMap(decodeSerializdJson(ReviewTags, 'unrecognized review tags')),
+    Effect.map((result) => result.tags),
+  );
 }

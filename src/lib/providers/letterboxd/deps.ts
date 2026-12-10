@@ -25,6 +25,8 @@ export interface LetterboxdDeps {
    */
   webFetch?: LetterboxdWebFetch;
   userscriptFetch?: LetterboxdWebFetch;
+  editWebFetch?: LetterboxdEditWebFetch;
+  userscriptEditFetch?: LetterboxdEditWebFetch;
   userscriptWatchlistFetch?: LetterboxdWatchlistWebFetch;
   watchlistWebFetch?: LetterboxdWatchlistWebFetch;
   listMembershipFetch?: LetterboxdListMembershipFetch;
@@ -55,6 +57,27 @@ export interface LetterboxdWebResponse {
 }
 
 export type LetterboxdWebFetch = (request: LetterboxdWebRequest) => Promise<LetterboxdWebResponse>;
+
+/**
+ * Diary edit: read `/viewing/{viewingId}/json/`, then `PATCH
+ * /api/v0/production-log-entry/{viewingLid}` with the date, tags and like.
+ */
+export interface LetterboxdEditWebRequest {
+  filmPath: string;
+  viewingId: number;
+  viewingLid: string;
+  /** The new `YYYY-MM-DD` diary date, or null to keep it. */
+  diaryDate: string | null;
+  /** Absent keeps the current value. */
+  liked?: boolean;
+  /** Applied to the log's current tags. */
+  addTags?: readonly string[];
+  removeTags?: readonly string[];
+}
+
+export type LetterboxdEditWebFetch = (
+  request: LetterboxdEditWebRequest,
+) => Promise<LetterboxdWebResponse>;
 
 /**
  * Watchlist write via `PATCH /api/v0/me/watchlist/{lid}` with a fresh CSRF

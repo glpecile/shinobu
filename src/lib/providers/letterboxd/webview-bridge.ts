@@ -1,5 +1,6 @@
 import { listCreateScript, listMembershipScript, listRenameScript } from './list-editor-scripts';
 import type {
+  LetterboxdEditWebRequest,
   LetterboxdListCreateRequest,
   LetterboxdListMembershipRequest,
   LetterboxdListRenameRequest,
@@ -148,6 +149,46 @@ function buildWatchlistScript(id: string, request: LetterboxdWatchlistWebRequest
   })();`;
 }
 
+function buildEditScript(id: string, request: LetterboxdEditWebRequest): string {
+  return `(function(){
+    var id = ${JSON.stringify(id)};
+    var req = ${JSON.stringify(request)};
+    function post(o){ o.id = id; try { window.ReactNativeWebView.postMessage(JSON.stringify(o)); } catch(e){} }
+    ${RELAY}
+    try {
+      var base = window.baseURL || '';
+      fetch(base + '/viewing/' + req.viewingId + '/json/', { credentials: 'include', headers: { Accept: 'application/json' } })
+        .then(function(r){
+          if (r.headers.get('cf-mitigated') === 'challenge') { post({ status: 0, body: 'challenge' }); return; }
+          return r.text().then(function(t){
+            var v = null;
+            try { v = r.ok ? JSON.parse(t) : null; } catch (e) {}
+            var add = req.addTags || [];
+            var remove = req.removeTags || [];
+            var tags = v && Array.isArray(v.tags)
+              ? v.tags.filter(function(tag){ return remove.indexOf(tag) < 0; }).concat(add.filter(function(tag){ return v.tags.indexOf(tag) < 0; }))
+              : null;
+            var date = req.diaryDate || (v && v.viewingDateStr);
+            if (!v || typeof v.rewatch !== 'boolean' || (typeof req.liked !== 'boolean' && typeof v.liked !== 'boolean') || !Array.isArray(tags) || tags.some(function(tag){ return typeof tag !== 'string'; }) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date || '')) { post({ status: 0, body: 'no-viewing' }); return; }
+            var lid = typeof v.viewingLid === 'string' && /^[A-Za-z0-9]+$/.test(v.viewingLid) ? v.viewingLid : req.viewingLid;
+            var csrf = v.csrf || window.supermodelCSRF;
+            if (!csrf) { post({ status: 0, body: 'no-csrf' }); return; }
+            return fetch(base + '/api/v0/production-log-entry/' + lid, {
+              method: 'PATCH',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json; charset=UTF-8', Accept: 'application/json', 'X-CSRF-TOKEN': csrf },
+              body: JSON.stringify({
+                diaryDetails: { diaryDate: date, rewatch: v.rewatch },
+                tags: tags,
+                like: typeof req.liked === 'boolean' ? req.liked : v.liked
+              })
+            }).then(relay);
+          });
+        }).catch(function(e){ post({ status: 0, body: 'fetch-error: ' + String(e) }); });
+    } catch (e) { post({ status: 0, body: 'script-error: ' + String(e) }); }
+  })();`;
+}
+
 /**
  * A film page has everything its writes need once `<head>` is parsed: the LID
  * meta closes the head, after the inline script that sets `supermodelCSRF`.
@@ -230,6 +271,17 @@ function runInPage(
  */
 export function letterboxdWebFetch(request: LetterboxdWebRequest): Promise<LetterboxdWebResponse> {
   return runInPage(request.filmPath, (id) => buildSubmitScript(id, request), FILM_HEAD_PARSED);
+}
+
+/** Load the film page and edit the diary entry once its head is parsed. */
+export function letterboxdEditWebFetch(
+  request: LetterboxdEditWebRequest,
+): Promise<LetterboxdWebResponse> {
+  return runInPage(request.filmPath, (id) => buildEditScript(id, request), FILM_HEAD_PARSED);
+}
+
+export function getLetterboxdEditWebFetch(): typeof letterboxdEditWebFetch | undefined {
+  return webView != null ? letterboxdEditWebFetch : undefined;
 }
 
 /**

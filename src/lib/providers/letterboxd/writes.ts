@@ -8,7 +8,7 @@ import {
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
-import type { NormalizedMediaItem } from '@/types/media';
+import type { NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 import type { LetterboxdDeps, LetterboxdWebResponse } from './deps';
 
 const provider = Provider.Letterboxd;
@@ -61,6 +61,11 @@ export function scriptFailure(
       return new ProviderDecodeError({ provider, detail: `Letterboxd has no film at ${filmPath}` });
     case 'no-csrf':
       return new ProviderAuthError({ provider, refreshFailed: true });
+    case 'no-viewing':
+      return new ProviderDecodeError({
+        provider,
+        detail: 'Could not read the Letterboxd log. Nothing was sent.',
+      });
     case 'challenge':
       // Not a dead session, and not safe to replay blindly: the user checks
       // Letterboxd, through the outcome's item link, before retrying.
@@ -209,6 +214,69 @@ export function logToLetterboxd(
           tags: tagList(options),
           liked: options.liked === true,
           rewatch: options.rewatch === true,
+        }),
+      catch: (cause) => new ProviderNetworkError({ provider, cause }),
+    });
+    yield* interpretDiaryResponse(response, filmPath);
+  });
+}
+
+const BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/** A viewing's boxd.it code: base62 of `id * 10 + 1`. */
+export function viewingLid(viewingId: number): string {
+  let rest = viewingId * 10 + 1;
+  let lid = '';
+  while (rest > 0) {
+    lid = BASE62[rest % 62] + lid;
+    rest = Math.floor(rest / 62);
+  }
+  return lid;
+}
+
+/** Edit one diary entry inside the signed-in page. A null `watchedAt` keeps its date. */
+export function editLetterboxdLog(
+  deps: LetterboxdDeps,
+  params: {
+    log: NormalizedDiaryEntry;
+    watchedAt: string | null;
+    day: string;
+    liked?: boolean;
+    tags?: { add: readonly string[]; remove: readonly string[] };
+    viewingId: number;
+  },
+): Effect.Effect<void, ProviderError> {
+  const webFetch = deps.userscriptEditFetch ?? deps.editWebFetch;
+  if (
+    webFetch == null ||
+    (deps.userscriptEditFetch == null && (deps.session == null || deps.session.cookie === ''))
+  ) {
+    return Effect.fail(new ProviderAuthError({ provider, refreshFailed: true }));
+  }
+  const filmPath = filmPathFor(params.log.item);
+  if (filmPath == null) {
+    return Effect.fail(
+      new ProviderDecodeError({
+        provider,
+        detail: `"${params.log.item.title}" has no Letterboxd film`,
+      }),
+    );
+  }
+  return Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: () =>
+        webFetch({
+          filmPath,
+          viewingId: params.viewingId,
+          viewingLid: viewingLid(params.viewingId),
+          diaryDate: params.watchedAt == null ? null : params.day,
+          ...(params.liked != null ? { liked: params.liked } : {}),
+          ...(params.tags != null
+            ? {
+                addTags: tagList({ tags: [...params.tags.add] }),
+                removeTags: tagList({ tags: [...params.tags.remove] }),
+              }
+            : {}),
         }),
       catch: (cause) => new ProviderNetworkError({ provider, cause }),
     });

@@ -3,7 +3,7 @@ import * as Effect from 'effect/Effect';
 
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps, SerializdSession } from './deps';
-import { addToSerializdWatchlist, logToSerializd } from './writes';
+import { addToSerializdWatchlist, editSerializdLog, logToSerializd } from './writes';
 
 interface Recorded {
   url: string;
@@ -339,5 +339,119 @@ describe('addToSerializdWatchlist', () => {
       reason: expect.stringContaining('TMDB id'),
     });
     expect(requests).toHaveLength(0);
+  });
+});
+
+function editDeps(diaryReview: Record<string, unknown>, recorded: Recorded[]): SerializdDeps {
+  return {
+    baseUrl: 'https://api.test',
+    session: SESSION,
+    fetch: async (input, init) => {
+      const url = String(input);
+      const method = init?.method ?? 'GET';
+      recorded.push({
+        url,
+        method,
+        body: init?.body != null ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined,
+      });
+      if (url.includes('/diary')) return Response.json({ reviews: [diaryReview], totalPages: 1 });
+      if (url.endsWith('/review/41/tags')) return Response.json({ tags: ['shinobu'] });
+      return Response.json({ id: 41 });
+    },
+  };
+}
+
+describe('editSerializdLog', () => {
+  const review = {
+    id: 41,
+    showId: 1396,
+    dateAdded: '2026-12-01T20:00:00Z',
+    backdate: '2026-12-01T20:00:00Z',
+    reviewText: 'Great episode',
+    rating: 8,
+    containsSpoiler: true,
+    isRewatch: false,
+    isLog: true,
+    allowsComments: false,
+    episodeNumber: 3,
+    like: true,
+  };
+
+  test('sends back every field it read and changes only the date', async () => {
+    const recorded: Recorded[] = [];
+    await Effect.runPromise(
+      editSerializdLog(editDeps(review, recorded), {
+        reviewId: 41,
+        loggedAt: review.backdate,
+        watchedAt: '2026-11-20T20:00:00.000Z',
+      }),
+    );
+    const update = recorded.find((call) => call.url.endsWith('/show/reviews/update'));
+    expect(update?.body).toEqual({
+      review_id: 41,
+      review_text: 'Great episode',
+      rating: 8,
+      contains_spoiler: true,
+      backdate: '2026-11-20T20:00:00.000Z',
+      is_log: true,
+      is_rewatch: false,
+      episode_number: 3,
+      tags: ['shinobu'],
+      allows_comments: false,
+      like: true,
+    });
+  });
+
+  test('applies tag changes to the current tags', async () => {
+    const recorded: Recorded[] = [];
+    await Effect.runPromise(
+      editSerializdLog(editDeps(review, recorded), {
+        reviewId: 41,
+        loggedAt: review.backdate,
+        watchedAt: null,
+        tags: { add: ['cosy'], remove: ['gone'] },
+      }),
+    );
+    const update = recorded.find((call) => call.url.endsWith('/show/reviews/update'));
+    expect(update?.body?.tags).toEqual(['shinobu', 'cosy']);
+  });
+
+  test('sends nothing when the read lacks a field the update replaces', async () => {
+    const recorded: Recorded[] = [];
+    const { rating: _rating, ...partial } = review;
+    await expect(
+      Effect.runPromise(
+        editSerializdLog(editDeps(partial, recorded), {
+          reviewId: 41,
+          loggedAt: review.backdate,
+          watchedAt: null,
+          liked: false,
+        }),
+      ),
+    ).rejects.toThrow('nothing was sent');
+    expect(recorded.some((call) => call.method === 'POST')).toBe(false);
+  });
+
+  test('reads past page 5 for an older log, and stops below its date', async () => {
+    const pages: number[] = [];
+    const newer = { ...review, id: 9, backdate: '2026-12-05T20:00:00Z' };
+    const deps: SerializdDeps = {
+      baseUrl: 'https://api.test',
+      session: SESSION,
+      fetch: async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname.includes('/diary')) {
+          const page = Number(url.searchParams.get('page'));
+          pages.push(page);
+          return Response.json({ reviews: [page === 8 ? review : newer], totalPages: 40 });
+        }
+        if (url.pathname.endsWith('/review/41/tags')) return Response.json({ tags: [] });
+        return Response.json({ id: 41 });
+      },
+    };
+    await Effect.runPromise(
+      editSerializdLog(deps, { reviewId: 41, loggedAt: review.backdate, watchedAt: null, liked: false }),
+    );
+    expect(pages).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
   });
 });

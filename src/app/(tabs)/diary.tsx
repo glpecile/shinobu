@@ -147,7 +147,7 @@ function DiaryScreen() {
         hasNextPage={diary.hasNextPage}
         isFetchingNextPage={diary.isFetchingNextPage}
         onEndReached={diary.fetchNextPage}
-        onItemActions={openActions}
+        onItemActions={(item, entry) => openActions(item, undefined, entry)}
         onOpen={pushRoute}
         onRefresh={diary.refetch}
         onSelectFormat={setPicked}

@@ -450,6 +450,7 @@ function mergedEntry(overrides: Partial<MergedDiaryEntry> & { id: string }): Mer
     providers: ['trakt'],
     item: item({ id: `${overrides.id}-item`, type: 'TV' }),
     sourceIds: [`${overrides.id}-item`],
+    logs: [],
     episodes: [],
     watchedAt: '2026-07-20T12:00:00.000Z',
     dateOnly: false,
@@ -918,6 +919,9 @@ describe('Simkl diary in the unified merge', () => {
     expect(days[0].entries.map((row) => row.providers)).toEqual([
       ['simkl', 'anilist', 'letterboxd'],
     ]);
+    expect(days[0].entries[0].logs.map((log) => log.id).toSorted()).toEqual(
+      [simkl.id, anilist.id, letterboxd.id].toSorted(),
+    );
   });
 
   test('a title match never joins items whose ids disagree', () => {

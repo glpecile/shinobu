@@ -10,6 +10,7 @@ import {
   removeFromSimklWatchlist,
   setSimklTrackingStatus,
   type SimklLogEntry,
+  editSimklDate,
 } from './writes';
 import type { SimklLibraryEntry } from './normalize';
 
@@ -591,5 +592,52 @@ describe('setSimklTrackingStatus', () => {
     expect(calls[0]!.url.pathname).toBe('/sync/add-to-list');
     expect(requestBody(calls[0]!).shows).toEqual([{ to: 'hold', ids: { simkl: 900_000 } }]);
     expect(skipped).toEqual({ status: 'skipped', reason: 'Simkl tracks this as completed' });
+  });
+});
+
+describe('editSimklDate', () => {
+  const at = '2026-11-20T20:30:00.000Z';
+
+  test('sends a film date as a movie and an episode by its season and number', async () => {
+    const { deps, calls } = makeDeps(() =>
+      Response.json({ updated: { movies: 1, episodes: 0 }, not_found: {}, errors: [] }, { status: 201 }),
+    );
+    await Effect.runPromise(editSimklDate(deps, { item: movie, watchedAt: at }));
+    await Effect.runPromise(
+      editSimklDate(deps, { item: show, watchedAt: at, episode: { season: 2, number: 3 } }),
+    );
+    expect(calls[0].url.pathname).toBe('/sync/history/edit-dates');
+    expect(requestBody(calls[0])).toEqual({
+      movies: [{ ids: { tmdb: 603, imdb: 'tt0133093' }, watched_at: at }],
+    });
+    expect(requestBody(calls[1])).toEqual({
+      shows: [
+        {
+          ids: { tmdb: 1396 },
+          seasons: [{ number: 2, episodes: [{ number: 3, watched_at: at }] }],
+        },
+      ],
+    });
+  });
+
+  test('reads a refusal from errors and a miss from not_found, though both are 201', async () => {
+    const refused = makeDeps(() =>
+      Response.json(
+        { updated: { movies: 0, episodes: 0 }, errors: [{ error: { code: 'not_completed' } }] },
+        { status: 201 },
+      ),
+    );
+    await expect(
+      Effect.runPromise(editSimklDate(refused.deps, { item: movie, watchedAt: at })),
+    ).rejects.toThrow('completed movie');
+    const missed = makeDeps(() =>
+      Response.json(
+        { updated: { movies: 0, episodes: 0 }, not_found: { movies: [{ ids: { tmdb: 603 } }] } },
+        { status: 201 },
+      ),
+    );
+    await expect(
+      Effect.runPromise(editSimklDate(missed.deps, { item: movie, watchedAt: at })),
+    ).rejects.toThrow('no watched play');
   });
 });

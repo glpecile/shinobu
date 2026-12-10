@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type {
+  LetterboxdEditWebFetch,
+  LetterboxdEditWebRequest,
   LetterboxdListCreateFetch,
   LetterboxdListCreateRequest,
   LetterboxdListRenameFetch,
@@ -27,10 +29,13 @@ export function hasLetterboxdUserscript(
     | 'list-like'
     | 'list-membership'
     | 'list-create'
-    | 'list-rename' = 'log',
+    | 'list-rename'
+    | 'edit' = 'log',
 ): boolean {
   const version =
     typeof document !== 'undefined' ? document.documentElement.getAttribute(READY_ATTRIBUTE) : null;
+  if (version === '12') return true;
+  if (capability === 'edit') return false;
   if (version === '11') return true;
   if (capability === 'list-rename') return false;
   if (version === '10') return true;
@@ -70,7 +75,8 @@ export function useLetterboxdUserscript(
     | 'list-like'
     | 'list-membership'
     | 'list-create'
-    | 'list-rename' = 'log',
+    | 'list-rename'
+    | 'edit' = 'log',
 ): boolean {
   return useSyncExternalStore(subscribe, () => hasLetterboxdUserscript(capability), serverSnapshot);
 }
@@ -123,8 +129,10 @@ export function getLetterboxdUserscriptListLikeFetch(
 
 function sendRequest(
   username: string,
-  capability: 'log' | 'watchlist' | 'list-like' | 'list-membership' | 'list-create' | 'list-rename',
+  capability:
+    'log' | 'watchlist' | 'list-like' | 'list-membership' | 'list-create' | 'list-rename' | 'edit',
   request:
+    | LetterboxdEditWebRequest
     | LetterboxdListCreateRequest
     | LetterboxdListRenameRequest
     | LetterboxdListMembershipRequest
@@ -196,5 +204,13 @@ export function getLetterboxdUserscriptListRenameFetch(
 ): LetterboxdListRenameFetch | undefined {
   return username && hasLetterboxdUserscript('list-rename')
     ? (request) => sendRequest(username, 'list-rename', request)
+    : undefined;
+}
+
+export function getLetterboxdUserscriptEditFetch(
+  username: string | null,
+): LetterboxdEditWebFetch | undefined {
+  return username && hasLetterboxdUserscript('edit')
+    ? (request) => sendRequest(username, 'edit', request)
     : undefined;
 }

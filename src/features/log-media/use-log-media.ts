@@ -16,7 +16,13 @@ import { logToSerializd } from '@/lib/providers/serializd/writes';
 import { HardcoverStatus } from '@/lib/providers/hardcover/reads';
 import { logToHardcover } from '@/lib/providers/hardcover/writes';
 import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
-import { logToSimkl, simklEntryDropReason, type SimklLogEntry } from '@/lib/providers/simkl/writes';
+import {
+  editSimklDate,
+  logToSimkl,
+  simklEntryDropReason,
+  type SimklDateEdit,
+  type SimklLogEntry,
+} from '@/lib/providers/simkl/writes';
 import { diaryHasEpisode, serializdLogLanded } from '@/lib/providers/serializd/diary';
 import { isYearBasedSeason } from '@/lib/providers/serializd/season-id';
 import { recordRecentTags } from '@/state/prefs/recent-tags';
@@ -313,11 +319,31 @@ let simklPostedSinceRefetch = false;
  * `simkl-write-lock.ts`). Module-level on purpose: the lock is per user
  * account, not per sheet or per mutation.
  */
-const simklLogQueue = createSimklLogQueue(async (entries) => {
-  const results = await Effect.runPromise(logToSimkl(simklDeps(), entries));
-  simklPostedSinceRefetch = true;
-  return results;
-});
+type SimklJob = SimklLogEntry | { edit: SimklDateEdit };
+
+const simklLogQueue = createSimklLogQueue<SimklJob>(
+  async (jobs) => {
+    const [first] = jobs;
+    if (first != null && 'edit' in first) {
+      return [await Effect.runPromise(editSimklDate(simklDeps(), first.edit))];
+    }
+    const results = await Effect.runPromise(
+      logToSimkl(
+        simklDeps(),
+        jobs.filter((job): job is SimklLogEntry => !('edit' in job)),
+      ),
+    );
+    simklPostedSinceRefetch = true;
+    return results;
+  },
+  undefined,
+  (job) => !('edit' in job),
+);
+
+/** A date edit waits its turn behind every other Simkl write. */
+export function queueSimklDateEdit(edit: SimklDateEdit): Promise<ProviderWriteResult> {
+  return simklLogQueue.log({ edit });
+}
 
 export function logAdapters(
   queryClient: QueryClient,

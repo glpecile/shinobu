@@ -9,6 +9,7 @@ import {
   deleteAniListEntry,
   logToAniList,
   planOnAniList,
+  setAniListCompletedAt,
   setAniListTrackingStatus,
 } from './writes';
 
@@ -845,5 +846,32 @@ describe('setAniListTrackingStatus', () => {
     expect(current.mutations).toEqual([{ mediaId: 104578, status: 'PAUSED' }]);
     expect(skipped).toEqual({ status: 'skipped', reason: 'AniList tracks this as a rewatch' });
     expect(repeating.mutations).toEqual([]);
+  });
+});
+
+describe('setAniListCompletedAt', () => {
+  test('updates the list entry by its id, and a film off the list sends nothing', async () => {
+    const onList: { variables: unknown } = { variables: null };
+    await Effect.runPromise(
+      setAniListCompletedAt(
+        capturingDeps(onList, {
+          entry: { id: 77, status: 'COMPLETED', progress: 1, repeat: 0 },
+          episodes: 1,
+        }),
+        199,
+        '2026-11-20',
+      ),
+    );
+    expect(onList.variables).toEqual({
+      id: 77,
+      completedAt: { year: 2026, month: 11, day: 20 },
+    });
+
+    const offList: { variables: unknown } = { variables: null };
+    const exit = await Effect.runPromiseExit(
+      setAniListCompletedAt(capturingDeps(offList, { entry: null, episodes: 1 }), 199, '2026-11-20'),
+    );
+    expect(exit._tag).toBe('Failure');
+    expect(offList.variables).toBeNull();
   });
 });

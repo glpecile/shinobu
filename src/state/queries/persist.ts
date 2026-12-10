@@ -20,7 +20,7 @@ const STORAGE_ID = 'query-cache';
 const PERSIST_KEY = 'shinobu.query-cache';
 
 /** Bump when a persisted query's key or data shape makes old snapshots incompatible. */
-const BUSTER = 'v9';
+const BUSTER = 'v10';
 
 const MAX_AGE_MS = 24 * 60 * 60_000;
 

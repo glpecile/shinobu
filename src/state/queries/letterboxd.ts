@@ -38,6 +38,7 @@ import {
   type LetterboxdListFilmsPage,
 } from '@/lib/providers/letterboxd/lists';
 import {
+  getLetterboxdUserscriptEditFetch,
   getLetterboxdUserscriptFetch,
   getLetterboxdUserscriptWatchlistFetch,
   getLetterboxdUserscriptListLikeFetch,
@@ -47,6 +48,7 @@ import {
 } from '@/lib/providers/letterboxd/userscript-bridge';
 import { getUserTags, type LetterboxdTag } from '@/lib/providers/letterboxd/tags';
 import {
+  getLetterboxdEditWebFetch,
   getLetterboxdWatchlistWebFetch,
   getLetterboxdWebFetch,
   getLetterboxdListLikeWebFetch,
@@ -104,6 +106,8 @@ export function letterboxdDeps(): LetterboxdDeps {
     session: getLetterboxdSession(),
     webFetch: getLetterboxdWebFetch(),
     userscriptFetch: getLetterboxdUserscriptFetch(getLetterboxdUsername()),
+    editWebFetch: getLetterboxdEditWebFetch(),
+    userscriptEditFetch: getLetterboxdUserscriptEditFetch(getLetterboxdUsername()),
     userscriptWatchlistFetch: getLetterboxdUserscriptWatchlistFetch(getLetterboxdUsername()),
     watchlistWebFetch: getLetterboxdWatchlistWebFetch(),
     listMembershipFetch:

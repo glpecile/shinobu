@@ -3,7 +3,14 @@ import type { WatchlistRemovalTarget } from '@/features/watchlist/find-watchlist
 
 export type CardActionsView =
   | {
-      kind: 'actions' | 'copy-title' | 'watchlist-add' | 'list-add' | 'list-remove' | 'more';
+      kind:
+        | 'actions'
+        | 'copy-title'
+        | 'watchlist-add'
+        | 'list-add'
+        | 'list-remove'
+        | 'more'
+        | 'edit-log';
     }
   | { kind: 'log'; request: LogRequest }
   | { kind: 'watchlist-remove'; removal: WatchlistRemovalTarget };

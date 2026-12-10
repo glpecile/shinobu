@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Shinobu Letterboxd bridge
 // @namespace    https://shinobu.glpecile.xyz/
-// @version      0.10.2
-// @description  Send Shinobu film logs, watchlist changes, new lists and custom list changes through your signed-in Letterboxd tab.
+// @version      0.11.0
+// @description  Send Shinobu film logs, log edits, watchlist changes, new lists and custom list changes through your signed-in Letterboxd tab.
 // @match        https://shinobu.glpecile.xyz/*
 // @match        http://localhost/*
 // @match        http://127.0.0.1/*
@@ -44,6 +44,7 @@
           'shinobu-letterboxd-list-membership',
           'shinobu-letterboxd-list-create',
           'shinobu-letterboxd-list-rename',
+          'shinobu-letterboxd-edit',
         ].includes(event.data?.type) ||
         !uuid.test(event.data.id) ||
         seen.has(event.data.id)
@@ -55,6 +56,7 @@
       const listMembership = event.data.type === 'shinobu-letterboxd-list-membership';
       const listCreate = event.data.type === 'shinobu-letterboxd-list-create';
       const listRename = event.data.type === 'shinobu-letterboxd-list-rename';
+      const edit = event.data.type === 'shinobu-letterboxd-edit';
       seen.add(id);
       const requestKey = `${prefix}request-${id}`;
       const responseKey = `${prefix}response-${id}`;
@@ -125,20 +127,42 @@
               ? typeof request.liked !== 'boolean'
               : watchlist
                 ? typeof request.inWatchlist !== 'boolean'
-                : !/^\d{4}-\d{2}-\d{2}$/.test(request.viewingDateStr) ||
-                  typeof request.rewatch !== 'boolean' ||
-                  (request.liked !== undefined && typeof request.liked !== 'boolean') ||
-                  !Array.isArray(request.tags) ||
-                  request.tags.length > 100 ||
-                  request.tags.some((tag) => typeof tag !== 'string' || tag.length > 200))
+                : edit
+                  ? typeof request.viewingId !== 'number' ||
+                    !/^[1-9][0-9]{0,14}$/.test(String(request.viewingId)) ||
+                    !/^[A-Za-z0-9]{1,20}$/.test(request.viewingLid) ||
+                    (request.diaryDate !== null &&
+                      !/^\d{4}-\d{2}-\d{2}$/.test(request.diaryDate)) ||
+                    (request.liked !== undefined && typeof request.liked !== 'boolean') ||
+                    [request.addTags, request.removeTags].some(
+                      (list) =>
+                        list !== undefined &&
+                        (!Array.isArray(list) ||
+                          list.length > 100 ||
+                          list.some((tag) => typeof tag !== 'string' || tag.length > 200)),
+                    )
+                  : !/^\d{4}-\d{2}-\d{2}$/.test(request.viewingDateStr) ||
+                    typeof request.rewatch !== 'boolean' ||
+                    (request.liked !== undefined && typeof request.liked !== 'boolean') ||
+                    !Array.isArray(request.tags) ||
+                    request.tags.length > 100 ||
+                    request.tags.some((tag) => typeof tag !== 'string' || tag.length > 200))
         ) {
           throw new Error('Invalid Shinobu write request. Nothing was sent.');
         }
-        if (!watchlist && !listLike && !listMembership && !listCreate && !listRename) {
-          const parsedDate = new Date(`${request.viewingDateStr}T12:00:00Z`);
+        const date = edit ? request.diaryDate : request.viewingDateStr;
+        if (
+          !watchlist &&
+          !listLike &&
+          !listMembership &&
+          !listCreate &&
+          !listRename &&
+          date !== null
+        ) {
+          const parsedDate = new Date(`${date}T12:00:00Z`);
           if (
             !Number.isFinite(parsedDate.getTime()) ||
-            parsedDate.toISOString().slice(0, 10) !== request.viewingDateStr
+            parsedDate.toISOString().slice(0, 10) !== date
           ) {
             throw new Error('Invalid watched date. Nothing was sent.');
           }
@@ -153,6 +177,7 @@
           listMembership,
           listCreate,
           listRename,
+          edit,
           expiresAt: Date.now() + 55_000,
         });
         timer = setTimeout(
@@ -175,7 +200,7 @@
         await finish({ status: 0, body: JSON.stringify({ message: error.message }) });
       }
     });
-    page.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '11');
+    page.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '12');
     return;
   }
 
@@ -515,24 +540,76 @@
       const csrf = page.supermodelCSRF;
       if (typeof csrf !== 'string' || !csrf)
         throw new Error('Missing page CSRF token. Nothing was sent.');
-      const result = await page.fetch(
-        request.watchlist ? `/api/v0/me/watchlist/${film.lid}` : '/api/v0/production-log-entries',
-        {
-          method: request.watchlist ? 'PATCH' : 'POST',
+      let result;
+      if (request.edit) {
+        const read = await page.fetch(`/viewing/${request.viewingId}/json/`, {
           credentials: 'include',
-          headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-CSRF-TOKEN': csrf },
-          body: JSON.stringify(
-            request.watchlist
-              ? { inWatchlist: request.inWatchlist }
-              : {
-                  productionId: film.lid,
-                  diaryDetails: { diaryDate: request.viewingDateStr, rewatch: request.rewatch },
-                  tags: request.tags,
-                  like: request.liked === true,
-                },
-          ),
-        },
-      );
+          headers: { Accept: 'application/json' },
+        });
+        if (read.headers.get('cf-mitigated') === 'challenge')
+          throw new Error(
+            'Letterboxd needs verification. Check the log on Letterboxd before retrying. Nothing was sent.',
+          );
+        let viewing = null;
+        try {
+          viewing = read.ok ? await read.json() : null;
+        } catch {
+          viewing = null;
+        }
+        const current = viewing?.tags;
+        const tags = Array.isArray(current)
+          ? current
+              .filter((tag) => !(request.removeTags ?? []).includes(tag))
+              .concat((request.addTags ?? []).filter((tag) => !current.includes(tag)))
+          : current;
+        const diaryDate = request.diaryDate ?? viewing?.viewingDateStr;
+        if (
+          !viewing ||
+          typeof viewing.rewatch !== 'boolean' ||
+          (typeof request.liked !== 'boolean' && typeof viewing.liked !== 'boolean') ||
+          !Array.isArray(tags) ||
+          tags.some((tag) => typeof tag !== 'string') ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(diaryDate ?? '')
+        )
+          throw new Error('Could not read the Letterboxd log. Nothing was sent.');
+        const lid =
+          typeof viewing.viewingLid === 'string' && /^[A-Za-z0-9]+$/.test(viewing.viewingLid)
+            ? viewing.viewingLid
+            : request.viewingLid;
+        result = await page.fetch(`/api/v0/production-log-entry/${lid}`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json; charset=UTF-8',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': viewing.csrf || csrf,
+          },
+          body: JSON.stringify({
+            diaryDetails: { diaryDate, rewatch: viewing.rewatch },
+            tags,
+            like: request.liked ?? viewing.liked,
+          }),
+        });
+      } else {
+        result = await page.fetch(
+          request.watchlist ? `/api/v0/me/watchlist/${film.lid}` : '/api/v0/production-log-entries',
+          {
+            method: request.watchlist ? 'PATCH' : 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-CSRF-TOKEN': csrf },
+            body: JSON.stringify(
+              request.watchlist
+                ? { inWatchlist: request.inWatchlist }
+                : {
+                    productionId: film.lid,
+                    diaryDetails: { diaryDate: request.viewingDateStr, rewatch: request.rewatch },
+                    tags: request.tags,
+                    like: request.liked === true,
+                  },
+            ),
+          },
+        );
+      }
       const text = await result.text();
       if (!result.ok) {
         const challenged =

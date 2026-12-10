@@ -35,7 +35,7 @@ export function WatchedAtField({
         <View className="h-11 flex-1 flex-row items-center justify-between border border-border rounded-full px-4">
           <Text className="text-muted font-sans text-sm">{label}</Text>
           <View className="flex-row items-center gap-2">
-            {value != null && (
+            {value != null && value.toDateString() !== new Date().toDateString() && (
               <PresstableOpacity
                 accessibilityLabel="Set to now"
                 accessibilityRole="button"
@@ -79,7 +79,7 @@ export function WatchedAtField({
             // Android's dialog is one-shot (confirm/cancel unmounts it); the
             // iOS spinner stays inline until the row is tapped again.
             if (Platform.OS === 'android') setOpen(false);
-            onChange(date);
+            onChange(date.toDateString() === new Date().toDateString() ? null : date);
           }}
           value={value ?? new Date()}
         />
