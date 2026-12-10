@@ -138,7 +138,7 @@ describe('syncQueryCacheWithSessions', () => {
     unsubscribe();
   });
 
-  test('a reconnect over a session that needed one marks the gathers stale', () => {
+  test('a reconnect over a V1 session drops the merged gathers', () => {
     setProviderSession('simkl', { accessToken: 'v1' });
     const queryClient = new QueryClient();
     const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
@@ -147,7 +147,36 @@ describe('syncQueryCacheWithSessions', () => {
 
     setProviderSession('simkl', { accessToken: 'v2', refreshToken: 'rt' });
 
+    expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
+    unsubscribe();
+  });
+
+  test('a refused refresh marks the merged gathers stale', () => {
+    setProviderSession('simkl', { accessToken: 'at', refreshToken: 'rt' });
+    const queryClient = new QueryClient();
+    const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
+    const watchlistKey = [...WATCHLIST_QUERY_ROOT, 'inputs'];
+    queryClient.setQueryData(upNextKey, { progress: [] });
+    queryClient.setQueryData(watchlistKey, { items: [] });
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+
+    setProviderSession('simkl', { accessToken: 'at', refreshToken: 'rt', reconnectNeeded: true });
+
     expect(queryClient.getQueryState(upNextKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(watchlistKey)?.isInvalidated).toBe(true);
+    unsubscribe();
+  });
+
+  test('a Trakt token refresh after saving credentials keeps the Trakt cache', () => {
+    setProviderSession('trakt', { accessToken: 'at' });
+    const queryClient = new QueryClient();
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+    setProviderClientId('trakt', 'cid');
+    queryClient.setQueryData(['trakt', 'viewer'], 'cached');
+
+    setProviderSession('trakt', { accessToken: 'refreshed' });
+
+    expect(queryClient.getQueryData(['trakt', 'viewer'])).toBe('cached' as never);
     unsubscribe();
   });
 
@@ -179,7 +208,7 @@ describe('syncQueryCacheWithSessions', () => {
     });
     expect(fetched).toBe(true);
     expect(library).toEqual({ account: 'new' });
-    expect(queryClient.getQueryState(upNextKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
     expect(queryClient.getQueryData(['trakt', 'viewer'])).toBe('unrelated' as never);
     unsubscribe();
     queryClient.clear();
