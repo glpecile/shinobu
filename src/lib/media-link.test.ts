@@ -48,12 +48,18 @@ describe('incoming media links', () => {
     '/details/tmdb/movie-348',
     'shinobu://details/anilist-1',
     'shinobu://details/anilist/1',
-    'shinobu://redirect?code=abc&state=xyz',
-    'shinobu://redirect#access_token=abc',
     'exp://localhost:8081/--/details/anilist-1',
-  ])('preserves existing routes and auth callbacks %s', (path) => {
+  ])('preserves existing routes %s', (path) => {
     expect(redirectSystemPath({ path, initial: false })).toBe(path);
   });
+
+  test.each(['shinobu://redirect?code=abc&state=xyz', 'shinobu://redirect#access_token=abc'])(
+    'a live auth callback %s stays on the current screen; a cold start opens it',
+    (path) => {
+      expect(redirectSystemPath({ path, initial: false })).toBe('');
+      expect(redirectSystemPath({ path, initial: true })).toBe(path);
+    },
+  );
 });
 
 describe('mediaLinkRoute', () => {
