@@ -141,7 +141,7 @@ describe('handleOAuthReturn — Simkl marker routing (plan 0034 U5)', () => {
   test('an already-connected Simkl skips the exchange but still consumes the code', async () => {
     stubWindow('http://localhost:8081/?oauth=simkl&code=stale&state=st-3');
     setProviderClientId('simkl', 'simkl-cid');
-    setProviderSession('simkl', { accessToken: 'existing' });
+    setProviderSession('simkl', { accessToken: 'existing', refreshToken: 'existing-rt' });
     const { statuses, setStatus } = recordStatuses();
 
     await handleOAuthReturn(setStatus);

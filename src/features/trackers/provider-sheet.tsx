@@ -31,7 +31,12 @@ export function ProviderSheet({
   return (
     <Sheet autoFocus onClose={onClose} open={sheet?.open ?? false}>
       {sheet != null && (
-        <ProviderSheetContent connected={sheet.openedConnected} id={sheet.id} onDone={onClose} />
+        <ProviderSheetContent
+          connected={sheet.openedConnected}
+          id={sheet.id}
+          onDone={onClose}
+          stale={sheet.openedStale}
+        />
       )}
     </Sheet>
   );
@@ -41,12 +46,19 @@ function ProviderSheetContent({
   id,
   connected,
   onDone,
+  stale,
 }: {
   id: ProviderId;
   connected: boolean;
   onDone: () => void;
+  stale: boolean;
 }) {
   const disconnect = useDisconnectProvider();
+  function disconnectAndClose() {
+    haptics.destructive();
+    disconnect(id);
+    onDone();
+  }
   const account = useProviderAccount(id, connected);
   const ConnectButton = CONNECT_BUTTONS[id];
   const { label } = PROVIDERS[id];
@@ -55,6 +67,12 @@ function ProviderSheetContent({
   const a11yLabel =
     account.username == null ? `Connected to ${label}` : `Connected as ${account.username}`;
   const muted = useThemeColor('--color-muted');
+  const disconnectNote = (
+    <Text className="text-muted font-sans text-sm">
+      Disconnect signs Shinobu out of {label} on this device. Your {label} account and its data do
+      not change.
+    </Text>
+  );
   const accountCard = (
     <View className="flex-row items-center gap-3 bg-background border border-border rounded-lg px-4 py-3">
       {account.loading === true ? (
@@ -109,22 +127,14 @@ function ProviderSheetContent({
               {accountCard}
             </PresstableScale>
           )}
-          <Text className="text-muted font-sans text-sm">
-            Disconnect signs Shinobu out of {label} on this device. Your {label} account and its
-            data do not change.
-          </Text>
-          <Button
-            label="Disconnect"
-            onPress={() => {
-              haptics.destructive();
-              disconnect(id);
-              onDone();
-            }}
-          />
+          {disconnectNote}
+          <Button label="Disconnect" onPress={disconnectAndClose} />
         </View>
       ) : (
-        <View className="mt-5">
+        <View className="mt-5 gap-4">
           <ConnectButton />
+          {stale && disconnectNote}
+          {stale && <Button label="Disconnect" onPress={disconnectAndClose} variant="quiet" />}
         </View>
       )}
       {id === Provider.Letterboxd && <LetterboxdAdvancedSetup />}

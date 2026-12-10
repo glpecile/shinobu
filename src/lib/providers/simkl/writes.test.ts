@@ -30,7 +30,7 @@ function makeDeps(handler: (url: string, init?: RequestInit) => Response): {
       return handler(String(input), init);
     },
     tokens: {
-      get: () => ({ accessToken: 'tok-1' }),
+      get: () => ({ accessToken: 'tok-1', refreshToken: 'rt-1' }),
       set: () => {},
       clear: () => {},
     },
@@ -464,6 +464,29 @@ function makeRemoveDeps(
 }
 
 describe('removeFromSimklWatchlist', () => {
+  test('a reconnect as another account during the safety read sends no removal', async () => {
+    let session = { accessToken: 'at-a', refreshToken: 'rt-a' };
+    const removals: string[] = [];
+    const deps: SimklDeps = {
+      clientId: 'cid-1',
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname.startsWith('/sync/all-items')) {
+          session = { accessToken: 'at-b', refreshToken: 'rt-b' };
+          return Response.json({
+            movies: [planToWatchRow({ ids: { tmdb: 603 }, title: 'The Matrix' })],
+          });
+        }
+        removals.push(new Headers(init?.headers).get('Authorization') ?? '');
+        return okRemoveResponse();
+      },
+      tokens: { get: () => session, set: () => {}, clear: () => {} },
+    };
+    const error = await Effect.runPromise(Effect.flip(removeFromSimklWatchlist(deps, movie)));
+    expect(error).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
+    expect(removals).toEqual([]);
+  });
+
   test('reads the live plantowatch list first, then hits POST /sync/history/remove', async () => {
     const { deps, calls } = makeRemoveDeps({
       movies: [planToWatchRow({ ids: { tmdb: 603 }, title: 'The Matrix' })],

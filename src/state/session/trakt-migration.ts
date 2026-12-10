@@ -15,9 +15,8 @@ import { connectedProviderIds, getProviderSession } from './tokens';
  * it through `useConnectedProviders`/`usableProviderIds` — never sprinkle a
  * per-surface credentials check.
  *
- * Only Trakt needs the credentials leg: AniList/Letterboxd/Serializd requests
- * ride the bearer token alone, and Simkl's PKCE client id is bundled with the
- * build — a stored session for any of them is usable by construction.
+ * Only Trakt needs the credentials leg. Hardcover and Simkl sessions can need
+ * a reconnect; the rest are usable by construction.
  */
 export function providerIsUsable(id: ProviderId): boolean {
   switch (id) {
@@ -25,6 +24,8 @@ export function providerIsUsable(id: ProviderId): boolean {
       return getClientIdForProvider(Provider.Trakt) !== '';
     case Provider.Hardcover:
       return !hardcoverNeedsReconnect();
+    case Provider.Simkl:
+      return !simklNeedsReconnect();
     default:
       return true;
   }
@@ -37,6 +38,16 @@ export function providerIsUsable(id: ProviderId): boolean {
  */
 export function hardcoverNeedsReconnect(): boolean {
   return getProviderSession(Provider.Hardcover)?.reconnectNeeded === true;
+}
+
+/**
+ * True for a V1 session (no refresh token, bound to the old client id) and
+ * for a session whose refresh Simkl refused. It stays stored and unusable,
+ * and the trackers screen offers the reconnect.
+ */
+export function simklNeedsReconnect(): boolean {
+  const session = getProviderSession(Provider.Simkl);
+  return session != null && (session.refreshToken == null || session.reconnectNeeded === true);
 }
 
 /**

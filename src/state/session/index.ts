@@ -6,6 +6,7 @@ import { clearSimklAuthFlow } from '@/lib/providers/simkl/auth-flow';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { DIARY_QUERY_ROOT } from '@/state/queries/diary-pages';
 import { revokeHardcover } from '@/state/queries/hardcover';
+import { revokeSimkl } from '@/state/queries/simkl';
 import { UP_NEXT_QUERY_ROOT } from '@/state/queries/up-next-cache';
 import { WATCHLIST_QUERY_ROOT } from '@/state/queries/watchlist-cache';
 import {
@@ -13,12 +14,13 @@ import {
   connectedProviderIds,
   getProviderSession,
   onSessionChange,
-  PROVIDER_KEY_PATTERN,
 } from './tokens';
 import {
   hardcoverListsGranted,
   hardcoverListsRefused,
   hardcoverNeedsReconnect,
+  providerIsUsable,
+  simklNeedsReconnect,
   traktNeedsCredentials,
   usableProviderIds,
 } from './trakt-migration';
@@ -85,6 +87,15 @@ export function useHardcoverNeedsReconnect(): boolean {
   );
 }
 
+/** Reactive `simklNeedsReconnect`. */
+export function useSimklNeedsReconnect(): boolean {
+  return useSyncExternalStore(
+    subscribe,
+    () => !isServer() && simklNeedsReconnect(),
+    () => false,
+  );
+}
+
 /**
  * Reactive: the Hardcover session may read and edit lists
  * (`hardcoverListsGranted`). List surfaces show a reconnect prompt while it
@@ -141,6 +152,7 @@ export function disconnectProvider(queryClient: QueryClient, id: ProviderId): vo
       clearHardcoverAuthFlow();
       break;
     case Provider.Simkl:
+      revokeSimkl();
       clearSimklAuthFlow();
       break;
     default:
@@ -150,26 +162,36 @@ export function disconnectProvider(queryClient: QueryClient, id: ProviderId): vo
   purgeProviderQueries(queryClient, id);
 }
 
+const SESSION_OR_CLIENT_ID_KEY = /^(?:session|clientId)\.(.+)$/;
+
 /**
  * Keeps the query cache in step with the session store for changes the
  * Disconnect button doesn't make: a provider clearing a dead token purges like
- * a disconnect; a fresh connect marks the merged gathers stale so the new
- * provider's rows appear. A token refresh overwrites a live session and does
- * nothing. Returns the unsubscribe.
+ * a disconnect; a stored session that becomes usable (a reconnect, saved Trakt
+ * credentials) drops that provider's caches; any other change in usability (a
+ * fresh connect, a refused refresh) marks the merged gathers stale. A token
+ * refresh overwrites a live session and does nothing. Returns the unsubscribe.
  */
 export function syncQueryCacheWithSessions(queryClient: QueryClient): () => void {
   let known = new Set(connectedProviderIds());
+  let usable = new Set(usableProviderIds());
   return onSessionChange((key) => {
-    // `clientId.*` and `tmdbToken` share this store; only session keys count.
-    const id = PROVIDER_KEY_PATTERN.exec(key)?.[1] as ProviderId | undefined;
+    const id = SESSION_OR_CLIENT_ID_KEY.exec(key)?.[1] as ProviderId | undefined;
     if (id == null) return;
     const present = getProviderSession(id) != null;
-    if (!present && known.has(id)) purgeProviderQueries(queryClient, id);
-    if (present && !known.has(id)) {
+    const nowUsable = present && providerIsUsable(id);
+    if (!present && known.has(id)) {
+      purgeProviderQueries(queryClient, id);
+    } else if (nowUsable && !usable.has(id) && known.has(id)) {
+      for (const root of [[id], DIARY_QUERY_ROOT, UP_NEXT_QUERY_ROOT, WATCHLIST_QUERY_ROOT]) {
+        void queryClient.resetQueries({ queryKey: [...root] });
+      }
+    } else if (present && nowUsable !== usable.has(id)) {
       void queryClient.invalidateQueries({ queryKey: [...UP_NEXT_QUERY_ROOT, 'inputs'] });
       void queryClient.invalidateQueries({ queryKey: [...WATCHLIST_QUERY_ROOT, 'inputs'] });
     }
     known = new Set(connectedProviderIds());
+    usable = new Set(usableProviderIds());
   });
 }
 

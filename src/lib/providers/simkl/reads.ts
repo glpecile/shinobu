@@ -6,6 +6,7 @@ import type { NormalizedMediaItem, NormalizedRating } from '@/types/media';
 import { ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
 import { SIMKL_CDN_BASE_URL } from './config';
 import type { SimklDeps } from './deps';
+import { simklAuthedHttp } from './session';
 import { simklHttp } from './http';
 import {
   externalIdsFrom,
@@ -34,15 +35,6 @@ import {
 } from './normalize';
 
 const provider = Provider.Simkl;
-
-/**
- * The token rides from the store per call, Trakt-style — but with no refresh
- * machinery behind it: a Simkl 401 is a dead session (plan 0034 KTD-2), and
- * `simklHttp` already maps it terminally.
- */
-function accessToken(deps: SimklDeps): string | undefined {
-  return deps.tokens.get()?.accessToken;
-}
 
 /**
  * Docs (api.simkl.org get-all-items, verified 2026-07-31): `/sync/all-items`
@@ -93,10 +85,10 @@ export function getAllItems(
         ? `/all/${params.status}`
         : '';
   return Effect.gen(function* () {
-    const raw = yield* simklHttp<SimklAllItemsResponse>(
+    const raw = yield* simklAuthedHttp<SimklAllItemsResponse>(
       deps,
       `/sync/all-items${segments}?extended=full_anime_seasons&episode_watched_at=yes&next_watch_info=yes`,
-      { accessToken: accessToken(deps), inspectResponse: fullSnapshotGuard },
+      { inspectResponse: fullSnapshotGuard },
     );
     const now = yield* Clock.currentTimeMillis;
     // An empty library is `{}` — normalize tolerates the missing buckets.
@@ -109,9 +101,9 @@ export function getAllItems(
  * cheaply; refetch `getAllItems` only when a bucket's timestamp moved.
  */
 export function getLastActivities(deps: SimklDeps): Effect.Effect<SimklActivities, ProviderError> {
-  return simklHttp<SimklActivitiesRaw>(deps, '/sync/activities', {
-    accessToken: accessToken(deps),
-  }).pipe(Effect.map(normalizeActivities));
+  return simklAuthedHttp<SimklActivitiesRaw>(deps, '/sync/activities').pipe(
+    Effect.map(normalizeActivities),
+  );
 }
 
 export type SimklCalendarKind = 'tv' | 'anime' | 'movie_release';
@@ -189,9 +181,8 @@ export function getTrending(
  * wiring in U5 must not assume GET.
  */
 export function getUserSettings(deps: SimklDeps): Effect.Effect<SimklUserSettings, ProviderError> {
-  return simklHttp<SimklUserSettingsRaw>(deps, '/users/settings', {
+  return simklAuthedHttp<SimklUserSettingsRaw>(deps, '/users/settings', {
     method: 'POST',
-    accessToken: accessToken(deps),
   }).pipe(Effect.map(normalizeUserSettings));
 }
 
@@ -210,8 +201,8 @@ export interface SimklLookupParams {
 
 /**
  * `/search/id` — how a foreign id (TMDB/IMDB/MAL/AniList/TVDB/AniDB) acquires
- * its Simkl identity before a write routes (plan 0034 KTD-6). Public read,
- * client params only. An unknown id is a `200 []`, so an empty array — never
+ * its Simkl identity before a write routes (plan 0034 KTD-6). Needs a Simkl
+ * session. An unknown id is a `200 []`, so an empty array — never
  * an error — means "Simkl doesn't index this".
  */
 function lookupQuery(params: SimklLookupParams): URLSearchParams {
@@ -245,7 +236,7 @@ export function ratingsLookup(
 
 /**
  * `/ratings` — Simkl's score and the IMDb or MAL score it mirrors, by any id
- * `/search/id` takes (probed 2026-10-25). Public, client params only, and an
+ * `/search/id` takes (probed 2026-10-25). Needs a Simkl session, and an
  * unknown id answers `200 null`. `ext` adds IMDb/MAL; MAL's rank rides in it.
  */
 export function getRatings(
@@ -254,7 +245,7 @@ export function getRatings(
 ): Effect.Effect<NormalizedRating[], ProviderError> {
   const query = lookupQuery(params);
   query.set('fields', 'simkl,ext');
-  return simklHttp<SimklRatingsRaw | null>(deps, `/ratings?${query.toString()}`).pipe(
+  return simklAuthedHttp<SimklRatingsRaw | null>(deps, `/ratings?${query.toString()}`).pipe(
     Effect.map(normalizeRatings),
   );
 }
@@ -265,7 +256,7 @@ export function lookupByExternalId(
 ): Effect.Effect<NormalizedMediaItem[], ProviderError> {
   const query = lookupQuery(params);
   return Effect.gen(function* () {
-    const raw = yield* simklHttp<SimklSearchIdMatch[]>(deps, `/search/id?${query.toString()}`);
+    const raw = yield* simklAuthedHttp<SimklSearchIdMatch[]>(deps, `/search/id?${query.toString()}`);
     const now = yield* Clock.currentTimeMillis;
     const nowIso = new Date(now).toISOString();
     return raw

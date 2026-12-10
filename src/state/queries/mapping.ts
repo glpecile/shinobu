@@ -279,8 +279,9 @@ function simklLookupQuery(params: SimklLookupParams) {
 /**
  * The Simkl record behind a foreign id, or Simkl's own: the details variants
  * row discovers an item's Simkl page with it, and a cold `/details/simkl-<id>`
- * resolves through it (`resolve-item.ts`). Public read on the bundled client
- * id, so it never varies by session. `null` params disable it.
+ * resolves through it (`resolve-item.ts`). Fails without a Simkl session, and
+ * the failure is not cached. The answer never varies by account. `null`
+ * params disable it.
  */
 export function useSimklLookupQuery(params: SimklLookupParams | null) {
   return useQuery({

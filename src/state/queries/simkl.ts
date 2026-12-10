@@ -20,6 +20,7 @@ import type {
   SimklTrendingKind,
   SimklWatchStatus,
 } from '@/lib/providers/simkl/normalize';
+import { revokeSimklSession } from '@/lib/providers/simkl/session';
 import {
   getAllItems,
   getRatings,
@@ -67,6 +68,13 @@ export function exchangeSimklCode(params: {
     set: (session: ProviderSession) => connectProviderSession(Provider.Simkl, session),
   };
   return Effect.runPromise(exchangeSimklCodeForSession({ ...simklDeps(), tokens }, params));
+}
+
+/** Best effort, before disconnect clears the session it needs. */
+export function revokeSimkl(): void {
+  const session = getProviderSession(Provider.Simkl);
+  if (session == null) return;
+  void Effect.runPromise(revokeSimklSession(simklDeps(), session)).catch(() => {});
 }
 
 export const simklQueryKeys = {

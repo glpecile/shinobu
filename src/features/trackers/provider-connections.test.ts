@@ -20,7 +20,7 @@ describe('splitProviders', () => {
 });
 
 describe('shouldAutoCloseSheet', () => {
-  const sheet = { id: 'serializd' as ProviderId, openedConnected: false, open: true };
+  const sheet = { id: 'serializd' as ProviderId, openedConnected: false, openedStale: false, open: true };
 
   test('closes once the provider it was opened to connect is connected', () => {
     expect(shouldAutoCloseSheet(sheet, ['serializd'])).toBe(true);

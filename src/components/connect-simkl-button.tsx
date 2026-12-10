@@ -8,19 +8,21 @@ import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
 import { SIMKL_CREATE_APP_URL } from '@/lib/providers/external-urls';
-import { beginSimklAuthFlow, clearSimklAuthFlow } from '@/lib/providers/simkl/auth';
+import { clearSimklAuthFlow } from '@/lib/providers/simkl/auth-flow';
+import { beginSimklAuthFlow } from '@/lib/providers/simkl/authorize';
 import { simklClientId } from '@/lib/providers/simkl/config';
 import { getSimklRedirectUri, SIMKL_REDIRECT_URIS } from '@/lib/providers/simkl/redirect-uri';
 import { Provider } from '@/lib/providers/types';
 import { exchangeSimklCode } from '@/state/queries/simkl';
 import { redirectToOAuth } from '@/state/session/oauth-flow';
+import { bundledElseEntered } from '@/state/session/provider-config';
 import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
-function useSimklConnect() {
+export function useSimklConnect() {
   const storedClientId = useEnteredClientId(Provider.Simkl);
   const embeddedClientId = simklClientId();
-  const clientId = storedClientId ?? embeddedClientId;
+  const clientId = bundledElseEntered(embeddedClientId, storedClientId);
 
   const connect = useMutation({
     networkMode: 'always',
@@ -84,7 +86,11 @@ export function ConnectSimklButton() {
                   <InlineLink inApp={false} url={SIMKL_CREATE_APP_URL}>
                     {SIMKL_CREATE_APP_URL.replace('https://', '')}
                   </InlineLink>
-                  . Name can be anything (e.g. "Shinobu").
+                  . Pick the{' '}
+                  <Text className="text-foreground font-sans-semibold">
+                    Mobile, desktop & browser apps
+                  </Text>{' '}
+                  type. Name can be anything (e.g. "Shinobu").
                 </Text>
               </Steps.Item>
 
@@ -101,8 +107,8 @@ export function ConnectSimklButton() {
               <Steps.Item>
                 <Text className="text-muted font-sans text-sm">
                   Save, then copy the app’s{' '}
-                  <Text className="text-foreground font-sans-semibold">Client ID</Text> (a long hex
-                  string) and paste it below.
+                  <Text className="text-foreground font-sans-semibold">Client ID</Text> and paste it
+                  below.
                 </Text>
               </Steps.Item>
             </Steps>
@@ -113,8 +119,8 @@ export function ConnectSimklButton() {
           accessibilityLabel="Simkl Client ID"
           placeholder="Simkl Client ID"
           validate={(id) =>
-            /^[a-f0-9]{16,}$/i.test(id) ||
-            'That doesn’t look like a Client ID — it’s the long hex string on your Simkl app’s page.'
+            /^[\w-]{16,}$/.test(id) ||
+            'That doesn’t look like a Client ID. Copy it from your Simkl app’s page.'
           }
         />
       </ClientIdSetup>
@@ -124,8 +130,8 @@ export function ConnectSimklButton() {
   return (
     <View className="w-full gap-3">
       <Text className="text-muted font-sans text-sm">
-        You sign in on Simkl’s own site, and Shinobu keeps only the resulting access token on this
-        device — your password is never sent to Shinobu.
+        You sign in on Simkl’s own site, and Shinobu keeps only the resulting tokens on this device
+        — your password is never sent to Shinobu.
       </Text>
       {connect.isError && (
         <Text className="text-accent font-sans text-xs" role="alert">

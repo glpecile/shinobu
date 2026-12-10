@@ -29,13 +29,8 @@ mock.module('expo-crypto', () => ({
   },
 }));
 
-const {
-  beginSimklAuthFlow,
-  buildSimklAuthorizeUrl,
-  exchangeSimklCode,
-  getSimklAuthFlow,
-  saveSimklAuthFlow,
-} = await import('./auth');
+const { exchangeSimklCode, getSimklAuthFlow, saveSimklAuthFlow } = await import('./auth');
+const { beginSimklAuthFlow, buildSimklAuthorizeUrl } = await import('./authorize');
 const { deriveCodeChallenge } = await import('@/lib/providers/pkce');
 type SimklDeps = import('./deps').SimklDeps;
 
@@ -81,7 +76,8 @@ describe('buildSimklAuthorizeUrl', () => {
       }),
     );
     expect(url.origin).toBe('https://simkl.com');
-    expect(url.pathname).toBe('/oauth/authorize');
+    expect(url.pathname).toBe('/oauth2/authorize');
+    expect(url.searchParams.get('scope')).toBe('media:read media:write');
     expect(url.searchParams.get('response_type')).toBe('code');
     expect(url.searchParams.get('client_id')).toBe('cid-1');
     expect(url.searchParams.get('redirect_uri')).toBe('shinobu://redirect');
@@ -110,9 +106,10 @@ describe('beginSimklAuthFlow', () => {
 describe('exchangeSimklCode', () => {
   const token = {
     access_token: 'tok-1',
-    token_type: 'bearer',
-    scope: 'public',
-    expires_in: 157680000,
+    token_type: 'Bearer',
+    scope: 'media:read media:write',
+    expires_in: 604800,
+    refresh_token: 'rt-1',
   };
 
   test('POSTs code_verifier and never any secret field', async () => {
@@ -129,7 +126,7 @@ describe('exchangeSimklCode', () => {
 
     expect(calls).toHaveLength(1);
     const { url, init } = calls[0]!;
-    expect(url.pathname).toBe('/oauth/token');
+    expect(url.pathname).toBe('/oauth2/token');
     expect(url.searchParams.get('client_id')).toBe('cid-1');
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     expect(body).toEqual({
@@ -141,6 +138,7 @@ describe('exchangeSimklCode', () => {
     });
     expect(Object.keys(body)).not.toContain('client_secret');
     expect(session.accessToken).toBe('tok-1');
+    expect(session.refreshToken).toBe('rt-1');
     expect(sessions).toEqual([session]);
     expect(getSimklAuthFlow()).toBeNull();
   });

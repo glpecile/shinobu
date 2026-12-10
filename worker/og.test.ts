@@ -91,16 +91,12 @@ test('escapes upstream text in the injected tags', () => {
 test('Simkl previews use typed details for their overview and English anime title', async () => {
   const originalFetch = globalThis.fetch;
   try {
-    for (const [type, path] of [
-      ['movie', 'movies'],
-      ['tv', 'tv'],
-      ['anime', 'anime'],
-    ]) {
+    for (const type of ['movie', 'show', 'anime']) {
       globalThis.fetch = (async (input: string | URL | Request) => {
         const url = new URL(String(input));
-        if (url.pathname === '/search/id') return Response.json([{ type, title: 'Search title' }]);
-        if (url.pathname === `/${path}/1` && url.searchParams.get('extended') === 'full') {
+        if (url.pathname === '/tv/1' && url.searchParams.get('extended') === 'full') {
           return Response.json({
+            type,
             title: 'Original title',
             ...(type === 'anime' ? { en_title: 'English title' } : {}),
             overview: 'Full overview',
@@ -467,24 +463,19 @@ test('AniList media cards post the GraphQL id and strip markup and spoilers from
   );
 });
 
-test('Simkl previews need the client id, a known type, and the typed detail read', async () => {
-  const searches: Record<string, unknown> = {
-    '1': [{ type: 'movie' }],
-    '2': [{ type: 'anime' }],
-    '3': [{ type: 'tv' }],
-    '4': [{ type: 'person' }],
+test('Simkl previews read the public catalog, which redirects to the right type', async () => {
+  const records: Record<string, unknown> = {
+    '1': { type: 'movie', title: 'T', en_title: '', year: 2000, poster: 'ab/cd', overview: '' },
+    '2': { type: 'anime', title: 'T', year: 2000 },
+    '3': { type: 'show', title: 'T', year: 2000 },
+    '4': { type: 'person', title: 'T' },
     '5': [],
-    '6': [{ type: 'movie' }],
   };
   await withFetch(
     (url) => {
       expect(url.searchParams.get('client_id')).toBe('a b');
-      if (url.pathname === '/search/id') {
-        const hit = searches[url.searchParams.get('simkl') ?? ''];
-        return hit ? Response.json(hit) : notFound();
-      }
-      if (url.pathname === '/movies/6') return notFound();
-      return Response.json({ title: 'T', en_title: '', year: 2000, poster: 'ab/cd', overview: '' });
+      const record = records[/^\/tv\/(\d+)$/.exec(url.pathname)?.[1] ?? ''];
+      return record ? Response.json(record) : notFound();
     },
     async (calls) => {
       const env = { EXPO_PUBLIC_SIMKL_CLIENT_ID: 'a b' };
@@ -495,33 +486,15 @@ test('Simkl previews need the client id, a known type, and the typed detail read
         description: undefined,
         posters: ['https://simkl.in/posters/ab/cd_m.jpg'],
       });
-      expect(String(calls[0][0])).toBe('https://api.simkl.com/search/id?simkl=1&client_id=a%20b');
-      expect(String(calls[1][0])).toBe(
-        'https://api.simkl.com/movies/1?extended=full&client_id=a%20b',
-      );
+      expect(String(calls[0][0])).toBe('https://api.simkl.com/tv/1?extended=full&client_id=a%20b');
       expect((await resolve('2'))?.eyebrow).toBe('Anime · 2000');
       expect((await resolve('3'))?.eyebrow).toBe('TV · 2000');
       expect(await resolve('4')).toBeNull();
       expect(await resolve('5')).toBeNull();
       expect(await resolve('6')).toBeNull();
-      expect(await resolve('7')).toBeNull();
       const before = calls.length;
       expect(await resolveCard({ kind: 'media', provider: 'simkl', id: '1' }, {})).toBeNull();
       expect(calls.length).toBe(before);
-    },
-  );
-  await withFetch(
-    (url) =>
-      url.pathname === '/search/id'
-        ? Response.json([{ type: 'tv' }])
-        : Response.json({ title: 'T' }),
-    async () => {
-      expect(
-        await resolveCard(
-          { kind: 'media', provider: 'simkl', id: '1' },
-          { EXPO_PUBLIC_SIMKL_CLIENT_ID: 'id' },
-        ),
-      ).toEqual({ title: 'T', eyebrow: 'TV', description: undefined, posters: [] });
     },
   );
 });

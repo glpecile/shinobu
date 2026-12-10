@@ -16,6 +16,7 @@ import {
   SERVER_CONNECTED_PROVIDERS,
   useConnectedProviders,
   useHardcoverNeedsReconnect,
+  useSimklNeedsReconnect,
   useTraktNeedsCredentials,
 } from '@/state/session';
 
@@ -23,6 +24,7 @@ export function ProviderCardsSection() {
   const connectedIds = useConnectedProviders();
   const traktNeedsCredentials = useTraktNeedsCredentials();
   const hardcoverNeedsReconnect = useHardcoverNeedsReconnect();
+  const simklNeedsReconnect = useSimklNeedsReconnect();
   const { connected, disconnected } = splitProviders(connectedIds);
   const [shownIds, setShownIds] = useState(connectedIds);
   const [movedIds, setMovedIds] = useState<ProviderId[]>([]);
@@ -40,7 +42,12 @@ export function ProviderCardsSection() {
 
   function openSheet(id: ProviderId) {
     haptics.selection();
-    setSheet({ id, openedConnected: connectedIds.includes(id), open: true });
+    setSheet({
+      id,
+      openedConnected: connectedIds.includes(id),
+      openedStale: reconnectReason(id) != null,
+      open: true,
+    });
   }
 
   function closeSheet() {
@@ -55,6 +62,8 @@ export function ProviderCardsSection() {
         return traktNeedsCredentials ? 'Trakt now needs your own API app.' : undefined;
       case Provider.Hardcover:
         return hardcoverNeedsReconnect ? "Hardcover’s sign-in expired." : undefined;
+      case Provider.Simkl:
+        return simklNeedsReconnect ? "Simkl’s sign-in expired." : undefined;
       default:
         return undefined;
     }

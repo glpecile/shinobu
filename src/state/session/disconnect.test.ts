@@ -38,18 +38,10 @@ mock.module('@/lib/http/client', () => ({
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
-// simkl/auth.ts imports expo-crypto at module load — mirror the surface it
-// consumes (lib/providers/simkl/auth.test.ts pattern); nothing here digests.
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
-
 const { disconnectProvider, syncQueryCacheWithSessions } = await import('./index');
 const {
   clearProviderSession,
+  connectProviderSession,
   getProviderSession,
   setProviderClientId,
   setProviderClientSecret,
@@ -144,6 +136,82 @@ describe('syncQueryCacheWithSessions', () => {
     expect(queryClient.getQueryData(['anilist', 'viewer'])).toBeUndefined();
     expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
     unsubscribe();
+  });
+
+  test('a reconnect over a V1 session drops the merged gathers', () => {
+    setProviderSession('simkl', { accessToken: 'v1' });
+    const queryClient = new QueryClient();
+    const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
+    queryClient.setQueryData(upNextKey, { progress: [] });
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+
+    setProviderSession('simkl', { accessToken: 'v2', refreshToken: 'rt' });
+
+    expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
+    unsubscribe();
+  });
+
+  test('a refused refresh marks the merged gathers stale', () => {
+    setProviderSession('simkl', { accessToken: 'at', refreshToken: 'rt' });
+    const queryClient = new QueryClient();
+    const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
+    const watchlistKey = [...WATCHLIST_QUERY_ROOT, 'inputs'];
+    queryClient.setQueryData(upNextKey, { progress: [] });
+    queryClient.setQueryData(watchlistKey, { items: [] });
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+
+    setProviderSession('simkl', { accessToken: 'at', refreshToken: 'rt', reconnectNeeded: true });
+
+    expect(queryClient.getQueryState(upNextKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(watchlistKey)?.isInvalidated).toBe(true);
+    unsubscribe();
+  });
+
+  test('a Trakt token refresh after saving credentials keeps the Trakt cache', () => {
+    setProviderSession('trakt', { accessToken: 'at' });
+    const queryClient = new QueryClient();
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+    setProviderClientId('trakt', 'cid');
+    queryClient.setQueryData(['trakt', 'viewer'], 'cached');
+
+    setProviderSession('trakt', { accessToken: 'refreshed' });
+
+    expect(queryClient.getQueryData(['trakt', 'viewer'])).toBe('cached' as never);
+    unsubscribe();
+  });
+
+  test('reconnecting a retained session drops the previous account cache before gathering', async () => {
+    setProviderSession('simkl', { accessToken: 'old', refreshToken: 'old-rt', reconnectNeeded: true });
+    const queryClient = new QueryClient();
+    const libraryKey = simklQueryKeys.allItems(undefined, 'watching');
+    const diaryKey = [...DIARY_QUERY_ROOT, 'feed', 'simkl', '', ''];
+    const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
+    queryClient.setQueryData(libraryKey, { account: 'old' });
+    queryClient.setQueryData(simklQueryKeys.userSettings(), { username: 'old' });
+    queryClient.setQueryData(diaryKey, { pages: ['old'], pageParams: [] });
+    queryClient.setQueryData(upNextKey, { progress: [] });
+    queryClient.setQueryData(['trakt', 'viewer'], 'unrelated');
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+
+    connectProviderSession('simkl', { accessToken: 'new', refreshToken: 'new-rt' });
+
+    expect(queryClient.getQueryData(simklQueryKeys.userSettings())).toBeUndefined();
+    expect(queryClient.getQueryData(diaryKey)).toBeUndefined();
+    let fetched = false;
+    const library = await queryClient.fetchQuery({
+      queryKey: libraryKey,
+      staleTime: 15 * 60_000,
+      queryFn: async () => {
+        fetched = true;
+        return { account: 'new' };
+      },
+    });
+    expect(fetched).toBe(true);
+    expect(library).toEqual({ account: 'new' });
+    expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
+    expect(queryClient.getQueryData(['trakt', 'viewer'])).toBe('unrelated' as never);
+    unsubscribe();
+    queryClient.clear();
   });
 
   test.each([

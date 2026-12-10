@@ -41,15 +41,14 @@ describe('simklHttp', () => {
     expect(url.searchParams.get('app-version')).not.toBeNull();
   });
 
-  test('401 maps to ProviderAuthError as a dead session, with no retry', async () => {
+  test('401 maps to a refreshable ProviderAuthError, with no retry here', async () => {
     const { deps, calls } = makeDeps(() => new Response(null, { status: 401 }));
     const error = await Effect.runPromise(
       Effect.flip(simklHttp(deps, '/sync/all-items', { accessToken: 'tok-x' })),
     );
     expect(error._tag).toBe('ProviderAuthError');
     if (error._tag === 'ProviderAuthError') {
-      // No refresh grant exists (plan 0034 KTD-2): a 401 is terminal.
-      expect(error.refreshFailed).toBe(true);
+      expect(error.refreshFailed).toBe(false);
     }
     expect(calls).toHaveLength(1);
   });

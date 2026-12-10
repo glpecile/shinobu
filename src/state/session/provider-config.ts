@@ -28,9 +28,7 @@ const providerClientIds: Record<ProviderId, () => string> = {
   // captured from the sign-in WebView (native) or exchanged from the
   // email/password `/login` form (web) — no client id.
   serializd: () => '',
-  // App-owned public PKCE client id (plan 0034 KTD-1 — no secret exists).
-  // Trakt-style precedence: an in-app override wins, else the bundled env id.
-  simkl: () => getProviderClientId(Provider.Simkl) ?? simklClientId(),
+  simkl: () => bundledElseEntered(simklClientId(), getProviderClientId(Provider.Simkl)),
   hardcover: () => bundledElseEntered(hardcoverClientId(), getProviderClientId(Provider.Hardcover)),
 };
 
