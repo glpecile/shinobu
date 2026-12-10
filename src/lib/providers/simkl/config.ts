@@ -15,7 +15,6 @@ export const SIMKL_CDN_BASE_URL = 'https://data.simkl.in';
 /** The AUTH V2 authorize page (the API host only serves the token grant). */
 export const SIMKL_AUTHORIZE_URL = 'https://simkl.com/oauth2/authorize';
 
-/** Without an explicit scope, V2 grants read-only access. */
 export const SIMKL_SCOPE = 'media:read media:write';
 
 const SIMKL_APP_NAME = 'shinobu';

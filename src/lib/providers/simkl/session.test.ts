@@ -76,6 +76,76 @@ describe('simklAuthedHttp', () => {
     expect(retried.map(({ url }) => url.pathname).sort()).toEqual(['/a', '/b']);
   });
 
+  test.each(['disconnect', 'reconnect'] as const)(
+    'a late refresh cannot restore the old grant after %s',
+    async (change) => {
+      const started = Promise.withResolvers<void>();
+      const response = Promise.withResolvers<Response>();
+      const { deps, calls, stored } = makeDeps({ ...LIVE, expiresAt: 0 }, (url) => {
+        if (url.pathname === '/oauth2/token') {
+          started.resolve();
+          return response.promise;
+        }
+        return Response.json({ ok: true });
+      });
+      const request = Effect.runPromise(Effect.flip(simklAuthedHttp(deps, '/sync/activities')));
+      await started.promise;
+      const replacement = { accessToken: 'other-account', refreshToken: 'other-refresh' };
+      if (change === 'disconnect') deps.tokens.clear();
+      else deps.tokens.set(replacement);
+      response.resolve(grant('at-new'));
+
+      expect(await request).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
+      expect(stored()).toEqual(change === 'disconnect' ? null : replacement);
+      expect(calls.map(({ url }) => url.pathname)).toEqual(['/oauth2/token']);
+    },
+  );
+
+  test('a delayed 401 never retries an old write under a newly connected grant', async () => {
+    const started = Promise.withResolvers<void>();
+    const response = Promise.withResolvers<Response>();
+    const { deps, calls, stored } = makeDeps(LIVE, () => {
+      started.resolve();
+      return response.promise;
+    });
+    const request = Effect.runPromise(Effect.flip(simklAuthedHttp(deps, '/sync/history', {
+      method: 'POST', body: { movies: [] },
+    })));
+    await started.promise;
+    const replacement = { accessToken: 'other-account', refreshToken: 'other-refresh' };
+    deps.tokens.set(replacement);
+    response.resolve(new Response(null, { status: 401 }));
+
+    expect(await request).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
+    expect(stored()).toEqual(replacement);
+    expect(calls).toHaveLength(1);
+    expect(bearer(calls[0]!.init)).toBe('Bearer at-old');
+  });
+
+  test('a newly connected grant refreshes independently of an old pending refresh', async () => {
+    const started = Promise.withResolvers<void>();
+    const oldResponse = Promise.withResolvers<Response>();
+    const { deps, calls, stored } = makeDeps({ ...LIVE, expiresAt: 0 }, (url, init) => {
+      if (url.pathname !== '/oauth2/token') return Response.json({ ok: true });
+      if (JSON.parse(String(init?.body)).refresh_token === 'rt-1') {
+        started.resolve();
+        return oldResponse.promise;
+      }
+      return Response.json({ access_token: 'other-fresh', refresh_token: 'other-refresh', expires_in: 604800 });
+    });
+    const oldRequest = Effect.runPromise(Effect.flip(simklAuthedHttp(deps, '/old')));
+    await started.promise;
+    deps.tokens.set({ accessToken: 'other-account', refreshToken: 'other-refresh', expiresAt: 0 });
+
+    await Effect.runPromise(simklAuthedHttp(deps, '/new'));
+    oldResponse.resolve(grant('old-late'));
+
+    expect(await oldRequest).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
+    expect(stored()).toMatchObject({ accessToken: 'other-fresh', refreshToken: 'other-refresh' });
+    expect(calls.map(({ url }) => url.pathname)).toEqual(['/oauth2/token', '/oauth2/token', '/new']);
+    expect(bearer(calls[2]!.init)).toBe('Bearer other-fresh');
+  });
+
   test('a refused refresh keeps the session, marks it for reconnect and fails as dead', async () => {
     const { deps, stored } = makeDeps(LIVE, (url) =>
       url.pathname === '/oauth2/token'

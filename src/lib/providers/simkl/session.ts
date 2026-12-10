@@ -12,7 +12,6 @@ const provider = Provider.Simkl;
 
 export interface SimklTokenResponse {
   access_token: string;
-  /** Simkl repeats the refresh token on a refresh grant; keep the old one if it does not. */
   refresh_token?: string;
   expires_in?: number;
 }
@@ -38,7 +37,6 @@ export function usableSimklSession(tokens: TokenStore): ProviderSession | null {
   return session?.refreshToken != null && session.reconnectNeeded !== true ? session : null;
 }
 
-/** 401 `invalid_client` or 400 `invalid_grant`: the refresh token is dead. */
 function refusedGrant(error: ProviderError): boolean {
   return (
     error._tag === 'ProviderAuthError' ||
@@ -46,11 +44,6 @@ function refusedGrant(error: ProviderError): boolean {
   );
 }
 
-/**
- * Refresh-token grant. A refusal keeps the session stored and marks it for
- * reconnect, so the trackers screen can offer it. Network blips and rate
- * limits pass through and keep the session usable.
- */
 function refreshSession(
   deps: SimklDeps,
   session: ProviderSession,
@@ -64,7 +57,6 @@ function refreshSession(
     },
   }).pipe(
     Effect.map((token) => toSession(token, session)),
-    Effect.tap((fresh) => Effect.sync(() => deps.tokens.set(fresh))),
     Effect.tapError((error) =>
       Effect.sync(() => {
         const stored = deps.tokens.get();
@@ -74,44 +66,51 @@ function refreshSession(
       }),
     ),
     Effect.mapError((error) => (refusedGrant(error) ? dead() : error)),
+    Effect.flatMap((fresh) => {
+      const stored = usableSimklSession(deps.tokens);
+      if (stored?.accessToken !== session.accessToken || stored.refreshToken !== session.refreshToken) {
+        return Effect.fail(dead());
+      }
+      deps.tokens.set(fresh);
+      return Effect.succeed(fresh);
+    }),
   );
 }
 
-const inflightRefreshes = new WeakMap<
-  TokenStore,
-  Promise<Result.Result<ProviderSession, ProviderError>>
->();
-
-/**
- * One refresh per token store at a time: every request that finds the token
- * expired waits for the same grant. A token that changed since `usedToken`
- * was read is already fresh. Bridged through a Promise because each query
- * runs in its own `Effect.runPromise` fiber.
- */
-function coalescedRefresh(
-  deps: SimklDeps,
-  usedToken: string,
-): Effect.Effect<ProviderSession, ProviderError> {
-  return Effect.promise(() => {
-    let inflight = inflightRefreshes.get(deps.tokens);
-    if (inflight == null) {
-      const stored = usableSimklSession(deps.tokens);
-      const refresh =
-        stored == null
-          ? Effect.fail(dead())
-          : stored.accessToken !== usedToken
-            ? Effect.succeed(stored)
-            : refreshSession(deps, stored);
-      inflight = Effect.runPromise(Effect.result(refresh)).finally(() =>
-        inflightRefreshes.delete(deps.tokens),
-      );
-      inflightRefreshes.set(deps.tokens, inflight);
-    }
-    return inflight;
-  }).pipe(Effect.flatMap(Effect.fromResult));
+interface InflightRefresh {
+  refreshToken: ProviderSession['refreshToken'];
+  promise: Promise<Result.Result<ProviderSession, ProviderError>>;
 }
 
-/** Refresh this long before expiry, so a request never leaves with a token about to die. */
+const inflightRefreshes = new WeakMap<TokenStore, InflightRefresh>();
+
+function coalescedRefresh(
+  deps: SimklDeps,
+  usedSession: ProviderSession,
+): Effect.Effect<ProviderSession, ProviderError> {
+  return Effect.suspend(() => {
+    const stored = usableSimklSession(deps.tokens);
+    if (stored == null || stored.refreshToken !== usedSession.refreshToken) {
+      return Effect.fail(dead());
+    }
+    if (stored.accessToken !== usedSession.accessToken) return Effect.succeed(stored);
+    return Effect.promise(() => {
+      let inflight = inflightRefreshes.get(deps.tokens);
+      if (inflight == null || inflight.refreshToken !== stored.refreshToken) {
+        const entry: InflightRefresh = {
+          refreshToken: stored.refreshToken,
+          promise: Effect.runPromise(Effect.result(refreshSession(deps, stored))).finally(() => {
+            if (inflightRefreshes.get(deps.tokens) === entry) inflightRefreshes.delete(deps.tokens);
+          }),
+        };
+        inflightRefreshes.set(deps.tokens, entry);
+        inflight = entry;
+      }
+      return inflight.promise;
+    }).pipe(Effect.flatMap(Effect.fromResult));
+  });
+}
+
 const EXPIRY_SKEW_MS = 60_000;
 
 /**
@@ -125,7 +124,12 @@ export function simklAuthedHttp<A>(
   path: string,
   options: Omit<SimklHttpOptions, 'accessToken'> = {},
 ): Effect.Effect<A, ProviderError> {
-  const send = (accessToken: string) => simklHttp<A>(deps, path, { ...options, accessToken });
+  const send = (session: ProviderSession) => Effect.suspend(() => {
+    if (usableSimklSession(deps.tokens)?.refreshToken !== session.refreshToken) {
+      return Effect.fail(dead());
+    }
+    return simklHttp<A>(deps, path, { ...options, accessToken: session.accessToken });
+  });
   return Effect.gen(function* () {
     const session = usableSimklSession(deps.tokens);
     if (session == null) return yield* dead();
@@ -133,12 +137,12 @@ export function simklAuthedHttp<A>(
     const now = yield* Clock.currentTimeMillis;
     const current =
       session.expiresAt != null && session.expiresAt - EXPIRY_SKEW_MS <= now
-        ? yield* coalescedRefresh(deps, session.accessToken)
+        ? yield* coalescedRefresh(deps, session)
         : session;
-    return yield* send(current.accessToken).pipe(
+    return yield* send(current).pipe(
       Effect.catchTag('ProviderAuthError', () =>
-        coalescedRefresh(deps, current.accessToken).pipe(
-          Effect.flatMap((fresh) => send(fresh.accessToken)),
+        coalescedRefresh(deps, current).pipe(
+          Effect.flatMap((fresh) => send(fresh)),
           Effect.catchTag('ProviderAuthError', () => Effect.fail(dead())),
         ),
       ),
@@ -159,7 +163,6 @@ export function revokeSimklSession(
     method: 'POST',
     body: { client_id: deps.clientId, token: session.refreshToken },
   }).pipe(
-    // Simkl answers 200 with an empty body.
     Effect.catchTag('ProviderDecodeError', () => Effect.void),
     Effect.asVoid,
   );

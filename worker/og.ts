@@ -315,9 +315,6 @@ async function resolveMedia(env: OgEnv, provider: MediaProvider, id: string): Pr
       const clientId = env.EXPO_PUBLIC_SIMKL_CLIENT_ID;
       if (!clientId) return null;
       const query = `client_id=${encodeURIComponent(clientId)}`;
-      // AUTH V2 refuses /search/id without a user token, but the catalog read
-      // stays public: Simkl redirects /tv/{id} to /movies or /anime when the
-      // id names one, and answers an unknown id with `[]`.
       const item = await read<{
         type?: string;
         title?: string;

@@ -1,12 +1,9 @@
 import { Text, View } from 'react-native';
 
-import { AnimatedView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { useSimklConnect } from '@/components/connect-simkl-button';
 import { ProviderIcon } from '@/components/provider-icon';
-import { sectionFading } from '@/components/section-enter';
 import { cn } from '@/lib/cn';
-import { DURATION, EASE_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
 import { Provider } from '@/lib/providers/types';
 import { routes } from '@/lib/routes';
@@ -27,14 +24,9 @@ function Banner({ className }: { className?: string }) {
   const { connect, clientId } = useSimklConnect();
   const pushRoute = usePushRoute();
   return (
-    <AnimatedView
+    <View
       accessibilityLiveRegion="polite"
       className={cn('gap-3 rounded-xl bg-surface p-3', className)}
-      style={{
-        animationName: sectionFading,
-        animationDuration: `${DURATION.swap}ms`,
-        animationTimingFunction: EASE_OUT,
-      }}
     >
       <View className="flex-row items-center gap-2">
         <ProviderIcon id={Provider.Simkl} size={16} />
@@ -59,6 +51,6 @@ function Banner({ className }: { className?: string }) {
         size="sm"
         variant="quiet"
       />
-    </AnimatedView>
+    </View>
   );
 }

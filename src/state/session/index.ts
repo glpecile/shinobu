@@ -181,6 +181,10 @@ export function syncQueryCacheWithSessions(queryClient: QueryClient): () => void
     const present = getProviderSession(id) != null;
     if (!present && known.has(id)) purgeProviderQueries(queryClient, id);
     if (present && providerIsUsable(id) && !usable.has(id)) {
+      if (known.has(id)) {
+        void queryClient.resetQueries({ queryKey: [id] });
+        void queryClient.resetQueries({ queryKey: [...DIARY_QUERY_ROOT] });
+      }
       void queryClient.invalidateQueries({ queryKey: [...UP_NEXT_QUERY_ROOT, 'inputs'] });
       void queryClient.invalidateQueries({ queryKey: [...WATCHLIST_QUERY_ROOT, 'inputs'] });
     }

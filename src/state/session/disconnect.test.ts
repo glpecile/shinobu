@@ -41,6 +41,7 @@ mock.module('react-native', () => ({
 const { disconnectProvider, syncQueryCacheWithSessions } = await import('./index');
 const {
   clearProviderSession,
+  connectProviderSession,
   getProviderSession,
   setProviderClientId,
   setProviderClientSecret,
@@ -148,6 +149,40 @@ describe('syncQueryCacheWithSessions', () => {
 
     expect(queryClient.getQueryState(upNextKey)?.isInvalidated).toBe(true);
     unsubscribe();
+  });
+
+  test('reconnecting a retained session drops the previous account cache before gathering', async () => {
+    setProviderSession('simkl', { accessToken: 'old', refreshToken: 'old-rt', reconnectNeeded: true });
+    const queryClient = new QueryClient();
+    const libraryKey = simklQueryKeys.allItems(undefined, 'watching');
+    const diaryKey = [...DIARY_QUERY_ROOT, 'feed', 'simkl', '', ''];
+    const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
+    queryClient.setQueryData(libraryKey, { account: 'old' });
+    queryClient.setQueryData(simklQueryKeys.userSettings(), { username: 'old' });
+    queryClient.setQueryData(diaryKey, { pages: ['old'], pageParams: [] });
+    queryClient.setQueryData(upNextKey, { progress: [] });
+    queryClient.setQueryData(['trakt', 'viewer'], 'unrelated');
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+
+    connectProviderSession('simkl', { accessToken: 'new', refreshToken: 'new-rt' });
+
+    expect(queryClient.getQueryData(simklQueryKeys.userSettings())).toBeUndefined();
+    expect(queryClient.getQueryData(diaryKey)).toBeUndefined();
+    let fetched = false;
+    const library = await queryClient.fetchQuery({
+      queryKey: libraryKey,
+      staleTime: 15 * 60_000,
+      queryFn: async () => {
+        fetched = true;
+        return { account: 'new' };
+      },
+    });
+    expect(fetched).toBe(true);
+    expect(library).toEqual({ account: 'new' });
+    expect(queryClient.getQueryState(upNextKey)?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryData(['trakt', 'viewer'])).toBe('unrelated' as never);
+    unsubscribe();
+    queryClient.clear();
   });
 
   test.each([

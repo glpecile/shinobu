@@ -97,9 +97,6 @@ export function simklHttp<A>(
         try: () => response.text(),
         catch: (cause) => new ProviderNetworkError({ provider, cause, status: 429 }),
       });
-      // A burst `rate_limit` clears at once; its Retry-After is ignored. A daily
-      // quota (`user_limit_exceeded`) keeps Retry-After, so the queue stops
-      // retrying until the reset.
       const retryAfterSeconds = Number(response.headers.get('Retry-After'));
       return yield* new ProviderRateLimitError({
         provider,
