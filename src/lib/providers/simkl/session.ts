@@ -122,7 +122,10 @@ const EXPIRY_SKEW_MS = 60_000;
 export function simklAuthedHttp<A>(
   deps: SimklDeps,
   path: string,
-  options: Omit<SimklHttpOptions, 'accessToken'> = {},
+  { grant, ...options }: Omit<SimklHttpOptions, 'accessToken'> & {
+    /** The refresh token of the grant this call must use. Another grant fails the call. */
+    grant?: string;
+  } = {},
 ): Effect.Effect<A, ProviderError> {
   const send = (session: ProviderSession) => Effect.suspend(() => {
     if (usableSimklSession(deps.tokens)?.refreshToken !== session.refreshToken) {
@@ -132,7 +135,7 @@ export function simklAuthedHttp<A>(
   });
   return Effect.gen(function* () {
     const session = usableSimklSession(deps.tokens);
-    if (session == null) return yield* dead();
+    if (session == null || (grant != null && session.refreshToken !== grant)) return yield* dead();
 
     const now = yield* Clock.currentTimeMillis;
     const current =

@@ -464,6 +464,30 @@ function makeRemoveDeps(
 }
 
 describe('removeFromSimklWatchlist', () => {
+  test('a reconnect as another account during the safety read sends no removal', async () => {
+    let session = { accessToken: 'at-a', refreshToken: 'rt-a' };
+    const removals: string[] = [];
+    const deps: SimklDeps = {
+      clientId: 'cid-1',
+      fetch: async (input, init) => {
+        const url = new URL(String(input));
+        if (url.pathname.startsWith('/sync/all-items')) {
+          // Account B connects while account A's library is in flight.
+          session = { accessToken: 'at-b', refreshToken: 'rt-b' };
+          return Response.json({
+            movies: [planToWatchRow({ ids: { tmdb: 603 }, title: 'The Matrix' })],
+          });
+        }
+        removals.push(String((init?.headers as Record<string, string>).Authorization));
+        return okRemoveResponse();
+      },
+      tokens: { get: () => session, set: () => {}, clear: () => {} },
+    };
+    const error = await Effect.runPromise(Effect.flip(removeFromSimklWatchlist(deps, movie)));
+    expect(error).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
+    expect(removals).toEqual([]);
+  });
+
   test('reads the live plantowatch list first, then hits POST /sync/history/remove', async () => {
     const { deps, calls } = makeRemoveDeps({
       movies: [planToWatchRow({ ids: { tmdb: 603 }, title: 'The Matrix' })],

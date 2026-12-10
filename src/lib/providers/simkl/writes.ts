@@ -3,12 +3,12 @@ import * as Effect from 'effect/Effect';
 import type { ProviderWriteResult } from '@/lib/providers/types';
 import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
 import { entryNumberFor } from '@/lib/providers/mapping/episode-translation';
-import { ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
+import { ProviderAuthError, ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
 import { trackingStatusSkip } from '@/lib/providers/tracking-status';
 import { Provider, type TrackingStatus } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SimklDeps } from './deps';
-import { simklAuthedHttp } from './session';
+import { simklAuthedHttp, usableSimklSession } from './session';
 import type { SimklLibrary, SimklLibraryEntry, SimklWatchStatus } from './normalize';
 import { getAllItems } from './reads';
 
@@ -542,6 +542,9 @@ export function removeFromSimklWatchlist(
   }
 
   return Effect.gen(function* () {
+    // The removal must reach the account whose library passed the safety check.
+    const grant = usableSimklSession(deps.tokens)?.refreshToken;
+    if (grant == null) return yield* new ProviderAuthError({ provider, refreshFailed: true });
     const library = yield* getAllItems(deps, { status: 'plantowatch' });
     const entry = findPlanToWatchEntry(library, item);
     if (entry == null) return skip('was not on your Simkl watchlist');
@@ -552,6 +555,7 @@ export function removeFromSimklWatchlist(
     const response = yield* simklAuthedHttp<SimklHistoryRemoveResponse>(deps, '/sync/history/remove', {
       method: 'POST',
       body,
+      grant,
     });
     if (notFoundCount(response.not_found) > 0) {
       return skip(NOT_FOUND_REASON);
