@@ -42,7 +42,12 @@ export function ProviderCardsSection() {
 
   function openSheet(id: ProviderId) {
     haptics.selection();
-    setSheet({ id, openedConnected: connectedIds.includes(id), open: true });
+    setSheet({
+      id,
+      openedConnected: connectedIds.includes(id),
+      openedStale: reconnectReason(id) != null,
+      open: true,
+    });
   }
 
   function closeSheet() {

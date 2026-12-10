@@ -18,6 +18,7 @@ export function splitProviders(connectedIds: readonly ProviderId[]): ProviderSpl
 export interface ProviderSheetState {
   id: ProviderId;
   openedConnected: boolean;
+  openedStale: boolean;
   open: boolean;
 }
 
