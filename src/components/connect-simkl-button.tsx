@@ -19,7 +19,7 @@ import { bundledElseEntered } from '@/state/session/provider-config';
 import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
 
-function useSimklConnect() {
+export function useSimklConnect() {
   const storedClientId = useEnteredClientId(Provider.Simkl);
   const embeddedClientId = simklClientId();
   const clientId = bundledElseEntered(embeddedClientId, storedClientId);

@@ -27,6 +27,7 @@ import {
   LetterboxdWatchlistRow,
 } from '@/features/feed/feed-rows';
 import { PosterWall } from '@/features/feed/poster-wall';
+import { SimklReconnectBanner } from '@/features/trackers/simkl-reconnect-banner';
 import { UpNextSection } from '@/features/up-next/up-next-section';
 import { ComingSoonRow } from '@/features/up-next/coming-soon-row';
 import {
@@ -95,6 +96,7 @@ function EmptyFeed({ connectFailed }: { connectFailed: boolean }) {
                 </Text>
               </HeroEnter>
             )}
+            <SimklReconnectBanner className="mt-6" />
             <HeroEnter className="mt-6" delay={COPY_STAGGER * 4}>
               <ConnectTrackerButton className="self-stretch md:self-start" />
             </HeroEnter>
@@ -143,6 +145,7 @@ function FeedScreen() {
   return (
     <View className="flex-1">
       <OfflineBanner />
+      <SimklReconnectBanner className="mx-4 mb-3" />
       <CollapsibleSection.Scroll
         className="flex-1"
         ref={scrollRef}

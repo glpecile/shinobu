@@ -29,7 +29,7 @@ mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
 
-const { providerIsUsable, traktNeedsCredentials, usableProviderIds } =
+const { providerIsUsable, simklNeedsReconnect, traktNeedsCredentials, usableProviderIds } =
   await import('./trakt-migration');
 const { setProviderClientId, setProviderSession } = await import('./tokens');
 const { getClientIdForProvider } = await import('./provider-config');
@@ -86,6 +86,22 @@ describe('MigrationNeeded: token stored, no user creds (R13)', () => {
     expect(usable).toContain('anilist');
     expect(usable).toContain('simkl');
     expect(usable).not.toContain('trakt');
+  });
+});
+
+describe('Simkl AUTH V2', () => {
+  test('a V1 session is kept, needs a reconnect and is out of the usable set', () => {
+    setProviderSession('simkl', { accessToken: 'v1-token' });
+    expect(simklNeedsReconnect()).toBe(true);
+    expect(usableProviderIds()).not.toContain('simkl');
+  });
+
+  test('a refused V2 refresh needs a reconnect; a live V2 session does not', () => {
+    setProviderSession('simkl', { accessToken: 'at', refreshToken: 'rt', reconnectNeeded: true });
+    expect(simklNeedsReconnect()).toBe(true);
+    setProviderSession('simkl', { accessToken: 'at', refreshToken: 'rt' });
+    expect(simklNeedsReconnect()).toBe(false);
+    expect(usableProviderIds()).toContain('simkl');
   });
 });
 
