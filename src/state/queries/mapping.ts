@@ -33,11 +33,12 @@ import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import { watchedKeysInLayout } from '@/lib/providers/mapping/season-layout';
 import {
-  getAnimeIds as getSimklAnimeIds,
+  getSimklItem,
   lookupByExternalId as lookupSimklByExternalId,
   type SimklLookupParams,
 } from '@/lib/providers/simkl/reads';
 import {
+  findByImdbId,
   findByTvdbId,
   getTvSeasonLayout,
   searchMovie,
@@ -48,6 +49,7 @@ import { Provider } from '@/lib/providers/types';
 import { getClientIdForProvider } from '@/state/session/provider-config';
 import { hasBuilderTmdbToken, tmdbToken } from '@/state/session/tmdb-token';
 import { onSessionChange } from '@/state/session/tokens';
+import { usableProviderIds } from '@/state/session/trakt-migration';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { anilistDeps, useAniListEntryStateQuery } from './anilist';
@@ -64,10 +66,17 @@ function traktHasCredentials(): boolean {
  * Key each mapping by the source that can answer it. A change in credentials can change the
  * answer.
  */
-type IdentityLookupVia = typeof Provider.Trakt | typeof Provider.Simkl;
+type IdentityLookupVia = typeof Provider.Trakt | typeof Provider.Simkl | 'none';
 
 function identityLookupVia(): IdentityLookupVia {
-  return traktHasCredentials() ? Provider.Trakt : Provider.Simkl;
+  if (traktHasCredentials()) return Provider.Trakt;
+  return simklVia();
+}
+
+type SimklVia = typeof Provider.Simkl | 'none';
+
+function simklVia(): SimklVia {
+  return usableProviderIds().includes(Provider.Simkl) ? Provider.Simkl : 'none';
 }
 
 type MovieSearchVia = typeof Provider.Trakt | 'tmdb' | 'none';
@@ -108,6 +117,10 @@ function useIdentityLookupVia(): IdentityLookupVia {
   return useSyncExternalStore(onSessionChange, identityLookupVia, () => Provider.Simkl);
 }
 
+function useSimklVia(): SimklVia {
+  return useSyncExternalStore(onSessionChange, simklVia, () => Provider.Simkl);
+}
+
 function useMovieSearchVia(): MovieSearchVia {
   return useSyncExternalStore(onSessionChange, movieSearchVia, () =>
     hasBuilderTmdbToken() ? 'tmdb' : 'none',
@@ -136,12 +149,15 @@ export const mappingQueryKeys = {
   traktSearch: (title: string, year: number | undefined, via: MovieSearchVia) =>
     ['mapping', 'trakt-search', title, year ?? 'any', via] as const,
   tmdbFind: (tvdbId: number, via: TmdbVia) => ['mapping', 'tmdb-find', tvdbId, via] as const,
+  tmdbImdbFind: (imdbId: string, via: TmdbVia) =>
+    ['mapping', 'tmdb-imdb-find', imdbId, via] as const,
   tmdbMovieSearch: (title: string, year: number | undefined, via: TmdbVia) =>
     ['mapping', 'tmdb-movie-search', title, year ?? 'any', via] as const,
   tmdbAnimeSearch: (anilistId: number, via: TmdbVia) =>
     ['mapping', 'tmdb-anime-search', anilistId, via] as const,
-  simklLookup: (params: SimklLookupParams) => ['mapping', 'simkl-lookup', params] as const,
-  simklAnimeIds: (simklId: number) => ['mapping', 'simkl-anime-ids', simklId] as const,
+  simklLookup: (params: SimklLookupParams, via: SimklVia) =>
+    ['mapping', 'simkl-lookup', params, via] as const,
+  simklItem: (simklId: number) => ['mapping', 'simkl-item', simklId] as const,
   anilistFilmSearch: (title: string, year: number | undefined) =>
     ['mapping', 'anilist-film-search', title, year ?? 'any'] as const,
   anilistTitleSearch: (type: string, title: string, year: number | undefined) =>
@@ -262,10 +278,11 @@ function simklSlot(signal: AbortSignal): Promise<void> {
   return turn;
 }
 
-function simklLookupQuery(params: SimklLookupParams) {
+function simklLookupQuery(params: SimklLookupParams, via: SimklVia) {
   return {
-    queryKey: mappingQueryKeys.simklLookup(params),
+    queryKey: mappingQueryKeys.simklLookup(params, via),
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      if (via === 'none') return null;
       await simklSlot(signal);
       const results = await Effect.runPromise(lookupSimklByExternalId(simklDeps(), params), {
         signal,
@@ -277,15 +294,12 @@ function simklLookupQuery(params: SimklLookupParams) {
 }
 
 /**
- * The Simkl record behind a foreign id, or Simkl's own: the details variants
- * row discovers an item's Simkl page with it, and a cold `/details/simkl-<id>`
- * resolves through it (`resolve-item.ts`). Fails without a Simkl session, and
- * the failure is not cached. The answer never varies by account. `null`
- * params disable it.
+ * The Simkl record behind a foreign id. Null without a usable Simkl session.
+ * `null` params disable it.
  */
 export function useSimklLookupQuery(params: SimklLookupParams | null) {
   return useQuery({
-    ...simklLookupQuery(params ?? {}),
+    ...simklLookupQuery(params ?? {}, useSimklVia()),
     enabled: params != null,
   });
 }
@@ -500,17 +514,8 @@ export function useAniListEpisodeWatchedQuery(params: {
 
 /**
  * A foreign id (TVDB/TMDB/IMDB) → a full catalogue record, Trakt-shaped when
- * Trakt has credentials, else Simkl's `/search/id` (plan 0034 KTD-8). Shared
- * by `cachedTraktLookup` (below) and `useTraktIdentityQuery` — one gate, not
- * two copies that could disagree about when Trakt is usable.
- *
- * `enrich.ts`'s anime→Trakt-id bridge only ever calls `cachedTraktLookup`
- * while `connected.includes('trakt')` is true, which (session model) only
- * holds when credentials exist, so that call site keeps getting a genuine
- * Trakt id; `useTraktIdentityQuery` is unconditional and is exactly what this
- * gate protects — without it, a non-BYO build post-detachment would silently
- * resolve to `null` forever instead of Simkl's still-useful
- * tmdb/imdb/mal/simkl id bag.
+ * Trakt has credentials, else Simkl's `/search/id` with a usable Simkl
+ * session, else null. Shared by `cachedTraktLookup` and `useTraktIdentityQuery`.
  */
 function identityLookupQuery(
   via: IdentityLookupVia,
@@ -530,12 +535,15 @@ function identityLookupQuery(
       ...FOREVER,
     };
   }
-  return simklLookupQuery({
-    type: params.kind,
-    ...(params.source === 'tvdb' ? { tvdb: Number(params.id) } : {}),
-    ...(params.source === 'tmdb' ? { tmdb: Number(params.id) } : {}),
-    ...(params.source === 'imdb' ? { imdb: String(params.id) } : {}),
-  });
+  return simklLookupQuery(
+    {
+      type: params.kind,
+      ...(params.source === 'tvdb' ? { tvdb: Number(params.id) } : {}),
+      ...(params.source === 'tmdb' ? { tmdb: Number(params.id) } : {}),
+      ...(params.source === 'imdb' ? { imdb: String(params.id) } : {}),
+    },
+    via,
+  );
 }
 
 export function cachedTraktLookup(
@@ -733,8 +741,8 @@ function cachedAniListNeighbours(queryClient: QueryClient, anilistId: number) {
 
 /**
  * The ids Simkl links to the anime that `params` names, or null when Simkl has
- * no anime record for it. ani.zip lags a new release by days, and Simkl often
- * has its TVDB, TMDB and AniList ids already. Write actions only.
+ * no anime record for it or there is no usable Simkl session. Write actions
+ * only.
  */
 export async function cachedSimklAnimeIds(
   queryClient: QueryClient,
@@ -742,19 +750,20 @@ export async function cachedSimklAnimeIds(
 ): Promise<NormalizedMediaItem['externalIds'] | null> {
   // Not forever here: a premiere-day miss must not outlive Simkl linking the show.
   const match = await queryClient
-    .fetchQuery({ ...simklLookupQuery(params), staleTime: EPISODE_MAP_STALE_MS })
+    .fetchQuery({ ...simklLookupQuery(params, simklVia()), staleTime: EPISODE_MAP_STALE_MS })
     .catch(nullUnlessCancelled);
   const simklId = match?.type === 'ANIME' ? match.externalIds.simkl : undefined;
   if (simklId == null) return null;
-  return queryClient.fetchQuery(simklAnimeIdsQuery(simklId)).catch(nullUnlessCancelled);
+  const item = await queryClient.fetchQuery(simklItemQuery(simklId)).catch(nullUnlessCancelled);
+  return item?.externalIds ?? null;
 }
 
-function simklAnimeIdsQuery(simklId: number) {
+function simklItemQuery(simklId: number) {
   return {
-    queryKey: mappingQueryKeys.simklAnimeIds(simklId),
+    queryKey: mappingQueryKeys.simklItem(simklId),
     queryFn: async ({ signal }: { signal: AbortSignal }) => {
       await simklSlot(signal);
-      return Effect.runPromise(getSimklAnimeIds(simklDeps(), { simklId }), { signal });
+      return Effect.runPromise(getSimklItem(simklDeps(), { simklId }), { signal });
     },
     // Simkl fills a new release's ids in over its first days.
     staleTime: EPISODE_MAP_STALE_MS,
@@ -763,12 +772,32 @@ function simklAnimeIdsQuery(simklId: number) {
 }
 
 /**
- * Every id Simkl links to one of its anime records. `/search/id` by Simkl id
- * returns none of them, so a cold Simkl anime link reads them here. `null`
+ * A Simkl record with every id it links. Needs no Simkl session. `null`
  * disables it.
  */
-export function useSimklAnimeIdsQuery(simklId: number | null) {
-  return useQuery({ ...simklAnimeIdsQuery(simklId ?? 0), enabled: simklId != null });
+export function useSimklItemQuery(simklId: number | null) {
+  return useQuery({ ...simklItemQuery(simklId ?? 0), enabled: simklId != null });
+}
+
+/**
+ * The TMDB movie or show behind an IMDb title id. Null on a miss or without a
+ * TMDB token. `null` disables it.
+ */
+export function useTmdbByImdbQuery(imdbId: string | null) {
+  const via = useSyncExternalStore(onSessionChange, tmdbVia, () =>
+    hasBuilderTmdbToken() ? 'tmdb' : 'none',
+  );
+  return useQuery({
+    queryKey: mappingQueryKeys.tmdbImdbFind(imdbId ?? '', via),
+    queryFn: ({ signal }) =>
+      via === 'none'
+        ? null
+        : Effect.runPromise(findByImdbId(tmdbDeps(), { imdbId: imdbId ?? '' }), {
+            signal,
+          }).catch((error) => mappingMiss(error, signal)),
+    enabled: imdbId != null,
+    ...FOREVER,
+  });
 }
 
 /**
@@ -823,9 +852,8 @@ export function useMovieCatalogueQuery(item: NormalizedMediaItem | undefined) {
  * Catalogue record for an item that knows its TMDB id but not its Trakt one —
  * today that's a filmography credit opened from the person screen
  * (TMDB-normalized, so MOVIE/TV only). Trakt-shaped when Trakt has
- * credentials, else Simkl's (plan 0034 KTD-8 — this call is unconditional,
- * unlike `enrich.ts`'s gated one, so it's exactly the caller a non-BYO build
- * would otherwise silently starve). The discovered record merges in via
+ * credentials, else Simkl's with a usable Simkl session, else null. The
+ * discovered record merges in via
  * `mergeCatalogueMetadata`, lighting up the trakt-id-keyed detail sections
  * (seasons, cast, studios) when Trakt answered, or the tmdb/imdb/mal ids
  * Simkl's answer carries otherwise. Shares its cache entry with the fan-out's

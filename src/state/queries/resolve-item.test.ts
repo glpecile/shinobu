@@ -203,20 +203,14 @@ test('person, studio and seasons pages resolve from their cached rows', () => {
   expect(resolve('nowhere')).toBeUndefined();
 });
 
-test('a cold Simkl anime link adds the ids Simkl links to it', () => {
+test('a cold Simkl link reads its public catalog record with every id', () => {
   const { client, wrapper } = setup();
-  const anime = item('simkl-7', { type: 'ANIME', externalIds: { simkl: 7, mal: 1 } });
-  client.setQueryData(mappingQueryKeys.simklLookup({ simkl: 7 }), anime);
-  client.setQueryData(mappingQueryKeys.simklAnimeIds(7), { mal: 2, anilist: 9 });
-  client.setQueryData(mappingQueryKeys.simklLookup({ simkl: 8 }), { ...anime, type: 'TV' });
-  client.setQueryData(mappingQueryKeys.simklAnimeIds(8), { anilist: 9 });
-  client.setQueryData(mappingQueryKeys.simklLookup({ simkl: 6 }), anime);
-  const resolve = (id: string) => renderHook(() => useResolvedMediaItem(id), { wrapper }).result;
-  const linked = resolve('simkl-7').current;
-  expect(linked.item?.externalIds).toEqual({ simkl: 7, mal: 1, anilist: 9 });
-  expect(linked.isLoading).toBe(false);
-  expect(resolve('simkl-8').current.item?.externalIds).toEqual({ simkl: 7, mal: 1 });
-  expect(resolve('simkl-6').current.item?.externalIds).toEqual({ simkl: 7, mal: 1 });
+  const anime = item('simkl-7', { type: 'ANIME', externalIds: { simkl: 7, mal: 1, anilist: 9 } });
+  client.setQueryData(mappingQueryKeys.simklItem(7), anime);
+  const { result } = renderHook(() => useResolvedMediaItem('simkl-7'), { wrapper });
+  expect(result.current.item?.externalIds).toEqual({ simkl: 7, mal: 1, anilist: 9 });
+  expect(result.current.isLoading).toBe(false);
+  expect(client.getQueryCache().find({ queryKey: ['mapping', 'simkl-lookup'] })).toBeUndefined();
 });
 
 test('a cached Simkl item reads no Simkl lookup', () => {
@@ -226,7 +220,7 @@ test('a cached Simkl item reads no Simkl lookup', () => {
   });
   const { result } = renderHook(() => useResolvedMediaItem('simkl-7'), { wrapper });
   expect(result.current.isLoading).toBe(false);
-  expect(client.getQueryCache().find({ queryKey: ['mapping', 'simkl-lookup'] })).toBeUndefined();
+  expect(client.getQueryCache().find({ queryKey: ['mapping', 'simkl-item'] })).toBeUndefined();
 });
 
 test('a cold Trakt link resolves from its typed item read', () => {
@@ -238,18 +232,20 @@ test('a cold Trakt link resolves from its typed item read', () => {
   expect(result.current.isLoading).toBe(false);
 });
 
-test('IMDb and Serializd links resolve through Simkl and keep their own id', () => {
+test('IMDb and Serializd links read their TMDB record, with no Simkl request', async () => {
+  saveTmdbToken('tmdb-token');
   const { client, wrapper } = setup();
-  client.setQueryData(mappingQueryKeys.simklLookup({ imdb: 'tt123' }), item('simkl-1', {
-    externalIds: { simkl: 1 },
-  }));
-  client.setQueryData(mappingQueryKeys.simklLookup({ tmdb: 77, type: 'show' }), item('simkl-2', {
-    externalIds: { simkl: 2 },
-  }));
-  const resolve = (id: string) =>
-    renderHook(() => useResolvedMediaItem(id), { wrapper }).result.current.item?.externalIds;
-  expect(resolve('imdb-tt123')).toEqual({ simkl: 1, imdb: 'tt123' });
-  expect(resolve('serializd-77')).toEqual({ simkl: 2, tmdb: 77 });
+  client.setQueryData(mappingQueryKeys.tmdbImdbFind('tt123', 'tmdb'), {
+    kind: 'movie',
+    tmdbId: 603,
+  });
+  renderHook(() => useResolvedMediaItem('imdb-tt123'), { wrapper });
+  renderHook(() => useResolvedMediaItem('serializd-77'), { wrapper });
+  await waitFor(() => {
+    expect(urls.some((url) => url.includes('themoviedb.org/3/movie/603'))).toBe(true);
+    expect(urls.some((url) => url.includes('themoviedb.org/3/tv/77'))).toBe(true);
+  });
+  expect(urls.some((url) => url.includes('api.simkl.com'))).toBe(false);
 });
 
 test('a Letterboxd film page backs both a cold link and a cached card', () => {

@@ -115,9 +115,8 @@ const {
   mappingQueryKeys,
   useTraktIdentityQuery,
 } = await import('./mapping');
-const { setProviderClientId, clearProviderClientId, setProviderSession } = await import(
-  '@/state/session/tokens'
-);
+const { setProviderClientId, clearProviderClientId, clearProviderSession, setProviderSession } =
+  await import('@/state/session/tokens');
 const { clearTmdbToken } = await import('@/state/session/tmdb-token');
 
 beforeEach(() => {
@@ -297,6 +296,14 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
       unsubscribeIdentity();
       client.clear();
     }
+  });
+
+  test('without Trakt credentials or a usable Simkl session, asks nothing', async () => {
+    clearProviderSession('simkl');
+    const client = freshClient();
+    expect(await cachedTraktLookup(client, { source: 'tmdb', id: 949, kind: 'movie' })).toBeNull();
+    expect(client.getQueryCache().getAll().map((query) => query.state.status)).toEqual(['success']);
+    expect(requestedUrls).toEqual([]);
   });
 
   test('a Simkl miss (empty array) resolves to null, not an error', async () => {
@@ -969,7 +976,10 @@ describe('cachedSimklAnimeIds ids', () => {
   test('reads the ids of an anime match, and nothing for a show', async () => {
     routes = [
       ['/search/id', [{ type: 'anime', title: 'Frieren', ids: { simkl: 7 } }]],
-      ['/anime/7', { ids: { simkl: 7, tvdb: 424536, anilist: 154587 } }],
+      [
+        '/tv/7',
+        { type: 'anime', title: 'Frieren', ids: { simkl: 7, tvdb: 424536, anilist: 154587 } },
+      ],
     ];
     expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toMatchObject({
       simkl: 7,
@@ -977,7 +987,13 @@ describe('cachedSimklAnimeIds ids', () => {
     });
     routes = [['/search/id', [{ type: 'tv', title: 'Heat', ids: { simkl: 8 } }]]];
     expect(await cachedSimklAnimeIds(freshClient(), { tmdb: 1, type: 'show' })).toBeNull();
-    expect(requestedUrls.some((url) => url.includes('/anime/8'))).toBe(false);
+    expect(requestedUrls.some((url) => url.includes('/tv/8'))).toBe(false);
+  });
+
+  test('without a usable Simkl session, asks nothing', async () => {
+    clearProviderSession('simkl');
+    expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toBeNull();
+    expect(requestedUrls.some((url) => url.includes('api.simkl.com'))).toBe(false);
   });
 });
 

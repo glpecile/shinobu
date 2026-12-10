@@ -9,7 +9,6 @@ import type { SimklDeps } from './deps';
 import { simklAuthedHttp } from './session';
 import { simklHttp } from './http';
 import {
-  externalIdsFrom,
   normalizeActivities,
   normalizeAllItems,
   normalizeCalendarFile,
@@ -24,7 +23,6 @@ import {
   type SimklCalendarFile,
   type SimklLibrary,
   type SimklLibraryBucket,
-  type SimklIds,
   type SimklRatingsRaw,
   type SimklSearchIdMatch,
   type SimklTrendingItem,
@@ -266,15 +264,20 @@ export function lookupByExternalId(
 }
 
 /**
- * `/anime/{id}`: every id Simkl links to one of its anime records. Public,
- * client params only. The log path bridges through it when ani.zip hasn't
- * mapped a new release yet.
+ * One Simkl record with every id it links, by Simkl id, or null for an unknown
+ * id. Needs no user token.
  */
-export function getAnimeIds(
+export function getSimklItem(
   deps: SimklDeps,
   params: { simklId: number },
-): Effect.Effect<NormalizedMediaItem['externalIds'], ProviderError> {
-  return simklHttp<{ ids?: SimklIds } | null>(deps, `/anime/${params.simklId}`).pipe(
-    Effect.map((raw) => externalIdsFrom(raw?.ids)),
-  );
+): Effect.Effect<NormalizedMediaItem | null, ProviderError> {
+  return Effect.gen(function* () {
+    const raw = yield* simklHttp<SimklSearchIdMatch | unknown[] | null>(
+      deps,
+      `/tv/${params.simklId}?extended=full`,
+    );
+    if (raw == null || Array.isArray(raw)) return null;
+    const now = yield* Clock.currentTimeMillis;
+    return normalizeSearchIdMatch(raw, new Date(now).toISOString());
+  });
 }

@@ -392,6 +392,24 @@ export function findByTvdbId(
   );
 }
 
+/** The TMDB movie or show behind an IMDb title id, or null when TMDB has no match. */
+export function findByImdbId(
+  deps: TmdbDeps,
+  params: { imdbId: string },
+): Effect.Effect<{ kind: TmdbKind; tmdbId: number } | null, ProviderError> {
+  return tmdbRequest<TmdbFindResponse>(
+    deps,
+    `/find/${encodeURIComponent(params.imdbId)}?external_source=imdb_id`,
+  ).pipe(
+    Effect.map((response) => {
+      const movie = response.movie_results?.[0]?.id;
+      if (movie != null) return { kind: 'movie' as const, tmdbId: movie };
+      const tv = response.tv_results?.[0]?.id;
+      return tv != null ? { kind: 'tv' as const, tmdbId: tv } : null;
+    }),
+  );
+}
+
 /** The TMDB person behind an incoming `imdb.com/name/` link, or null when TMDB has no match. */
 export function getPersonByImdbId(
   deps: TmdbDeps,
