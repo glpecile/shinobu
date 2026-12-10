@@ -542,7 +542,6 @@ export function removeFromSimklWatchlist(
   }
 
   return Effect.gen(function* () {
-    // The removal must reach the account whose library passed the safety check.
     const grant = usableSimklSession(deps.tokens)?.refreshToken;
     if (grant == null) return yield* new ProviderAuthError({ provider, refreshFailed: true });
     const library = yield* getAllItems(deps, { status: 'plantowatch' });

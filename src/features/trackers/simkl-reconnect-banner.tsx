@@ -11,9 +11,7 @@ import { useSimklNeedsReconnect } from '@/state/session';
 
 /**
  * Shown while a stored Simkl session cannot be used: a session from before
- * AUTH V2, or one whose refresh Simkl refused. Until a reconnect, Simkl is out
- * of every read and log, so the home screen says so instead of only the
- * trackers card.
+ * AUTH V2, or one whose refresh Simkl refused.
  */
 export function SimklReconnectBanner({ className }: { className?: string }) {
   if (!useSimklNeedsReconnect()) return null;

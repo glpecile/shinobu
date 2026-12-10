@@ -48,7 +48,6 @@ describe('simklHttp', () => {
     );
     expect(error._tag).toBe('ProviderAuthError');
     if (error._tag === 'ProviderAuthError') {
-      // `simklAuthedHttp` owns the refresh.
       expect(error.refreshFailed).toBe(false);
     }
     expect(calls).toHaveLength(1);

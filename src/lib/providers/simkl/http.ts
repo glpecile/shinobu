@@ -62,7 +62,7 @@ function isRateLimitBody(text: string): boolean {
 
 /**
  * Lowest layer: one Simkl HTTP round-trip mapped into the ProviderError
- * taxonomy. A 401 is a refreshable auth error; `simklAuthedHttp` (auth.ts)
+ * taxonomy. A 401 is a refreshable auth error; `simklAuthedHttp` (session.ts)
  * owns the refresh and the retry.
  */
 export function simklHttp<A>(

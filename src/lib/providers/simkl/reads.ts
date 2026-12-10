@@ -202,7 +202,7 @@ export interface SimklLookupParams {
 /**
  * `/search/id` — how a foreign id (TMDB/IMDB/MAL/AniList/TVDB/AniDB) acquires
  * its Simkl identity before a write routes (plan 0034 KTD-6). Needs a Simkl
- * session: AUTH V2 refuses it without a user token. An unknown id is a `200 []`, so an empty array — never
+ * session. An unknown id is a `200 []`, so an empty array — never
  * an error — means "Simkl doesn't index this".
  */
 function lookupQuery(params: SimklLookupParams): URLSearchParams {

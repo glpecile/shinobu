@@ -12,7 +12,7 @@ export const SIMKL_API_BASE_URL = 'https://api.simkl.com';
  */
 export const SIMKL_CDN_BASE_URL = 'https://data.simkl.in';
 
-/** The AUTH V2 authorize page (the API host only serves the token grant). */
+/** The AUTH V2 authorize page. */
 export const SIMKL_AUTHORIZE_URL = 'https://simkl.com/oauth2/authorize';
 
 export const SIMKL_SCOPE = 'media:read media:write';
@@ -27,9 +27,7 @@ const SIMKL_APP_NAME = 'shinobu';
 const SIMKL_APP_VERSION = '1.0.0';
 
 /**
- * App-owned AUTH V2 public client id (PKCE, no secret). A V1 client id does
- * not work on the V2 endpoints. EXPO_PUBLIC_* vars are inlined into the
- * bundle, which is fine for a PKCE client id: it is public by design.
+ * App-owned AUTH V2 public client id (PKCE, no secret).
  */
 export function simklClientId(): string {
   return process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID ?? '';

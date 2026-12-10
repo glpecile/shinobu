@@ -116,8 +116,7 @@ const EXPIRY_SKEW_MS = 60_000;
 /**
  * A user-token Simkl call. Refreshes an expired token first, and refreshes
  * then retries once on a 401. With no usable session it fails as "reconnect
- * Simkl" and sends nothing: V2 answers every tokenless request outside the
- * public catalog with 401 `user_token_required`.
+ * Simkl" and sends nothing.
  */
 export function simklAuthedHttp<A>(
   deps: SimklDeps,

@@ -88,7 +88,7 @@ export function useHardcoverNeedsReconnect(): boolean {
   );
 }
 
-/** Reactive `simklNeedsReconnect`: drives the trackers-screen reconnect prompt. */
+/** Reactive `simklNeedsReconnect`. */
 export function useSimklNeedsReconnect(): boolean {
   return useSyncExternalStore(
     subscribe,
