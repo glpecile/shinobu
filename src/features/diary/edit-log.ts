@@ -124,6 +124,13 @@ export function movedInstant(
   return (at > now ? now : at).toISOString();
 }
 
+/** Local noon on `day`, or `now` when noon is still to come. */
+export function noonInstant(day: string, now: Date): string {
+  const [year, month, date] = day.split('-').map(Number);
+  const noon = new Date(year, month - 1, date, 12);
+  return (noon > now ? now : noon).toISOString();
+}
+
 export function providerEdit(
   variables: LogEditVariables,
   provider: ProviderId,

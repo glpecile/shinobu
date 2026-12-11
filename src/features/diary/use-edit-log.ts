@@ -27,6 +27,7 @@ import { traktDeps } from '@/state/queries/trakt';
 import {
   isDeviceOnly,
   nativeLogId,
+  noonInstant,
   providerEdit,
   remoteProviders,
   simklEpisode,
@@ -76,10 +77,12 @@ const EDITORS: Partial<
     setDiaryDate(log.id, watchedAt);
     return OK;
   },
-  [Provider.Hardcover]: async ({ log, watchedAt }) => {
+  [Provider.Hardcover]: async ({ log, watchedAt, day }) => {
     if (watchedAt == null) return OK;
     const journalId = nativeLogId(log) ?? missingId(Provider.Hardcover);
-    return Effect.runPromise(editHardcoverJournalDate(hardcoverDeps(), journalId, watchedAt));
+    return Effect.runPromise(
+      editHardcoverJournalDate(hardcoverDeps(), journalId, noonInstant(day, new Date())),
+    );
   },
   [Provider.Serializd]: async (edit) => {
     const reviewId = nativeLogId(edit.log) ?? missingId(Provider.Serializd);

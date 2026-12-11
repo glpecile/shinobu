@@ -164,7 +164,10 @@ export function logToHardcover(
   });
 }
 
-/** Moves one reading journal entry, the row a diary log comes from. The read's own dates stay. */
+/**
+ * Moves one reading journal entry. Hardcover dates it by the day `actionAt` falls on in the
+ * account's time zone, so `actionAt` is an instant and never a bare day. The read's own dates stay.
+ */
 export function editHardcoverJournalDate(
   deps: HardcoverDeps,
   journalId: number,

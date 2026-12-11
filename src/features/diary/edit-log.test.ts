@@ -9,6 +9,7 @@ import {
   likedOn,
   movedInstant,
   nativeLogId,
+  noonInstant,
   providerEdit,
   remoteProviders,
   simklEpisode,
@@ -64,6 +65,12 @@ test('movedInstant keeps the local time on the new day, capped at now', () => {
   expect(movedInstant({ watchedAt: '2026-12-01' }, '2026-12-02', now)).toBe(
     new Date(2026, 11, 2).toISOString(),
   );
+});
+
+test('noonInstant is local noon on the day, capped at now', () => {
+  const now = new Date(2026, 11, 9, 9, 0, 0);
+  expect(noonInstant('2026-11-25', now)).toBe(new Date(2026, 10, 25, 12).toISOString());
+  expect(noonInstant('2026-12-09', now)).toBe(now.toISOString());
 });
 
 test('an edit goes only to providers that hold the log and keep it remotely', () => {
