@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-05",
+  "fetchedAt": "2026-12-11",
   "franchises": [
     {
       "name": "The Apothecary Diaries",
@@ -2386,6 +2386,89 @@
           "anilist": 146065,
           "tvdb": 371310,
           "mal": 51179,
+          "simkl": 1863030,
+          "simklEpisodes": [
+            {
+              "episode": 1,
+              "type": "episode",
+              "date": "2023-07-10T00:00:00+09:00"
+            },
+            {
+              "episode": 2,
+              "type": "episode",
+              "date": "2023-07-17T00:00:00+09:00"
+            },
+            {
+              "episode": 3,
+              "type": "episode",
+              "date": "2023-07-24T00:00:00+09:00"
+            },
+            {
+              "episode": 4,
+              "type": "episode",
+              "date": "2023-07-31T00:00:00+09:00"
+            },
+            {
+              "episode": 5,
+              "type": "episode",
+              "date": "2023-08-07T00:00:00+09:00"
+            },
+            {
+              "episode": 6,
+              "type": "episode",
+              "date": "2023-08-14T00:00:00+09:00"
+            },
+            {
+              "episode": 7,
+              "type": "episode",
+              "date": "2023-08-21T00:00:00+09:00"
+            },
+            {
+              "episode": 8,
+              "type": "episode",
+              "date": "2023-08-28T00:00:00+09:00"
+            },
+            {
+              "episode": 9,
+              "type": "episode",
+              "date": "2023-09-04T00:00:00+09:00"
+            },
+            {
+              "episode": 10,
+              "type": "episode",
+              "date": "2023-09-11T00:00:00+09:00"
+            },
+            {
+              "episode": 11,
+              "type": "episode",
+              "date": "2023-09-18T00:00:00+09:00"
+            },
+            {
+              "episode": 12,
+              "type": "episode",
+              "date": "2023-09-25T00:00:00+09:00"
+            },
+            {
+              "episode": 1,
+              "type": "special",
+              "date": "2023-07-03T00:00:00+09:00"
+            },
+            {
+              "episode": 2,
+              "type": "special",
+              "date": "2023-06-25T00:00:00+09:00"
+            },
+            {
+              "episode": 3,
+              "type": "special",
+              "date": "2023-08-06T00:00:00+09:00"
+            },
+            {
+              "episode": 4,
+              "type": "special",
+              "date": "2023-09-10T00:00:00+09:00"
+            }
+          ],
           "episodes": 13,
           "airing": [
             {
@@ -2530,6 +2613,22 @@
             "S2": {},
             "S3": {},
             "S4": {}
+          },
+          "zipIds": {
+            "anilist": 146065,
+            "tvdb": 371310,
+            "tmdb": 94664,
+            "imdb": "tt13293588",
+            "mal": 51179,
+            "type": "TV"
+          },
+          "simklIds": {
+            "simkl": 1863030,
+            "tmdb": 94664,
+            "tvdb": 371310,
+            "mal": 51179,
+            "anilist": 146065,
+            "imdb": "tt13293588"
           }
         },
         {
@@ -2831,6 +2930,465 @@
               "airDate": "2026-09-28"
             },
             "S1": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Koori no Jouheki",
+      "tmdb": 283428,
+      "layout": [
+        {
+          "season": 1,
+          "episodeCount": 28
+        }
+      ],
+      "cours": [
+        {
+          "anilist": 186497,
+          "tvdb": 459627,
+          "mal": 60852,
+          "episodes": 14,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1775141760
+            },
+            {
+              "episode": 2,
+              "airingAt": 1775746560
+            },
+            {
+              "episode": 3,
+              "airingAt": 1776351360
+            },
+            {
+              "episode": 4,
+              "airingAt": 1776956160
+            },
+            {
+              "episode": 5,
+              "airingAt": 1777560960
+            },
+            {
+              "episode": 6,
+              "airingAt": 1778165760
+            },
+            {
+              "episode": 7,
+              "airingAt": 1778770560
+            },
+            {
+              "episode": 8,
+              "airingAt": 1779375360
+            },
+            {
+              "episode": 9,
+              "airingAt": 1779980160
+            },
+            {
+              "episode": 10,
+              "airingAt": 1780584960
+            },
+            {
+              "episode": 11,
+              "airingAt": 1781189760
+            },
+            {
+              "episode": 12,
+              "airingAt": 1781794560
+            },
+            {
+              "episode": 13,
+              "airingAt": 1782399360
+            },
+            {
+              "episode": 14,
+              "airingAt": 1783004160
+            }
+          ],
+          "prequel": null,
+          "later": [
+            184951,
+            213805
+          ],
+          "zipEpisodes": {
+            "1": {
+              "seasonNumber": 1,
+              "episodeNumber": 1,
+              "absoluteEpisodeNumber": 1,
+              "airDate": "2026-04-02"
+            },
+            "2": {
+              "seasonNumber": 1,
+              "episodeNumber": 2,
+              "absoluteEpisodeNumber": 2,
+              "airDate": "2026-04-09"
+            },
+            "3": {
+              "seasonNumber": 1,
+              "episodeNumber": 3,
+              "absoluteEpisodeNumber": 3,
+              "airDate": "2026-04-17"
+            },
+            "4": {
+              "seasonNumber": 1,
+              "episodeNumber": 4,
+              "absoluteEpisodeNumber": 4,
+              "airDate": "2026-04-23"
+            },
+            "5": {
+              "seasonNumber": 1,
+              "episodeNumber": 5,
+              "absoluteEpisodeNumber": 5,
+              "airDate": "2026-04-30"
+            },
+            "6": {
+              "seasonNumber": 1,
+              "episodeNumber": 6,
+              "absoluteEpisodeNumber": 6,
+              "airDate": "2026-05-07"
+            },
+            "7": {
+              "seasonNumber": 1,
+              "episodeNumber": 7,
+              "absoluteEpisodeNumber": 7,
+              "airDate": "2026-05-14"
+            },
+            "8": {
+              "seasonNumber": 1,
+              "episodeNumber": 8,
+              "absoluteEpisodeNumber": 8,
+              "airDate": "2026-05-21"
+            },
+            "9": {
+              "seasonNumber": 1,
+              "episodeNumber": 9,
+              "absoluteEpisodeNumber": 9,
+              "airDate": "2026-05-28"
+            },
+            "10": {
+              "seasonNumber": 1,
+              "episodeNumber": 10,
+              "absoluteEpisodeNumber": 10,
+              "airDate": "2026-06-04"
+            },
+            "11": {
+              "seasonNumber": 1,
+              "episodeNumber": 11,
+              "absoluteEpisodeNumber": 11,
+              "airDate": "2026-06-11"
+            },
+            "12": {
+              "seasonNumber": 1,
+              "episodeNumber": 12,
+              "absoluteEpisodeNumber": 12,
+              "airDate": "2026-06-18"
+            },
+            "13": {
+              "seasonNumber": 1,
+              "episodeNumber": 13,
+              "absoluteEpisodeNumber": 13,
+              "airDate": "2026-06-25"
+            },
+            "14": {
+              "seasonNumber": 1,
+              "episodeNumber": 14,
+              "absoluteEpisodeNumber": 14,
+              "airDate": "2026-07-02"
+            }
+          }
+        },
+        {
+          "anilist": 213805,
+          "mal": 64534,
+          "simkl": 3173582,
+          "simklEpisodes": [
+            {
+              "episode": 1,
+              "type": "episode",
+              "date": "2026-10-01T23:56:00+09:00"
+            },
+            {
+              "episode": 2,
+              "type": "episode",
+              "date": "2026-10-08T23:56:00+09:00"
+            },
+            {
+              "episode": 3,
+              "type": "episode",
+              "date": "2026-10-15T23:56:00+09:00"
+            },
+            {
+              "episode": 4,
+              "type": "episode",
+              "date": "2026-10-22T23:56:00+09:00"
+            },
+            {
+              "episode": 5,
+              "type": "episode",
+              "date": "2026-10-29T23:56:00+09:00"
+            },
+            {
+              "episode": 6,
+              "type": "episode",
+              "date": "2026-11-05T23:56:00+09:00"
+            },
+            {
+              "episode": 7,
+              "type": "episode",
+              "date": "2026-11-12T23:56:00+09:00"
+            },
+            {
+              "episode": 8,
+              "type": "episode",
+              "date": "2026-11-19T23:56:00+09:00"
+            },
+            {
+              "episode": 9,
+              "type": "episode",
+              "date": "2026-11-26T23:56:00+09:00"
+            },
+            {
+              "episode": 10,
+              "type": "episode",
+              "date": "2026-12-03T23:56:00+09:00"
+            },
+            {
+              "episode": 11,
+              "type": "episode",
+              "date": "2026-12-10T23:56:00+09:00"
+            },
+            {
+              "episode": 12,
+              "type": "episode",
+              "date": "2026-12-17T23:56:00+09:00"
+            },
+            {
+              "episode": 13,
+              "type": "episode",
+              "date": "2026-12-24T23:56:00+09:00"
+            }
+          ],
+          "episodes": 13,
+          "airing": [
+            {
+              "episode": 1,
+              "airingAt": 1790868360
+            },
+            {
+              "episode": 2,
+              "airingAt": 1791471360
+            },
+            {
+              "episode": 3,
+              "airingAt": 1792076160
+            },
+            {
+              "episode": 4,
+              "airingAt": 1792681260
+            },
+            {
+              "episode": 5,
+              "airingAt": 1793285760
+            },
+            {
+              "episode": 6,
+              "airingAt": 1793890560
+            },
+            {
+              "episode": 7,
+              "airingAt": 1794495360
+            },
+            {
+              "episode": 8,
+              "airingAt": 1795100160
+            },
+            {
+              "episode": 9,
+              "airingAt": 1795704960
+            },
+            {
+              "episode": 10,
+              "airingAt": 1796309760
+            },
+            {
+              "episode": 11,
+              "airingAt": 1796914560
+            },
+            {
+              "episode": 12,
+              "airingAt": 1797519360
+            },
+            {
+              "episode": 13,
+              "airingAt": 1798124160
+            }
+          ],
+          "prequel": {
+            "id": 186497,
+            "episodes": 14
+          },
+          "later": [],
+          "zipEpisodes": {},
+          "zipIds": {
+            "anilist": 213805,
+            "mal": 64534,
+            "type": "TV"
+          },
+          "simklIds": {
+            "simkl": 3173582,
+            "tmdb": 283428,
+            "tvdb": 459627,
+            "mal": 64534,
+            "anilist": 213805,
+            "imdb": "tt39123061"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Devils' Crest",
+      "tmdb": 328010,
+      "layout": [
+        {
+          "season": 1,
+          "episodeCount": 10
+        }
+      ],
+      "cours": [
+        {
+          "anilist": 203275,
+          "mal": 63045,
+          "simkl": 2953770,
+          "simklEpisodes": [
+            {
+              "episode": 1,
+              "type": "episode",
+              "date": "2026-11-06T21:00:00+09:00"
+            },
+            {
+              "episode": 2,
+              "type": "episode",
+              "date": "2026-11-06T21:00:00+09:00"
+            },
+            {
+              "episode": 3,
+              "type": "episode",
+              "date": "2026-11-13T21:00:00+09:00"
+            },
+            {
+              "episode": 4,
+              "type": "episode",
+              "date": "2026-11-20T21:00:00+09:00"
+            },
+            {
+              "episode": 5,
+              "type": "episode",
+              "date": "2026-11-27T21:00:00+09:00"
+            },
+            {
+              "episode": 6,
+              "type": "episode",
+              "date": "2026-12-04T21:00:00+09:00"
+            },
+            {
+              "episode": 7,
+              "type": "episode",
+              "date": "2026-12-11T21:00:00+09:00"
+            },
+            {
+              "episode": 8,
+              "type": "episode",
+              "date": "2026-12-18T21:00:00+09:00"
+            },
+            {
+              "episode": 9,
+              "type": "episode",
+              "date": "2026-12-25T21:00:00+09:00"
+            },
+            {
+              "episode": 10,
+              "type": "episode",
+              "date": "2027-01-01T21:00:00+09:00"
+            },
+            {
+              "episode": 11,
+              "type": "episode",
+              "date": "2027-01-08T21:00:00+09:00"
+            },
+            {
+              "episode": 12,
+              "type": "episode",
+              "date": "2027-01-15T21:00:00+09:00"
+            }
+          ],
+          "episodes": null,
+          "airing": [
+            {
+              "episode": 2,
+              "airingAt": 1793966400
+            },
+            {
+              "episode": 3,
+              "airingAt": 1794571200
+            },
+            {
+              "episode": 4,
+              "airingAt": 1795176000
+            },
+            {
+              "episode": 5,
+              "airingAt": 1795780800
+            },
+            {
+              "episode": 6,
+              "airingAt": 1796385600
+            },
+            {
+              "episode": 7,
+              "airingAt": 1796990400
+            },
+            {
+              "episode": 8,
+              "airingAt": 1797595200
+            },
+            {
+              "episode": 9,
+              "airingAt": 1798200000
+            },
+            {
+              "episode": 10,
+              "airingAt": 1798804800
+            },
+            {
+              "episode": 11,
+              "airingAt": 1799409600
+            },
+            {
+              "episode": 12,
+              "airingAt": 1800014400
+            },
+            {
+              "episode": 13,
+              "airingAt": 1800619200
+            }
+          ],
+          "prequel": "none",
+          "later": [],
+          "zipEpisodes": {},
+          "zipIds": {
+            "anilist": 203275,
+            "mal": 63045,
+            "type": "TV"
+          },
+          "simklIds": {
+            "simkl": 2953770,
+            "tmdb": 328010,
+            "tvdb": 471128,
+            "mal": 63045,
+            "anilist": 203275,
+            "imdb": "tt41054228"
           }
         }
       ]
