@@ -76,7 +76,7 @@ test('an edit goes only to providers that hold the log and keep it remotely', ()
         log({ id: 'letterboxd-letterboxd-watch-7', provider: 'letterboxd' }),
       ]),
     ),
-  ).toEqual(['trakt', 'letterboxd']);
+  ).toEqual(['trakt', 'hardcover', 'letterboxd']);
 
   const film = { ...item, isFilm: true };
   expect(isDeviceOnly(log({ id: 'anilist-1', provider: 'anilist', item: film }))).toBe(false);

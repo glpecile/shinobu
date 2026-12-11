@@ -39,11 +39,18 @@ const UPDATE_READ = `mutation UpdateRead($id: Int!, $object: DatesReadInput!) {
 const REMOVE_BOOK = `mutation RemoveBook($id: Int!) {
   delete_user_book(id: $id) { id }
 }`;
+const UPDATE_JOURNAL = `mutation UpdateJournal($id: Int!, $object: ReadingJournalUpdateType!) {
+  update_reading_journal(id: $id, object: $object) { errors id }
+}`;
 
 const mutationResult = Schema.Record(
   Schema.String,
   Schema.NullOr(
-    Schema.Struct({ error: optionalNullable(Schema.String), id: optionalNullable(Schema.Number) }),
+    Schema.Struct({
+      error: optionalNullable(Schema.String),
+      errors: optionalNullable(Schema.Array(Schema.NullOr(Schema.String))),
+      id: optionalNullable(Schema.Number),
+    }),
   ),
 );
 
@@ -62,12 +69,13 @@ function mutate(
     ),
     Effect.flatMap((data) => {
       const result = Object.values(data)[0];
-      if (result?.error != null || result?.id == null) {
+      const error = result?.error ?? result?.errors?.find((message) => message != null);
+      if (error != null || result?.id == null) {
         return Effect.fail(
           new ProviderNetworkError({
             provider,
             retryable: false,
-            cause: new Error(result?.error ?? 'Hardcover did not save the change'),
+            cause: new Error(error ?? 'Hardcover did not save the change'),
           }),
         );
       }
@@ -154,6 +162,17 @@ export function logToHardcover(
     });
     return { status: 'ok' };
   });
+}
+
+/** Moves one reading journal entry, the row a diary log comes from. The read's own dates stay. */
+export function editHardcoverJournalDate(
+  deps: HardcoverDeps,
+  journalId: number,
+  actionAt: string,
+): Effect.Effect<ProviderWriteResult, ProviderError> {
+  return mutate(deps, UPDATE_JOURNAL, { id: journalId, object: { action_at: actionAt } }).pipe(
+    Effect.as({ status: 'ok' as const }),
+  );
 }
 
 export const STATUS_NAMES: Record<number, string> = {

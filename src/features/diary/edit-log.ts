@@ -10,6 +10,7 @@ const EDITABLE: Partial<Record<ProviderId, readonly EditField[]>> = {
   [Provider.Simkl]: ['date'],
   [Provider.Trakt]: ['date'],
   [Provider.AniList]: ['date'],
+  [Provider.Hardcover]: ['date'],
 };
 
 /** Tags to add to and remove from each provider's own current tags. */
@@ -153,7 +154,7 @@ export function simklEpisode(log: NormalizedDiaryEntry): { season: number; numbe
   return match == null ? null : { season: Number(match[1]), number: Number(match[2]) };
 }
 
-/** The number after the provider prefix: Trakt's history id, Serializd's review id. */
+/** The number after the provider prefix: Trakt's history id, Serializd's review id, Hardcover's journal id. */
 export function nativeLogId(log: NormalizedDiaryEntry): number | null {
   const match = /-(\d+)$/.exec(log.id);
   return match == null ? null : Number(match[1]);

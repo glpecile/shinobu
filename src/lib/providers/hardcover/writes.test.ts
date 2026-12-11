@@ -10,6 +10,7 @@ mock.module('react-native-mmkv', () => ({
 
 const {
   addToHardcoverReadingList,
+  editHardcoverJournalDate,
   logToHardcover,
   removeFromHardcoverReadingList,
   setHardcoverTrackingStatus,
@@ -225,6 +226,33 @@ describe('refusals', () => {
     const removed = await run(removeFromHardcoverReadingList(unread.deps, BOOK));
     expect([added._tag, removed._tag]).toEqual(['Failure', 'Failure']);
     expect(unread.mutations).toEqual([]);
+  });
+});
+
+describe('editHardcoverJournalDate', () => {
+  test('sends only the new action_at for the journal id, and an errors array fails the write', async () => {
+    const sent: unknown[] = [];
+    const journal = (answer: unknown): HardcoverDeps => ({
+      ...library(null).deps,
+      fetch: async (_input, init) => {
+        sent.push(JSON.parse(String(init?.body)).variables);
+        return Response.json({ data: { update_reading_journal: answer } });
+      },
+    });
+
+    const saved = await run(
+      editHardcoverJournalDate(journal({ errors: [], id: 55 }), 55, PAST.at),
+    );
+    expect(saved).toMatchObject({ _tag: 'Success', success: { status: 'ok' } });
+    expect(sent).toEqual([{ id: 55, object: { action_at: PAST.at } }]);
+
+    const refused = await run(
+      editHardcoverJournalDate(journal({ errors: ['Not yours'], id: null }), 55, PAST.at),
+    );
+    expect(refused).toMatchObject({
+      _tag: 'Failure',
+      failure: { _tag: 'ProviderNetworkError', retryable: false },
+    });
   });
 });
 
