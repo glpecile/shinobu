@@ -281,3 +281,34 @@ export function getSimklItem(
     return normalizeSearchIdMatch(raw, new Date(now).toISOString());
   });
 }
+
+export interface SimklEpisodeRow {
+  episode?: number | null;
+  type?: string | null;
+  date?: string | null;
+}
+
+/** `/anime/episodes/{id}`: a Simkl anime's episodes and specials. Needs no user token. */
+export function getSimklAnimeEpisodes(
+  deps: SimklDeps,
+  params: { simklId: number },
+): Effect.Effect<readonly SimklEpisodeRow[], ProviderError> {
+  return simklHttp<SimklEpisodeRow[] | null>(deps, `/anime/episodes/${params.simklId}`).pipe(
+    Effect.map((rows) => (Array.isArray(rows) ? rows : [])),
+  );
+}
+
+/**
+ * Whether Simkl numbers the regular episodes 1..n, as AniList does: no special
+ * airs on or before episode 1. `false` when the list cannot show it.
+ */
+export function simklNumbersFromOne(rows: readonly SimklEpisodeRow[]): boolean {
+  const first = rows.find((row) => row.type === 'episode' && row.episode === 1);
+  const premiere = Date.parse(first?.date ?? '');
+  if (!Number.isFinite(premiere)) return false;
+  return rows.every((row) => {
+    if (row.type === 'episode') return true;
+    const day = Date.parse(row.date ?? '');
+    return Number.isFinite(day) && day > premiere;
+  });
+}

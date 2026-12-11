@@ -10,6 +10,7 @@ import {
   getTrending,
   getUserSettings,
   lookupByExternalId,
+  simklNumbersFromOne,
 } from './reads';
 
 interface RecordedCall {
@@ -188,5 +189,32 @@ describe('public CDN reads', () => {
     expect(calls[3]!.url.pathname).toBe('/discover/trending/tv/today_100.json');
     expect(calls[4]!.url.pathname).toBe('/discover/trending/anime/month_100.json');
     for (const call of calls) expect(headersOf(call).Authorization).toBeUndefined();
+  });
+});
+
+describe('simklNumbersFromOne', () => {
+  const episode = (n: number, date: string) => ({ episode: n, type: 'episode', date });
+
+  test('regular episodes alone, or specials after episode 1, number from one', () => {
+    expect(simklNumbersFromOne([episode(1, '2026-10-01'), episode(2, '2026-10-08')])).toBe(true);
+    expect(
+      simklNumbersFromOne([
+        episode(1, '2026-10-01'),
+        { episode: 1, type: 'special', date: '2026-10-20' },
+      ]),
+    ).toBe(true);
+  });
+
+  test('a special on or before episode 1, or an undated one, shifts the numbers', () => {
+    expect(
+      simklNumbersFromOne([
+        episode(1, '2023-07-10'),
+        { episode: 1, type: 'special', date: '2023-07-03' },
+      ]),
+    ).toBe(false);
+    expect(
+      simklNumbersFromOne([episode(1, '2026-10-01'), { episode: 1, type: 'special', date: null }]),
+    ).toBe(false);
+    expect(simklNumbersFromOne([])).toBe(false);
   });
 });

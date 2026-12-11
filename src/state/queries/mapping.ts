@@ -33,8 +33,10 @@ import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import { watchedKeysInLayout } from '@/lib/providers/mapping/season-layout';
 import {
+  getSimklAnimeEpisodes,
   getSimklItem,
   lookupByExternalId as lookupSimklByExternalId,
+  simklNumbersFromOne,
   type SimklLookupParams,
 } from '@/lib/providers/simkl/reads';
 import {
@@ -158,6 +160,7 @@ export const mappingQueryKeys = {
   simklLookup: (params: SimklLookupParams, via: SimklVia) =>
     ['mapping', 'simkl-lookup', params, via] as const,
   simklItem: (simklId: number) => ['mapping', 'simkl-item', simklId] as const,
+  simklEpisodes: (simklId: number) => ['mapping', 'simkl-episodes', simklId] as const,
   anilistFilmSearch: (title: string, year: number | undefined) =>
     ['mapping', 'anilist-film-search', title, year ?? 'any'] as const,
   anilistTitleSearch: (type: string, title: string, year: number | undefined) =>
@@ -756,6 +759,31 @@ export async function cachedSimklAnimeIds(
   if (simklId == null) return null;
   const item = await queryClient.fetchQuery(simklItemQuery(simklId)).catch(nullUnlessCancelled);
   return item?.externalIds ?? null;
+}
+
+/**
+ * Whether Simkl's own record for the AniList entry numbers its episodes as
+ * AniList does. False without a usable Simkl session or on any miss.
+ */
+export async function cachedSimklNumbersMatchAniList(
+  queryClient: QueryClient,
+  anilistId: number,
+): Promise<boolean> {
+  const ids = await cachedSimklAnimeIds(queryClient, { anilist: anilistId });
+  const simklId = ids?.anilist === anilistId ? ids.simkl : undefined;
+  if (simklId == null) return false;
+  const rows = await queryClient
+    .fetchQuery({
+      queryKey: mappingQueryKeys.simklEpisodes(simklId),
+      queryFn: async ({ signal }) => {
+        await simklSlot(signal);
+        return Effect.runPromise(getSimklAnimeEpisodes(simklDeps(), { simklId }), { signal });
+      },
+      staleTime: EPISODE_MAP_STALE_MS,
+      gcTime: EPISODE_MAP_STALE_MS,
+    })
+    .catch(nullUnlessCancelled);
+  return rows != null && simklNumbersFromOne(rows);
 }
 
 function simklItemQuery(simklId: number) {

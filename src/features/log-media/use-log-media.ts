@@ -57,6 +57,7 @@ import {
   cachedAniZipEpisodeMap,
   cachedAniZipIds,
   cachedSeasonLayout,
+  cachedSimklNumbersMatchAniList,
   cachedTmdbTvIdByTvdb,
 } from '@/state/queries/mapping';
 import { PROVIDERS } from '@/lib/providers/registry';
@@ -671,6 +672,13 @@ async function resolveLogPlan(
         }),
   ]);
   const verifiedMap = own != null && own !== 'unverified' && own.size > 0 ? own : null;
+  const simklAligned =
+    verifiedMap == null &&
+    own !== 'unverified' &&
+    anilistId != null &&
+    crossEntryDomains &&
+    (await cachedSimklNumbersMatchAniList(queryClient, anilistId));
+  const knownMap = verifiedMap ?? (simklAligned ? new Map() : null);
   const entrySkip = 'ani.zip could not verify episode alignment for this entry';
   if (legacySimklReplay && (verifiedMap == null || isShiftedMap(verifiedMap))) {
     for (const provider of targets) mappingSkips.set(provider, entrySkip);
@@ -678,17 +686,17 @@ async function resolveLogPlan(
   }
   const remappedAniList =
     simklOrigin && anilistId != null
-      ? verifiedMap == null
+      ? knownMap == null
         ? 'missing'
-        : anilistEntryNumbers(verifiedMap, entryInput)
+        : anilistEntryNumbers(knownMap, entryInput)
       : null;
   const anilistEntry = remappedAniList === 'missing' ? null : (remappedAniList ?? entryInput);
   const simklEntry = simklOrigin
     ? entryInput
     : crossEntryDomains
-      ? verifiedMap == null
+      ? knownMap == null
         ? 'missing'
-        : anidbEntryNumbers(verifiedMap, entryInput)
+        : anidbEntryNumbers(knownMap, entryInput)
       : null;
   if (anilistEntry == null && targets.includes(Provider.AniList)) {
     mappingSkips.set(Provider.AniList, entrySkip);
