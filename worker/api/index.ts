@@ -6,8 +6,10 @@ import {
 } from './letterboxd-write-spike';
 import { handleRedditProxy, isRedditProxyRequest } from './reddit-proxy';
 import { handleSerializdProxy, isSerializdProxyRequest } from './serializd-proxy';
+import { handleSimklPublicId, isSimklPublicIdRequest } from './simkl-public-id';
 
 const routes = [
+  { matches: isSimklPublicIdRequest, handle: handleSimklPublicId },
   { matches: isFourchanProxyRequest, handle: handleFourchanProxy },
   { matches: isRedditProxyRequest, handle: handleRedditProxy },
   { matches: isLetterboxdWriteSpikeRequest, handle: handleLetterboxdWriteSpike },

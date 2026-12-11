@@ -9,6 +9,7 @@
     // Handle API routes before the asset 404 and inject link previews on dynamic routes.
     "run_worker_first": [
       "/api/serializd/*",
+      "/api/simkl/*",
       "/api/letterboxd/*",
       "/api/fourchan/*",
       "/api/reddit/*",

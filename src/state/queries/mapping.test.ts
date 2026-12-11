@@ -48,10 +48,12 @@ let routes: Array<[match: string, body: unknown, status?: number]> = [];
 let pendingResponse: { promise: Promise<Response>; started: () => void } | undefined;
 let onFetch: (() => void) | undefined;
 const requestedUrls: string[] = [];
+let publicId: number | null = null;
 mock.module('@/lib/http/client', () => ({
   httpFetch: async (input: RequestInfo | URL): Promise<Response> => {
     const url = String(input);
     requestedUrls.push(url);
+    if (url.includes('/api/simkl/public-id')) return Response.json({ simklId: publicId });
     onFetch?.();
     if (pendingResponse != null) {
       pendingResponse.started();
@@ -125,6 +127,7 @@ beforeEach(() => {
   pendingResponse = undefined;
   onFetch = undefined;
   requestedUrls.length = 0;
+  publicId = null;
   // Trakt credentials are BYO-only after detachment (plan 0034 R12) — the
   // stored client id is the whole gate; `store.clear()` above already wiped
   // it, this is belt-and-braces for readers.
@@ -231,7 +234,7 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
     client.clear();
   });
 
-  test('a Simkl failure is an error for the public lookup and a miss for identity, and no session asks nothing', async () => {
+  test('a Simkl failure is an error for the lookup and a miss for identity, and a public miss is cached', async () => {
     routes = [['api.simkl.com/search/id', {}, 429]];
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     let publicLookup!: ReturnType<typeof useSimklLookupQuery>;
@@ -268,7 +271,8 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
         .getAll()
         .map((query) => query.state.status),
     ).toEqual(['success']);
-    expect(requestedUrls).toEqual([]);
+    expect(requestedUrls).toHaveLength(1);
+    expect(requestedUrls[0]).toContain('/api/simkl/public-id?');
   });
 
   test('unmounting a variant poster keeps the active detail identity request alive', async () => {
@@ -497,7 +501,7 @@ describe('cachedSimklAnimeIds', () => {
     }
   });
 
-  test('reads the ids of an anime match, nothing for a show, and asks nothing without a session', async () => {
+  test('reads anime ids with a session, rejects a show, and uses the public bridge without a session', async () => {
     routes = [
       ['/search/id', [{ type: 'anime', title: 'Frieren', ids: { simkl: 7 } }]],
       [
@@ -515,8 +519,18 @@ describe('cachedSimklAnimeIds', () => {
 
     requestedUrls.length = 0;
     clearProviderSession('simkl');
-    expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toBeNull();
-    expect(requestedUrls.some((url) => url.includes('api.simkl.com'))).toBe(false);
+    publicId = 7;
+    routes = [
+      [
+        '/tv/7',
+        { type: 'anime', title: 'Frieren', ids: { simkl: 7, tvdb: 424536, anilist: 154587 } },
+      ],
+    ];
+    expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toMatchObject({
+      simkl: 7,
+      tvdb: 424536,
+    });
+    expect(requestedUrls.some((url) => url.includes('/search/id'))).toBe(false);
   });
 });
 
