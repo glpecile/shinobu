@@ -16,16 +16,13 @@ const seasons = [
 ];
 
 describe('episodeNeighbours', () => {
-  test('crosses season boundaries and stops at the ends', () => {
+  test('crosses season boundaries, stops at the ends, and never pairs specials', () => {
     expect(episodeNeighbours(seasons, 1, 1)).toEqual({ next: { season: 1, number: 2 } });
     expect(episodeNeighbours(seasons, 1, 2)).toEqual({
       prev: { season: 1, number: 1 },
       next: { season: 2, number: 1 },
     });
     expect(episodeNeighbours(seasons, 2, 1)).toEqual({ prev: { season: 1, number: 2 } });
-  });
-
-  test('specials never neighbour regular episodes', () => {
     expect(episodeNeighbours(seasons, 0, 1)).toEqual({});
     expect(episodeNeighbours(seasons, 3, 1)).toEqual({});
   });

@@ -23,7 +23,9 @@ const item = (extra: Partial<NormalizedMediaItem> = {}): NormalizedMediaItem => 
 });
 
 function entry(
-  overrides: Partial<UpNextEpisodeEntry> & { episode: UpNextEpisodeEntry['episode'] },
+  overrides: Partial<UpNextEpisodeEntry> & {
+    episode: UpNextEpisodeEntry['episode'];
+  },
 ): UpNextEpisodeEntry {
   return {
     kind: 'episode',
@@ -50,7 +52,7 @@ describe('catchUpQueue', () => {
     expect(airedAnimeEpisodes(item(), undated, null)).toEqual([]);
   });
 
-  test('detail-page queues stay after the requested episode, ordered across seasons without specials', () => {
+  test('detail-page queues start at the requested episode, keep its numbering domain and skip specials', () => {
     expect(
       catalogueCatchUpQueue({ season: 1, number: 3 }, [
         { season: 2, number: 2 },
@@ -67,9 +69,6 @@ describe('catchUpQueue', () => {
     expect(catalogueCatchUpQueue({ season: 0, number: 1 }, [{ season: 1, number: 1 }])).toEqual([
       { season: 0, number: 1 },
     ]);
-  });
-
-  test('entry-relative detail queues preserve gaps and never fabricate a canonical season', () => {
     expect(
       catalogueCatchUpQueue({ number: 3 }, [
         { number: 6 },
@@ -81,34 +80,42 @@ describe('catchUpQueue', () => {
     expect(catalogueCatchUpQueue({ number: 3 }, [])).toEqual([{ number: 3 }]);
   });
 
-  test('one behind (or unknown) is the entry alone', () => {
-    const one = entry({ episode: { number: 3, title: 'T' }, episodesBehind: 1 });
-    expect(catchUpQueue(one, {})).toEqual([{ number: 3, title: 'T' }]);
-    const unknown = entry({ episode: { season: 2, number: 3 } });
-    expect(catchUpQueue(unknown, {})).toEqual([{ season: 2, number: 3 }]);
-  });
-
-  test('AniList counts up from the pointer for exactly `episodesBehind`', () => {
-    const e = entry({ episode: { number: 3 }, episodesBehind: 4 });
-    expect(catchUpQueue(e, {})).toEqual([
-      { number: 3 },
-      { number: 4 },
-      { number: 5 },
-      { number: 6 },
-    ]);
-  });
-
-  test('Simkl anime skips a watched gap and stops at the aired count', () => {
-    const e = entry({
-      source: 'simkl',
-      item: item({ totalEpisodes: 8 }),
-      episode: { number: 3 },
-      episodesBehind: 3,
-    });
-    const simkl = { watchedKeys: new Set(['1-1', '1-2', '1-4']), notAiredEpisodes: 2 };
-    expect(catchUpQueue(e, { simkl })).toEqual([{ number: 3 }, { number: 5 }, { number: 6 }]);
-    const deep = entry({ ...e, episodesBehind: 5 });
-    expect(catchUpQueue(deep, { simkl })).toEqual([{ number: 3 }, { number: 5 }, { number: 6 }]);
+  test('anime queues count up from the pointer, skip watched gaps and stop at the aired count', () => {
+    {
+      const one = entry({
+        episode: { number: 3, title: 'T' },
+        episodesBehind: 1,
+      });
+      expect(catchUpQueue(one, {})).toEqual([{ number: 3, title: 'T' }]);
+      const unknown = entry({ episode: { season: 2, number: 3 } });
+      expect(catchUpQueue(unknown, {})).toEqual([{ season: 2, number: 3 }]);
+    }
+    {
+      const e = entry({ episode: { number: 3 }, episodesBehind: 4 });
+      expect(catchUpQueue(e, {})).toEqual([
+        { number: 3 },
+        { number: 4 },
+        { number: 5 },
+        { number: 6 },
+      ]);
+    }
+    {
+      const e = entry({
+        source: 'simkl',
+        item: item({ totalEpisodes: 8 }),
+        episode: { number: 3 },
+        episodesBehind: 3,
+      });
+      const simkl = {
+        watchedKeys: new Set(['1-1', '1-2', '1-4']),
+        notAiredEpisodes: 2,
+      };
+      expect(catchUpQueue(e, { simkl })).toEqual([{ number: 3 }, { number: 5 }, { number: 6 }]);
+      const deep = entry({ ...e, episodesBehind: 5 });
+      expect(catchUpQueue(deep, { simkl })).toEqual([{ number: 3 }, { number: 5 }, { number: 6 }]);
+    }
+    expect(catchUpEpisodeCode({ number: 4 })).toBe('episode 4');
+    expect(catchUpEpisodeCode({ season: 2, number: 4 })).toBe('S2E4');
   });
 
   describe('Trakt', () => {
@@ -121,48 +128,59 @@ describe('catchUpQueue', () => {
       { season: 2, number: 2 },
     ];
 
-    test('walks the aired list from the pointer, minus completed, across seasons', () => {
-      const e = entry({
-        source: 'trakt',
-        episode: { season: 1, number: 3, title: 'Three' },
-        episodesBehind: 3,
-      });
-      const trakt = { airedEpisodes, watchedKeys: new Set(['1-1', '1-2']) };
-      expect(catchUpQueue(e, { trakt })).toEqual([
-        { season: 1, number: 3, title: 'Three' },
-        { season: 2, number: 1 },
-        { season: 2, number: 2 },
-      ]);
-    });
-
-    test('a gap above the pointer is skipped, specials never chain', () => {
-      const e = entry({ source: 'trakt', episode: { season: 1, number: 2 }, episodesBehind: 9 });
-      const trakt = { airedEpisodes, watchedKeys: new Set(['1-1', '2-1']) };
-      expect(catchUpQueue(e, { trakt })).toEqual([
-        { season: 1, number: 2 },
-        { season: 1, number: 3 },
-        { season: 2, number: 2 },
-      ]);
-    });
-
-    test('a pointer the list does not contain chains nothing', () => {
-      const e = entry({ source: 'trakt', episode: { season: 3, number: 1 }, episodesBehind: 4 });
-      const trakt = { airedEpisodes, watchedKeys: new Set<string>() };
-      expect(catchUpQueue(e, { trakt })).toEqual([{ season: 3, number: 1 }]);
-    });
-
-    test('a pre-0037 cache (no aired list) falls back to the layout walk', () => {
-      const e = entry({ source: 'trakt', episode: { season: 1, number: 3 }, episodesBehind: 2 });
-      const trakt = { watchedKeys: new Set<string>() };
-      const layout = [
-        { season: 1, episodeCount: 3 },
-        { season: 2, episodeCount: 2 },
-      ];
-      expect(catchUpQueue(e, { trakt, layout })).toEqual([
-        { season: 1, number: 3 },
-        { season: 2, number: 1 },
-      ]);
-      expect(catchUpQueue(e, { trakt })).toEqual([{ season: 1, number: 3 }]);
+    test('walks the aired list from the pointer, minus completed and specials, else the layout', () => {
+      {
+        const e = entry({
+          source: 'trakt',
+          episode: { season: 1, number: 3, title: 'Three' },
+          episodesBehind: 3,
+        });
+        const trakt = { airedEpisodes, watchedKeys: new Set(['1-1', '1-2']) };
+        expect(catchUpQueue(e, { trakt })).toEqual([
+          { season: 1, number: 3, title: 'Three' },
+          { season: 2, number: 1 },
+          { season: 2, number: 2 },
+        ]);
+      }
+      {
+        const e = entry({
+          source: 'trakt',
+          episode: { season: 1, number: 2 },
+          episodesBehind: 9,
+        });
+        const trakt = { airedEpisodes, watchedKeys: new Set(['1-1', '2-1']) };
+        expect(catchUpQueue(e, { trakt })).toEqual([
+          { season: 1, number: 2 },
+          { season: 1, number: 3 },
+          { season: 2, number: 2 },
+        ]);
+      }
+      {
+        const e = entry({
+          source: 'trakt',
+          episode: { season: 3, number: 1 },
+          episodesBehind: 4,
+        });
+        const trakt = { airedEpisodes, watchedKeys: new Set<string>() };
+        expect(catchUpQueue(e, { trakt })).toEqual([{ season: 3, number: 1 }]);
+      }
+      {
+        const e = entry({
+          source: 'trakt',
+          episode: { season: 1, number: 3 },
+          episodesBehind: 2,
+        });
+        const trakt = { watchedKeys: new Set<string>() };
+        const layout = [
+          { season: 1, episodeCount: 3 },
+          { season: 2, episodeCount: 2 },
+        ];
+        expect(catchUpQueue(e, { trakt, layout })).toEqual([
+          { season: 1, number: 3 },
+          { season: 2, number: 1 },
+        ]);
+        expect(catchUpQueue(e, { trakt })).toEqual([{ season: 1, number: 3 }]);
+      }
     });
   });
 
@@ -173,49 +191,59 @@ describe('catchUpQueue', () => {
       { season: 1, episodeCount: 3 },
     ];
 
-    test('steps across the season boundary in layout order, skipping watched', () => {
-      const e = entry({ source: 'simkl', episode: { season: 1, number: 2 }, episodesBehind: 3 });
-      const simkl = { watchedKeys: new Set(['1-1', '1-3']) };
-      expect(catchUpQueue(e, { layout, simkl })).toEqual([
-        { season: 1, number: 2 },
-        { season: 2, number: 1 },
-        { season: 2, number: 2 },
-      ]);
+    test('walks the season layout from the pointer, skipping watched, capped by aired count and layout end', () => {
+      {
+        const e = entry({
+          source: 'simkl',
+          episode: { season: 1, number: 2 },
+          episodesBehind: 3,
+        });
+        const simkl = { watchedKeys: new Set(['1-1', '1-3']) };
+        expect(catchUpQueue(e, { layout, simkl })).toEqual([
+          { season: 1, number: 2 },
+          { season: 2, number: 1 },
+          { season: 2, number: 2 },
+        ]);
+      }
+      {
+        const e = entry({
+          source: 'simkl',
+          item: item({ totalEpisodes: 5 }),
+          episode: { season: 1, number: 2 },
+          episodesBehind: 4,
+        });
+        const simkl = { watchedKeys: new Set<string>(), notAiredEpisodes: 1 };
+        expect(catchUpQueue(e, { layout, simkl })).toEqual([
+          { season: 1, number: 2 },
+          { season: 1, number: 3 },
+          { season: 2, number: 1 },
+        ]);
+      }
+      {
+        const e = entry({
+          source: 'simkl',
+          episode: { season: 1, number: 2 },
+          episodesBehind: 3,
+        });
+        expect(catchUpQueue(e, {})).toEqual([{ season: 1, number: 2 }]);
+        const s4 = entry({
+          source: 'simkl',
+          episode: { season: 4, number: 1 },
+          episodesBehind: 3,
+        });
+        expect(catchUpQueue(s4, { layout })).toEqual([{ season: 4, number: 1 }]);
+      }
+      {
+        const e = entry({
+          source: 'simkl',
+          episode: { season: 2, number: 1 },
+          episodesBehind: 6,
+        });
+        expect(catchUpQueue(e, { layout, simkl: { watchedKeys: new Set() } })).toEqual([
+          { season: 2, number: 1 },
+          { season: 2, number: 2 },
+        ]);
+      }
     });
-
-    test('the aired count caps the walk in absolute order', () => {
-      const e = entry({
-        source: 'simkl',
-        item: item({ totalEpisodes: 5 }),
-        episode: { season: 1, number: 2 },
-        episodesBehind: 4,
-      });
-      const simkl = { watchedKeys: new Set<string>(), notAiredEpisodes: 1 };
-      expect(catchUpQueue(e, { layout, simkl })).toEqual([
-        { season: 1, number: 2 },
-        { season: 1, number: 3 },
-        { season: 2, number: 1 },
-      ]);
-    });
-
-    test('no layout, or a season the layout lacks, chains nothing', () => {
-      const e = entry({ source: 'simkl', episode: { season: 1, number: 2 }, episodesBehind: 3 });
-      expect(catchUpQueue(e, {})).toEqual([{ season: 1, number: 2 }]);
-      const s4 = entry({ source: 'simkl', episode: { season: 4, number: 1 }, episodesBehind: 3 });
-      expect(catchUpQueue(s4, { layout })).toEqual([{ season: 4, number: 1 }]);
-    });
-
-    test('a layout that ends before the count does ends the chain', () => {
-      const e = entry({ source: 'simkl', episode: { season: 2, number: 1 }, episodesBehind: 6 });
-      expect(catchUpQueue(e, { layout, simkl: { watchedKeys: new Set() } })).toEqual([
-        { season: 2, number: 1 },
-        { season: 2, number: 2 },
-      ]);
-    });
-  });
-
-  test('catchUpEpisodeCode names the domain the number lives in', () => {
-    expect(catchUpEpisodeCode({ number: 4 })).toBe('episode 4');
-    expect(catchUpEpisodeCode({ season: 2, number: 4 })).toBe('S2E4');
   });
 });

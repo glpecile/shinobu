@@ -47,11 +47,25 @@ describe('searchTitlesFuzzy', () => {
           fetch: searchFetch(
             {
               'CAFE racer': [
-                { id: 1, media_type: 'movie', title: 'An unrelated display title' },
+                {
+                  id: 1,
+                  media_type: 'movie',
+                  title: 'An unrelated display title',
+                },
                 { id: 2, media_type: 'movie', title: 'Café Racer Returns' },
                 { id: 3, media_type: 'movie', title: 'The Café Racer' },
-                { id: 4, media_type: 'movie', title: 'Café—Racer', release_date: '2020-01-01' },
-                { id: 5, media_type: 'movie', title: 'Cafe Racer', release_date: '1990-01-01' },
+                {
+                  id: 4,
+                  media_type: 'movie',
+                  title: 'Café—Racer',
+                  release_date: '2020-01-01',
+                },
+                {
+                  id: 5,
+                  media_type: 'movie',
+                  title: 'Cafe Racer',
+                  release_date: '1990-01-01',
+                },
               ],
             },
             requests,
@@ -64,41 +78,44 @@ describe('searchTitlesFuzzy', () => {
     expect(requests).toHaveLength(1);
   });
 
-  test.each([
-    ['breakng bad', 'bad', 'Breaking Bad'],
-    ['breakinng bad', 'bad', 'Breaking Bad'],
-    ['spirited awya', 'spirited', 'Spirited Away'],
-    ['matrx', 'matr', 'The Matrix'],
-    ['isidious', 'insidious', 'Insidious'],
-    ['perfectblue', 'perfect blue', 'Perfect Blue'],
-    ['pnik flody the wall', 'pink floyd the wall', 'Pink Floyd: The Wall'],
-    ['the ark knight rises', 'rises the', 'The Dark Knight Rises'],
-    ['saving private rain', 'saving', 'Saving Private Ryan'],
-    ['attack in titan', 'titan', 'Attack on Titan'],
-    ['cidde de deus', 'cidade de deus', 'Cidade de Deus'],
-    ['overlord 2nd seasn', 'overlord 2nd season', 'Overlord 2nd Season'],
-    ['snow cuontry 1957', 'snow country', 'Snow Country'],
-  ])('recovers %s from a broader candidate query', async (query, fallback, title) => {
-    const requests: string[] = [];
-    const results = await Effect.runPromise(
-      searchTitlesFuzzy(
-        {
-          token: 'test',
-          fetch: searchFetch(
-            {
-              [fallback]: [
-                { id: 1, media_type: 'movie', title },
-                { id: 2, media_type: 'movie', title: 'Matrimony' },
-              ],
-            },
-            requests,
-          ),
-        },
-        { query },
-      ),
-    );
-    expect(results.map((item) => item.title)).toEqual([title]);
-    expect(requests.length).toBeLessThanOrEqual(query.endsWith('1957') ? 5 : 3);
+  test('recovers typos from a broader candidate query', async () => {
+    const cases = [
+      ['breakng bad', 'bad', 'Breaking Bad'],
+      ['breakinng bad', 'bad', 'Breaking Bad'],
+      ['spirited awya', 'spirited', 'Spirited Away'],
+      ['matrx', 'matr', 'The Matrix'],
+      ['isidious', 'insidious', 'Insidious'],
+      ['perfectblue', 'perfect blue', 'Perfect Blue'],
+      ['pnik flody the wall', 'pink floyd the wall', 'Pink Floyd: The Wall'],
+      ['the ark knight rises', 'rises the', 'The Dark Knight Rises'],
+      ['saving private rain', 'saving', 'Saving Private Ryan'],
+      ['attack in titan', 'titan', 'Attack on Titan'],
+      ['cidde de deus', 'cidade de deus', 'Cidade de Deus'],
+      ['overlord 2nd seasn', 'overlord 2nd season', 'Overlord 2nd Season'],
+      ['snow cuontry 1957', 'snow country', 'Snow Country'],
+    ];
+    for (const [query, fallback, title] of cases) {
+      const requests: string[] = [];
+      const results = await Effect.runPromise(
+        searchTitlesFuzzy(
+          {
+            token: 'test',
+            fetch: searchFetch(
+              {
+                [fallback]: [
+                  { id: 1, media_type: 'movie', title },
+                  { id: 2, media_type: 'movie', title: 'Matrimony' },
+                ],
+              },
+              requests,
+            ),
+          },
+          { query },
+        ),
+      );
+      expect(results.map((item) => item.title)).toEqual([title]);
+      expect(requests.length).toBeLessThanOrEqual(query.endsWith('1957') ? 5 : 3);
+    }
   });
 
   test('keeps a literal typo-shaped title first, dedupes suggestions by kind/id, and rejects unrelated supplements', async () => {
@@ -110,10 +127,19 @@ describe('searchTitlesFuzzy', () => {
           fetch: searchFetch(
             {
               'star wras': [
-                { id: 1, media_type: 'movie', title: 'Star Wras', release_date: '2025-01-01' },
+                {
+                  id: 1,
+                  media_type: 'movie',
+                  title: 'Star Wras',
+                  release_date: '2025-01-01',
+                },
               ],
               star: [
-                { id: 1, media_type: 'movie', title: 'Do not replace the direct record' },
+                {
+                  id: 1,
+                  media_type: 'movie',
+                  title: 'Do not replace the direct record',
+                },
                 { id: 2, media_type: 'movie', title: 'Star Wars' },
                 { id: 2, media_type: 'tv', name: 'Star Wars' },
                 { id: 3, media_type: 'movie', title: 'Star Trek' },
@@ -223,7 +249,7 @@ describe('searchTitlesFuzzy', () => {
     expect(unseparatedRequests).toEqual(['multi Room 11984 ', 'multi room ', 'multi 11984 ']);
   });
 
-  test('matches original movie and TV titles even when the display title is translated', async () => {
+  test('matches translated originals and keeps Unicode code points in single-word prefixes', async () => {
     const requests: string[] = [];
     const results = await Effect.runPromise(
       searchTitlesFuzzy(
@@ -253,11 +279,8 @@ describe('searchTitlesFuzzy', () => {
       ),
     );
     expect(results.map((item) => item.id)).toEqual(['tmdb-movie-1', 'tmdb-tv-2']);
-  });
 
-  test('single-word prefixes preserve Unicode code points and successful direct results', async () => {
-    const requests: string[] = [];
-    const results = await Effect.runPromise(
+    const unicode = await Effect.runPromise(
       searchTitlesFuzzy(
         {
           token: 'test',
@@ -272,12 +295,11 @@ describe('searchTitlesFuzzy', () => {
         { query: 'こちら𠮷田' },
       ),
     );
-    expect(results.map((item) => item.id)).toEqual(['tmdb-movie-1', 'tmdb-tv-2']);
+    expect(unicode.map((item) => item.id)).toEqual(['tmdb-movie-1', 'tmdb-tv-2']);
   });
 
-  test.each(['it', 'dune', 'x'.repeat(121)])(
-    'does not broaden short or oversized queries: %s',
-    async (query) => {
+  test('does not broaden short or oversized queries, and does not fetch empty ones', async () => {
+    for (const query of ['it', 'dune', 'x'.repeat(121)]) {
       const requests: string[] = [];
       expect(
         await Effect.runPromise(
@@ -291,26 +313,24 @@ describe('searchTitlesFuzzy', () => {
         ),
       ).toEqual([]);
       expect(requests).toHaveLength(1);
-    },
-  );
+    }
 
-  test('empty or punctuation-only queries do not fetch', async () => {
-    const requests: string[] = [];
+    const emptyRequests: string[] = [];
     expect(
       await Effect.runPromise(
         searchTitlesFuzzy(
           {
             token: 'test',
-            fetch: searchFetch({}, requests),
+            fetch: searchFetch({}, emptyRequests),
           },
           { query: '  ...  ' },
         ),
       ),
     ).toEqual([]);
-    expect(requests).toHaveLength(0);
+    expect(emptyRequests).toHaveLength(0);
   });
 
-  test('fallback failures preserve successful direct results', async () => {
+  test('fallback failures keep direct results, and a primary failure surfaces without fallbacks', async () => {
     const requests: string[] = [];
     const results = await Effect.runPromise(
       searchTitlesFuzzy(
@@ -330,23 +350,21 @@ describe('searchTitlesFuzzy', () => {
     );
     expect(results.map((item) => item.title)).toEqual(['Interstelar']);
     expect(requests).toHaveLength(3);
-  });
 
-  test('a primary failure surfaces without starting fallback requests', async () => {
-    const requests: string[] = [];
+    const primaryRequests: string[] = [];
     const error = await Effect.runPromise(
       Effect.flip(
         searchTitlesFuzzy(
           {
             token: 'test',
-            fetch: searchFetch({ interstelar: 401 }, requests),
+            fetch: searchFetch({ interstelar: 401 }, primaryRequests),
           },
           { query: 'interstelar' },
         ),
       ),
     );
     expect(error._tag).toBe('ProviderAuthError');
-    expect(requests).toHaveLength(1);
+    expect(primaryRequests).toHaveLength(1);
   });
 
   test('cancellation aborts the supplemental fetch rather than swallowing interruption', async () => {

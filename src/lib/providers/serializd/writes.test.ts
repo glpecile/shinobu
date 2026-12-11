@@ -71,7 +71,6 @@ describe('logToSerializd', () => {
     );
     expect(result).toEqual({ status: 'ok' });
 
-    // GET season, then POST episode_log/add, then POST reviews/add — order matters (R8).
     expect(requests.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
       'GET /show/1396/season/1',
       'POST /episode_log/add',
@@ -99,96 +98,85 @@ describe('logToSerializd', () => {
       like: true,
       tags: ['binge', 'late-night'],
     });
-  });
 
-  test('does not mark a rewatch by default', async () => {
-    const requests: Recorded[] = [];
-    const deps = fakeDeps({ onRequest: (r) => requests.push(r) });
+    const defaults: Recorded[] = [];
     await Effect.runPromise(
-      logToSerializd(deps, tvShow({ tmdb: 1396 }), { episode: { season: 1, number: 1 } }),
+      logToSerializd(fakeDeps({ onRequest: (r) => defaults.push(r) }), tvShow({ tmdb: 1396 }), {
+        episode: { season: 1, number: 1 },
+      }),
     );
-    expect(requests[2].body).toMatchObject({ is_rewatch: false, like: false });
-  });
+    expect(defaults[2].body).toMatchObject({ is_rewatch: false, like: false });
 
-  test('a season id the caller already read is not read again', async () => {
-    const requests: Recorded[] = [];
-    const deps = fakeDeps({ onRequest: (r) => requests.push(r) });
+    const cached: Recorded[] = [];
     await Effect.runPromise(
-      logToSerializd(deps, tvShow({ tmdb: 1396 }), {
+      logToSerializd(fakeDeps({ onRequest: (r) => cached.push(r) }), tvShow({ tmdb: 1396 }), {
         episode: { season: 1, number: 5 },
         seasonIds: new Map([[1, 777]]),
       }),
     );
-    expect(requests.some((r) => r.url.includes('/season/'))).toBe(false);
-    expect(requests[0].body).toMatchObject({ season_id: 777 });
+    expect(cached.some((r) => r.url.includes('/season/'))).toBe(false);
+    expect(cached[0].body).toMatchObject({ season_id: 777 });
   });
 
-  test('a null seasonId is a skipped value — not a throw, not ok — and skips the writes', async () => {
+  test('an unmappable log is a skipped value with no writes', async () => {
     const requests: Recorded[] = [];
-    const deps = fakeDeps({ seasonId: null, onRequest: (r) => requests.push(r) });
-
-    const result = await Effect.runPromise(
-      logToSerializd(deps, tvShow({ tmdb: 1396 }), { episode: { season: 9, number: 1 } }),
+    const nullSeason = await Effect.runPromise(
+      logToSerializd(
+        fakeDeps({ seasonId: null, onRequest: (r) => requests.push(r) }),
+        tvShow({ tmdb: 1396 }),
+        { episode: { season: 9, number: 1 } },
+      ),
     );
-    expect(result.status).toBe('skipped');
+    expect(nullSeason.status).toBe('skipped');
     expect(requests.map((r) => new URL(r.url).pathname)).toEqual(['/show/1396/season/9']);
-  });
 
-  test('an item without a tmdb id is skipped with a no-tmdb reason', async () => {
-    const requests: Recorded[] = [];
-    const deps = fakeDeps({ onRequest: (r) => requests.push(r) });
+    const noTmdb: Recorded[] = [];
+    expect(
+      await Effect.runPromise(
+        logToSerializd(fakeDeps({ onRequest: (r) => noTmdb.push(r) }), tvShow({ trakt: 1 }), {
+          episode: { season: 1, number: 1 },
+        }),
+      ),
+    ).toEqual({ status: 'skipped', reason: expect.stringContaining('TMDB id') });
+    expect(noTmdb).toHaveLength(0);
 
-    const result = await Effect.runPromise(
-      logToSerializd(deps, tvShow({ trakt: 1 }), { episode: { season: 1, number: 1 } }),
-    );
-    expect(result).toEqual({
-      status: 'skipped',
-      reason: expect.stringContaining('TMDB id'),
-    });
-    expect(requests).toHaveLength(0);
-  });
-
-  test('a year-based season number is a permanent skip', async () => {
-    const result = await Effect.runPromise(
+    const yearBased = await Effect.runPromise(
       logToSerializd(fakeDeps({}), tvShow({ tmdb: 1396 }), {
         episode: { season: 2019, number: 3 },
       }),
     );
-    expect(result.status).toBe('skipped');
+    expect(yearBased.status).toBe('skipped');
   });
 
-  test('episode-log ok but diary-add failure is a partial-write error, not ok', async () => {
+  test('a failed diary add after the episode log is a partial-write error, and a 401 is a reconnect', async () => {
     const requests: Recorded[] = [];
-    const deps = fakeDeps({ reviewStatus: 500, onRequest: (r) => requests.push(r) });
-
-    const error = await Effect.runPromise(
+    const partial = await Effect.runPromise(
       Effect.flip(
-        logToSerializd(deps, tvShow({ tmdb: 1396 }), { episode: { season: 1, number: 5 } }),
+        logToSerializd(
+          fakeDeps({ reviewStatus: 500, onRequest: (r) => requests.push(r) }),
+          tvShow({ tmdb: 1396 }),
+          { episode: { season: 1, number: 5 } },
+        ),
       ),
     );
-    // The episode WAS marked watched, so this is a genuine partial write — the
-    // diary entry is absent and reconcile must re-attempt it (R8/R12).
     expect(requests.map((r) => new URL(r.url).pathname)).toContain('/episode_log/add');
-    expect(error._tag).toBe('ProviderNetworkError');
-  });
+    expect(partial._tag).toBe('ProviderNetworkError');
 
-  test('a 401 mid-write is a reconnect auth error naming Serializd', async () => {
-    const deps = fakeDeps({ episodeLogStatus: 401 });
-    const error = await Effect.runPromise(
+    const auth = await Effect.runPromise(
       Effect.flip(
-        logToSerializd(deps, tvShow({ tmdb: 1396 }), { episode: { season: 1, number: 5 } }),
+        logToSerializd(fakeDeps({ episodeLogStatus: 401 }), tvShow({ tmdb: 1396 }), {
+          episode: { season: 1, number: 5 },
+        }),
       ),
     );
-    expect(error._tag).toBe('ProviderAuthError');
-    expect(error.message).toContain('serializd');
+    expect(auth._tag).toBe('ProviderAuthError');
+    expect(auth.message).toContain('serializd');
   });
 
-  test('a whole-season batch marks episodes watched AND writes a season-level diary entry', async () => {
+  test('an episodes batch writes a season-level diary entry, and a one-episode batch an episode-level one', async () => {
     const requests: Recorded[] = [];
-    const deps = fakeDeps({ onRequest: (r) => requests.push(r) });
-
     const result = await Effect.runPromise(
-      logToSerializd(deps, tvShow({ tmdb: 1396 }), {
+      logToSerializd(fakeDeps({ onRequest: (r) => requests.push(r) }), tvShow({ tmdb: 1396 }), {
         episodes: [
           { season: 1, number: 1 },
           { season: 1, number: 2 },
@@ -197,12 +185,9 @@ describe('logToSerializd', () => {
     );
     expect(result).toEqual({ status: 'ok' });
     const paths = requests.map((r) => new URL(r.url).pathname);
-    // A whole-season log still produces a diary entry (the reported bug: it
-    // used to only mark watched via /watched_v2 with no diary row).
     expect(paths).toContain('/episode_log/add');
     expect(paths).toContain('/show/reviews/add');
     expect(paths).not.toContain('/watched_v2');
-
     expect(requests.find((r) => r.url.endsWith('/episode_log/add'))!.body).toMatchObject({
       episode_numbers: [1, 2],
       season_id: 555,
@@ -211,21 +196,19 @@ describe('logToSerializd', () => {
     const diary = requests.find((r) => r.url.endsWith('/show/reviews/add'))!.body!;
     expect(diary).toMatchObject({ show_id: 1396, season_id: 555, is_log: true });
     expect(diary.episode_number).toBeUndefined();
-  });
 
-  test('a single-episode log writes an episode-level diary entry (episode_number set)', async () => {
-    const requests: Recorded[] = [];
-    const deps = fakeDeps({ onRequest: (r) => requests.push(r) });
+    const single: Recorded[] = [];
     await Effect.runPromise(
-      logToSerializd(deps, tvShow({ tmdb: 1396 }), {
-        // The TV UI passes a one-element `episodes` array, not `episode` — this
-        // must still create a diary row (the reported bug).
+      logToSerializd(fakeDeps({ onRequest: (r) => single.push(r) }), tvShow({ tmdb: 1396 }), {
         episodes: [{ season: 1, number: 5 }],
       }),
     );
-    const paths = requests.slice(0, 3).map((r) => new URL(r.url).pathname);
-    expect(paths).toEqual(['/show/1396/season/1', '/episode_log/add', '/show/reviews/add']);
-    expect(requests[2].body).toMatchObject({ episode_number: 5 });
+    expect(single.slice(0, 3).map((r) => new URL(r.url).pathname)).toEqual([
+      '/show/1396/season/1',
+      '/episode_log/add',
+      '/show/reviews/add',
+    ]);
+    expect(single[2].body).toMatchObject({ episode_number: 5 });
   });
 });
 
@@ -268,73 +251,68 @@ function requestLines(requests: Recorded[]): string[] {
 }
 
 describe('addToSerializdWatchlist', () => {
-  test('specials (season 0) are never sent — Serializd itself says "Specials not affected"', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: [{ id: 10, seasonNumber: 0 }, ...THREE_SEASONS],
-      onRequest: (r) => requests.push(r),
-    });
-
-    const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(requests[1].body).toEqual({ show_id: 1396, season_ids: [11, 12, 13] });
-    expect(result).toEqual({ status: 'ok' });
-  });
-
-  test('a year-based season is never sent', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: [
-        { id: 11, seasonNumber: 1 },
-        { id: 90, seasonNumber: 2019 },
+  test('sends only numbered, non-special, non-year seasons', async () => {
+    const cases: [ShowSeason[], number[]][] = [
+      [
+        [{ id: 10, seasonNumber: 0 }, ...THREE_SEASONS],
+        [11, 12, 13],
       ],
-      onRequest: (r) => requests.push(r),
-    });
-
-    await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(requests[1].body).toEqual({ show_id: 1396, season_ids: [11] });
+      [
+        [
+          { id: 11, seasonNumber: 1 },
+          { id: 90, seasonNumber: 2019 },
+        ],
+        [11],
+      ],
+      [[{ seasonNumber: 1 }, { id: 12 }, { id: 13, seasonNumber: 3 }], [13]],
+    ];
+    for (const [seasons, seasonIds] of cases) {
+      const requests: Recorded[] = [];
+      const result = await Effect.runPromise(
+        addToSerializdWatchlist(
+          watchlistDeps({ seasons, onRequest: (r) => requests.push(r) }),
+          tvShow({ tmdb: 1396 }),
+        ),
+      );
+      expect(requests[1].body).toEqual({ show_id: 1396, season_ids: seasonIds });
+      expect(result).toEqual({ status: 'ok' });
+    }
   });
 
-  test('a season with no usable id or number is dropped rather than guessed at', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({
-      seasons: [{ seasonNumber: 1 }, { id: 12 }, { id: 13, seasonNumber: 3 }],
-      onRequest: (r) => requests.push(r),
-    });
-
-    await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(requests[1].body).toEqual({ show_id: 1396, season_ids: [13] });
-  });
-
-  test('a catalogue with nothing watchlistable is a reasoned skip', async () => {
-    const deps = watchlistDeps({ seasons: [{ id: 10, seasonNumber: 0 }] });
-    const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 })));
-    expect(result).toEqual({
+  test('a show with nothing to send is a skip or an error, never a POST', async () => {
+    const nothing = await Effect.runPromise(
+      addToSerializdWatchlist(
+        watchlistDeps({ seasons: [{ id: 10, seasonNumber: 0 }] }),
+        tvShow({ tmdb: 1396 }),
+      ),
+    );
+    expect(nothing).toEqual({
       status: 'skipped',
       reason: 'Serializd lists no watchlistable season for this show yet',
     });
-  });
 
-  test('a failed show enumeration is an error outcome with NO POST', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({ showStatus: 500, onRequest: (r) => requests.push(r) });
-
+    const failed: Recorded[] = [];
     const error = await Effect.runPromise(
-      Effect.flip(addToSerializdWatchlist(deps, tvShow({ tmdb: 1396 }))),
+      Effect.flip(
+        addToSerializdWatchlist(
+          watchlistDeps({ showStatus: 500, onRequest: (r) => failed.push(r) }),
+          tvShow({ tmdb: 1396 }),
+        ),
+      ),
     );
     expect(error._tag).toBe('ProviderNetworkError');
-    expect(requestLines(requests)).toEqual(['GET /show/1396']);
-  });
+    expect(requestLines(failed)).toEqual(['GET /show/1396']);
 
-  test('an item without a tmdb id is skipped with a no-tmdb reason and no network at all', async () => {
-    const requests: Recorded[] = [];
-    const deps = watchlistDeps({ seasons: THREE_SEASONS, onRequest: (r) => requests.push(r) });
-
-    const result = await Effect.runPromise(addToSerializdWatchlist(deps, tvShow({ trakt: 1 })));
-    expect(result).toEqual({
-      status: 'skipped',
-      reason: expect.stringContaining('TMDB id'),
-    });
-    expect(requests).toHaveLength(0);
+    const noTmdb: Recorded[] = [];
+    expect(
+      await Effect.runPromise(
+        addToSerializdWatchlist(
+          watchlistDeps({ seasons: THREE_SEASONS, onRequest: (r) => noTmdb.push(r) }),
+          tvShow({ trakt: 1 }),
+        ),
+      ),
+    ).toEqual({ status: 'skipped', reason: expect.stringContaining('TMDB id') });
+    expect(noTmdb).toHaveLength(0);
   });
 });
 
@@ -376,7 +354,7 @@ describe('editSerializdLog', () => {
     like: true,
   };
 
-  test('sends back every field it read and changes only the date', async () => {
+  test('sends back every field it read, applies tag changes, and sends nothing when a field is missing', async () => {
     const recorded: Recorded[] = [];
     await Effect.runPromise(
       editSerializdLog(editDeps(review, recorded), {
@@ -398,33 +376,29 @@ describe('editSerializdLog', () => {
       allows_comments: false,
       like: true,
     });
-  });
 
-  test('applies tag changes to the current tags', async () => {
-    const recorded: Recorded[] = [];
+    const tagged: Recorded[] = [];
     await Effect.runPromise(
-      editSerializdLog(editDeps(review, recorded), {
+      editSerializdLog(editDeps(review, tagged), {
         reviewId: 41,
         watchedAt: null,
         tags: { add: ['cosy'], remove: ['gone'] },
       }),
     );
-    const update = recorded.find((call) => call.url.endsWith('/show/reviews/update'));
-    expect(update?.body?.tags).toEqual(['shinobu', 'cosy']);
-  });
+    const tagUpdate = tagged.find((call) => call.url.endsWith('/show/reviews/update'));
+    expect(tagUpdate?.body?.tags).toEqual(['shinobu', 'cosy']);
 
-  test('sends nothing when the read lacks a field the update replaces', async () => {
-    const recorded: Recorded[] = [];
-    const { rating: _rating, ...partial } = review;
+    const partial: Recorded[] = [];
+    const { rating: _rating, ...withoutRating } = review;
     await expect(
       Effect.runPromise(
-        editSerializdLog(editDeps(partial, recorded), {
+        editSerializdLog(editDeps(withoutRating, partial), {
           reviewId: 41,
           watchedAt: null,
           liked: false,
         }),
       ),
     ).rejects.toThrow('nothing was sent');
-    expect(recorded.some((call) => call.method === 'POST')).toBe(false);
+    expect(partial.some((call) => call.method === 'POST')).toBe(false);
   });
 });

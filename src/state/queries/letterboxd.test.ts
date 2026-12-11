@@ -4,7 +4,7 @@ import {
   QueryClientProvider,
   QueryObserver,
 } from '@tanstack/react-query';
-import { afterAll, beforeAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { createElement, Suspense } from 'react';
 import { renderToString } from 'react-dom/server';
 
@@ -75,102 +75,103 @@ const { setProviderSession, clearProviderSession, setStoredTmdbToken } =
 
 const NOW = new Date('2026-07-27T12:00:00.000Z');
 
-test('a cold or partial liked-list index stays unknown instead of claiming unliked', () => {
-  const client = new QueryClient();
-  let liked: boolean | undefined;
-  function Read() {
-    liked = useLetterboxdListLike('gian', 'melis_', 'black-mirror').liked;
-    return null;
+test('list likes stay unknown on a partial index, share optimistic state, and roll back failed unlikes', async () => {
+  {
+    const client = new QueryClient();
+    let liked: boolean | undefined;
+    function Read() {
+      liked = useLetterboxdListLike('gian', 'melis_', 'black-mirror').liked;
+      return null;
+    }
+    const render = () =>
+      renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
+    const key = letterboxdQueryKeys.lists('gian', 'liked');
+    try {
+      render();
+      expect(liked).toBeUndefined();
+      client.setQueryData(key, { pages: [{ lists: [], hasNextPage: true }], pageParams: [1] });
+      render();
+      expect(liked).toBeUndefined();
+      client.setQueryData(key, {
+        pages: [{ lists: [{ owner: 'MELIS_', slug: 'black-mirror' }], hasNextPage: true }],
+        pageParams: [1],
+      });
+      render();
+      expect(liked).toBe(true);
+      client.setQueryData(key, { pages: [{ lists: [], hasNextPage: false }], pageParams: [1] });
+      render();
+      expect(liked).toBe(false);
+    } finally {
+      client.clear();
+    }
   }
-  const render = () =>
-    renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
-  const key = letterboxdQueryKeys.lists('gian', 'liked');
-  try {
-    render();
-    expect(liked).toBeUndefined();
-    client.setQueryData(key, { pages: [{ lists: [], hasNextPage: true }], pageParams: [1] });
-    render();
-    expect(liked).toBeUndefined();
-    client.setQueryData(key, {
-      pages: [{ lists: [{ owner: 'MELIS_', slug: 'black-mirror' }], hasNextPage: true }],
-      pageParams: [1],
+  {
+    const { registerLetterboxdWebView, handleLetterboxdMessage } =
+      await import('@/lib/providers/letterboxd/webview-bridge');
+    setProviderSession('letterboxd', {
+      accessToken: '',
+      username: 'gian',
+      cookie: 'session',
+      csrf: 'csrf',
     });
-    render();
-    expect(liked).toBe(true);
-    client.setQueryData(key, { pages: [{ lists: [], hasNextPage: false }], pageParams: [1] });
-    render();
-    expect(liked).toBe(false);
-  } finally {
-    client.clear();
-  }
-});
+    const client = new QueryClient();
+    const listsKey = letterboxdQueryKeys.lists('gian', 'liked');
+    client.setQueryData(listsKey, { pages: [{ lists: [], hasNextPage: false }], pageParams: [1] });
+    const index = new InfiniteQueryObserver(client, {
+      queryKey: listsKey,
+      initialPageParam: 1,
+      getNextPageParam: () => undefined,
+      staleTime: Infinity,
+      retry: false,
+    });
+    const unsubscribe = index.subscribe(() => {});
+    let reads = 0;
+    readResponse = () => {
+      reads += 1;
+      return new Response('<div class="list-summary-list"></div>');
+    };
+    let mutation!: ReturnType<typeof useLetterboxdListLike>;
+    function LikeRead() {
+      useLetterboxdListsQuery('gian', 'liked');
+      mutation = useLetterboxdListLike('gian', 'jack', 'classics');
+      return createElement(
+        'button',
+        { 'aria-pressed': mutation.liked, disabled: mutation.isPending },
+        mutation.liked ? 'Unlike' : 'Like',
+      );
+    }
+    const render = () =>
+      renderToString(createElement(QueryClientProvider, { client }, createElement(LikeRead)));
+    let loaded = Promise.withResolvers<string>();
+    registerLetterboxdWebView({ loadPage: (id) => loaded.resolve(id), unloadPage: () => {} });
+    try {
+      expect(render()).toContain('aria-pressed="false"');
+      const like = mutation.mutateAsync(true);
+      const likeId = await loaded.promise;
+      expect(render()).toContain('aria-pressed="true" disabled=""');
+      handleLetterboxdMessage(
+        JSON.stringify({ id: likeId, status: 200, body: '{"result":true,"liked":true}' }),
+      );
+      await like;
+      expect(reads).toBe(1);
+      expect(index.getCurrentResult().isError).toBe(false);
+      expect(render()).toContain('aria-pressed="true"');
 
-test('list likes share optimistic state across buttons and remounts, and roll back failed unlikes', async () => {
-  const { registerLetterboxdWebView, handleLetterboxdMessage } =
-    await import('@/lib/providers/letterboxd/webview-bridge');
-  setProviderSession('letterboxd', {
-    accessToken: '',
-    username: 'gian',
-    cookie: 'session',
-    csrf: 'csrf',
-  });
-  const client = new QueryClient();
-  const listsKey = letterboxdQueryKeys.lists('gian', 'liked');
-  client.setQueryData(listsKey, { pages: [{ lists: [], hasNextPage: false }], pageParams: [1] });
-  const index = new InfiniteQueryObserver(client, {
-    queryKey: listsKey,
-    initialPageParam: 1,
-    getNextPageParam: () => undefined,
-    staleTime: Infinity,
-    retry: false,
-  });
-  const unsubscribe = index.subscribe(() => {});
-  let reads = 0;
-  readResponse = () => {
-    reads += 1;
-    return new Response('<div class="list-summary-list"></div>');
-  };
-  let mutation!: ReturnType<typeof useLetterboxdListLike>;
-  function LikeRead() {
-    useLetterboxdListsQuery('gian', 'liked');
-    mutation = useLetterboxdListLike('gian', 'jack', 'classics');
-    return createElement(
-      'button',
-      { 'aria-pressed': mutation.liked, disabled: mutation.isPending },
-      mutation.liked ? 'Unlike' : 'Like',
-    );
-  }
-  const render = () =>
-    renderToString(createElement(QueryClientProvider, { client }, createElement(LikeRead)));
-  let loaded = Promise.withResolvers<string>();
-  registerLetterboxdWebView({ loadPage: (id) => loaded.resolve(id), unloadPage: () => {} });
-  try {
-    expect(render()).toContain('aria-pressed="false"');
-    const like = mutation.mutateAsync(true);
-    const likeId = await loaded.promise;
-    expect(render()).toContain('aria-pressed="true" disabled=""');
-    handleLetterboxdMessage(
-      JSON.stringify({ id: likeId, status: 200, body: '{"result":true,"liked":true}' }),
-    );
-    await like;
-    expect(reads).toBe(1);
-    expect(index.getCurrentResult().isError).toBe(false);
-    expect(render()).toContain('aria-pressed="true"');
-
-    loaded = Promise.withResolvers<string>();
-    const unlike = mutation.mutateAsync(false).catch((error: unknown) => error);
-    const unlikeId = await loaded.promise;
-    expect(render()).toContain('aria-pressed="false" disabled=""');
-    handleLetterboxdMessage(JSON.stringify({ id: unlikeId, status: 429, body: '' }));
-    expect(await unlike).toMatchObject({ _tag: 'ProviderRateLimitError' });
-    expect(reads).toBe(2);
-    expect(render()).toContain('aria-pressed="true"');
-  } finally {
-    registerLetterboxdWebView(null);
-    unsubscribe();
-    readResponse = () => new Response('{}');
-    client.clear();
-    clearProviderSession('letterboxd');
+      loaded = Promise.withResolvers<string>();
+      const unlike = mutation.mutateAsync(false).catch((error: unknown) => error);
+      const unlikeId = await loaded.promise;
+      expect(render()).toContain('aria-pressed="false" disabled=""');
+      handleLetterboxdMessage(JSON.stringify({ id: unlikeId, status: 429, body: '' }));
+      expect(await unlike).toMatchObject({ _tag: 'ProviderRateLimitError' });
+      expect(reads).toBe(2);
+      expect(render()).toContain('aria-pressed="true"');
+    } finally {
+      registerLetterboxdWebView(null);
+      unsubscribe();
+      readResponse = () => new Response('{}');
+      client.clear();
+      clearProviderSession('letterboxd');
+    }
   }
 });
 
@@ -251,19 +252,6 @@ function film(slug: string, title: string, year?: number, tmdb?: number): Normal
   };
 }
 
-test('a film on a later list page resolves for details without fetching any lists', () => {
-  const client = new QueryClient();
-  client.setQueryData(letterboxdQueryKeys.listFilms('jack', 'classics'), {
-    pages: [
-      { title: 'Classics', items: [film('heat', 'Heat')], hasNextPage: true },
-      { title: 'Classics', items: [film('21-grams', '21 Grams')], hasNextPage: false },
-    ],
-    pageParams: [1, 2],
-  });
-  expect(findInLetterboxdListsCache(client, 'letterboxd-21-grams')?.title).toBe('21 Grams');
-  expect(findInLetterboxdListsCache(client, 'letterboxd-missing')).toBeUndefined();
-});
-
 interface Scenario {
   watchlist?: NormalizedMediaItem[];
   dates?: Record<number, NormalizedMediaItem['releaseCalendar']>;
@@ -314,177 +302,147 @@ function fakeClient(scenario: Scenario) {
   return { client: { fetchQuery } as unknown as QueryClient, keys };
 }
 
-describe('fetchLetterboxdReleaseInputs — without a TMDB token', () => {
-  beforeAll(() => {
-    setProviderSession('letterboxd', { accessToken: '', username: 'cinephile' });
-  });
+test('Letterboxd release inputs need a TMDB token, resolve only recent films, and settle failures', async () => {
+  setProviderSession('letterboxd', { accessToken: '', username: 'cinephile' });
+  const tokenless = fakeClient({ watchlist: [film('the-drama', 'The Drama', 2026)] });
+  expect(await fetchLetterboxdReleaseInputs(tokenless.client, NOW)).toEqual([]);
+  expect(tokenless.keys).toEqual([]);
 
-  test('contributes nothing and spends no request', async () => {
-    const { client, keys } = fakeClient({
-      watchlist: [film('the-drama', 'The Drama', 2026)],
-    });
+  setStoredTmdbToken('tmdb-read-token');
+  globals.window = {};
 
-    // There is no resolve without a token, so firing the scrape would buy
-    // nothing — the source degrades to absent, never to an error.
-    expect(await fetchLetterboxdReleaseInputs(client, NOW)).toEqual([]);
-    expect(keys).toEqual([]);
+  const { client, keys } = fakeClient({
+    watchlist: [
+      film('the-drama', 'The Drama', 2026, 1234),
+      film('casablanca', 'Casablanca', 1942, 4321),
+    ],
+    dates: { 1234: { theatrical: '2026-07-31', digital: '2026-09-04' } },
   });
+  const inputs = await fetchLetterboxdReleaseInputs(client, NOW);
+  expect(inputs.map((input) => [input.kind, input.date, input.source])).toEqual([
+    ['theatrical', '2026-07-31', 'letterboxd'],
+    ['digital', '2026-09-04', 'letterboxd'],
+  ]);
+  expect(keys.filter((key) => key[1] === 'catalogue')).toEqual([
+    ['tmdb', 'catalogue', 'movie', 1234],
+  ]);
+  expect(keys[0]).toEqual([...letterboxdQueryKeys.watchlist('cinephile')]);
+
+  const unmatched = fakeClient({ watchlist: [film('the-odyssey', 'The Odyssey', 2026)] });
+  expect(await fetchLetterboxdReleaseInputs(unmatched.client, NOW)).toEqual([]);
+
+  const partial = fakeClient({
+    watchlist: [film('broken', 'Broken', 2026, 1), film('survivor', 'Survivor', 2026, 2)],
+    dates: { 2: { theatrical: '2026-08-01' } },
+    failingCatalogue: [1],
+  });
+  const survivors = await fetchLetterboxdReleaseInputs(partial.client, NOW);
+  expect(survivors).toHaveLength(1);
+  expect(survivors[0]?.item.id).toBe('letterboxd-survivor');
+  expect(survivors[0]?.item.externalIds.tmdb).toBe(2);
+
+  // Lives here, not in `up-next.test.ts`: `tmdbToken()` memoizes its first client read per process.
+  const { fetchUpNextInputs } = await import('./up-next');
+  const failing = fakeClient({ failingWatchlist: true });
+  const upNext = await fetchUpNextInputs(failing.client, ['letterboxd']);
+  expect(upNext.releases).toEqual([]);
+  expect(upNext.errors).toEqual([{ provider: 'letterboxd', message: 'watchlist 429' }]);
 });
 
-describe('fetchLetterboxdReleaseInputs', () => {
-  beforeAll(() => {
-    setProviderSession('letterboxd', { accessToken: '', username: 'cinephile' });
-    setStoredTmdbToken('tmdb-read-token');
-    globals.window = {};
-  });
-
-  test('resolves the filtered watchlist into dated, letterboxd-tagged inputs', async () => {
-    const { client, keys } = fakeClient({
-      watchlist: [
-        film('the-drama', 'The Drama', 2026, 1234),
-        film('casablanca', 'Casablanca', 1942, 4321),
+test('list films resolve for details from any page, and confirmed additions stay visible until a refresh', async () => {
+  {
+    const client = new QueryClient();
+    client.setQueryData(letterboxdQueryKeys.listFilms('jack', 'classics'), {
+      pages: [
+        { title: 'Classics', items: [film('heat', 'Heat')], hasNextPage: true },
+        { title: 'Classics', items: [film('21-grams', '21 Grams')], hasNextPage: false },
       ],
-      dates: { 1234: { theatrical: '2026-07-31', digital: '2026-09-04' } },
+      pageParams: [1, 2],
     });
-
-    const inputs = await fetchLetterboxdReleaseInputs(client, NOW);
-
-    expect(inputs.map((input) => [input.kind, input.date, input.source])).toEqual([
-      ['theatrical', '2026-07-31', 'letterboxd'],
-      ['digital', '2026-09-04', 'letterboxd'],
-    ]);
-    // The 1942 film never reaches a request: the year filter runs before the fan
-    // (KTD-5), which is the whole reason this source is affordable.
-    expect(keys.filter((key) => key[1] === 'catalogue')).toEqual([
-      ['tmdb', 'catalogue', 'movie', 1234],
-    ]);
-    // The watchlist read shares the Letterboxd watchlist feed row's cache entry, so
-    // on the home screen the scrape has usually already happened.
-    expect(keys[0]).toEqual([...letterboxdQueryKeys.watchlist('cinephile')]);
-  });
-
-  test('a film no TMDB id could be found for contributes no entry', async () => {
-    const { client } = fakeClient({
-      watchlist: [film('the-odyssey', 'The Odyssey', 2026)],
-    });
-
-    // The id leg's year gate returns null rather than Kubrick's back catalogue;
-    // a null id has to
-    // stop the resolve dead instead of falling through to some other film.
-    expect(await fetchLetterboxdReleaseInputs(client, NOW)).toEqual([]);
-  });
-
-  test('a failing catalogue read drops that film, not the source (R7)', async () => {
-    const { client } = fakeClient({
-      watchlist: [film('broken', 'Broken', 2026, 1), film('survivor', 'Survivor', 2026, 2)],
-      dates: { 2: { theatrical: '2026-08-01' } },
-      failingCatalogue: [1],
-    });
-
-    const inputs = await fetchLetterboxdReleaseInputs(client, NOW);
-
-    expect(inputs).toHaveLength(1);
-    expect(inputs[0]?.item.id).toBe('letterboxd-survivor');
-    // The resolved TMDB id rides on the item — without it the row could never
-    // collapse against the same film on the Trakt watchlist (KTD-6).
-    expect(inputs[0]?.item.externalIds.tmdb).toBe(2);
-  });
-
-  test('a watchlist that will not load settles as a Letterboxd error, not a throw', async () => {
-    // Lives here rather than in `up-next.test.ts` because reaching the resolve at all needs a TMDB
-    // token, and `tmdbToken()` memoizes its first client read for the whole
-    // process — so the suite that fakes a `window` in has to be the one that
-    // already owns that state.
-    const { fetchUpNextInputs } = await import('./up-next');
-    const { client } = fakeClient({ failingWatchlist: true });
-
-    const inputs = await fetchUpNextInputs(client, ['letterboxd']);
-
-    expect(inputs.releases).toEqual([]);
-    expect(inputs.errors).toEqual([{ provider: 'letterboxd', message: 'watchlist 429' }]);
-  });
-});
-
-test('confirmed membership additions stay visible in a partially loaded list until an explicit refresh', async () => {
-  const { useListMembership } = await import('./list-membership');
-  const { registerLetterboxdWebView, handleLetterboxdMessage } =
-    await import('@/lib/providers/letterboxd/webview-bridge');
-  setProviderSession('letterboxd', {
-    accessToken: '',
-    username: 'gian',
-    cookie: 'session',
-    csrf: 'csrf',
-  });
-  const client = new QueryClient();
-  const key = letterboxdQueryKeys.listFilms('gian', 'classics');
-  const original = {
-    pages: [{ title: 'Classics', items: [], hasNextPage: true }],
-    pageParams: [1],
-  };
-  client.setQueryData(key, original);
-  let reads = 0;
-  const observer = new InfiniteQueryObserver(client, {
-    queryKey: key,
-    initialPageParam: 1,
-    getNextPageParam: () => 2,
-    staleTime: Infinity,
-    queryFn: async () => {
-      reads += 1;
-      return original.pages[0];
-    },
-  });
-  const unsubscribe = observer.subscribe(() => {});
-  let mutation!: ReturnType<typeof useListMembership>;
-  function Read() {
-    mutation = useListMembership({
-      provider: 'letterboxd',
-      username: 'gian',
-      owner: 'gian',
-      slug: 'classics',
-      title: 'Classics',
-      url: 'https://letterboxd.com/gian/list/classics/',
-    });
-    return null;
+    expect(findInLetterboxdListsCache(client, 'letterboxd-21-grams')?.title).toBe('21 Grams');
+    expect(findInLetterboxdListsCache(client, 'letterboxd-missing')).toBeUndefined();
   }
-  const loaded = Promise.withResolvers<string>();
-  registerLetterboxdWebView({ loadPage: (id) => loaded.resolve(id), unloadPage: () => {} });
-  try {
-    renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
-    const item: NormalizedMediaItem = {
-      id: 'tmdb-movie-348',
-      title: 'Alien',
-      type: 'MOVIE',
-      coverImage: '',
-      currentProgress: 0,
-      progressUnit: 'episode',
-      lastUpdated: '',
-      externalIds: { tmdb: 348 },
+  {
+    const { useListMembership } = await import('./list-membership');
+    const { registerLetterboxdWebView, handleLetterboxdMessage } =
+      await import('@/lib/providers/letterboxd/webview-bridge');
+    setProviderSession('letterboxd', {
+      accessToken: '',
+      username: 'gian',
+      cookie: 'session',
+      csrf: 'csrf',
+    });
+    const client = new QueryClient();
+    const key = letterboxdQueryKeys.listFilms('gian', 'classics');
+    const original = {
+      pages: [{ title: 'Classics', items: [], hasNextPage: true }],
+      pageParams: [1],
     };
-    const added = mutation.mutateAsync({ item, present: true });
-    handleLetterboxdMessage(
-      JSON.stringify({
-        id: await loaded.promise,
-        status: 200,
-        body: '{"result":true,"present":true,"filmSlug":"alien"}',
-      }),
-    );
-    await added;
-    expect(
-      client
-        .getQueryData<{ pages: { items: NormalizedMediaItem[] }[] }>(key)
-        ?.pages.flatMap((page) => page.items)
-        .map((entry) => entry.id),
-    ).toContain('letterboxd-alien');
-    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
-    expect(reads).toBe(0);
-    await observer.refetch();
-    expect(reads).toBe(1);
-    expect(observer.getCurrentResult().data?.pages[0].items).toEqual([]);
-  } finally {
-    registerLetterboxdWebView(null);
-    unsubscribe();
-    client.clear();
-    clearProviderSession('letterboxd');
+    client.setQueryData(key, original);
+    let reads = 0;
+    const observer = new InfiniteQueryObserver(client, {
+      queryKey: key,
+      initialPageParam: 1,
+      getNextPageParam: () => 2,
+      staleTime: Infinity,
+      queryFn: async () => {
+        reads += 1;
+        return original.pages[0];
+      },
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    let mutation!: ReturnType<typeof useListMembership>;
+    function Read() {
+      mutation = useListMembership({
+        provider: 'letterboxd',
+        username: 'gian',
+        owner: 'gian',
+        slug: 'classics',
+        title: 'Classics',
+        url: 'https://letterboxd.com/gian/list/classics/',
+      });
+      return null;
+    }
+    const loaded = Promise.withResolvers<string>();
+    registerLetterboxdWebView({ loadPage: (id) => loaded.resolve(id), unloadPage: () => {} });
+    try {
+      renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
+      const item: NormalizedMediaItem = {
+        id: 'tmdb-movie-348',
+        title: 'Alien',
+        type: 'MOVIE',
+        coverImage: '',
+        currentProgress: 0,
+        progressUnit: 'episode',
+        lastUpdated: '',
+        externalIds: { tmdb: 348 },
+      };
+      const added = mutation.mutateAsync({ item, present: true });
+      handleLetterboxdMessage(
+        JSON.stringify({
+          id: await loaded.promise,
+          status: 200,
+          body: '{"result":true,"present":true,"filmSlug":"alien"}',
+        }),
+      );
+      await added;
+      expect(
+        client
+          .getQueryData<{ pages: { items: NormalizedMediaItem[] }[] }>(key)
+          ?.pages.flatMap((page) => page.items)
+          .map((entry) => entry.id),
+      ).toContain('letterboxd-alien');
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+      expect(reads).toBe(0);
+      await observer.refetch();
+      expect(reads).toBe(1);
+      expect(observer.getCurrentResult().data?.pages[0].items).toEqual([]);
+    } finally {
+      registerLetterboxdWebView(null);
+      unsubscribe();
+      client.clear();
+      clearProviderSession('letterboxd');
+    }
   }
 });
 

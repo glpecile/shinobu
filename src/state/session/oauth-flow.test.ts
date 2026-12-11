@@ -35,7 +35,7 @@ describe('redirectToOAuth', () => {
     globalThis.window = originalWindow;
   });
 
-  test('stays pending across the redirect and settles on pageshow', async () => {
+  test('stays pending across the redirect and settles on pageshow or after a fallback timeout', async () => {
     let settled = false;
     const pending = redirectToOAuth('https://example.com/auth').then(() => {
       settled = true;
@@ -48,20 +48,18 @@ describe('redirectToOAuth', () => {
     for (const listener of listeners.get('pageshow') ?? []) listener();
     await pending;
     expect(settled).toBe(true);
-  });
 
-  test('settles after the fallback timeout if navigation never unloads', async () => {
-    let settled = false;
-    const pending = redirectToOAuth('https://example.com/auth').then(() => {
-      settled = true;
+    let timedOut = false;
+    const stuck = redirectToOAuth('https://example.com/auth').then(() => {
+      timedOut = true;
     });
 
     jest.advanceTimersByTime(9_999);
     await Promise.resolve();
-    expect(settled).toBe(false);
+    expect(timedOut).toBe(false);
 
     jest.advanceTimersByTime(1);
-    await pending;
-    expect(settled).toBe(true);
+    await stuck;
+    expect(timedOut).toBe(true);
   });
 });

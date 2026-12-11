@@ -45,7 +45,7 @@ function issues(values: Partial<NewListForm>) {
     : Object.fromEntries(result.error.issues.map((issue) => [issue.path.join('.'), issue.message]));
 }
 
-test('parses each provider into its draft, keeping only titles it takes', () => {
+test('parses each provider into its draft with only the titles it takes, and reports every rule at once', () => {
   expect(newListSchema.parse(form)).toEqual({
     provider: 'letterboxd',
     draft: {
@@ -72,9 +72,7 @@ test('parses each provider into its draft, keeping only titles it takes', () => 
     provider: 'hardcover',
     draft: { name: 'Classics', description: '', privacy: 2, ranked: true, items: [book] },
   });
-});
 
-test('reports every provider rule at once', () => {
   expect(issues({ provider: 'serializd', name: ' ', items: [film] })).toEqual({
     name: 'Give the list a name.',
     items: 'Serializd lists start with at least one show.',

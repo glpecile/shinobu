@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { URL_CHECKS } from './check-external-urls';
 
-describe('external URL manifest', () => {
-  test.each(URL_CHECKS)('$name is a well-formed https check', (check) => {
+test('every external URL check is a well-formed https check', () => {
+  for (const check of URL_CHECKS) {
     const url = new URL(check.url);
     expect(url.protocol).toBe('https:');
     expect(check.expect.length).toBeGreaterThan(0);
@@ -13,11 +13,6 @@ describe('external URL manifest', () => {
       if (check.alive == null) expect(status).not.toBe(404);
       expect(status).not.toBe(410);
     }
-  });
-
-  test('the AniList GraphQL probe never depends on the API being enabled', () => {
-    // GET 404 carries the router's "Use POST" hint even when POST returns 403 during outages.
-    const graphql = URL_CHECKS.find((c) => c.name === 'AniList GraphQL endpoint');
-    expect(graphql?.alive).toBeDefined();
-  });
+  }
+  expect(URL_CHECKS.find((c) => c.name === 'AniList GraphQL endpoint')?.alive).toBeDefined();
 });

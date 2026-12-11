@@ -45,13 +45,18 @@ const REQUEST: LetterboxdWebRequest = {
 afterEach(() => resetLetterboxdWebViewBridge());
 
 describe('Letterboxd page-load write bridge', () => {
-  test('rejects when no WebView is mounted', async () => {
+  test('writes reject and the transport is absent unless a WebView is mounted', async () => {
     await expect(letterboxdWebFetch(REQUEST)).rejects.toThrow(/not mounted/);
+    expect(getLetterboxdWebFetch()).toBeUndefined();
+    registerLetterboxdWebView(fakeWebView().ref);
+    expect(getLetterboxdWebFetch()).toBe(letterboxdWebFetch);
+    const pending = letterboxdWebFetch(REQUEST);
+    registerLetterboxdWebView(null);
+    await expect(pending).rejects.toThrow(/unmounted/);
   });
 
-  test.each(['diary', 'watchlist', 'list-like', 'list-unlike'] as const)(
-    '%s writes from the loaded page once, even on reload',
-    async (verb) => {
+  test('diary, watchlist and list-like writes run from the loaded page once, even on reload', async () => {
+    for (const verb of ['diary', 'watchlist', 'list-like', 'list-unlike'] as const) {
       const webView = fakeWebView();
       registerLetterboxdWebView(webView.ref);
       const isList = verb === 'list-like' || verb === 'list-unlike';
@@ -137,8 +142,8 @@ describe('Letterboxd page-load write bridge', () => {
       }
       dom.close();
       reloaded.close();
-    },
-  );
+    }
+  });
 
   test('a film write starts once the head is parsed, stops the page, and writes once', async () => {
     const webView = fakeWebView();
@@ -205,9 +210,15 @@ describe('Letterboxd page-load write bridge', () => {
     dom.close();
   });
 
-  test.each(['account', 'path', 'identifier', 'captcha', 'csrf', 'own-list'] as const)(
-    'list likes refuse %s failures without writing',
-    async (failure) => {
+  test('list likes refuse account, path, identifier, captcha, csrf and own-list failures without writing', async () => {
+    for (const failure of [
+      'account',
+      'path',
+      'identifier',
+      'captcha',
+      'csrf',
+      'own-list',
+    ] as const) {
       const webView = fakeWebView();
       registerLetterboxdWebView(webView.ref);
       const pending = letterboxdListLikeWebFetch({
@@ -244,15 +255,14 @@ describe('Letterboxd page-load write bridge', () => {
       expect((await pending).status).toBe(0);
       expect(writes).toBe(0);
       dom.close();
-    },
-  );
+    }
+  });
 
-  test.each([
-    ['diary', 'production-log-entries'],
-    ['watchlist', 'letterboxd-metadata'],
-  ] as const)(
-    'a challenged %s request relays the challenge marker, not its HTML',
-    async (verb, challenged) => {
+  test('a challenged diary or watchlist request relays the challenge marker, not its HTML', async () => {
+    for (const [verb, challenged] of [
+      ['diary', 'production-log-entries'],
+      ['watchlist', 'letterboxd-metadata'],
+    ] as const) {
       const webView = fakeWebView();
       registerLetterboxdWebView(webView.ref);
       const pending =
@@ -283,56 +293,33 @@ describe('Letterboxd page-load write bridge', () => {
       );
       expect(await pending).toEqual({ status: 0, body: 'challenge' });
       dom.close();
-    },
-  );
-
-  test('ignores messages that are not ours', async () => {
-    const webView = fakeWebView();
-    registerLetterboxdWebView(webView.ref);
-    const pending = letterboxdWebFetch(REQUEST);
-    const id = /var id = "([^"]+)"/.exec(webView.pages[0].script)![1];
-    handleLetterboxdMessage('not json');
-    handleLetterboxdMessage(JSON.stringify({ id: 'someone-else', status: 200, body: '{}' }));
-    handleLetterboxdMessage(JSON.stringify({ id, status: 200, body: '{}' }));
-    expect((await pending).status).toBe(200);
+    }
   });
 
-  test('a second write gets its own page instead of replacing the first, and both unload once settled', async () => {
+  test('each write gets its own page, settles only on its own message, and unloads once settled', async () => {
     const webView = fakeWebView();
     registerLetterboxdWebView(webView.ref);
     const log = letterboxdWebFetch(REQUEST);
     const removal = letterboxdWatchlistWebFetch({ filmPath: REQUEST.filmPath, inWatchlist: false });
     const [first, second] = webView.pages.map((page) => page.id);
+    handleLetterboxdMessage('not json');
+    handleLetterboxdMessage(JSON.stringify({ id: 'someone-else', status: 200, body: '{}' }));
+    expect(webView.pages).toHaveLength(2);
     handleLetterboxdMessage(JSON.stringify({ id: first, status: 200, body: '{}' }));
     handleLetterboxdMessage(JSON.stringify({ id: second, status: 204, body: '' }));
     expect((await log).status).toBe(200);
     expect((await removal).status).toBe(204);
     expect(webView.pages).toHaveLength(0);
   });
-
-  test('rejects in-flight writes when the bridge unmounts', async () => {
-    const webView = fakeWebView();
-    registerLetterboxdWebView(webView.ref);
-    const pending = letterboxdWebFetch(REQUEST);
-    registerLetterboxdWebView(null);
-    await expect(pending).rejects.toThrow(/unmounted/);
-  });
 });
 
-test('the transport is unavailable until the bridge mounts', () => {
-  expect(getLetterboxdWebFetch()).toBeUndefined();
-  registerLetterboxdWebView(fakeWebView().ref);
-  expect(getLetterboxdWebFetch()).toBe(letterboxdWebFetch);
-});
-
-test.each([
-  { present: true, existing: false, action: { action: 'ADD', listable: 'filmLid' } },
-  { present: false, existing: true, action: { action: 'DELETE', position: 1 } },
-  { present: true, existing: true, action: null },
-  { present: false, existing: false, action: null },
-])(
-  'list membership sets $present from fresh entries, without replay',
-  async ({ present, existing, action }) => {
+test('list membership sets the requested state from fresh entries, without replay', async () => {
+  for (const { present, existing, action } of [
+    { present: true, existing: false, action: { action: 'ADD', listable: 'filmLid' } },
+    { present: false, existing: true, action: { action: 'DELETE', position: 1 } },
+    { present: true, existing: true, action: null },
+    { present: false, existing: false, action: null },
+  ]) {
     const webView = fakeWebView();
     registerLetterboxdWebView(webView.ref);
     const pending = letterboxdListMembershipFetch({
@@ -403,81 +390,82 @@ test.each([
     run(window, dom.document, sessionStorage, fetch, dom.DOMParser);
     expect(requests).toHaveLength(count);
     dom.close();
-  },
-);
-
-test.each([
-  'owner',
-  'account',
-  'path',
-  'version',
-  'incomplete',
-  'conflict',
-  'challenge',
-  'receipt',
-] as const)('list membership refuses %s failures', async (failure) => {
-  const webView = fakeWebView();
-  registerLetterboxdWebView(webView.ref);
-  const pending = letterboxdListMembershipFetch({
-    listPath: '/gian/list/classics/',
-    username: 'gian',
-    filmPath: '/film/alien/',
-    present: false,
-  });
-  const dom = new Window({
-    url: `https://letterboxd.com/gian/list/${failure === 'path' ? 'other' : 'classics'}/edit/`,
-  });
-  dom.document.body.innerHTML = `<div data-component-class="ListEditor" data-list-lid="listLid" data-list-version="${failure === 'version' ? '' : '4'}" data-list-url="/${failure === 'owner' ? 'other' : 'gian'}/list/classics/"></div>`;
-  let writes = 0;
-  const fetch = async (url: string, init?: RequestInit) => {
-    if (url === '/film/alien/')
-      return new Response(
-        '<meta name="production:identifier" content=\'{"type":"film","lid":"filmLid"}\'>',
-      );
-    if (url === '/s/load-list-entries')
-      return new Response(
-        '{"listable":{"lid":"filmLid"}}\n' + (failure === 'incomplete' ? '' : '{"success":true}'),
-      );
-    if (init?.method === 'PATCH') {
-      writes += 1;
-      return failure === 'conflict'
-        ? new Response('{}', { status: 409 })
-        : failure === 'challenge'
-          ? new Response('Verify', { status: 403, headers: { 'cf-mitigated': 'challenge' } })
-          : Response.json({ messages: [], data: { id: 'wrong-list', version: 5 } });
-    }
-    return new Response('Forbidden', { status: 403 });
-  };
-  const run = new Function(
-    'window',
-    'document',
-    'sessionStorage',
-    'fetch',
-    'DOMParser',
-    webView.pages[0].script,
-  );
-  run(
-    {
-      location: dom.location,
-      person: { loggedIn: true, username: failure === 'account' ? 'other' : 'gian' },
-      supermodelCSRF: 'csrf',
-      ReactNativeWebView: { postMessage: handleLetterboxdMessage },
-    },
-    dom.document,
-    { getItem() {}, setItem() {} },
-    fetch,
-    dom.DOMParser,
-  );
-  const result = await pending;
-  expect(result.status).toBe(0);
-  if (failure === 'challenge') expect(result.body).toContain('verification');
-  expect(writes).toBe(['conflict', 'challenge', 'receipt'].includes(failure) ? 1 : 0);
-  dom.close();
+  }
 });
 
-test.each(['created', 'rejected', 'elsewhere'] as const)(
-  'list creation resolves every film before one save (%s)',
-  async (outcome) => {
+test('list membership refuses owner, account, path, version, entry, conflict, challenge and receipt failures', async () => {
+  for (const failure of [
+    'owner',
+    'account',
+    'path',
+    'version',
+    'incomplete',
+    'conflict',
+    'challenge',
+    'receipt',
+  ] as const) {
+    const webView = fakeWebView();
+    registerLetterboxdWebView(webView.ref);
+    const pending = letterboxdListMembershipFetch({
+      listPath: '/gian/list/classics/',
+      username: 'gian',
+      filmPath: '/film/alien/',
+      present: false,
+    });
+    const dom = new Window({
+      url: `https://letterboxd.com/gian/list/${failure === 'path' ? 'other' : 'classics'}/edit/`,
+    });
+    dom.document.body.innerHTML = `<div data-component-class="ListEditor" data-list-lid="listLid" data-list-version="${failure === 'version' ? '' : '4'}" data-list-url="/${failure === 'owner' ? 'other' : 'gian'}/list/classics/"></div>`;
+    let writes = 0;
+    const fetch = async (url: string, init?: RequestInit) => {
+      if (url === '/film/alien/')
+        return new Response(
+          '<meta name="production:identifier" content=\'{"type":"film","lid":"filmLid"}\'>',
+        );
+      if (url === '/s/load-list-entries')
+        return new Response(
+          '{"listable":{"lid":"filmLid"}}\n' + (failure === 'incomplete' ? '' : '{"success":true}'),
+        );
+      if (init?.method === 'PATCH') {
+        writes += 1;
+        return failure === 'conflict'
+          ? new Response('{}', { status: 409 })
+          : failure === 'challenge'
+            ? new Response('Verify', { status: 403, headers: { 'cf-mitigated': 'challenge' } })
+            : Response.json({ messages: [], data: { id: 'wrong-list', version: 5 } });
+      }
+      return new Response('Forbidden', { status: 403 });
+    };
+    const run = new Function(
+      'window',
+      'document',
+      'sessionStorage',
+      'fetch',
+      'DOMParser',
+      webView.pages[0].script,
+    );
+    run(
+      {
+        location: dom.location,
+        person: { loggedIn: true, username: failure === 'account' ? 'other' : 'gian' },
+        supermodelCSRF: 'csrf',
+        ReactNativeWebView: { postMessage: handleLetterboxdMessage },
+      },
+      dom.document,
+      { getItem() {}, setItem() {} },
+      fetch,
+      dom.DOMParser,
+    );
+    const result = await pending;
+    expect(result.status).toBe(0);
+    if (failure === 'challenge') expect(result.body).toContain('verification');
+    expect(writes).toBe(['conflict', 'challenge', 'receipt'].includes(failure) ? 1 : 0);
+    dom.close();
+  }
+});
+
+test('list creation resolves every film before one save and accepts only an owned list', async () => {
+  for (const outcome of ['created', 'rejected', 'elsewhere'] as const) {
     const webView = fakeWebView();
     registerLetterboxdWebView(webView.ref);
     const pending = letterboxdListCreateFetch({
@@ -557,8 +545,8 @@ test.each(['created', 'rejected', 'elsewhere'] as const)(
             : 'Letterboxd did not confirm the new list. Check your lists before retrying.',
       });
     dom.close();
-  },
-);
+  }
+});
 
 test('list rename resends the editor settings and follows a new slug', async () => {
   const webView = fakeWebView();
@@ -621,87 +609,94 @@ test('list rename resends the editor settings and follows a new slug', async () 
   dom.close();
 });
 
-test.each([
-  {
-    name: 'edits the date and sends back the tags and like it read',
-    viewing: {
-      tags: ['imax'],
-      liked: true,
-      rewatch: false,
-      viewingDateStr: '2026-11-01',
-      viewingLid: 'readLid',
-    },
-    body: { diaryDetails: { diaryDate: '2026-11-02', rewatch: false }, tags: ['imax'], like: true },
-  },
-  {
-    name: 'applies tag changes to the tags it read',
-    request: { addTags: ['cosy', 'imax'], removeTags: ['cinema'] },
-    viewing: {
-      tags: ['imax', 'cinema'],
-      liked: false,
-      rewatch: false,
-      viewingDateStr: '2026-11-01',
-      viewingLid: 'readLid',
-    },
-    body: {
-      diaryDetails: { diaryDate: '2026-11-02', rewatch: false },
-      tags: ['imax', 'cosy'],
-      like: false,
-    },
-  },
-  {
-    name: 'sends nothing when the read has no tags',
-    viewing: { liked: true, rewatch: false, viewingDateStr: '2026-11-01' },
-    body: null,
-  },
-  {
-    name: 'sends nothing when the read has no rewatch flag',
-    viewing: { tags: ['imax'], liked: true, viewingDateStr: '2026-11-01' },
-    body: null,
-  },
-])('native log edit $name', async ({ request, viewing, body }) => {
-  const webView = fakeWebView();
-  registerLetterboxdWebView(webView.ref);
-  const pending = letterboxdEditWebFetch({
-    filmPath: '/film/tuner/',
-    viewingId: 1621285235,
-    viewingLid: 'hHdtwz',
-    diaryDate: '2026-11-02',
-    ...request,
-  });
-  const dom = new Window({ url: 'https://letterboxd.com/film/tuner/' });
-  dom.document.head.innerHTML = '<meta name="production:identifier" content=\'{"lid":"pageLid"}\'>';
-  const requests: Array<{ url: string; init: RequestInit }> = [];
-  const window = {
-    location: dom.location,
-    stop: () => {},
-    supermodelCSRF: 'page-csrf',
-    ReactNativeWebView: { postMessage: handleLetterboxdMessage },
-  };
-  const fetch = async (url: string, init: RequestInit) => {
-    requests.push({ url, init });
-    if (url === '/viewing/1621285235/json/') return Response.json({ ...viewing, rating: 8 });
-    return new Response('{"logEntry":{"id":"readLid"},"messages":[]}', { status: 200 });
-  };
-  const storage = new Map<string, string>();
-  new Function('window', 'document', 'sessionStorage', 'fetch', webView.pages[0].script)(
-    window,
-    dom.document,
+test('a native log edit sends back the tags and like it read, and nothing without a full read', async () => {
+  for (const { name, request, viewing, body } of [
     {
-      getItem: (key: string) => storage.get(key),
-      setItem: (key: string, value: string) => storage.set(key, value),
+      name: 'edits the date and sends back the tags and like it read',
+      viewing: {
+        tags: ['imax'],
+        liked: true,
+        rewatch: false,
+        viewingDateStr: '2026-11-01',
+        viewingLid: 'readLid',
+      },
+      body: {
+        diaryDetails: { diaryDate: '2026-11-02', rewatch: false },
+        tags: ['imax'],
+        like: true,
+      },
     },
-    fetch,
-  );
-  const response = await pending;
-  if (body == null) {
-    expect(response).toEqual({ status: 0, body: 'no-viewing' });
-    expect(requests).toHaveLength(1);
-  } else {
-    expect(response.status).toBe(200);
-    expect(requests[1].url).toBe('/api/v0/production-log-entry/readLid');
-    expect(requests[1].init.method).toBe('PATCH');
-    expect(JSON.parse(String(requests[1].init.body))).toEqual(body);
+    {
+      name: 'applies tag changes to the tags it read',
+      request: { addTags: ['cosy', 'imax'], removeTags: ['cinema'] },
+      viewing: {
+        tags: ['imax', 'cinema'],
+        liked: false,
+        rewatch: false,
+        viewingDateStr: '2026-11-01',
+        viewingLid: 'readLid',
+      },
+      body: {
+        diaryDetails: { diaryDate: '2026-11-02', rewatch: false },
+        tags: ['imax', 'cosy'],
+        like: false,
+      },
+    },
+    {
+      name: 'sends nothing when the read has no tags',
+      viewing: { liked: true, rewatch: false, viewingDateStr: '2026-11-01' },
+      body: null,
+    },
+    {
+      name: 'sends nothing when the read has no rewatch flag',
+      viewing: { tags: ['imax'], liked: true, viewingDateStr: '2026-11-01' },
+      body: null,
+    },
+  ]) {
+    const webView = fakeWebView();
+    registerLetterboxdWebView(webView.ref);
+    const pending = letterboxdEditWebFetch({
+      filmPath: '/film/tuner/',
+      viewingId: 1621285235,
+      viewingLid: 'hHdtwz',
+      diaryDate: '2026-11-02',
+      ...request,
+    });
+    const dom = new Window({ url: 'https://letterboxd.com/film/tuner/' });
+    dom.document.head.innerHTML =
+      '<meta name="production:identifier" content=\'{"lid":"pageLid"}\'>';
+    const requests: Array<{ url: string; init: RequestInit }> = [];
+    const window = {
+      location: dom.location,
+      stop: () => {},
+      supermodelCSRF: 'page-csrf',
+      ReactNativeWebView: { postMessage: handleLetterboxdMessage },
+    };
+    const fetch = async (url: string, init: RequestInit) => {
+      requests.push({ url, init });
+      if (url === '/viewing/1621285235/json/') return Response.json({ ...viewing, rating: 8 });
+      return new Response('{"logEntry":{"id":"readLid"},"messages":[]}', { status: 200 });
+    };
+    const storage = new Map<string, string>();
+    new Function('window', 'document', 'sessionStorage', 'fetch', webView.pages[0].script)(
+      window,
+      dom.document,
+      {
+        getItem: (key: string) => storage.get(key),
+        setItem: (key: string, value: string) => storage.set(key, value),
+      },
+      fetch,
+    );
+    const response = await pending;
+    if (body == null) {
+      expect({ name, response }).toEqual({ name, response: { status: 0, body: 'no-viewing' } });
+      expect(requests).toHaveLength(1);
+    } else {
+      expect({ name, status: response.status }).toEqual({ name, status: 200 });
+      expect(requests[1].url).toBe('/api/v0/production-log-entry/readLid');
+      expect(requests[1].init.method).toBe('PATCH');
+      expect(JSON.parse(String(requests[1].init.body))).toEqual(body);
+    }
+    dom.close();
   }
-  dom.close();
 });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, expect, mock, test } from 'bun:test';
 
 /**
  * `state/queries/media-details.ts` passes its Trakt leg only when Trakt has a
@@ -43,14 +43,8 @@ beforeEach(() => {
   clearProviderClientId('trakt');
 });
 
-describe('buildMediaDetailsDeps Trakt leg (plan 0034 KTD-8)', () => {
-  test('is a real TraktDeps when a BYO Trakt client id is stored', () => {
-    setProviderClientId('trakt', 'byo-cid');
-
-    expect(buildMediaDetailsDeps().trakt).not.toBeNull();
-  });
-
-  test('is null when no BYO client id is stored', () => {
-    expect(buildMediaDetailsDeps().trakt).toBeNull();
-  });
+test('buildMediaDetailsDeps passes a Trakt leg only when a BYO Trakt client id is stored', () => {
+  expect(buildMediaDetailsDeps().trakt).toBeNull();
+  setProviderClientId('trakt', 'byo-cid');
+  expect(buildMediaDetailsDeps().trakt).not.toBeNull();
 });

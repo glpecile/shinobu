@@ -3,13 +3,10 @@ import { describe, expect, test } from 'bun:test';
 import { episodeNoticeToastCopy, logToastCopy } from './toast-copy';
 
 describe('logToastCopy (plan 0032 R9)', () => {
-  test('names where the log landed', () => {
+  test('names where the log landed and what kind it was, and never says an offline save was logged', () => {
     expect(
       logToastCopy({ rewatch: false, succeeded: ['trakt', 'serializd'], skipped: [] }),
     ).toEqual({ title: 'Logged', message: 'Trakt, Serializd' });
-  });
-
-  test('a rewatch, a reread or a chapter range says so', () => {
     expect(logToastCopy({ rewatch: true, succeeded: ['trakt'], skipped: [] }).title).toBe(
       'Logged rewatch',
     );
@@ -23,15 +20,9 @@ describe('logToastCopy (plan 0032 R9)', () => {
         'chapters 6–12',
       ).title,
     ).toBe('Logged chapters 6–12');
-  });
-
-  test('a reconcile skip is the one extra fact a clean toast carries', () => {
     expect(
       logToastCopy({ rewatch: false, succeeded: ['trakt'], skipped: ['anilist'] }).message,
     ).toBe('Trakt — AniList already had it');
-  });
-
-  test('a log that only waits for a connection never says it was logged', () => {
     expect(
       logToastCopy({ rewatch: false, succeeded: [], skipped: [], queued: ['trakt', 'simkl'] }),
     ).toEqual({ title: 'Saved offline', message: 'Logs to Trakt, Simkl when you are back online' });
@@ -39,7 +30,7 @@ describe('logToastCopy (plan 0032 R9)', () => {
 });
 
 describe('episodeNoticeToastCopy', () => {
-  test('a reasoned skip does not claim an episode was logged', () => {
+  test('reports a skip or failure as not logged, else the log with its note', () => {
     expect(
       episodeNoticeToastCopy('Episode 118', {
         succeeded: [],
@@ -57,9 +48,6 @@ describe('episodeNoticeToastCopy', () => {
       title: 'Episode 118 was not logged',
       message: 'Simkl: Simkl could not match any submitted item (not_found).',
     });
-  });
-
-  test('a failure names where it failed and where it landed', () => {
     expect(
       episodeNoticeToastCopy('Episode 118', {
         succeeded: ['anilist'],
@@ -71,9 +59,6 @@ describe('episodeNoticeToastCopy', () => {
       title: 'Episode 118 failed on Simkl',
       message: 'Logged on AniList.',
     });
-  });
-
-  test('without a failure it reports the log and carries the note', () => {
     expect(
       episodeNoticeToastCopy('Episode 118', {
         succeeded: ['simkl', 'anilist'],

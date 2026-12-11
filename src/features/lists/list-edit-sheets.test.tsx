@@ -111,7 +111,7 @@ beforeEach(() => {
   write = Promise.withResolvers<never>();
 });
 
-test('a failed save reopens the closed sheet with the error and the typed text', async () => {
+test('a failed rename or delete reopens the closed sheet with the error, keeping the typed text', async () => {
   const view = show(<RenameList description="Saved description" target={target} />);
   const field = (name: string) => view.getByRole('textbox', { name }) as HTMLInputElement;
   const press = (name: string) => fireEvent.click(view.getByRole('button', { name }));
@@ -133,17 +133,17 @@ test('a failed save reopens the closed sheet with the error and the typed text',
   expect(view.queryByRole('alert')).toBeNull();
   expect(field('Name').value).toBe('Saved name');
   expect(field('Description').value).toBe('Saved description');
-});
 
-test('a failed delete reopens the closed sheet with the error', async () => {
-  const view = show(<DeleteList id="1" title={target.title} url={target.url} />);
-  const press = (name: string) => fireEvent.click(view.getByRole('button', { name }));
+  cleanup();
+  write = Promise.withResolvers<never>();
+  const deleting = show(<DeleteList id="1" title={target.title} url={target.url} />);
+  const pressDelete = (name: string) => fireEvent.click(deleting.getByRole('button', { name }));
 
-  press('Delete');
-  press('Delete list');
-  press('Close');
-  expect(view.queryByRole('dialog')).toBeNull();
+  pressDelete('Delete');
+  pressDelete('Delete list');
+  pressDelete('Close');
+  expect(deleting.queryByRole('dialog')).toBeNull();
 
   await act(async () => write.reject(new Error('Hardcover is down')));
-  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Hardcover is down'));
+  await waitFor(() => expect(deleting.getByRole('alert').textContent).toBe('Hardcover is down'));
 });

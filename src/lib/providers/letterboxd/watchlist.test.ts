@@ -26,34 +26,24 @@ const PAGE = `<html><body><ul>
 </ul></body></html>`;
 
 describe('parseWatchlistPage', () => {
-  test('extracts slug, title, year, film id, and cache key', () => {
-    const films = parseWatchlistPage(PAGE);
-    expect(films[0]).toEqual({
-      slug: 'tuner',
-      title: 'Tuner',
-      year: 2025,
-      filmId: 1234878,
-      cacheBustingKey: '1e901a3e',
-    });
-  });
-
-  test('decodes entities and anchors the year at the end of the name', () => {
-    const films = parseWatchlistPage(PAGE);
-    expect(films[1]).toEqual({
-      slug: 'whats-up-doc',
-      title: "What's Up, Doc? (Again)",
-      year: 1972,
-      filmId: 51553,
-      cacheBustingKey: 'abc123',
-    });
-  });
-
-  test('keeps films without a numeric id (no poster, no year)', () => {
-    const films = parseWatchlistPage(PAGE);
-    expect(films[2]).toEqual({ slug: 'slugless', title: 'Slugless' });
-  });
-
-  test('returns [] for a page with no film grid', () => {
+  test('extracts slug, title, year, film id and cache key from each poster', () => {
+    expect(parseWatchlistPage(PAGE)).toEqual([
+      {
+        slug: 'tuner',
+        title: 'Tuner',
+        year: 2025,
+        filmId: 1234878,
+        cacheBustingKey: '1e901a3e',
+      },
+      {
+        slug: 'whats-up-doc',
+        title: "What's Up, Doc? (Again)",
+        year: 1972,
+        filmId: 51553,
+        cacheBustingKey: 'abc123',
+      },
+      { slug: 'slugless', title: 'Slugless' },
+    ]);
     expect(parseWatchlistPage('<html><body>nothing here</body></html>')).toEqual([]);
   });
 });
@@ -64,38 +54,6 @@ function depsRespondingWith(response: Response, username = 'gian'): LetterboxdDe
     fetch: async () => response,
   };
 }
-
-describe('getWatchlist', () => {
-  test('normalizes the page into MOVIE items with constructed posters', async () => {
-    const deps = depsRespondingWith(new Response(PAGE, { status: 200 }));
-    const items = await Effect.runPromise(getWatchlist(deps));
-
-    expect(items).toHaveLength(3);
-    expect(items[0]).toMatchObject({
-      id: 'letterboxd-tuner',
-      title: 'Tuner',
-      year: 2025,
-      type: 'MOVIE',
-      coverImage:
-        'https://a.ltrbxd.com/resized/film-poster/1/2/3/4/8/7/8/1234878-tuner-0-600-0-900-crop.jpg?v=1e901a3e',
-      externalIds: { letterboxd: 'tuner' },
-    });
-    expect(items[2].coverImage).toBe('');
-  });
-
-  test('fails with a dead-session auth error when no username is connected', async () => {
-    const deps = depsRespondingWith(new Response('', { status: 200 }), '');
-    deps.username = null;
-    const outcome = await Effect.runPromise(Effect.flip(getWatchlist(deps)));
-    expect(outcome._tag).toBe('ProviderAuthError');
-  });
-
-  test('maps a 404 (renamed/deleted account) to a dead-session auth error', async () => {
-    const deps = depsRespondingWith(new Response('', { status: 404 }));
-    const outcome = await Effect.runPromise(Effect.flip(getWatchlist(deps)));
-    expect(outcome._tag).toBe('ProviderAuthError');
-  });
-});
 
 function recordingDeps(
   response: () => Response,
@@ -111,38 +69,55 @@ function recordingDeps(
   };
 }
 
-describe('getWatchlistPage', () => {
-  test('page 1 keeps the bare watchlist path', async () => {
-    const urls: string[] = [];
-    await Effect.runPromise(
-      getWatchlistPage(
-        recordingDeps(() => new Response(PAGE), urls),
-        { page: 1 },
-      ),
+describe('getWatchlist', () => {
+  test('normalizes pages into MOVIE items with constructed posters and paged URLs', async () => {
+    const items = await Effect.runPromise(
+      getWatchlist(depsRespondingWith(new Response(PAGE, { status: 200 }))),
     );
-    expect(urls[0]).toBe('https://letterboxd.com/gian/watchlist/');
+    expect(items).toHaveLength(3);
+    expect(items[0]).toMatchObject({
+      id: 'letterboxd-tuner',
+      title: 'Tuner',
+      year: 2025,
+      type: 'MOVIE',
+      coverImage:
+        'https://a.ltrbxd.com/resized/film-poster/1/2/3/4/8/7/8/1234878-tuner-0-600-0-900-crop.jpg?v=1e901a3e',
+      externalIds: { letterboxd: 'tuner' },
+    });
+    expect(items[2].coverImage).toBe('');
+
+    const urls: string[] = [];
+    const deps = recordingDeps(() => new Response(PAGE), urls);
+    await Effect.runPromise(getWatchlistPage(deps, { page: 1 }));
+    await Effect.runPromise(getWatchlistPage(deps, { page: 2 }));
+    expect(urls).toEqual([
+      'https://letterboxd.com/gian/watchlist/',
+      'https://letterboxd.com/gian/watchlist/page/2/',
+    ]);
   });
 
-  test('page 2+ takes the /page/N/ suffix', async () => {
-    const urls: string[] = [];
-    await Effect.runPromise(
-      getWatchlistPage(
-        recordingDeps(() => new Response(PAGE), urls),
-        { page: 2 },
-      ),
+  test('fails as a dead session without a username or on a 404, and surfaces page errors', async () => {
+    const noUser = depsRespondingWith(new Response('', { status: 200 }), '');
+    noUser.username = null;
+    expect((await Effect.runPromise(Effect.flip(getWatchlist(noUser))))._tag).toBe(
+      'ProviderAuthError',
     );
-    expect(urls[0]).toBe('https://letterboxd.com/gian/watchlist/page/2/');
-  });
-
-  test('a failing page surfaces the tagged provider error', async () => {
-    const outcome = await Effect.runPromise(
-      Effect.flip(
-        getWatchlistPage(depsRespondingWith(new Response('', { status: 500 })), {
-          page: 4,
-        }),
-      ),
-    );
-    expect(outcome._tag).toBe('ProviderNetworkError');
+    expect(
+      (
+        await Effect.runPromise(
+          Effect.flip(getWatchlist(depsRespondingWith(new Response('', { status: 404 })))),
+        )
+      )._tag,
+    ).toBe('ProviderAuthError');
+    expect(
+      (
+        await Effect.runPromise(
+          Effect.flip(
+            getWatchlistPage(depsRespondingWith(new Response('', { status: 500 })), { page: 4 }),
+          ),
+        )
+      )._tag,
+    ).toBe('ProviderNetworkError');
   });
 });
 

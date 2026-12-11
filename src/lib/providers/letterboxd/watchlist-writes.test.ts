@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
+import type { ProviderError } from '@/lib/providers/errors';
 import type { NormalizedMediaItem } from '@/types/media';
 import type {
   LetterboxdDeps,
@@ -51,9 +52,9 @@ function fakeDeps(options: {
 }
 
 describe('setLetterboxdWatchlist (plan 0033 R3/R4)', () => {
-  test('adds and removes through the userscript without cookies or a public film fetch', async () => {
+  test('sets the watchlist state through the userscript or the WebView, never a toggle', async () => {
     let captured: LetterboxdWatchlistWebRequest | undefined;
-    const deps: LetterboxdDeps = {
+    const userscript: LetterboxdDeps = {
       username: 'gian',
       fetch: async () => {
         throw new Error('Web film fetch must not run');
@@ -63,99 +64,59 @@ describe('setLetterboxdWatchlist (plan 0033 R3/R4)', () => {
         return { status: 204, body: '' };
       },
     };
-    expect(await Effect.runPromise(addToLetterboxdWatchlist(deps, movie({ tmdb: 348 })))).toEqual({
-      status: 'ok',
-    });
+    expect(
+      await Effect.runPromise(addToLetterboxdWatchlist(userscript, movie({ tmdb: 348 }))),
+    ).toEqual({ status: 'ok' });
     expect(captured).toEqual({ filmPath: '/tmdb/348/', inWatchlist: true });
     expect(
-      await Effect.runPromise(removeFromLetterboxdWatchlist(deps, movie({ tmdb: 348 }))),
+      await Effect.runPromise(removeFromLetterboxdWatchlist(userscript, movie({ tmdb: 348 }))),
     ).toEqual({ status: 'ok' });
     expect(captured).toEqual({ filmPath: '/tmdb/348/', inWatchlist: false });
-  });
-  test('the add navigates to the film page and PATCHes inWatchlist: true', async () => {
-    let captured: LetterboxdWatchlistWebRequest | undefined;
-    const deps = fakeDeps({ onWrite: (r) => (captured = r) });
 
-    await Effect.runPromise(addToLetterboxdWatchlist(deps, movie({ letterboxd: 'the-thing' })));
-
+    const native = fakeDeps({ onWrite: (r) => (captured = r) });
+    await Effect.runPromise(addToLetterboxdWatchlist(native, movie({ letterboxd: 'the-thing' })));
     expect(captured?.filmPath).toBe('/film/the-thing/');
     expect(captured?.inWatchlist).toBe(true);
-  });
-
-  test('the remove PATCHes inWatchlist: false — a state set, never a toggle', async () => {
-    let captured: LetterboxdWatchlistWebRequest | undefined;
-    const deps = fakeDeps({ onWrite: (r) => (captured = r) });
-
     await Effect.runPromise(
-      removeFromLetterboxdWatchlist(deps, movie({ letterboxd: 'the-thing' })),
+      removeFromLetterboxdWatchlist(native, movie({ letterboxd: 'the-thing' })),
     );
-
     expect(captured?.inWatchlist).toBe(false);
   });
 
-  test('fails as a dead session when the transport is absent (web)', async () => {
-    const deps = fakeDeps({ withTransport: false });
-    const outcome = await Effect.runPromise(
-      Effect.flip(addToLetterboxdWatchlist(deps, movie({ letterboxd: 'the-thing' }))),
-    );
-    expect(outcome._tag).toBe('ProviderAuthError');
+  test('fails without a transport, a resolvable film, or a movie item', async () => {
+    const cases = [
+      [fakeDeps({ withTransport: false }), movie({ letterboxd: 'the-thing' }), 'ProviderAuthError'],
+      [fakeDeps({}), movie({ trakt: 42 }), 'ProviderDecodeError'],
+      [
+        fakeDeps({}),
+        { ...movie({ letterboxd: 'the-thing' }), type: 'TV' as const },
+        'ProviderDecodeError',
+      ],
+    ] as const;
+    for (const [row, [deps, item, tag]] of cases.entries()) {
+      const outcome = await Effect.runPromise(Effect.flip(addToLetterboxdWatchlist(deps, item)));
+      expect({ row, tag: outcome._tag }).toEqual({ row, tag });
+    }
   });
 
-  test('fails when the item has no slug or tmdb id to resolve', async () => {
-    const deps = fakeDeps({});
-    const outcome = await Effect.runPromise(
-      Effect.flip(addToLetterboxdWatchlist(deps, movie({ trakt: 42 }))),
-    );
-    expect(outcome._tag).toBe('ProviderDecodeError');
-  });
-
-  test('rejects a non-movie item routing.ts should have filtered', async () => {
-    const deps = fakeDeps({});
-    const show = { ...movie({ letterboxd: 'the-thing' }), type: 'TV' as const };
-    const outcome = await Effect.runPromise(Effect.flip(addToLetterboxdWatchlist(deps, show)));
-    expect(outcome._tag).toBe('ProviderDecodeError');
-  });
-
-  test('maps a 403 (expired session / CSRF) to a dead-session auth error', async () => {
-    const deps = fakeDeps({ webResponse: { status: 403, body: '' } });
-    const outcome = await Effect.runPromise(
-      Effect.flip(addToLetterboxdWatchlist(deps, movie({ letterboxd: 'the-thing' }))),
-    );
-    expect(outcome._tag).toBe('ProviderAuthError');
-  });
-
-  test('maps the script-level no-csrf marker to a dead session', async () => {
-    const deps = fakeDeps({ webResponse: { status: 0, body: 'no-csrf' } });
-    const outcome = await Effect.runPromise(
-      Effect.flip(addToLetterboxdWatchlist(deps, movie({ letterboxd: 'the-thing' }))),
-    );
-    expect(outcome._tag).toBe('ProviderAuthError');
-  });
-
-  test('maps a script fetch failure to a network error', async () => {
-    const deps = fakeDeps({
-      webResponse: { status: 0, body: 'fetch-error: TypeError' },
-    });
-    const outcome = await Effect.runPromise(
-      Effect.flip(addToLetterboxdWatchlist(deps, movie({ letterboxd: 'the-thing' }))),
-    );
-    expect(outcome._tag).toBe('ProviderNetworkError');
-  });
-
-  test('maps a 429 to a rate-limit error', async () => {
-    const deps = fakeDeps({ webResponse: { status: 429, body: '' } });
-    const outcome = await Effect.runPromise(
-      Effect.flip(addToLetterboxdWatchlist(deps, movie({ letterboxd: 'the-thing' }))),
-    );
-    expect(outcome._tag).toBe('ProviderRateLimitError');
-  });
-
-  test('maps an unexpected status to a decode error naming it', async () => {
-    const deps = fakeDeps({ webResponse: { status: 500, body: 'oops' } });
-    const outcome = await Effect.runPromise(
-      Effect.flip(addToLetterboxdWatchlist(deps, movie({ letterboxd: 'the-thing' }))),
-    );
-    expect(outcome._tag).toBe('ProviderDecodeError');
-    expect((outcome as { detail: string }).detail).toContain('500');
+  test('maps write responses to tagged provider errors', async () => {
+    const cases: [LetterboxdWebResponse, ProviderError['_tag']][] = [
+      [{ status: 403, body: '' }, 'ProviderAuthError'],
+      [{ status: 0, body: 'no-csrf' }, 'ProviderAuthError'],
+      [{ status: 0, body: 'fetch-error: TypeError' }, 'ProviderNetworkError'],
+      [{ status: 429, body: '' }, 'ProviderRateLimitError'],
+      [{ status: 500, body: 'oops' }, 'ProviderDecodeError'],
+    ];
+    for (const [row, [webResponse, tag]] of cases.entries()) {
+      const outcome = await Effect.runPromise(
+        Effect.flip(
+          addToLetterboxdWatchlist(fakeDeps({ webResponse }), movie({ letterboxd: 'the-thing' })),
+        ),
+      );
+      expect({ row, tag: outcome._tag }).toEqual({ row, tag });
+      if (webResponse.status === 500) {
+        expect((outcome as { detail: string }).detail).toContain('500');
+      }
+    }
   });
 });

@@ -5,41 +5,27 @@ import { providerLinksFor } from './provider-links';
 const ids = (externalIds: Record<string, number | string> = {}) => ({ externalIds });
 
 describe('providerLinksFor', () => {
-  it('still includes the source provider first even when disconnected', () => {
+  it('lists the source provider first, then connected ones with a buildable URL, once each', () => {
+    const traktMovie = { provider: 'trakt', url: 'https://trakt.tv/movies/1' } as const;
     expect(
       providerLinksFor({ id: 'trakt-1', type: 'MOVIE', ...ids({ trakt: 1, letterboxd: 'heat' }) }, [
         'letterboxd',
       ]),
-    ).toEqual([
-      { provider: 'trakt', url: 'https://trakt.tv/movies/1' },
-      { provider: 'letterboxd', url: 'https://letterboxd.com/film/heat/' },
-    ]);
-  });
-
-  it('reads a bare provider id with no separator as that provider', () => {
+    ).toEqual([traktMovie, { provider: 'letterboxd', url: 'https://letterboxd.com/film/heat/' }]);
     expect(providerLinksFor({ id: 'trakt', type: 'MOVIE', ...ids({ trakt: 1 }) }, [])).toEqual([
-      { provider: 'trakt', url: 'https://trakt.tv/movies/1' },
+      traktMovie,
     ]);
-  });
-
-  it('does not duplicate the source provider when it is also connected', () => {
     expect(
       providerLinksFor({ id: 'trakt-1', type: 'MOVIE', ...ids({ trakt: 1 }) }, ['trakt']),
-    ).toEqual([{ provider: 'trakt', url: 'https://trakt.tv/movies/1' }]);
-  });
-
-  it('excludes a connected provider with no buildable URL (TV + Letterboxd)', () => {
+    ).toEqual([traktMovie]);
     expect(
       providerLinksFor({ id: 'trakt-1', type: 'TV', ...ids({ trakt: 1 }) }, [
         'trakt',
         'letterboxd',
       ]),
     ).toEqual([{ provider: 'trakt', url: 'https://trakt.tv/shows/1' }]);
-  });
-
-  it('falls back to connected-only links when the source prefix is unknown', () => {
     expect(
       providerLinksFor({ id: 'tmdb-123', type: 'MOVIE', ...ids({ trakt: 1 }) }, ['trakt']),
-    ).toEqual([{ provider: 'trakt', url: 'https://trakt.tv/movies/1' }]);
+    ).toEqual([traktMovie]);
   });
 });

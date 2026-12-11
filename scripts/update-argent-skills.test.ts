@@ -1,8 +1,16 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 const SCRIPT_PATH = resolve(import.meta.dir, 'update-argent-skills.ts');
 
@@ -42,8 +50,8 @@ function runScript(lockBefore: string, lockAfter?: string) {
   }
 }
 
-describe('update-argent-skills', () => {
-  test('prunes only argent skills added during update and keeps existing ones', () => {
+test('update-argent-skills prunes only newly added argent skills, skips a no-op prune, and fails on an invalid lock', async () => {
+  {
     const before = JSON.stringify({
       skills: {
         'argent-lens': { source: 'software-mansion/argent' },
@@ -62,9 +70,9 @@ describe('update-argent-skills', () => {
     const { exitCode, bunxArgs } = runScript(before, after);
     expect(exitCode).toBe(0);
     expect(bunxArgs).toEqual(['skills', 'remove', '-y', 'argent-tv-interact']);
-  });
+  }
 
-  test('exits 0 without running skills remove when nothing needs pruning', () => {
+  {
     const lock = JSON.stringify({
       skills: { 'argent-lens': { source: 'software-mansion/argent' } },
     });
@@ -72,9 +80,9 @@ describe('update-argent-skills', () => {
     const { exitCode, bunxArgs } = runScript(lock, lock);
     expect(exitCode).toBe(0);
     expect(bunxArgs).toEqual([]);
-  });
+  }
 
-  test('exits non-zero when skills-lock.json is invalid after update', () => {
+  {
     const before = JSON.stringify({
       skills: { 'argent-lens': { source: 'software-mansion/argent' } },
     });
@@ -82,5 +90,5 @@ describe('update-argent-skills', () => {
     const { exitCode, bunxArgs } = runScript(before, '{not-json');
     expect(exitCode).not.toBe(0);
     expect(bunxArgs).toEqual([]);
-  });
+  }
 });

@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, expect, mock, test } from 'bun:test';
 import { normalizeAllItems } from '@/lib/providers/simkl/normalize';
 import { simklEpisodeIsWatched } from '@/lib/providers/simkl/episode-state';
 
@@ -44,15 +44,13 @@ beforeEach(() => {
   process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID = ORIGINAL_SIMKL_ENV;
 });
 
-describe('simklDeps (plan 0034 U5)', () => {
-  test('the bundled id wins over an id entered in the app, which may be a V1 id', () => {
-    process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID = 'env-client-id';
-    setProviderClientId('simkl', 'entered-client-id');
-    expect(simklDeps().clientId).toBe('env-client-id');
-    process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID = '';
-    expect(simklDeps().clientId).toBe('entered-client-id');
-    clearProviderClientId('simkl');
-  });
+test('simklDeps prefers the bundled id over an id entered in the app, which may be a V1 id', () => {
+  process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID = 'env-client-id';
+  setProviderClientId('simkl', 'entered-client-id');
+  expect(simklDeps().clientId).toBe('env-client-id');
+  process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID = '';
+  expect(simklDeps().clientId).toBe('entered-client-id');
+  clearProviderClientId('simkl');
 });
 
 const item = (
@@ -106,8 +104,8 @@ test('a library read that two logs cancel reads the library again', async () => 
   client.clear();
 });
 
-describe('findLibraryEntry', () => {
-  test('two lookups on one snapshot build one index', () => {
+test('findLibraryEntry matches by exact id before TMDB, within the right bucket and season', () => {
+  {
     let reads = 0;
     const movies = [entry('simkl-1', 'MOVIE', { simkl: 1, tmdb: 42 })];
     const snapshot = {
@@ -121,26 +119,23 @@ describe('findLibraryEntry', () => {
     findLibraryEntry(snapshot, item('a', 'MOVIE', { tmdb: 42 }));
     findLibraryEntry(snapshot, item('b', 'MOVIE', { tmdb: 43 }));
     expect(reads).toBe(1);
-  });
-
-  test('a movie is found in the movies bucket', () => {
+  }
+  {
     const found = findLibraryEntry(
       library({ movies: [entry('simkl-1', 'MOVIE', { simkl: 1, tmdb: 42 })] }),
       item('subject', 'MOVIE', { tmdb: 42 }),
     );
     expect(found?.item.id).toBe('simkl-1');
-  });
-
-  test('a TV item never cross-matches a movie sharing its TMDB id', () => {
+  }
+  {
     expect(
       findLibraryEntry(
         library({ movies: [entry('simkl-1', 'MOVIE', { tmdb: 42 })] }),
         item('subject', 'TV', { tmdb: 42 }),
       ),
     ).toBeNull();
-  });
-
-  test('an anime film is found in the anime bucket, not movies', () => {
+  }
+  {
     const film = entry('simkl-9', 'ANIME', { simkl: 9, tmdb: 42 }, { isFilm: true });
     const films = library({
       movies: [entry('simkl-8', 'MOVIE', { simkl: 8, tmdb: 42 })],
@@ -154,9 +149,8 @@ describe('findLibraryEntry', () => {
     expect(findLibraryEntry(library({ anime: [film] }), item('film', 'MOVIE', { tmdb: 42 }))).toBe(
       film,
     );
-  });
-
-  test('an anime season never matches a sibling season sharing its TMDB id', () => {
+  }
+  {
     const seasons = library({
       anime: [
         entry('simkl-1', 'ANIME', { simkl: 1, tmdb: 42 }),
@@ -168,16 +162,14 @@ describe('findLibraryEntry', () => {
     expect(findLibraryEntry(seasons, item('s2', 'ANIME', { simkl: 2, tmdb: 42 }))?.item.id).toBe(
       'simkl-2',
     );
-  });
-
-  test('an anime season matches its AniList or MAL id', () => {
+  }
+  {
     const season = entry('simkl-2', 'ANIME', { simkl: 2, anilist: 20, mal: 30 });
     const seasons = library({ anime: [season] });
     expect(findLibraryEntry(seasons, item('a', 'ANIME', { anilist: 20 }))).toBe(season);
     expect(findLibraryEntry(seasons, item('m', 'ANIME', { mal: 30 }))).toBe(season);
-  });
-
-  test('ordinary shows prefer an exact ID before TMDB fallback and keep completed aired marks', () => {
+  }
+  {
     const first = entry('simkl-1', 'TV', { simkl: 1, tmdb: 42 });
     const second = entry('simkl-2', 'TV', { simkl: 2, tmdb: 42 });
     const shows = library({ shows: [first, second] });
@@ -186,11 +178,11 @@ describe('findLibraryEntry', () => {
     const state = findLibraryEpisodeState(shows, item('tv', 'TV', { tmdb: 42 }));
     expect(simklEpisodeIsWatched(state, 2, 11, '2020-01-01')).toBe(true);
     expect(simklEpisodeIsWatched(state, 2, 12, '2999-01-01')).toBe(false);
-  });
+  }
 });
 
-describe('canonical Simkl episode state', () => {
-  test('TV progress combines completed anime cours while a cour page keeps its own count', () => {
+test('Simkl episode state combines cours by mapped season and never over-claims a watch', () => {
+  {
     const snapshot = normalizeAllItems(
       {
         anime: [
@@ -236,9 +228,8 @@ describe('canonical Simkl episode state', () => {
       ],
     };
     expect(findLibraryProgress(withParallel, item('show', 'TV', { tmdb: 42 }))).toBe(24);
-  });
-
-  test('Saga of Tanya the Evil S2E11 stays unwatched when only season 1 is complete', () => {
+  }
+  {
     const snapshot = normalizeAllItems(
       {
         anime: [
@@ -296,9 +287,8 @@ describe('canonical Simkl episode state', () => {
       item('cour', 'ANIME', { simkl: 1670325, tmdb: 69346 }),
     );
     expect(simklEpisodeIsWatched(cour, 1, 11, '2017-01-01')).toBe(false);
-  });
-
-  test('unmapped completed anime cannot imply a whole show, and overlapping incomplete cours block season inference', () => {
+  }
+  {
     const snapshot = normalizeAllItems(
       {
         anime: [
@@ -323,5 +313,5 @@ describe('canonical Simkl episode state', () => {
     expect(simklEpisodeIsWatched(state, 2, 14, '2020-01-01')).toBe(false);
     expect(simklEpisodeIsWatched(state, 2, 13, '2020-01-01')).toBe(true);
     expect(state?.watchedKeys.has('1-1')).toBe(false);
-  });
+  }
 });

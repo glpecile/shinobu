@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test';
 import { detailVariants } from './variants';
 
 describe('detailVariants', () => {
-  it('links the TV and whole-entry logging variants with their own route types', () => {
+  it('lists the other pages of a title, minus the one viewed, with source-specific rules', () => {
     expect(
       detailVariants({
         id: 'letterboxd-beast-boy-lone-wolf',
@@ -18,8 +18,6 @@ describe('detailVariants', () => {
         'beast-boy-lone-wolf',
       ),
     ).toEqual([{ source: 'letterboxd', id: 'letterboxd-beast-boy-lone-wolf', type: 'MOVIE' }]);
-  });
-  it('lists the TMDB and AniList pages of a Trakt-sourced anime show', () => {
     expect(
       detailVariants({
         id: 'trakt-1',
@@ -30,9 +28,6 @@ describe('detailVariants', () => {
       { source: 'tmdb', id: 'tmdb-tv-209867' },
       { source: 'anilist', id: 'anilist-154587' },
     ]);
-  });
-
-  it('leaves out the page being viewed', () => {
     expect(
       detailVariants({
         id: 'anilist-199',
@@ -41,9 +36,6 @@ describe('detailVariants', () => {
         externalIds: { anilist: 199, tmdb: 129 },
       }),
     ).toEqual([{ source: 'tmdb', id: 'tmdb-movie-129' }]);
-  });
-
-  it('offers Simkl and Letterboxd pages, Letterboxd for films only', () => {
     expect(
       detailVariants({
         id: 'tmdb-movie-949',
@@ -57,9 +49,6 @@ describe('detailVariants', () => {
     expect(
       detailVariants({ id: 'simkl-7', type: 'TV', externalIds: { simkl: 7, letterboxd: 'x' } }),
     ).toEqual([]);
-  });
-
-  it('never mints a TMDB page for manga', () => {
     expect(
       detailVariants({
         id: 'anilist-30013',

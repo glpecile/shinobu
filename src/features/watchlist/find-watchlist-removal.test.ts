@@ -25,7 +25,7 @@ function inputs(partial: Partial<WatchlistInputs> = {}): WatchlistInputs {
 }
 
 describe('findWatchlistRemoval (plan 0033 follow-up)', () => {
-  test('recognises a details-screen item by shared merge keys, not id', () => {
+  test('matches by shared merge keys with the gather health attached, and is null for an unlisted item', () => {
     const data = inputs({
       inputs: [
         { item: film(), source: 'trakt' },
@@ -37,24 +37,19 @@ describe('findWatchlistRemoval (plan 0033 follow-up)', () => {
     });
     const removal = findWatchlistRemoval(data, film({ id: 'tmdb-77', externalIds: { tmdb: 77 } }));
     expect(removal?.entry.sources).toEqual(['trakt', 'letterboxd']);
-  });
 
-  test('carries the gather health fields the remove picker routes on', () => {
-    const data = inputs({
+    const unhealthy = inputs({
       inputs: [{ item: film(), source: 'trakt' }],
       errors: [{ provider: 'anilist', message: '502' }],
       incomplete: ['letterboxd'],
     });
-    const removal = findWatchlistRemoval(data, film());
-    expect(removal?.errors).toEqual([{ provider: 'anilist', message: '502' }]);
-    expect(removal?.incomplete).toEqual(['letterboxd']);
-  });
+    const health = findWatchlistRemoval(unhealthy, film());
+    expect(health?.errors).toEqual([{ provider: 'anilist', message: '502' }]);
+    expect(health?.incomplete).toEqual(['letterboxd']);
 
-  test('an item on no gathered list is null, never a guess', () => {
-    const data = inputs({ inputs: [{ item: film(), source: 'trakt' }] });
     expect(
       findWatchlistRemoval(
-        data,
+        inputs({ inputs: [{ item: film(), source: 'trakt' }] }),
         film({ id: 'trakt-2', title: 'Another', externalIds: { tmdb: 99 } }),
       ),
     ).toBeNull();

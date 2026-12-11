@@ -37,7 +37,7 @@ function row(id: number, extra: Record<string, unknown> = {}) {
 }
 
 describe('getHardcoverLists', () => {
-  test('a created list normalizes, with previews in the order sent', async () => {
+  test("created lists normalize with previews in order, liked lists read through followed_lists, and a book's lists dedupe", async () => {
     const lists = await Effect.runPromise(
       getHardcoverLists(
         deps({
@@ -76,10 +76,8 @@ describe('getHardcoverLists', () => {
         ['hardcover-902', 'hardcover-61'],
       ],
     ]);
-  });
 
-  test('liked lists read through followed_lists', async () => {
-    const lists = await Effect.runPromise(
+    const liked = await Effect.runPromise(
       getHardcoverLists(
         deps({
           me: [{ followed_lists: [{ list: row(4) }, { list: row(3) }] }],
@@ -88,12 +86,22 @@ describe('getHardcoverLists', () => {
       ),
     );
 
-    expect(lists.map((list) => list.id)).toEqual(['4', '3']);
+    expect(liked.map((list) => list.id)).toEqual(['4', '3']);
+
+    const bookLists = await Effect.runPromise(
+      getHardcoverBookLists(
+        deps({
+          list_books: [{ list: row(9) }, { list: row(9) }, { list: row(2) }],
+        }),
+        902,
+      ),
+    );
+    expect(bookLists.map((list) => list.id)).toEqual(['9', '2']);
   });
 });
 
 describe('getHardcoverList', () => {
-  test('a page maps its entries, the viewer status and ownership', async () => {
+  test('a page maps its entries, the viewer status, ownership and paging, and a missing list is a 404', async () => {
     const page = await Effect.runPromise(
       getHardcoverList(
         deps({
@@ -133,10 +141,8 @@ describe('getHardcoverList', () => {
       ['hardcover-902', { id: '50', position: 1, authors: ['Junji Ito'], statusId: 3 }],
       ['hardcover-61', { id: '51', position: null, authors: [], statusId: null }],
     ]);
-  });
 
-  test("a full page of another member's list has a next page", async () => {
-    const page = await Effect.runPromise(
+    const full = await Effect.runPromise(
       getHardcoverList(
         deps({
           lists: [
@@ -152,30 +158,13 @@ describe('getHardcoverList', () => {
       ),
     );
 
-    expect(page.mine).toBe(false);
-    expect(page.hasNextPage).toBe(true);
-  });
+    expect(full.mine).toBe(false);
+    expect(full.hasNextPage).toBe(true);
 
-  test('a list Hardcover does not return fails with 404', async () => {
     const error = await Effect.runPromise(
       Effect.flip(getHardcoverList(deps({ lists: [] }), { id: 1, viewerId: 7, page: 1 })),
     );
 
     expect(error).toMatchObject({ _tag: 'ProviderNetworkError', status: 404 });
-  });
-});
-
-describe('getHardcoverBookLists', () => {
-  test('a list that holds the book twice shows once', async () => {
-    const lists = await Effect.runPromise(
-      getHardcoverBookLists(
-        deps({
-          list_books: [{ list: row(9) }, { list: row(9) }, { list: row(2) }],
-        }),
-        902,
-      ),
-    );
-
-    expect(lists.map((list) => list.id)).toEqual(['9', '2']);
   });
 });

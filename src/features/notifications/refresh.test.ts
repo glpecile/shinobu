@@ -64,56 +64,46 @@ function makeDeps(overrides: Partial<RefreshNotificationsDeps> = {}) {
 }
 
 describe('refreshNotifications', () => {
-  test('toggle off skips gathering entirely', async () => {
-    const { deps, calls } = makeDeps({ isEnabled: () => false });
-    await refreshNotifications(deps);
-    expect(calls.gather).toBe(0);
-  });
+  test('never schedules when off, on web, turned off mid-gather, or after a failed empty gather', async () => {
+    const off = makeDeps({ isEnabled: () => false });
+    await refreshNotifications(off.deps);
+    expect(off.calls.gather).toBe(0);
 
-  test('web platform skips gathering entirely', async () => {
-    const { deps, calls } = makeDeps({ isWeb: () => true });
-    await refreshNotifications(deps);
-    expect(calls.gather).toBe(0);
-  });
+    const web = makeDeps({ isWeb: () => true });
+    await refreshNotifications(web.deps);
+    expect(web.calls.gather).toBe(0);
 
-  test('turning alerts off while inputs load prevents scheduling', async () => {
     let enabled = true;
-    const { deps, calls } = makeDeps({
+    const toggled = makeDeps({
       isEnabled: () => enabled,
       gatherInputs: async () => {
         enabled = false;
         return EMPTY_INPUTS;
       },
     });
-    await refreshNotifications(deps, { throttle: false });
-    expect(calls.schedule).toBe(0);
-  });
+    await refreshNotifications(toggled.deps, { throttle: false });
+    expect(toggled.calls.schedule).toBe(0);
 
-  test('a gather that failed and found nothing keeps the existing schedule', async () => {
-    const { deps, calls } = makeDeps({
+    const failed = makeDeps({
       gatherInputs: async () => ({
         ...EMPTY_INPUTS,
         errors: [{ provider: 'trakt', message: 'offline' }],
       }),
     });
-
-    await refreshNotifications(deps, { throttle: false });
-
-    expect(calls.schedule).toBe(0);
+    await refreshNotifications(failed.deps, { throttle: false });
+    expect(failed.calls.schedule).toBe(0);
   });
 
-  test('two foreground triggers within the throttle window run once', async () => {
-    const { deps, calls } = makeDeps();
-    await refreshNotifications(deps);
-    await refreshNotifications(deps);
-    expect(calls.gather).toBe(1);
-    expect(calls.schedule).toBe(1);
-  });
+  test('foreground triggers within the throttle window run once; the background path bypasses it', async () => {
+    const foreground = makeDeps();
+    await refreshNotifications(foreground.deps);
+    await refreshNotifications(foreground.deps);
+    expect(foreground.calls.gather).toBe(1);
+    expect(foreground.calls.schedule).toBe(1);
 
-  test('the background task path bypasses the throttle', async () => {
-    const { deps, calls } = makeDeps();
-    await refreshNotifications(deps, { throttle: false });
-    await refreshNotifications(deps, { throttle: false });
-    expect(calls.gather).toBe(2);
+    const background = makeDeps();
+    await refreshNotifications(background.deps, { throttle: false });
+    await refreshNotifications(background.deps, { throttle: false });
+    expect(background.calls.gather).toBe(2);
   });
 });

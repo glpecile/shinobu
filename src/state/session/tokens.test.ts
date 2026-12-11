@@ -17,7 +17,7 @@ mock.module('react-native-mmkv', () => ({
 const { connectProviderSession, getProviderClientId, providerSessionEpoch, setProviderSession } =
   await import('./tokens');
 
-test('web server rendering has no device client override', () => {
+test('web server rendering has no device client override, and only a reconnect changes the session epoch', () => {
   const original = process.env.EXPO_OS;
   process.env.EXPO_OS = 'web';
   serverRendering = true;
@@ -28,9 +28,7 @@ test('web server rendering has no device client override', () => {
     if (original === undefined) delete process.env.EXPO_OS;
     else process.env.EXPO_OS = original;
   }
-});
 
-test('a refresh keeps the session epoch and a reconnect over the kept session changes it', () => {
   values.set('connectedAt.trakt', '1');
   values.set('session.trakt', JSON.stringify({ accessToken: 'a' }));
 

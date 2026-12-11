@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import {
   activeTagFragment,
@@ -10,143 +10,70 @@ import {
   toggleTag,
 } from './parse-tags';
 
-describe('parseTags', () => {
-  test('trims each tag', () => {
-    expect(parseTags('xgimi, shinobu')).toEqual(['xgimi', 'shinobu']);
-    expect(parseTags('  imax  ,rewatch-night')).toEqual(['imax', 'rewatch-night']);
-  });
+test('parsing splits committed tags from the fragment still being typed', () => {
+  expect(parseTags('xgimi, shinobu')).toEqual(['xgimi', 'shinobu']);
+  expect(parseTags('  imax  ,rewatch-night')).toEqual(['imax', 'rewatch-night']);
+  expect(parseTags('')).toEqual([]);
+  expect(parseTags(' , , ')).toEqual([]);
 
-  test('empty and separator-only input parse to no tags', () => {
-    expect(parseTags('')).toEqual([]);
-    expect(parseTags(' , , ')).toEqual([]);
-  });
+  expect(committedTags('shinobu, net')).toEqual(['shinobu']);
+  expect(committedTags('net')).toEqual([]);
+  expect(committedTags('shinobu, netflix, ')).toEqual(['shinobu', 'netflix']);
+  expect(committedTags('shinobu, netflix,')).toEqual(['shinobu', 'netflix']);
+
+  expect(activeTagFragment('shinobu, net')).toBe('net');
+  expect(activeTagFragment('net')).toBe('net');
+  expect(activeTagFragment('shinobu,')).toBe('');
+  expect(activeTagFragment('shinobu, ')).toBe('');
+  expect(activeTagFragment('')).toBe('');
+
+  expect(isTagSelected('shinobu, Horror, ', 'horror')).toBe(true);
+  expect(isTagSelected('shinobu, horror, ', 'Horror')).toBe(true);
+  expect(isTagSelected('shinobu, horror-night, ', 'horror')).toBe(false);
+  expect(isTagSelected('', 'horror')).toBe(false);
+  expect(isTagSelected('horror', 'horror')).toBe(false);
 });
 
-describe('committedTags', () => {
-  test('excludes the tail, which is still being typed', () => {
-    expect(committedTags('shinobu, net')).toEqual(['shinobu']);
-    expect(committedTags('net')).toEqual([]);
-  });
-
-  test('takes everything once the tail is committed with a comma', () => {
-    expect(committedTags('shinobu, netflix, ')).toEqual(['shinobu', 'netflix']);
-    expect(committedTags('shinobu, netflix,')).toEqual(['shinobu', 'netflix']);
-  });
-});
-
-describe('isTagSelected', () => {
-  test('matches case-insensitively', () => {
-    expect(isTagSelected('shinobu, Horror, ', 'horror')).toBe(true);
-    expect(isTagSelected('shinobu, horror, ', 'Horror')).toBe(true);
-  });
-
-  test('does not match a prefix of another tag', () => {
-    expect(isTagSelected('shinobu, horror-night, ', 'horror')).toBe(false);
-    expect(isTagSelected('', 'horror')).toBe(false);
-  });
-});
-
-describe('toggleTag', () => {
-  test('always leaves a trailing separator, so the picker filter resets', () => {
-    for (const input of ['', 'imax', 'imax, rewatch-night', 'shinobu, ']) {
-      expect(activeTagFragment(toggleTag(input, 'horror'))).toBe('');
-    }
-    expect(toggleTag('', 'horror')).toBe('horror, ');
-    expect(toggleTag('imax', 'horror')).toBe('horror, ');
-    expect(toggleTag('imax, ', 'horror')).toBe('imax, horror, ');
-  });
-
-  test('add then remove restores the prefill convention', () => {
-    const prefill = 'shinobu, ';
+test('toggleTag adds or removes a tag and always leaves a trailing separator', () => {
+  for (const input of ['', 'imax', 'imax, rewatch-night', 'shinobu, ']) {
+    expect(activeTagFragment(toggleTag(input, 'horror'))).toBe('');
+  }
+  const cases: [string, string, string][] = [
+    ['', 'horror', 'horror, '],
+    ['imax', 'horror', 'horror, '],
+    ['imax, ', 'horror', 'imax, horror, '],
+    ['horror, ', 'horror', ''],
+    ['horror', 'horror', 'horror, '],
+    ['  imax  ,Horror, ', 'horror', 'imax, '],
+    [' , shinobu , ,horror , ', 'shinobu', 'horror, '],
+    ['shinobu, net', 'netflix', 'shinobu, netflix, '],
+    ['net', 'netflix', 'netflix, '],
+    ['shinobu, netfl', 'netflix', 'shinobu, netflix, '],
+    ['shinobu, netflix, net', 'netflix', 'shinobu, '],
+  ];
+  for (const [input, tag, output] of cases) {
+    expect(toggleTag(input, tag)).toBe(output);
+  }
+  for (const prefill of ['shinobu, ', 'imax, ']) {
     expect(toggleTag(toggleTag(prefill, 'horror'), 'horror')).toBe(prefill);
-    expect(toggleTag(toggleTag('imax, ', 'horror'), 'horror')).toBe('imax, ');
-  });
-
-  test('removing the last committed tag empties the field', () => {
-    expect(toggleTag('horror, ', 'horror')).toBe('');
-  });
-
-  test('pressing the chip for a tag you are mid-way through typing commits it', () => {
-    expect(isTagSelected('horror', 'horror')).toBe(false);
-    expect(toggleTag('horror', 'horror')).toBe('horror, ');
-  });
-
-  test('removes case-insensitively and normalizes stray whitespace', () => {
-    expect(toggleTag('  imax  ,Horror, ', 'horror')).toBe('imax, ');
-    expect(toggleTag(' , shinobu , ,horror , ', 'shinobu')).toBe('horror, ');
-  });
-
-  test('replaces what is being typed rather than keeping it as a tag', () => {
-    expect(toggleTag('shinobu, net', 'netflix')).toBe('shinobu, netflix, ');
-    expect(toggleTag('net', 'netflix')).toBe('netflix, ');
-    expect(toggleTag('shinobu, netfl', 'netflix')).toBe('shinobu, netflix, ');
-  });
-
-  test('the tail is dropped on removal too, since it is only a query', () => {
-    expect(toggleTag('shinobu, netflix, net', 'netflix')).toBe('shinobu, ');
-  });
+  }
 });
 
-describe('activeTagFragment', () => {
-  test('is what is being typed after the last separator', () => {
-    expect(activeTagFragment('shinobu, net')).toBe('net');
-    expect(activeTagFragment('net')).toBe('net');
-  });
-
-  test('is empty right after a comma, which is what resets the filter', () => {
-    expect(activeTagFragment('shinobu,')).toBe('');
-    expect(activeTagFragment('shinobu, ')).toBe('');
-    expect(activeTagFragment('')).toBe('');
-  });
-});
-
-describe('filterTagSuggestions', () => {
+test('filterTagSuggestions ranks prefix matches above substring matches', () => {
   const all = ['netflix', 'cinepolis-recoleta', 'sped up', 'p', 'imax'];
-
-  test('an empty fragment filters nothing', () => {
-    expect(filterTagSuggestions(all, '')).toEqual(all);
-    expect(filterTagSuggestions(all, '   ')).toEqual(all);
-  });
-
-  test('prefix matches rank above mere substring matches', () => {
-    expect(filterTagSuggestions(all, 'p')).toEqual(['p', 'cinepolis-recoleta', 'sped up']);
-  });
-
-  test('matches case-insensitively and preserves source order within a rank', () => {
-    expect(filterTagSuggestions(all, 'NET')).toEqual(['netflix']);
-    expect(filterTagSuggestions(['ab', 'ac', 'xa'], 'a')).toEqual(['ab', 'ac', 'xa']);
-  });
+  expect(filterTagSuggestions(all, '')).toEqual(all);
+  expect(filterTagSuggestions(all, '   ')).toEqual(all);
+  expect(filterTagSuggestions(all, 'p')).toEqual(['p', 'cinepolis-recoleta', 'sped up']);
+  expect(filterTagSuggestions(all, 'NET')).toEqual(['netflix']);
+  expect(filterTagSuggestions(['ab', 'ac', 'xa'], 'a')).toEqual(['ab', 'ac', 'xa']);
 });
 
-describe('pinSelectedTags', () => {
+test('pinSelectedTags pins field tags first, once each, in field order', () => {
   const pool = ['netflix', 'xgimi', 'p', 'cinepolis-recoleta', 'shinobu'];
-
-  test('pins in the order the field lists them, not the pool order', () => {
-    expect(pinSelectedTags(pool, 'p, netflix, ')).toEqual([
-      'p',
-      'netflix',
-      'xgimi',
-      'cinepolis-recoleta',
-      'shinobu',
-    ]);
-  });
-
-  test('a committed tag the pool has never seen still gets a chip', () => {
-    expect(pinSelectedTags(pool, 'rewatch, ')[0]).toBe('rewatch');
-    expect(pinSelectedTags(pool, 'rewatch, ')).toHaveLength(pool.length + 1);
-  });
-
-  test('matches case-insensitively and keeps the pool spelling', () => {
-    expect(pinSelectedTags(['Netflix'], 'netflix, ')).toEqual(['Netflix']);
-  });
-
-  test('a tag repeated in the field is pinned once', () => {
-    expect(pinSelectedTags(pool, 'p, P, ')).toEqual([
-      'p',
-      'netflix',
-      'xgimi',
-      'cinepolis-recoleta',
-      'shinobu',
-    ]);
-  });
+  const pinned = ['p', 'netflix', 'xgimi', 'cinepolis-recoleta', 'shinobu'];
+  expect(pinSelectedTags(pool, 'p, netflix, ')).toEqual(pinned);
+  expect(pinSelectedTags(pool, 'p, P, ')).toEqual(pinned);
+  expect(pinSelectedTags(pool, 'rewatch, ')[0]).toBe('rewatch');
+  expect(pinSelectedTags(pool, 'rewatch, ')).toHaveLength(pool.length + 1);
+  expect(pinSelectedTags(['Netflix'], 'netflix, ')).toEqual(['Netflix']);
 });

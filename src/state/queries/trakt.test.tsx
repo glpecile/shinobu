@@ -157,7 +157,7 @@ test('query keys keep their cache prefixes', () => {
   ]);
 });
 
-test('traktDeps reads the Trakt session and credentials', () => {
+test('traktDeps reads and writes the Trakt session, and an exchange connects the new one', async () => {
   const deps = trakt.traktDeps();
   expect(deps.clientId).toBe('client');
   expect(deps.clientSecret).toBe('secret');
@@ -166,9 +166,7 @@ test('traktDeps reads the Trakt session and credentials', () => {
   expect(tokens.getProviderSession('trakt')?.accessToken).toBe('a');
   deps.tokens.clear();
   expect(tokens.getProviderSession('trakt')).toBeNull();
-});
 
-test('exchangeTraktCode connects the session it receives', async () => {
   tokens.setProviderSession('trakt', { accessToken: 'old' } as ProviderSession);
   store.set('connectedAt.trakt', '1');
   const session = await trakt.exchangeTraktCode({ code: 'c', redirectUri: 'shinobu://trakt' });
@@ -178,30 +176,51 @@ test('exchangeTraktCode connects the session it receives', async () => {
   expect(store.get('connectedAt.trakt')).not.toBe('1');
 });
 
-test('useTraktItemQuery looks up a typed item by its Trakt id', async () => {
-  const { view } = render(() => trakt.useTraktItemQuery(7, 'TV'));
-  await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
+test('item, show progress and viewer reads wait for their inputs, then read once', async () => {
+  render(() => trakt.useTraktItemQuery(null, 'MOVIE'));
+  render(() => trakt.useTraktItemQuery(7, 'ANIME'));
+  render(() => trakt.useTraktItemQuery(7));
+  render(() => trakt.useTraktShowProgressQuery({ traktId: 5, enabled: false }));
+  const unknown = render(() => trakt.useTraktShowProgressQuery({ traktId: undefined }));
+  render(() => trakt.useWatchedShowsQuery({ enabled: false }));
+  render(() => trakt.useWatchedMoviesQuery({ enabled: false }));
+  render(() => trakt.useTraktViewerQuery({ enabled: false }));
+  tokens.clearProviderClientId('trakt');
+  render(() => trakt.useTraktItemQuery(7, 'MOVIE'));
+  expect(calls).toEqual([]);
+  expect(
+    unknown.client.getQueryCache().find({ queryKey: trakt.traktQueryKeys.showProgress(-1) }),
+  ).toBeDefined();
+  tokens.setProviderClientId('trakt', 'client');
+
+  const show = render(() => trakt.useTraktItemQuery(7, 'TV'));
+  await waitFor(() => expect(show.view.result.current.isSuccess).toBe(true));
   expect(calls).toEqual([{ fn: 'lookup', params: { source: 'trakt', id: 7, kind: 'show' } }]);
   calls.length = 0;
   const film = render(() => trakt.useTraktItemQuery(8, 'MOVIE'));
   await waitFor(() => expect(film.view.result.current.isSuccess).toBe(true));
   expect(calls).toEqual([{ fn: 'lookup', params: { source: 'trakt', id: 8, kind: 'movie' } }]);
+
+  calls.length = 0;
+  const progress = render(() => trakt.useTraktShowProgressQuery({ traktId: 5 }));
+  await waitFor(() => expect(progress.view.result.current.isSuccess).toBe(true));
+  expect(progress.client.getQueryData(trakt.traktQueryKeys.showProgress(5))).toEqual({
+    seasons: [],
+  });
+  expect(calls).toEqual([{ fn: 'progress', params: { traktId: 5 } }]);
+
+  const viewer = render(() => trakt.useTraktViewerQuery());
+  await waitFor(() => expect(viewer.view.result.current.data?.username).toBe('viewer'));
+  const query = viewer.client.getQueryCache().find({ queryKey: trakt.traktQueryKeys.viewer() });
+  expect(query?.isStale()).toBe(false);
+  expect(query?.gcTime).toBe(Number.POSITIVE_INFINITY);
 });
 
-test('useTraktItemQuery waits for an id, a type and a client id', async () => {
-  render(() => trakt.useTraktItemQuery(null, 'MOVIE'));
-  render(() => trakt.useTraktItemQuery(7, 'ANIME'));
-  render(() => trakt.useTraktItemQuery(7));
-  tokens.clearProviderClientId('trakt');
-  render(() => trakt.useTraktItemQuery(7, 'MOVIE'));
-  expect(calls).toEqual([]);
-});
-
-test('useTraktMediaImages keeps existing art without a request', async () => {
-  const { view } = render(() =>
+test('useTraktMediaImages keeps existing art and recovers missing art only by Trakt id', async () => {
+  const own = render(() =>
     trakt.useTraktMediaImages(movie({ coverImage: 'own.jpg', backdropImage: 'back.jpg' })),
   );
-  expect(view.result.current).toEqual({
+  expect(own.view.result.current).toEqual({
     coverImage: 'own.jpg',
     backdropImage: 'back.jpg',
     loading: false,
@@ -210,12 +229,14 @@ test('useTraktMediaImages keeps existing art without a request', async () => {
   expect(bare.view.result.current).toEqual({ coverImage: 'own.jpg', loading: false });
   const none = render(() => trakt.useTraktMediaImages(undefined));
   expect(none.view.result.current).toEqual({ coverImage: '', loading: false });
-  expect(bare.client.getQueryCache().find({ queryKey: trakt.traktQueryKeys.images('MOVIE', -1) })).toBeDefined();
-  expect(none.client.getQueryCache().find({ queryKey: trakt.traktQueryKeys.images('MOVIE', -1) })).toBeDefined();
+  const untracked = render(() => trakt.useTraktMediaImages(movie({ externalIds: { tmdb: 1 } })));
+  expect(untracked.view.result.current).toEqual({ coverImage: '', loading: false });
+  for (const { client } of [bare, none, untracked])
+    expect(
+      client.getQueryCache().find({ queryKey: trakt.traktQueryKeys.images('MOVIE', -1) }),
+    ).toBeDefined();
   expect(calls).toEqual([]);
-});
 
-test('useTraktMediaImages recovers missing art by Trakt id', async () => {
   const { view, client } = render(() =>
     trakt.useTraktMediaImages(movie({ type: 'TV', externalIds: { trakt: 4 } })),
   );
@@ -230,41 +251,20 @@ test('useTraktMediaImages recovers missing art by Trakt id', async () => {
   expect(client.getQueryState(trakt.traktQueryKeys.images('TV', 4))?.isInvalidated).toBe(false);
 });
 
-test('useTraktMediaImages without a Trakt id is not loading', async () => {
-  const { view, client } = render(() =>
-    trakt.useTraktMediaImages(movie({ externalIds: { tmdb: 1 } })),
-  );
-  expect(view.result.current).toEqual({ coverImage: '', loading: false });
-  expect(client.getQueryCache().find({ queryKey: trakt.traktQueryKeys.images('MOVIE', -1) })).toBeDefined();
+test('useTraktWatchedInfo matches watched movies or shows by id, and is null otherwise', async () => {
+  const disconnectedClient = new QueryClient();
+  disconnectedClient.setQueryData(trakt.traktQueryKeys.watchedMovies(), [movie()]);
+  expect(
+    render(() => trakt.useTraktWatchedInfo(movie()), disconnectedClient).view.result.current,
+  ).toBeNull();
   expect(calls).toEqual([]);
-});
 
-test('useTraktShowProgressQuery reads one show and honors enabled', async () => {
-  render(() => trakt.useTraktShowProgressQuery({ traktId: 5, enabled: false }));
-  const unknown = render(() => trakt.useTraktShowProgressQuery({ traktId: undefined }));
-  expect(calls).toEqual([]);
-  expect(unknown.client.getQueryCache().find({ queryKey: trakt.traktQueryKeys.showProgress(-1) })).toBeDefined();
-  const { view, client } = render(() => trakt.useTraktShowProgressQuery({ traktId: 5 }));
-  await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
-  expect(client.getQueryData(trakt.traktQueryKeys.showProgress(5))).toEqual({ seasons: [] });
-  expect(calls).toEqual([{ fn: 'progress', params: { traktId: 5 } }]);
-});
-
-test('the viewer is cached forever and the watched reads honor enabled', async () => {
-  render(() => trakt.useWatchedShowsQuery({ enabled: false }));
-  render(() => trakt.useWatchedMoviesQuery({ enabled: false }));
-  render(() => trakt.useTraktViewerQuery({ enabled: false }));
-  expect(calls).toEqual([]);
-  const { view, client } = render(() => trakt.useTraktViewerQuery());
-  await waitFor(() => expect(view.result.current.data?.username).toBe('viewer'));
-  const query = client.getQueryCache().find({ queryKey: trakt.traktQueryKeys.viewer() });
-  expect(query?.isStale()).toBe(false);
-  expect(query?.gcTime).toBe(Number.POSITIVE_INFINITY);
-});
-
-test('useTraktWatchedInfo matches watched movies by Trakt or TMDB id', async () => {
   providers = ['trakt'];
-  watchedMovies = [movie({ externalIds: { trakt: 1, tmdb: 11 }, currentProgress: 3 })];
+  watchedMovies = [
+    movie({ externalIds: { trakt: 1, tmdb: 11 }, currentProgress: 3 }),
+    movie({ externalIds: {}, currentProgress: 4 }),
+    movie({ externalIds: { trakt: 5, tmdb: 55 }, currentProgress: 0 }),
+  ];
   const byTrakt = render(() => trakt.useTraktWatchedInfo(movie({ externalIds: { trakt: 1 } })));
   await waitFor(() =>
     expect(byTrakt.view.result.current).toEqual({
@@ -276,11 +276,18 @@ test('useTraktWatchedInfo matches watched movies by Trakt or TMDB id', async () 
     trakt.useTraktWatchedInfo(movie({ type: 'ANIME', isFilm: true, externalIds: { tmdb: 11 } })),
   );
   await waitFor(() => expect(byTmdb.view.result.current?.plays).toBe(3));
+  const unmatched = [
+    movie({ externalIds: { trakt: 5, tmdb: 55 } }),
+    movie({ externalIds: {} }),
+    movie({ externalIds: { trakt: 9, tmdb: 99 } }),
+    movie({ externalIds: { trakt: 9 } }),
+    movie({ externalIds: { tmdb: 99 } }),
+  ].map((item) => render(() => trakt.useTraktWatchedInfo(item)));
+  await waitFor(() => expect(calls.length).toBe(7));
+  expect(unmatched.map(({ view }) => view.result.current)).toEqual(unmatched.map(() => null));
   expect(calls.every((call) => call.fn === 'movies')).toBe(true);
-});
 
-test('useTraktWatchedInfo reads shows for TV and nothing for series anime', async () => {
-  providers = ['trakt'];
+  calls.length = 0;
   watchedShows = [movie({ type: 'TV', externalIds: { trakt: 2 }, currentProgress: 9 })];
   const tv = render(() =>
     trakt.useTraktWatchedInfo(movie({ type: 'TV', isFilm: true, externalIds: { trakt: 2 } })),
@@ -296,32 +303,6 @@ test('useTraktWatchedInfo reads shows for TV and nothing for series anime', asyn
   );
   expect(anime.view.result.current).toBeNull();
   expect(calls).toEqual([]);
-});
-
-test('useTraktWatchedInfo is null when disconnected', async () => {
-  const client = new QueryClient();
-  client.setQueryData(trakt.traktQueryKeys.watchedMovies(), [movie()]);
-  const disconnected = render(() => trakt.useTraktWatchedInfo(movie()), client);
-  expect(disconnected.view.result.current).toBeNull();
-  expect(calls).toEqual([]);
-});
-
-test('useTraktWatchedInfo is null when unmatched or unwatched', async () => {
-  providers = ['trakt'];
-  watchedMovies = [
-    movie({ externalIds: {}, currentProgress: 4 }),
-    movie({ externalIds: { trakt: 1, tmdb: 11 }, currentProgress: 0 }),
-  ];
-  const items = [
-    movie(),
-    movie({ externalIds: {} }),
-    movie({ externalIds: { trakt: 9, tmdb: 99 } }),
-    movie({ externalIds: { trakt: 9 } }),
-    movie({ externalIds: { tmdb: 99 } }),
-  ];
-  const views = items.map((item) => render(() => trakt.useTraktWatchedInfo(item)));
-  await waitFor(() => expect(calls.length).toBe(items.length));
-  expect(views.map(({ view }) => view.result.current)).toEqual(items.map(() => null));
 });
 
 test('every read passes its abort signal on to the request', async () => {
@@ -340,13 +321,19 @@ test('every read passes its abort signal on to the request', async () => {
   await waitFor(() => expect(calls.length).toBe(7));
   await act(() => client.cancelQueries());
   await waitFor(() =>
-    expect(interrupted.toSorted()).toEqual(
-      ['images', 'lookup', 'movies', 'progress', 'search', 'shows', 'viewer'],
-    ),
+    expect(interrupted.toSorted()).toEqual([
+      'images',
+      'lookup',
+      'movies',
+      'progress',
+      'search',
+      'shows',
+      'viewer',
+    ]),
   );
 });
 
-test('useTraktSearchQuery trims, defaults the limit and skips short queries', async () => {
+test('useTraktSearchQuery trims, skips short queries and keeps results while the next loads', async () => {
   render(() => trakt.useTraktSearchQuery({ query: ' a ' }));
   render(() => trakt.useTraktSearchQuery({ query: 'dune', enabled: false }));
   expect(calls).toEqual([]);
@@ -360,22 +347,20 @@ test('useTraktSearchQuery trims, defaults the limit and skips short queries', as
       .find({ queryKey: trakt.traktQueryKeys.search('du', 20) })
       ?.isStale(),
   ).toBe(false);
-});
 
-test('useTraktSearchQuery keeps the previous results while the next query loads', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(trakt.traktQueryKeys.search('dune', 5), [movie()]);
-  const view = renderHook(
+  const next = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  next.setQueryData(trakt.traktQueryKeys.search('dune', 5), [movie()]);
+  const typing = renderHook(
     ({ query }: { query: string }) => trakt.useTraktSearchQuery({ query, limit: 5 }),
     {
       initialProps: { query: 'dune' },
       wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        <QueryClientProvider client={next}>{children}</QueryClientProvider>
       ),
     },
   );
-  view.rerender({ query: 'dunes' });
-  expect(view.result.current.data).toEqual([movie()]);
-  await waitFor(() => expect(view.result.current.data).toEqual([]));
+  typing.rerender({ query: 'dunes' });
+  expect(typing.result.current.data).toEqual([movie()]);
+  await waitFor(() => expect(typing.result.current.data).toEqual([]));
   expect(calls).toContainEqual({ fn: 'search', params: { query: 'dunes', limit: 5 } });
 });

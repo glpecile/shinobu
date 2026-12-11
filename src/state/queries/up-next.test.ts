@@ -234,8 +234,8 @@ function fakeClient(scenario: Scenario) {
 }
 
 describe('fetchUpNextInputs', () => {
-  test('one show’s progress failing omits that show, not the rest', async () => {
-    const { client } = fakeClient({
+  test('the Trakt progress pool caps its fan and drops only failed shows', async () => {
+    const partial = fakeClient({
       shows: [
         show(1, '2026-07-20T00:00:00.000Z'),
         show(2, '2026-07-19T00:00:00.000Z'),
@@ -243,122 +243,87 @@ describe('fetchUpNextInputs', () => {
       ],
       failingProgress: [2],
     });
+    const partialInputs = await fetchUpNextInputs(partial.client, ['trakt']);
+    expect(partialInputs.progress.map((input) => input.item.externalIds.trakt)).toEqual([1, 3]);
+    expect(partialInputs.errors).toEqual([]);
 
-    const inputs = await fetchUpNextInputs(client, ['trakt']);
-
-    expect(inputs.progress.map((input) => input.item.externalIds.trakt)).toEqual([1, 3]);
-    expect(inputs.errors).toEqual([]);
-  });
-
-  test('every show’s progress failing is a Trakt error, not an empty section', async () => {
-    const { client } = fakeClient({
+    const allFailing = fakeClient({
       shows: [show(1, '2026-07-20T00:00:00.000Z'), show(2, '2026-07-19T00:00:00.000Z')],
       failingProgress: [1, 2],
     });
+    expect(
+      (await fetchUpNextInputs(allFailing.client, ['trakt'])).errors.map(
+        (failure) => failure.provider,
+      ),
+    ).toEqual(['trakt']);
 
-    const inputs = await fetchUpNextInputs(client, ['trakt']);
-
-    expect(inputs.errors.map((failure) => failure.provider)).toEqual(['trakt']);
-  });
-
-  test('the pool caps the per-show request fan (R6/KTD-2)', async () => {
     const { client, progressRequests } = fakeClient({
       shows: Array.from({ length: 25 }, (_, index) =>
         show(index + 1, `2026-07-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`),
       ),
     });
-
     await fetchUpNextInputs(client, ['trakt']);
-
     expect(progressRequests).toHaveLength(20);
     expect(progressRequests).toContain(25);
     expect(progressRequests).not.toContain(1);
   });
 
-  test('a failed provider surfaces as an error while the other still returns', async () => {
-    const { client } = fakeClient({
-      failing: ['trakt'],
-      anime: [animeEntry(1)],
-    });
+  test('each provider settles alone and only connected providers are read', async () => {
+    const failing = fakeClient({ failing: ['trakt'], anime: [animeEntry(1)] });
+    const failingInputs = await fetchUpNextInputs(failing.client, ['trakt', 'anilist']);
+    expect(failingInputs.anilist).toHaveLength(1);
+    expect(failingInputs.progress).toEqual([]);
+    expect(failingInputs.errors).toEqual([{ provider: 'trakt', message: 'watched shows down' }]);
 
-    const inputs = await fetchUpNextInputs(client, ['trakt', 'anilist']);
+    const unmapped = fakeClient({ shows: [], anime: [animeEntry(7)] });
+    const unmappedInputs = await fetchUpNextInputs(unmapped.client, ['trakt', 'anilist']);
+    expect(unmappedInputs.anilist).toHaveLength(1);
+    expect(unmappedInputs.anilist[0].tmdbId).toBeUndefined();
 
-    expect(inputs.anilist).toHaveLength(1);
-    expect(inputs.progress).toEqual([]);
-    expect(inputs.errors).toEqual([{ provider: 'trakt', message: 'watched shows down' }]);
-  });
-
-  test('an unresolvable ani.zip mapping leaves the entry without a TMDB id', async () => {
-    const { client } = fakeClient({ shows: [], anime: [animeEntry(7)] });
-
-    const inputs = await fetchUpNextInputs(client, ['trakt', 'anilist']);
-
-    expect(inputs.anilist).toHaveLength(1);
-    expect(inputs.anilist[0].tmdbId).toBeUndefined();
-  });
-
-  test('no read-capable provider connected → empty inputs, no requests', async () => {
-    const { client, progressRequests, calendarKeys } = fakeClient({});
-
-    const inputs = await fetchUpNextInputs(client, []);
-
-    expect(inputs).toEqual({
+    const none = fakeClient({});
+    expect(await fetchUpNextInputs(none.client, [])).toEqual({
       progress: [],
       calendar: [],
       releases: [],
       anilist: [],
       errors: [],
     });
-    expect(progressRequests).toHaveLength(0);
-    expect(calendarKeys).toHaveLength(0);
-  });
-});
+    expect(none.progressRequests).toHaveLength(0);
+    expect(none.calendarKeys).toHaveLength(0);
 
-describe('fetchUpNextInputs — the my-calendars sources (U4/U5)', () => {
-  const airing: TraktCalendarEpisode = {
-    item: show(9, '2026-07-20T00:00:00.000Z'),
-    episode: { season: 1, number: 1, firstAired: '2026-07-25T20:00:00.000Z' },
-  };
-
-  test('Calendar reads the shows calendar alongside — not instead of — the pool', async () => {
-    const { client } = fakeClient({
-      shows: [show(1, '2026-07-20T00:00:00.000Z')],
-      calendarShows: [airing],
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['trakt']);
-
-    expect(inputs.progress).toHaveLength(1);
-    expect(inputs.calendar).toEqual([{ ...airing, source: 'trakt' }]);
+    const untracked = fakeClient({ anime: [animeEntry(1)] });
+    const untrackedInputs = await fetchUpNextInputs(untracked.client, ['anilist', 'letterboxd']);
+    expect(untrackedInputs.anilist).toHaveLength(1);
+    expect(untrackedInputs.progress).toEqual([]);
+    expect(untrackedInputs.calendar).toEqual([]);
+    expect(untrackedInputs.errors).toEqual([]);
+    expect(untracked.simklRequests).toEqual([]);
+    expect(untracked.progressRequests).toEqual([]);
   });
 
-  test('theatrical and digital come from two calendars, tagged by source', async () => {
-    const { client, calendarKeys } = fakeClient({
-      calendarMovies: {
-        movies: [{ item: movie(10), kind: 'theatrical', date: '2026-07-24' }],
-        streaming: [{ item: movie(11), kind: 'digital', date: '2026-07-26' }],
-      },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['trakt']);
-
-    expect(inputs.releases).toEqual([
-      { item: movie(10), kind: 'theatrical', date: '2026-07-24', source: 'trakt' },
-      { item: movie(11), kind: 'digital', date: '2026-07-26', source: 'trakt' },
-    ]);
-    // Physical isn't requested in v1 — no row renders it (R3).
-    expect(calendarKeys.map((key) => key[2])).toEqual(['shows', 'movies', 'streaming']);
-  });
-
-  test('the calendar key carries the local start date and the 7-day window', async () => {
+  test('Trakt calendars read the local week beside the pool, and each fails alone (U4/U5, R7)', async () => {
+    const airing: TraktCalendarEpisode = {
+      item: show(9, '2026-07-20T00:00:00.000Z'),
+      episode: { season: 1, number: 1, firstAired: '2026-07-25T20:00:00.000Z' },
+    };
     setSystemTime(new Date(2026, 6, 20, 12, 0, 0));
     try {
-      const { client, calendarKeys } = fakeClient({});
-
-      await fetchUpNextInputs(client, ['trakt']);
-
-      // Keyed by the local day so the cached week rolls over at local midnight
-      // rather than serving yesterday's window to an app left open overnight.
+      const { client, calendarKeys } = fakeClient({
+        shows: [show(1, '2026-07-20T00:00:00.000Z')],
+        calendarShows: [airing],
+        calendarMovies: {
+          movies: [{ item: movie(10), kind: 'theatrical', date: '2026-07-24' }],
+          streaming: [{ item: movie(11), kind: 'digital', date: '2026-07-26' }],
+        },
+      });
+      const inputs = await fetchUpNextInputs(client, ['trakt']);
+      expect(inputs.progress).toHaveLength(1);
+      expect(inputs.calendar).toEqual([{ ...airing, source: 'trakt' }]);
+      expect(inputs.releases).toEqual([
+        { item: movie(10), kind: 'theatrical', date: '2026-07-24', source: 'trakt' },
+        { item: movie(11), kind: 'digital', date: '2026-07-26', source: 'trakt' },
+      ]);
+      expect(calendarKeys.map((key) => key[2])).toEqual(['shows', 'movies', 'streaming']);
       for (const key of calendarKeys) {
         expect(key[3]).toBe('2026-07-20');
         expect(key[4]).toBe(7);
@@ -366,56 +331,36 @@ describe('fetchUpNextInputs — the my-calendars sources (U4/U5)', () => {
     } finally {
       setSystemTime();
     }
-  });
 
-  test('a failing calendar degrades only itself, never Continue Watching', async () => {
-    const { client } = fakeClient({
+    const showsDown = fakeClient({
       shows: [show(1, '2026-07-20T00:00:00.000Z')],
-      calendarMovies: {
-        streaming: [{ item: movie(12), kind: 'digital', date: '2026-07-26' }],
-      },
+      calendarMovies: { streaming: [{ item: movie(12), kind: 'digital', date: '2026-07-26' }] },
       failingCalendars: ['shows'],
     });
+    const showsDownInputs = await fetchUpNextInputs(showsDown.client, ['trakt']);
+    expect(showsDownInputs.progress).toHaveLength(1);
+    expect(showsDownInputs.calendar).toEqual([]);
+    expect(showsDownInputs.releases).toHaveLength(1);
+    expect(showsDownInputs.errors).toEqual([{ provider: 'trakt', message: 'shows calendar down' }]);
 
-    const inputs = await fetchUpNextInputs(client, ['trakt']);
-
-    expect(inputs.progress).toHaveLength(1);
-    expect(inputs.calendar).toEqual([]);
-    expect(inputs.releases).toHaveLength(1);
-    expect(inputs.errors).toEqual([{ provider: 'trakt', message: 'shows calendar down' }]);
-  });
-
-  test('the streaming calendar failing keeps the theatrical rows (R7)', async () => {
-    // `/calendars/my/streaming` is the one path plan 0030 could not confirm
-    // against an authed response,
-    // so it is precisely the read that must not be able to take another one
-    // with it — the two movie calendars settle separately for that reason.
-    const { client } = fakeClient({
+    const streamingDown = fakeClient({
       calendarShows: [airing],
-      calendarMovies: {
-        movies: [{ item: movie(14), kind: 'theatrical', date: '2026-07-30' }],
-      },
+      calendarMovies: { movies: [{ item: movie(14), kind: 'theatrical', date: '2026-07-30' }] },
       failingCalendars: ['streaming'],
     });
-
-    const inputs = await fetchUpNextInputs(client, ['trakt']);
-
-    expect(inputs.calendar).toEqual([{ ...airing, source: 'trakt' }]);
-    expect(inputs.releases).toEqual([
+    const streamingDownInputs = await fetchUpNextInputs(streamingDown.client, ['trakt']);
+    expect(streamingDownInputs.calendar).toEqual([{ ...airing, source: 'trakt' }]);
+    expect(streamingDownInputs.releases).toEqual([
       { item: movie(14), kind: 'theatrical', date: '2026-07-30', source: 'trakt' },
     ]);
-    expect(inputs.errors).toEqual([{ provider: 'trakt', message: 'streaming calendar down' }]);
+    expect(streamingDownInputs.errors).toEqual([
+      { provider: 'trakt', message: 'streaming calendar down' },
+    ]);
   });
 });
 
-// Letterboxd's own settle (U8/R7) is asserted in `letterboxd.test.ts` instead:
-// reaching its resolve needs a TMDB token, and `tmdbToken()` memoizes the first
-// client read for the whole process — so the suite that fakes a `window` in has
-// to be the one that already owns that state, or it silently hands a token to
-// every later file that expects none.
-
 describe('fetchUpNextInputs — the Simkl legs (plan 0034 U8)', () => {
-  test('a Simkl-only user gets progress pointers with their air instants verbatim', async () => {
+  test('progress pointers keep Simkl air instants verbatim and only trust counts that prove an airing', async () => {
     const { client } = fakeClient({
       simklLibraries: {
         watching: simklLibrary({
@@ -428,70 +373,25 @@ describe('fetchUpNextInputs — the Simkl legs (plan 0034 U8)', () => {
                 date: '2026-07-30T01:00:00+09:00',
               },
             }),
-          ],
-        }),
-      },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    expect(inputs.progress).toEqual([
-      {
-        item: simklEntry(1).item,
-        source: 'simkl',
-        nextEpisode: {
-          season: 1,
-          number: 5,
-          title: 'Fifth',
-          // Byte-for-byte what Simkl stated — never reformatted (has-aired.ts
-          // parses offsets itself; a re-spelling here is where timezone bugs
-          // are born).
-          firstAired: '2026-07-30T01:00:00+09:00',
-        },
-      },
-    ]);
-    expect(inputs.errors).toEqual([]);
-  });
-
-  test('a null-date pointer is marked aired-by-count only when the counts prove it', async () => {
-    const { client } = fakeClient({
-      simklLibraries: {
-        watching: simklLibrary({
-          shows: [
             simklEntry(2, {
               item: { totalEpisodes: 10 },
               notAiredEpisodes: 2,
               nextToWatch: { season: 1, episode: 5, date: null },
             }),
-            // 8 watched of 8 aired → caught up; the undated pointer is a
-            // future episode and must not be offered as a quick-log.
             simklEntry(3, {
               item: { currentProgress: 8, totalEpisodes: 10 },
               notAiredEpisodes: 2,
               nextToWatch: { season: 1, episode: 9, date: null },
             }),
-            simklEntry(4, {
-              nextToWatch: { season: 1, episode: 5, date: null },
+            simklEntry(4, { nextToWatch: { season: 1, episode: 5, date: null } }),
+            simklEntry(6, { watchedKeys: new Set(['1-4']) }),
+          ],
+          anime: [
+            simklEntry(5, {
+              item: { type: 'ANIME' },
+              nextToWatch: { episode: 13, date: '2026-07-25T15:30:00Z' },
             }),
           ],
-        }),
-      },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    const byId = new Map(inputs.progress.map((input) => [input.item.id, input]));
-    expect(byId.get('simkl-2')?.nextEpisodeAiredByCount).toBe(true);
-    expect(byId.get('simkl-3')?.nextEpisodeAiredByCount).toBeUndefined();
-    expect(byId.get('simkl-4')?.nextEpisodeAiredByCount).toBeUndefined();
-  });
-
-  // A caught-up show must not vanish at its air time.
-  test('a caught-up row takes its pointer from the calendar’s earliest unwatched airing', async () => {
-    const { client } = fakeClient({
-      simklLibraries: {
-        watching: simklLibrary({
-          shows: [simklEntry(6, { watchedKeys: new Set(['1-4']) })],
         }),
       },
       simklCalendars: {
@@ -508,55 +408,86 @@ describe('fetchUpNextInputs — the Simkl legs (plan 0034 U8)', () => {
 
     const inputs = await fetchUpNextInputs(client, ['simkl']);
 
-    expect(inputs.progress[0]?.nextEpisode).toEqual({
+    expect(inputs.errors).toEqual([]);
+    const byId = new Map(inputs.progress.map((input) => [input.item.id, input]));
+    expect(byId.get('simkl-1')).toEqual({
+      item: simklEntry(1).item,
+      source: 'simkl',
+      nextEpisode: {
+        season: 1,
+        number: 5,
+        title: 'Fifth',
+        firstAired: '2026-07-30T01:00:00+09:00',
+      },
+    });
+    expect(byId.get('simkl-2')?.nextEpisodeAiredByCount).toBe(true);
+    expect(byId.get('simkl-3')?.nextEpisodeAiredByCount).toBeUndefined();
+    expect(byId.get('simkl-4')?.nextEpisodeAiredByCount).toBeUndefined();
+    expect(byId.get('simkl-6')?.nextEpisode).toEqual({
       season: 1,
       number: 5,
       title: 'Fifth',
       firstAired: '2026-08-03T20:00:00Z',
     });
-  });
-
-  test('anime pointers keep absolute numbering — no season fabricated', async () => {
-    const { client } = fakeClient({
-      simklLibraries: {
-        watching: simklLibrary({
-          anime: [
-            simklEntry(5, {
-              item: { type: 'ANIME' },
-              nextToWatch: { episode: 13, date: '2026-07-25T15:30:00Z' },
-            }),
-          ],
-        }),
-      },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    expect(inputs.progress[0].nextEpisode).toEqual({
+    expect(byId.get('simkl-5')?.nextEpisode).toEqual({
       number: 13,
       firstAired: '2026-07-25T15:30:00Z',
     });
   });
 
-  test('the calendar files are intersected: an untracked airing never appears (KTD-4)', async () => {
-    const tracked = simklEntry(10);
+  test('a plantowatch show reaches Continue Watching only once started or just premiered', async () => {
+    const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const planned = simklEntry(11, { status: 'plantowatch', item: { currentProgress: 0 } });
+    const premiered = simklEntry(14, {
+      status: 'plantowatch',
+      nextToWatch: { season: 1, episode: 1, date: twoDaysAgo },
+      item: { currentProgress: 0, totalEpisodes: 16 },
+    });
+    const backlog = simklEntry(15, {
+      status: 'plantowatch',
+      nextToWatch: { season: 1, episode: 1, date: monthAgo },
+      item: { currentProgress: 0, totalEpisodes: 16 },
+    });
+    const parked = simklEntry(12, {
+      status: 'plantowatch',
+      nextToWatch: { season: 2, episode: 1, date: '2026-07-20T00:00:00Z' },
+      item: { currentProgress: 10, totalEpisodes: 20 },
+    });
     const { client } = fakeClient({
       simklLibraries: {
-        watching: simklLibrary({ shows: [tracked] }),
+        plantowatch: simklLibrary({ shows: [planned, premiered, backlog, parked] }),
       },
-      simklCalendars: {
-        tv: [
-          simklCalendarEntry(10, { finaleType: 'season' }),
-          // Airs this week, tracked by nobody — the CDN file speaks for every
-          // show on Simkl, so the intersection is the entire privacy of "my"
-          // calendar.
-          simklCalendarEntry(9999),
-        ],
-      },
+      simklCalendars: { tv: [simklCalendarEntry(11)] },
     });
 
     const inputs = await fetchUpNextInputs(client, ['simkl']);
 
+    expect(inputs.calendar).toHaveLength(1);
+    expect(inputs.calendar[0].item.id).toBe('simkl-11');
+    expect(inputs.progress.map((input) => [input.item.id, input.nextEpisode?.number])).toEqual([
+      ['simkl-14', 1],
+      ['simkl-12', 1],
+    ]);
+  });
+
+  test('calendar files intersect with tracked items and each leg fails alone (KTD-4, R7)', async () => {
+    const tracked = simklEntry(10);
+    const wantedMovie = simklEntry(20, { status: 'plantowatch', item: { type: 'MOVIE' } });
+    const { client } = fakeClient({
+      simklLibraries: {
+        watching: simklLibrary({ shows: [tracked] }),
+        plantowatch: simklLibrary({ movies: [wantedMovie] }),
+      },
+      simklCalendars: {
+        tv: [simklCalendarEntry(10, { finaleType: 'season' }), simklCalendarEntry(9999)],
+        movie_release: [
+          simklCalendarEntry(20, { date: '2026-08-05T04:00:00Z', episode: undefined }),
+          simklCalendarEntry(8888, { episode: undefined }),
+        ],
+      },
+    });
+    const inputs = await fetchUpNextInputs(client, ['simkl']);
     expect(inputs.calendar).toEqual([
       {
         item: tracked.item,
@@ -565,234 +496,66 @@ describe('fetchUpNextInputs — the Simkl legs (plan 0034 U8)', () => {
         finale: 'season',
       },
     ]);
-  });
-
-  test('an un-started plantowatch show is tracked for the calendar but never the progress pool', async () => {
-    const planned = simklEntry(11, {
-      status: 'plantowatch',
-      item: { currentProgress: 0 },
-    });
-    const { client } = fakeClient({
-      simklLibraries: {
-        plantowatch: simklLibrary({ shows: [planned] }),
-      },
-      simklCalendars: { tv: [simklCalendarEntry(11)] },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    // The watchlisted premiere reaches Calendar (the KTD-4 tracked set is
-    // watching + plantowatch)…
-    expect(inputs.calendar).toHaveLength(1);
-    expect(inputs.calendar[0].item.id).toBe('simkl-11');
-    // …but contributes no progress pointer: nothing has been started and its
-    // pointer carries no date, so "recently released" is unknowable — it is a
-    // watchlist item, not something waiting one tap away.
-    expect(inputs.progress).toEqual([]);
-  });
-
-  test('a watchlisted show that just premiered reaches Continue Watching (owner report 2026-08-02)', async () => {
-    // The False Memory state: watchlisted while unaired, first episode came
-    // out two days ago, never started. Recency of the pointer's air date is
-    // what admits it past the backlog gate.
-    const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString();
-    const premiered = simklEntry(14, {
-      status: 'plantowatch',
-      nextToWatch: { season: 1, episode: 1, date: twoDaysAgo },
-      item: { currentProgress: 0, totalEpisodes: 16 },
-    });
-    const { client } = fakeClient({
-      simklLibraries: { plantowatch: simklLibrary({ shows: [premiered] }) },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    expect(inputs.progress).toHaveLength(1);
-    expect(inputs.progress[0].item.id).toBe('simkl-14');
-    expect(inputs.progress[0].nextEpisode?.number).toBe(1);
-  });
-
-  test('an un-started backlog show with an old premiere date stays out of the progress pool', async () => {
-    // Same shape as the premiere case, but E1 aired a month ago — the
-    // fully-aired backlog the startedInSimkl gate exists to keep out.
-    const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString();
-    const backlog = simklEntry(15, {
-      status: 'plantowatch',
-      nextToWatch: { season: 1, episode: 1, date: monthAgo },
-      item: { currentProgress: 0, totalEpisodes: 16 },
-    });
-    const { client } = fakeClient({
-      simklLibraries: { plantowatch: simklLibrary({ shows: [backlog] }) },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    expect(inputs.progress).toEqual([]);
-  });
-
-  test('a part-watched plantowatch show reaches Continue Watching (owner report 2026-08-01)', async () => {
-    // The Batman: Caped Crusader state — 10 of 20 watched, parked back on the
-    // watchlist. Simkl holds one status per item, so this row lives in
-    // `plantowatch` and nowhere else.
-    const parked = simklEntry(12, {
-      status: 'plantowatch',
-      nextToWatch: { season: 2, episode: 1, date: '2026-07-20T00:00:00Z' },
-      item: { currentProgress: 10, totalEpisodes: 20 },
-    });
-    const { client } = fakeClient({
-      simklLibraries: { plantowatch: simklLibrary({ shows: [parked] }) },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    expect(inputs.progress).toHaveLength(1);
-    expect(inputs.progress[0].item.id).toBe('simkl-12');
-    expect(inputs.progress[0].nextEpisode?.number).toBe(1);
-  });
-
-  test('a plantowatch outage leaves the watching rows standing', async () => {
-    const { client } = fakeClient({
-      simklLibraries: {
-        watching: simklLibrary({
-          shows: [
-            simklEntry(13, {
-              nextToWatch: { season: 1, episode: 5, date: '2026-07-20T00:00:00Z' },
-            }),
-          ],
-        }),
-      },
-      failingSimkl: ['plantowatch'],
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    expect(inputs.progress.map((input) => input.item.id)).toEqual(['simkl-13']);
-    // The failure still reaches the user — the calendar/releases legs read the
-    // same snapshot and settle it.
-    expect(inputs.errors.some((failure) => failure.provider === 'simkl')).toBe(true);
-  });
-
-  test('movie_release rows intersect with tracked movies and land as day-dated releases', async () => {
-    const wantedMovie = simklEntry(20, {
-      status: 'plantowatch',
-      item: { type: 'MOVIE' },
-    });
-    const { client } = fakeClient({
-      simklLibraries: {
-        plantowatch: simklLibrary({ movies: [wantedMovie] }),
-      },
-      simklCalendars: {
-        movie_release: [
-          simklCalendarEntry(20, {
-            date: '2026-08-05T04:00:00Z',
-            episode: undefined,
-          }),
-          simklCalendarEntry(8888, { episode: undefined }),
-        ],
-      },
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
     expect(inputs.releases).toEqual([
-      {
-        item: wantedMovie.item,
-        kind: 'theatrical',
-        // The instant's UTC day: a release is a calendar day (`UpNextRelease`),
-        // not an instant.
-        date: '2026-08-05',
-        source: 'simkl',
-      },
+      { item: wantedMovie.item, kind: 'theatrical', date: '2026-08-05', source: 'simkl' },
     ]);
-    expect(inputs.calendar).toEqual([]);
-  });
 
-  test('with nothing tracked, a calendar file failing is not an error', async () => {
-    const { client } = fakeClient({ failingSimkl: ['tv', 'anime', 'movie_release'] });
+    const nothingTracked = fakeClient({ failingSimkl: ['tv', 'anime', 'movie_release'] });
+    const emptyInputs = await fetchUpNextInputs(nothingTracked.client, ['simkl']);
+    expect(emptyInputs.calendar).toEqual([]);
+    expect(emptyInputs.releases).toEqual([]);
+    expect(emptyInputs.errors).toEqual([]);
 
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    expect(inputs.calendar).toEqual([]);
-    expect(inputs.releases).toEqual([]);
-    expect(inputs.errors).toEqual([]);
-  });
-
-  test('one calendar file failing degrades only its own leg (R7)', async () => {
-    const { client } = fakeClient({
-      simklLibraries: {
-        watching: simklLibrary({
-          shows: [
-            simklEntry(30, {
-              nextToWatch: {
-                season: 1,
-                episode: 2,
-                date: '2026-07-20T20:00:00Z',
-              },
-            }),
-          ],
-        }),
-      },
-      failingSimkl: ['tv'],
+    const watching = simklLibrary({
+      shows: [
+        simklEntry(30, { nextToWatch: { season: 1, episode: 2, date: '2026-07-20T20:00:00Z' } }),
+      ],
     });
+    const tvDown = fakeClient({ simklLibraries: { watching }, failingSimkl: ['tv'] });
+    const tvDownInputs = await fetchUpNextInputs(tvDown.client, ['simkl']);
+    expect(tvDownInputs.progress).toHaveLength(1);
+    expect(tvDownInputs.errors).toEqual([{ provider: 'simkl', message: 'tv calendar down' }]);
 
-    const inputs = await fetchUpNextInputs(client, ['simkl']);
-
-    expect(inputs.progress).toHaveLength(1);
-    expect(inputs.errors).toEqual([{ provider: 'simkl', message: 'tv calendar down' }]);
-  });
-
-  test('with neither tracker connected, the AniList and Letterboxd legs still run', async () => {
-    const { client, simklRequests, progressRequests } = fakeClient({
-      anime: [animeEntry(1)],
-    });
-
-    const inputs = await fetchUpNextInputs(client, ['anilist', 'letterboxd']);
-
-    expect(inputs.anilist).toHaveLength(1);
-    expect(inputs.progress).toEqual([]);
-    expect(inputs.calendar).toEqual([]);
-    expect(inputs.errors).toEqual([]);
-    expect(simklRequests).toEqual([]);
-    expect(progressRequests).toEqual([]);
+    const planDown = fakeClient({ simklLibraries: { watching }, failingSimkl: ['plantowatch'] });
+    const planDownInputs = await fetchUpNextInputs(planDown.client, ['simkl']);
+    expect(planDownInputs.progress.map((input) => input.item.id)).toEqual(['simkl-30']);
+    expect(planDownInputs.errors.some((failure) => failure.provider === 'simkl')).toBe(true);
   });
 });
 
-describe('refreshUpNextInputs', () => {
-  test('marks every leg stale before refetching the gather', async () => {
-    const calls: string[] = [];
-    const client = {
-      invalidateQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
-        calls.push(`invalidate:${queryKey.join('/')}`);
-        return Promise.resolve();
-      },
-      refetchQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
-        calls.push(`refetch:${queryKey.join('/')}`);
-        return Promise.resolve();
-      },
-    } as unknown as QueryClient;
-    const { setProviderSession } = await import('@/state/session/tokens');
-    setProviderSession('letterboxd', { accessToken: '', username: 'gian' });
+test('refreshUpNextInputs marks every leg stale before refetching the gather', async () => {
+  const calls: string[] = [];
+  const client = {
+    invalidateQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
+      calls.push(`invalidate:${queryKey.join('/')}`);
+      return Promise.resolve();
+    },
+    refetchQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
+      calls.push(`refetch:${queryKey.join('/')}`);
+      return Promise.resolve();
+    },
+  } as unknown as QueryClient;
+  const { setProviderSession } = await import('@/state/session/tokens');
+  setProviderSession('letterboxd', { accessToken: '', username: 'gian' });
 
-    await refreshUpNextInputs(client);
+  await refreshUpNextInputs(client);
 
-    // The CDN calendar files are absent on purpose: they keep their hour.
-    expect(calls).toEqual([
-      'invalidate:trakt/watched-shows',
-      'invalidate:trakt/show-progress',
-      'invalidate:trakt/my-calendar',
-      'invalidate:simkl/all-items',
-      'invalidate:anilist/current-anime-entries',
-      'invalidate:letterboxd/watchlist/gian',
-      'refetch:up-next/inputs',
-    ]);
-  });
+  // The CDN calendar files are absent on purpose: they keep their hour.
+  expect(calls).toEqual([
+    'invalidate:trakt/watched-shows',
+    'invalidate:trakt/show-progress',
+    'invalidate:trakt/my-calendar',
+    'invalidate:simkl/all-items',
+    'invalidate:anilist/current-anime-entries',
+    'invalidate:letterboxd/watchlist/gian',
+    'refetch:up-next/inputs',
+  ]);
 });
 
-// Both gathers must observe cancellation before a late provider can restore purged data.
-for (const name of ['up-next', 'watchlist'] as const) {
-  test(`${name} does not repopulate a purged cache when a provider finishes late`, async () => {
-    const { watchlistOptions } = await import('./watchlist');
-    const { setProviderSession } = await import('@/state/session/tokens');
+test('up-next and watchlist gathers do not repopulate a purged cache when a provider finishes late', async () => {
+  const { watchlistOptions } = await import('./watchlist');
+  const { setProviderSession } = await import('@/state/session/tokens');
+  for (const name of ['up-next', 'watchlist'] as const) {
     setProviderSession('anilist', { accessToken: 'a' });
     // The gathers read sessions only on the client (`currentUsableProviders`).
     (globalThis as { window?: unknown }).window = {};
@@ -811,5 +574,5 @@ for (const name of ['up-next', 'watchlist'] as const) {
     client.clear();
     delete (globalThis as { window?: unknown }).window;
     store.clear();
-  });
-}
+  }
+});

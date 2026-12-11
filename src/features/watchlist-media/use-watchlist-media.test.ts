@@ -127,17 +127,15 @@ beforeEach(() => {
 });
 
 describe('runWatchlistWrite — the fan-out contract', () => {
-  test('a manual target never enters the adapter map, and rides back as a manual row', async () => {
+  test('a manual target rides back as a manual row, and an item no provider applies to throws', async () => {
     process.env.EXPO_OS = 'web';
     const { client } = recordingClient();
     const result = await runWatchlistWrite(client, animeFilm(), CONNECTED, {}, fakeDeps());
 
     expect(adapterCalls).toEqual(['trakt', 'anilist']);
     expect(result.manual).toEqual(['letterboxd']);
-  });
 
-  test('an item no connected provider applies to throws rather than silently no-oping', async () => {
-    const { client } = recordingClient();
+    process.env.EXPO_OS = 'ios';
     const manga: NormalizedMediaItem = {
       ...animeFilm(),
       type: 'MANGA',
@@ -151,7 +149,7 @@ describe('runWatchlistWrite — the fan-out contract', () => {
 });
 
 describe('runWatchlistWrite — agenda coherence (R19/R20)', () => {
-  test('a released 1997 film invalidates, but issues no notification regather', async () => {
+  test('every write invalidates; only a release in the next week regathers notifications, unthrottled', async () => {
     const { client, keys } = recordingClient();
     const result = await runWatchlistWrite(
       client,
@@ -169,10 +167,7 @@ describe('runWatchlistWrite — agenda coherence (R19/R20)', () => {
     expect(keys).toContain('anilist/current-anime-entries');
     expect(keys).toContain('up-next/inputs');
     expect(refreshCalls).toEqual([]);
-  });
 
-  test('a film whose digital release is three days out does, with throttle off', async () => {
-    const { client } = recordingClient();
     await runWatchlistWrite(
       client,
       animeFilm({

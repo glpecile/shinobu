@@ -8,12 +8,10 @@ import { releaseStops } from './stops';
 const NOW = new Date(2026, 6, 27, 12, 0, 0);
 
 describe('releaseStops', () => {
-  test('renders nothing without a calendar', () => {
+  test('orders stops by date, then by rollout order, and drops anything that is not a calendar day', () => {
     expect(releaseStops(undefined, NOW)).toEqual([]);
     expect(releaseStops({}, NOW)).toEqual([]);
-  });
 
-  test('orders stops by date and labels them by how you watch', () => {
     const stops = releaseStops(
       {
         theatrical: '2024-02-27',
@@ -22,7 +20,6 @@ describe('releaseStops', () => {
       },
       NOW,
     );
-
     expect(stops.map((stop) => [stop.label, stop.date])).toEqual([
       ['In theaters', '2024-02-27'],
       ['Digital', '2024-04-16'],
@@ -30,21 +27,22 @@ describe('releaseStops', () => {
     ]);
     expect(stops.every((stop) => !stop.upcoming)).toBe(true);
     expect(stops.every((stop) => stop.relative == null)).toBe(true);
+
+    expect(
+      releaseStops({ theatrical: '2026-03-01', digital: '2025-11-04' }, NOW).map(
+        (stop) => stop.kind,
+      ),
+    ).toEqual(['digital', 'theatrical']);
+    expect(
+      releaseStops({ physical: '2024-04-16', digital: '2024-04-16' }, NOW).map((stop) => stop.kind),
+    ).toEqual(['digital', 'physical']);
+    expect(releaseStops({ theatrical: '2024-02-27T00:00:00.000Z', digital: 'soon' }, NOW)).toEqual(
+      [],
+    );
   });
 
-  test('a date, not a kind, decides the order', () => {
-    const stops = releaseStops({ theatrical: '2026-03-01', digital: '2025-11-04' }, NOW);
-    expect(stops.map((stop) => stop.kind)).toEqual(['digital', 'theatrical']);
-  });
-
-  test('same-day releases fall back to how a film actually rolls out', () => {
-    const stops = releaseStops({ physical: '2024-04-16', digital: '2024-04-16' }, NOW);
-    expect(stops.map((stop) => stop.kind)).toEqual(['digital', 'physical']);
-  });
-
-  test('a future date is upcoming and carries a countdown', () => {
+  test('a future date is upcoming with a countdown; a release landing today is released', () => {
     const stops = releaseStops({ theatrical: '2026-06-12', digital: '2026-08-08' }, NOW);
-
     expect(stops[0]).toEqual({
       kind: 'theatrical',
       label: 'In theaters',
@@ -58,17 +56,9 @@ describe('releaseStops', () => {
       upcoming: true,
       relative: 'In 12 days',
     });
-  });
 
-  test('a release landing today counts as released, not upcoming', () => {
-    const [stop] = releaseStops({ digital: '2026-07-27' }, NOW);
-    expect(stop?.upcoming).toBe(false);
-    expect(stop?.relative).toBeUndefined();
-  });
-
-  test('a value that is not a calendar day is dropped, not rendered', () => {
-    expect(releaseStops({ theatrical: '2024-02-27T00:00:00.000Z', digital: 'soon' }, NOW)).toEqual(
-      [],
-    );
+    const [today] = releaseStops({ digital: '2026-07-27' }, NOW);
+    expect(today?.upcoming).toBe(false);
+    expect(today?.relative).toBeUndefined();
   });
 });

@@ -6,7 +6,7 @@ const ORIGIN = 'https://shinobu.glpecile.xyz';
 const FEED =
   '<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom"></feed>';
 
-test('relays the three subreddit search feeds with fixed parameters and no client credentials', async () => {
+test('the Reddit proxy relays only the three fixed search feeds, rejects everything else before upstream, and maps bad upstream replies to clean errors', async () => {
   for (const subreddit of ['anime', 'movies', 'television']) {
     const response = await handleRedditProxy(
       new Request(`${ORIGIN}/api/reddit/${subreddit}/search.rss?q=Sousou%20no%20Frieren`, {
@@ -43,27 +43,23 @@ test('relays the three subreddit search feeds with fixed parameters and no clien
       "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     );
   }
-});
 
-test('routes only the /api/reddit/ prefix to the proxy', () => {
   expect(isRedditProxyRequest(new URL(`${ORIGIN}/api/reddit/anime/search.rss`))).toBe(true);
   expect(isRedditProxyRequest(new URL(`${ORIGIN}/api/reddit`))).toBe(false);
   expect(isRedditProxyRequest(new URL(`${ORIGIN}/x/api/reddit/`))).toBe(false);
-});
 
-test('accepts a search term of up to 200 characters', async () => {
-  const q = 'a'.repeat(200);
-  const response = await handleRedditProxy(
-    new Request(`${ORIGIN}/api/reddit/anime/search.rss?q=${q}`),
-    async (url) => {
-      expect(url).toContain(`?q=${q}&`);
-      return new Response(FEED, { headers: { 'Content-Type': 'application/atom+xml' } });
-    },
-  );
-  expect(response.status).toBe(200);
-});
+  {
+    const q = 'a'.repeat(200);
+    const response = await handleRedditProxy(
+      new Request(`${ORIGIN}/api/reddit/anime/search.rss?q=${q}`),
+      async (url) => {
+        expect(url).toContain(`?q=${q}&`);
+        return new Response(FEED, { headers: { 'Content-Type': 'application/atom+xml' } });
+      },
+    );
+    expect(response.status).toBe(200);
+  }
 
-test('rejects other paths, parameters and methods before contacting upstream', async () => {
   for (const [path, method, status] of [
     ['/api/reddit/anime/search.rss?q=frieren', 'POST', 405],
     ['/api/reddit/anime/search.rss?q=frieren', 'OPTIONS', 405],
@@ -95,52 +91,52 @@ test('rejects other paths, parameters and methods before contacting upstream', a
     });
     expect(calls).toBe(0);
   }
-});
 
-test('accepts an Atom content type with parameters', async () => {
-  const response = await handleRedditProxy(
-    new Request(`${ORIGIN}/api/reddit/movies/search.rss?q=dune`),
-    async () =>
-      new Response(FEED, { headers: { 'Content-Type': 'application/atom+xml ; charset=UTF-8' } }),
-  );
-  expect(response.status).toBe(200);
-});
-
-test('rate limits, redirects, block pages and non-feeds are clean non-cacheable errors', async () => {
-  const atom = { 'Content-Type': 'application/atom+xml' };
-  const broken = new ReadableStream({
-    start(controller) {
-      controller.error(new Error('reset'));
-    },
-  });
-  for (const [upstream, status, error] of [
-    [new Response('', { status: 429 }), 502, 'upstream error'],
-    [new Response(FEED, { status: 429, headers: atom }), 502, 'upstream error'],
-    [
-      new Response('', { status: 302, headers: { Location: 'https://www.reddit.com/login' } }),
-      502,
-      'upstream error',
-    ],
-    [
-      new Response('<body>blocked</body>', { headers: { 'Content-Type': 'text/html' } }),
-      502,
-      'upstream error',
-    ],
-    [new Response(FEED, { headers: { 'Content-Type': 'text/html' } }), 502, 'upstream error'],
-    [new Response(new TextEncoder().encode(FEED)), 502, 'upstream error'],
-    [new Response('<html></html>', { headers: atom }), 502, 'invalid upstream feed'],
-    [new Response(broken, { headers: atom }), 502, 'invalid upstream feed'],
-    [null, 504, 'upstream unavailable'],
-  ] as const) {
+  {
     const response = await handleRedditProxy(
       new Request(`${ORIGIN}/api/reddit/movies/search.rss?q=dune`),
-      async () => {
-        if (upstream == null) throw new Error('network unavailable');
-        return upstream;
-      },
+      async () =>
+        new Response(FEED, { headers: { 'Content-Type': 'application/atom+xml ; charset=UTF-8' } }),
     );
-    expect(response.status).toBe(status);
-    expect(response.headers.get('cache-control')).toBe('no-store');
-    expect(await response.json()).toEqual({ error });
+    expect(response.status).toBe(200);
+  }
+
+  {
+    const atom = { 'Content-Type': 'application/atom+xml' };
+    const broken = new ReadableStream({
+      start(controller) {
+        controller.error(new Error('reset'));
+      },
+    });
+    for (const [upstream, status, error] of [
+      [new Response('', { status: 429 }), 502, 'upstream error'],
+      [new Response(FEED, { status: 429, headers: atom }), 502, 'upstream error'],
+      [
+        new Response('', { status: 302, headers: { Location: 'https://www.reddit.com/login' } }),
+        502,
+        'upstream error',
+      ],
+      [
+        new Response('<body>blocked</body>', { headers: { 'Content-Type': 'text/html' } }),
+        502,
+        'upstream error',
+      ],
+      [new Response(FEED, { headers: { 'Content-Type': 'text/html' } }), 502, 'upstream error'],
+      [new Response(new TextEncoder().encode(FEED)), 502, 'upstream error'],
+      [new Response('<html></html>', { headers: atom }), 502, 'invalid upstream feed'],
+      [new Response(broken, { headers: atom }), 502, 'invalid upstream feed'],
+      [null, 504, 'upstream unavailable'],
+    ] as const) {
+      const response = await handleRedditProxy(
+        new Request(`${ORIGIN}/api/reddit/movies/search.rss?q=dune`),
+        async () => {
+          if (upstream == null) throw new Error('network unavailable');
+          return upstream;
+        },
+      );
+      expect(response.status).toBe(status);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(await response.json()).toEqual({ error });
+    }
   }
 });

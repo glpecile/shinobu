@@ -160,29 +160,35 @@ function waitForFetchCount(count: number): Promise<void> {
   });
 }
 
+const heatTrakt = [{ type: 'movie', movie: { title: 'Heat', ids: { trakt: 1 } } }];
+const heatSimkl = [{ type: 'movie', title: 'Heat', ids: { simkl: 5 } }];
+const heatTmdbSearch = { results: [{ id: 949, title: 'Heat', release_date: '1995-12-15' }] };
+
 describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
-  test('with Trakt credentials, resolves via Trakt and never touches Simkl', async () => {
+  test('with Trakt credentials, resolves via Trakt, never Simkl, and does not cache a 503', async () => {
     setProviderClientId('trakt', 'trakt-cid');
-    routes = [
-      [
-        'api.trakt.tv/search/tmdb/949',
-        [{ type: 'movie', movie: { title: 'Heat', ids: { trakt: 1 } } }],
-      ],
-    ];
-
-    const result = await cachedTraktLookup(freshClient(), {
-      source: 'tmdb',
-      id: 949,
-      kind: 'movie',
-    });
-
-    expect(result?.id).toBe('trakt-1');
+    routes = [['api.trakt.tv/search/tmdb/949', heatTrakt]];
+    expect(
+      (await cachedTraktLookup(freshClient(), { source: 'tmdb', id: 949, kind: 'movie' }))?.id,
+    ).toBe('trakt-1');
     expect(calledHost('api.trakt.tv')).toBe(true);
     expect(calledHost('api.simkl.com')).toBe(false);
+
+    requestedUrls.length = 0;
+    const client = freshClient();
+    const params = { source: 'tmdb', id: 949, kind: 'movie' } as const;
+    routes = [['api.trakt.tv/search/tmdb/949', {}, 503]];
+    expect(await cachedTraktLookup(client, params)).toBeNull();
+    routes = [['api.trakt.tv/search/tmdb/949', heatTrakt]];
+    expect((await cachedTraktLookup(client, params))?.id).toBe('trakt-1');
+    expect(
+      requestedUrls.filter((url) => url.includes('api.trakt.tv/search/tmdb/949')),
+    ).toHaveLength(2);
+    client.clear();
   });
 
   test('without Trakt credentials, detail identity and public lookup share one Simkl request', async () => {
-    routes = [['api.simkl.com/search/id', [{ type: 'movie', title: 'Heat', ids: { simkl: 5 } }]]];
+    routes = [['api.simkl.com/search/id', heatSimkl]];
 
     const client = freshClient();
     const item: NormalizedMediaItem = {
@@ -225,7 +231,7 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
     client.clear();
   });
 
-  test('a shared Simkl failure remains an error for the public lookup and a miss for identity enrichment', async () => {
+  test('a Simkl failure is an error for the public lookup and a miss for identity, and no session asks nothing', async () => {
     routes = [['api.simkl.com/search/id', {}, 429]];
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     let publicLookup!: ReturnType<typeof useSimklLookupQuery>;
@@ -244,6 +250,25 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
     });
     expect(identity).toMatchObject({ status: 'fulfilled', value: null });
     client.clear();
+
+    routes = [['api.simkl.com/search/id', []]];
+    expect(
+      await cachedTraktLookup(freshClient(), { source: 'imdb', id: 'tt0113277', kind: 'movie' }),
+    ).toBeNull();
+
+    requestedUrls.length = 0;
+    clearProviderSession('simkl');
+    const sessionless = freshClient();
+    expect(
+      await cachedTraktLookup(sessionless, { source: 'tmdb', id: 949, kind: 'movie' }),
+    ).toBeNull();
+    expect(
+      sessionless
+        .getQueryCache()
+        .getAll()
+        .map((query) => query.state.status),
+    ).toEqual(['success']);
+    expect(requestedUrls).toEqual([]);
   });
 
   test('unmounting a variant poster keeps the active detail identity request alive', async () => {
@@ -287,7 +312,7 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
     try {
       await started.promise;
       unsubscribePublic();
-      response.resolve(Response.json([{ type: 'movie', title: 'Heat', ids: { simkl: 5 } }]));
+      response.resolve(Response.json(heatSimkl));
       expect((await lookup)?.id).toBe('simkl-5');
       expect(identityObserver.getCurrentResult().data).toMatchObject({ id: 'simkl-5' });
       expect(requestedUrls).toHaveLength(1);
@@ -296,26 +321,6 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
       unsubscribeIdentity();
       client.clear();
     }
-  });
-
-  test('without Trakt credentials or a usable Simkl session, asks nothing', async () => {
-    clearProviderSession('simkl');
-    const client = freshClient();
-    expect(await cachedTraktLookup(client, { source: 'tmdb', id: 949, kind: 'movie' })).toBeNull();
-    expect(client.getQueryCache().getAll().map((query) => query.state.status)).toEqual(['success']);
-    expect(requestedUrls).toEqual([]);
-  });
-
-  test('a Simkl miss (empty array) resolves to null, not an error', async () => {
-    routes = [['api.simkl.com/search/id', []]];
-
-    const result = await cachedTraktLookup(freshClient(), {
-      source: 'imdb',
-      id: 'tt0113277',
-      kind: 'movie',
-    });
-
-    expect(result).toBeNull();
   });
 
   test('cancelling an identity lookup rejects instead of caching a mapping miss', async () => {
@@ -334,129 +339,17 @@ describe('cachedTraktLookup (plan 0034 KTD-8)', () => {
     client.clear();
   });
 
-  test('a Trakt 503 resolves null without caching, so the next lookup re-fetches', async () => {
-    setProviderClientId('trakt', 'trakt-cid');
-    const client = freshClient();
-    const params = { source: 'tmdb', id: 949, kind: 'movie' } as const;
-    routes = [['api.trakt.tv/search/tmdb/949', {}, 503]];
-
-    expect(await cachedTraktLookup(client, params)).toBeNull();
-
-    routes = [
-      [
-        'api.trakt.tv/search/tmdb/949',
-        [{ type: 'movie', movie: { title: 'Heat', ids: { trakt: 1 } } }],
-      ],
-    ];
-    const result = await cachedTraktLookup(client, params);
-
-    expect(result?.id).toBe('trakt-1');
-    expect(
-      requestedUrls.filter((url) => url.includes('api.trakt.tv/search/tmdb/949')),
-    ).toHaveLength(2);
-    client.clear();
-  });
-});
-
-describe('cachedTraktTextSearch / movieSearchQuery (plan 0034 KTD-8)', () => {
-  test('with Trakt credentials, searches Trakt and never touches TMDB', async () => {
-    setProviderClientId('trakt', 'trakt-cid');
-    routes = [
-      [
-        'api.trakt.tv/search/movie,show',
-        [{ type: 'movie', movie: { title: 'Heat', year: 1995, ids: { trakt: 1 } } }],
-      ],
-    ];
-
-    const result = await cachedTraktTextSearch(freshClient(), 'Heat', 1995);
-
-    expect(result?.id).toBe('trakt-1');
-    expect(calledHost('api.trakt.tv')).toBe(true);
-    expect(calledHost('api.themoviedb.org')).toBe(false);
-  });
-
-  test('with no Trakt credentials but a TMDB token, falls back to TMDB search', async () => {
-    process.env.EXPO_PUBLIC_TMDB_TOKEN = 'tmdb-token';
-    routes = [
-      [
-        'api.themoviedb.org/3/search/movie',
-        { results: [{ id: 949, title: 'Heat', release_date: '1995-12-15' }] },
-      ],
-    ];
-
-    const result = await cachedTraktTextSearch(freshClient(), 'Heat', 1995);
-
-    expect(result?.externalIds.tmdb).toBe(949);
-    expect(calledHost('api.trakt.tv')).toBe(false);
-    expect(calledHost('api.themoviedb.org')).toBe(true);
-  });
-});
-
-describe('cachedSeasonLayout (plan 0034 KTD-8)', () => {
-  test('TMDB answers first regardless of Trakt credentials', async () => {
-    setProviderClientId('trakt', 'trakt-cid');
-    routes = [
-      ['api.themoviedb.org/3/tv/100', { seasons: [{ season_number: 1, episode_count: 12 }] }],
-    ];
-
-    const layout = await cachedSeasonLayout(freshClient(), { tmdb: 100, trakt: 200 });
-
-    expect(layout).toEqual([{ season: 1, episodeCount: 12 }]);
-    expect(calledHost('api.themoviedb.org')).toBe(true);
-    expect(calledHost('api.trakt.tv')).toBe(false);
-  });
-
-  test('a transient TMDB failure still tries Trakt, and an unanswered failure is not cached', async () => {
-    process.env.EXPO_PUBLIC_TMDB_TOKEN = 'tmdb-token';
-    clearTmdbToken();
-    setProviderClientId('trakt', 'trakt-cid');
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    routes = [
-      ['api.themoviedb.org/3/tv/100', {}, 503],
-      ['api.trakt.tv/shows/200/seasons', [{ number: 1, episode_count: 10 }]],
-    ];
-
-    expect(await cachedSeasonLayout(client, { tmdb: 100, trakt: 200 })).toEqual([
-      { season: 1, episodeCount: 10 },
-    ]);
-    client.clear();
-    routes[1] = ['api.trakt.tv/shows/200/seasons', []];
-    expect(await cachedSeasonLayout(client, { tmdb: 100, trakt: 200 })).toBeNull();
-    routes[1] = ['api.trakt.tv/shows/200/seasons', [{ number: 1, episode_count: 10 }]];
-    expect(await cachedSeasonLayout(client, { tmdb: 100, trakt: 200 })).toEqual([
-      { season: 1, episodeCount: 10 },
-    ]);
-    client.clear();
-  });
-
-  test('resolves to null immediately when neither id is known', async () => {
-    const layout = await cachedSeasonLayout(freshClient(), {});
-    expect(layout).toBeNull();
-    expect(requestedUrls).toHaveLength(0);
-  });
-});
-
-/**
- * The via segment's whole point (code-review fix): these lookups are
- * forever-cached, so without the answering source in the key a Simkl-only
- * session's records — no trakt id — would keep being served after the user
- * completes Trakt's BYO setup, silently starving the Trakt fan-out legs.
- * One shared QueryClient across the connect boundary is the scenario.
- */
-describe('connecting a provider mid-session is a cache miss, not a stale record', () => {
-  test('a Simkl-shaped identity re-resolves through Trakt once credentials are saved', async () => {
+  test('the forever-cache serves repeats, and connecting Trakt re-resolves a Simkl-shaped identity', async () => {
     const client = freshClient();
     routes = [
-      ['api.simkl.com/search/id', [{ type: 'movie', title: 'Heat', ids: { simkl: 5 } }]],
-      [
-        'api.trakt.tv/search/tmdb/949',
-        [{ type: 'movie', movie: { title: 'Heat', ids: { trakt: 1 } } }],
-      ],
+      ['api.simkl.com/search/id', heatSimkl],
+      ['api.trakt.tv/search/tmdb/949', heatTrakt],
     ];
     const params = { source: 'tmdb', id: 949, kind: 'movie' } as const;
 
-    const before = await cachedTraktLookup(client, params);
-    expect(before?.id).toBe('simkl-5');
+    expect((await cachedTraktLookup(client, params))?.id).toBe('simkl-5');
+    expect((await cachedTraktLookup(client, params))?.id).toBe('simkl-5');
+    expect(requestedUrls.filter((url) => url.includes('api.simkl.com'))).toHaveLength(1);
 
     setProviderClientId('trakt', 'byo-cid');
 
@@ -464,68 +357,75 @@ describe('connecting a provider mid-session is a cache miss, not a stale record'
     expect(after?.id).toBe('trakt-1');
     expect(after?.externalIds.trakt).toBe(1);
   });
+});
 
-  test('while the source set is unchanged, the forever-cache still serves repeats without a request', async () => {
-    const client = freshClient();
-    routes = [['api.simkl.com/search/id', [{ type: 'movie', title: 'Heat', ids: { simkl: 5 } }]]];
-    const params = { source: 'tmdb', id: 949, kind: 'movie' } as const;
+test('cachedTraktTextSearch picks Trakt or TMDB by credentials and re-resolves once a token is saved', async () => {
+  setProviderClientId('trakt', 'trakt-cid');
+  routes = [
+    [
+      'api.trakt.tv/search/movie,show',
+      [{ type: 'movie', movie: { title: 'Heat', year: 1995, ids: { trakt: 1 } } }],
+    ],
+  ];
+  expect((await cachedTraktTextSearch(freshClient(), 'Heat', 1995))?.id).toBe('trakt-1');
+  expect(calledHost('api.trakt.tv')).toBe(true);
+  expect(calledHost('api.themoviedb.org')).toBe(false);
 
-    await cachedTraktLookup(client, params);
-    await cachedTraktLookup(client, params);
+  clearProviderClientId('trakt');
+  requestedUrls.length = 0;
+  const client = freshClient();
+  routes = [['api.themoviedb.org/3/search/movie', heatTmdbSearch]];
+  expect(await cachedTraktTextSearch(client, 'Heat', 1995)).toBeNull();
+  expect(requestedUrls).toHaveLength(0);
 
-    expect(requestedUrls.filter((url) => url.includes('api.simkl.com'))).toHaveLength(1);
-  });
+  withTmdbToken();
+  expect((await cachedTraktTextSearch(client, 'Heat', 1995))?.externalIds.tmdb).toBe(949);
+  expect(calledHost('api.trakt.tv')).toBe(false);
+  expect(calledHost('api.themoviedb.org')).toBe(true);
+});
 
-  test('a null season layout re-resolves through Trakt once credentials are saved', async () => {
-    const client = freshClient();
-    routes = [
-      ['api.themoviedb.org/3/tv/100', { seasons: [] }],
-      ['api.trakt.tv/shows/200/seasons', [{ number: 1, episode_count: 10 }]],
-    ];
+test('cachedSeasonLayout asks TMDB first, falls back to Trakt, and caches no unanswered failure', async () => {
+  expect(await cachedSeasonLayout(freshClient(), {})).toBeNull();
+  expect(requestedUrls).toHaveLength(0);
 
-    expect(await cachedSeasonLayout(client, { tmdb: 100, trakt: 200 })).toBeNull();
+  const nullFirst = freshClient();
+  routes = [
+    ['api.themoviedb.org/3/tv/100', { seasons: [] }],
+    ['api.trakt.tv/shows/200/seasons', [{ number: 1, episode_count: 10 }]],
+  ];
+  expect(await cachedSeasonLayout(nullFirst, { tmdb: 100, trakt: 200 })).toBeNull();
+  setProviderClientId('trakt', 'byo-cid');
+  expect(await cachedSeasonLayout(nullFirst, { tmdb: 100, trakt: 200 })).toEqual([
+    { season: 1, episodeCount: 10 },
+  ]);
 
-    setProviderClientId('trakt', 'byo-cid');
+  requestedUrls.length = 0;
+  routes = [
+    ['api.themoviedb.org/3/tv/100', { seasons: [{ season_number: 1, episode_count: 12 }] }],
+  ];
+  expect(await cachedSeasonLayout(freshClient(), { tmdb: 100, trakt: 200 })).toEqual([
+    { season: 1, episodeCount: 12 },
+  ]);
+  expect(calledHost('api.themoviedb.org')).toBe(true);
+  expect(calledHost('api.trakt.tv')).toBe(false);
 
-    expect(await cachedSeasonLayout(client, { tmdb: 100, trakt: 200 })).toEqual([
-      { season: 1, episodeCount: 10 },
-    ]);
-  });
-
-  test('a token-less movie-search null re-resolves through TMDB once a token is saved', async () => {
-    const client = freshClient();
-    routes = [
-      [
-        'api.themoviedb.org/3/search/movie',
-        { results: [{ id: 949, title: 'Heat', release_date: '1995-12-15' }] },
-      ],
-    ];
-
-    expect(await cachedTraktTextSearch(client, 'Heat', 1995)).toBeNull();
-    expect(requestedUrls).toHaveLength(0);
-
-    process.env.EXPO_PUBLIC_TMDB_TOKEN = 'tmdb-token';
-    clearTmdbToken();
-
-    const after = await cachedTraktTextSearch(client, 'Heat', 1995);
-    expect(after?.externalIds.tmdb).toBe(949);
-  });
-
-  test('a token-less TMDB movie-id miss re-resolves once a token is saved', async () => {
-    const client = freshClient();
-    expect(await cachedTmdbMovieIdByTitle(client, { title: 'Heat', year: 1995 })).toBeNull();
-
-    process.env.EXPO_PUBLIC_TMDB_TOKEN = 'tmdb-token';
-    clearTmdbToken();
-    routes = [
-      [
-        'api.themoviedb.org/3/search/movie',
-        { results: [{ id: 949, title: 'Heat', release_date: '1995-12-15' }] },
-      ],
-    ];
-
-    expect(await cachedTmdbMovieIdByTitle(client, { title: 'Heat', year: 1995 })).toBe(949);
-  });
+  withTmdbToken();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  routes = [
+    ['api.themoviedb.org/3/tv/100', {}, 503],
+    ['api.trakt.tv/shows/200/seasons', [{ number: 1, episode_count: 10 }]],
+  ];
+  expect(await cachedSeasonLayout(client, { tmdb: 100, trakt: 200 })).toEqual([
+    { season: 1, episodeCount: 10 },
+  ]);
+  client.clear();
+  routes[1] = ['api.trakt.tv/shows/200/seasons', []];
+  expect(await cachedSeasonLayout(client, { tmdb: 100, trakt: 200 })).toBeNull();
+  routes[1] = ['api.trakt.tv/shows/200/seasons', [{ number: 1, episode_count: 10 }]];
+  expect(await cachedSeasonLayout(client, { tmdb: 100, trakt: 200 })).toEqual([
+    { season: 1, episodeCount: 10 },
+  ]);
+  client.clear();
 });
 
 describe('useAniListIdByTmdbQuery', () => {
@@ -596,58 +496,65 @@ describe('cachedSimklAnimeIds', () => {
       client.clear();
     }
   });
+
+  test('reads the ids of an anime match, nothing for a show, and asks nothing without a session', async () => {
+    routes = [
+      ['/search/id', [{ type: 'anime', title: 'Frieren', ids: { simkl: 7 } }]],
+      [
+        '/tv/7',
+        { type: 'anime', title: 'Frieren', ids: { simkl: 7, tvdb: 424536, anilist: 154587 } },
+      ],
+    ];
+    expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toMatchObject({
+      simkl: 7,
+      tvdb: 424536,
+    });
+    routes = [['/search/id', [{ type: 'tv', title: 'Heat', ids: { simkl: 8 } }]]];
+    expect(await cachedSimklAnimeIds(freshClient(), { tmdb: 1, type: 'show' })).toBeNull();
+    expect(requestedUrls.some((url) => url.includes('/tv/8'))).toBe(false);
+
+    requestedUrls.length = 0;
+    clearProviderSession('simkl');
+    expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toBeNull();
+    expect(requestedUrls.some((url) => url.includes('api.simkl.com'))).toBe(false);
+  });
 });
 
-describe('cachedAniZipIds', () => {
-  test('an unmapped AniList record is asked again after a day', async () => {
-    const client = freshClient();
-    client.setQueryData(
-      mappingQueryKeys.anizip({ anilistId: 177686 }),
-      { anilist: 177686 },
-      {
-        updatedAt: Date.now() - 25 * 60 * 60_000,
-      },
-    );
-    routes = [
-      ['anilist_id=177686', { mappings: { anilist_id: 177686, themoviedb_id: '1294972' } }],
-    ];
+test('cachedAniZipIds re-asks an unmapped record after a day, keeps it on failure, never re-asks a mapped one', async () => {
+  const dayOld = { updatedAt: Date.now() - 25 * 60 * 60_000 };
+  const unmapped = freshClient();
+  unmapped.setQueryData(
+    mappingQueryKeys.anizip({ anilistId: 177686 }),
+    { anilist: 177686 },
+    dayOld,
+  );
+  routes = [['anilist_id=177686', { mappings: { anilist_id: 177686, themoviedb_id: '1294972' } }]];
+  expect(await cachedAniZipIds(unmapped, { anilistId: 177686 })).toMatchObject({ tmdb: 1294972 });
 
-    expect(await cachedAniZipIds(client, { anilistId: 177686 })).toMatchObject({ tmdb: 1294972 });
+  const failing = freshClient();
+  failing.setQueryData(
+    mappingQueryKeys.anizip({ anilistId: 177686 }),
+    { anilist: 177686, imdb: 'tt1' },
+    dayOld,
+  );
+  routes = [['anilist_id=177686', {}, 500]];
+  expect(await cachedAniZipIds(failing, { anilistId: 177686 })).toEqual({
+    anilist: 177686,
+    imdb: 'tt1',
   });
 
-  test('a failed refetch keeps the stale record', async () => {
-    const client = freshClient();
-    client.setQueryData(
-      mappingQueryKeys.anizip({ anilistId: 177686 }),
-      { anilist: 177686, imdb: 'tt1' },
-      {
-        updatedAt: Date.now() - 25 * 60 * 60_000,
-      },
-    );
-    routes = [['anilist_id=177686', {}, 500]];
-
-    expect(await cachedAniZipIds(client, { anilistId: 177686 })).toEqual({
-      anilist: 177686,
-      imdb: 'tt1',
-    });
+  requestedUrls.length = 0;
+  const mapped = freshClient();
+  mapped.setQueryData(
+    mappingQueryKeys.anizip({ anilistId: 16498 }),
+    { anilist: 16498, tvdb: 267440 },
+    { updatedAt: Date.now() - 400 * 24 * 60 * 60_000 },
+  );
+  expect(await cachedAniZipIds(mapped, { anilistId: 16498 })).toEqual({
+    anilist: 16498,
+    tvdb: 267440,
   });
-
-  test('a mapped record is never asked again', async () => {
-    const client = freshClient();
-    client.setQueryData(
-      mappingQueryKeys.anizip({ anilistId: 16498 }),
-      { anilist: 16498, tvdb: 267440 },
-      {
-        updatedAt: Date.now() - 400 * 24 * 60 * 60_000,
-      },
-    );
-
-    expect(await cachedAniZipIds(client, { anilistId: 16498 })).toEqual({
-      anilist: 16498,
-      tvdb: 267440,
-    });
-    expect(requestedUrls).toHaveLength(0);
-  });
+  expect(requestedUrls).toHaveLength(0);
 });
 
 function media(overrides: Partial<NormalizedMediaItem> = {}): NormalizedMediaItem {
@@ -669,149 +576,129 @@ function withTmdbToken() {
   clearTmdbToken();
 }
 
-describe('simklLookupParamsFor', () => {
-  test('names an item by its strongest id, and nothing when Simkl already keys it', () => {
-    const ids = (externalIds: NormalizedMediaItem['externalIds'], extra = {}) =>
-      simklLookupParamsFor({ type: 'TV', externalIds, ...extra });
-    expect(ids({ simkl: 1, anilist: 2 })).toBeNull();
-    expect(ids({ anilist: 2, mal: 3, tmdb: 4 }, { type: 'MANGA' })).toBeNull();
-    expect(ids({ anilist: 2, mal: 3, tmdb: 4 })).toEqual({ anilist: 2 });
-    expect(ids({ mal: 3, tmdb: 4 })).toEqual({ mal: 3 });
-    expect(ids({ tmdb: 4 })).toEqual({ tmdb: 4, type: 'show' });
-    expect(ids({ tmdb: 4 }, { type: 'MOVIE' })).toEqual({ tmdb: 4, type: 'movie' });
-    expect(ids({ tmdb: 4 }, { type: 'ANIME', isFilm: true })).toEqual({ tmdb: 4, type: 'movie' });
-    expect(ids({})).toBeNull();
-  });
+const ids = (externalIds: NormalizedMediaItem['externalIds'], extra = {}) =>
+  simklLookupParamsFor({ type: 'TV', externalIds, ...extra });
+
+test('simklLookupParamsFor names an item by its strongest id, and nothing when Simkl already keys it', () => {
+  expect(ids({ simkl: 1, anilist: 2 })).toBeNull();
+  expect(ids({ anilist: 2, mal: 3, tmdb: 4 }, { type: 'MANGA' })).toBeNull();
+  expect(ids({ anilist: 2, mal: 3, tmdb: 4 })).toEqual({ anilist: 2 });
+  expect(ids({ mal: 3, tmdb: 4 })).toEqual({ mal: 3 });
+  expect(ids({ tmdb: 4 })).toEqual({ tmdb: 4, type: 'show' });
+  expect(ids({ tmdb: 4 }, { type: 'MOVIE' })).toEqual({ tmdb: 4, type: 'movie' });
+  expect(ids({ tmdb: 4 }, { type: 'ANIME', isFilm: true })).toEqual({ tmdb: 4, type: 'movie' });
+  expect(ids({})).toBeNull();
 });
 
-describe('mappingQueryKeys', () => {
-  test('an unknown year shares one entry', () => {
-    expect(mappingQueryKeys.traktSearch('Heat', undefined, 'none')).toEqual([
-      'mapping',
-      'trakt-search',
-      'Heat',
-      'any',
-      'none',
-    ]);
-    expect(mappingQueryKeys.tmdbMovieSearch('Heat', undefined, 'tmdb')).toEqual([
-      'mapping',
-      'tmdb-movie-search',
-      'Heat',
-      'any',
-      'tmdb',
-    ]);
-    expect(mappingQueryKeys.anilistFilmSearch('ChaO', undefined)).toEqual([
-      'mapping',
-      'anilist-film-search',
-      'ChaO',
-      'any',
-    ]);
-    expect(mappingQueryKeys.anilistTitleSearch('TV', 'Frieren', undefined)).toEqual([
-      'mapping',
-      'anilist-title-search',
-      'TV',
-      'Frieren',
-      'any',
-    ]);
-  });
-});
-
-describe('cachedAniListIdByTitle', () => {
+test('cachedAniListIdByTitle asks AniList only for a dated, titled, animated TMDB title and caches the match', async () => {
   const animated = media({ year: 2023, genres: ['Animation'], externalIds: { tmdb: 209867 } });
+  const client = freshClient();
+  expect(await cachedAniListIdByTitle(client, { ...animated, year: undefined })).toBeNull();
+  expect(await cachedAniListIdByTitle(client, { ...animated, title: '' })).toBeNull();
+  expect(await cachedAniListIdByTitle(client, { ...animated, genres: ['Drama'] })).toBeNull();
+  expect(await cachedAniListIdByTitle(client, { ...animated, genres: undefined })).toBeNull();
+  expect(await cachedAniListIdByTitle(client, { ...animated, type: 'ANIME' })).toBeNull();
+  expect(requestedUrls).toHaveLength(0);
 
-  test('asks AniList only for a dated, titled, animated TMDB title', async () => {
-    const client = freshClient();
-    expect(await cachedAniListIdByTitle(client, { ...animated, year: undefined })).toBeNull();
-    expect(await cachedAniListIdByTitle(client, { ...animated, title: '' })).toBeNull();
-    expect(await cachedAniListIdByTitle(client, { ...animated, genres: ['Drama'] })).toBeNull();
-    expect(await cachedAniListIdByTitle(client, { ...animated, genres: undefined })).toBeNull();
-    expect(await cachedAniListIdByTitle(client, { ...animated, type: 'ANIME' })).toBeNull();
-    expect(requestedUrls).toHaveLength(0);
-  });
-
-  test('resolves the one AniList series that matches, and caches the answer', async () => {
-    const client = freshClient();
-    routes = [
-      [
-        'graphql.anilist.co',
-        {
-          data: {
-            Page: {
-              media: [
-                { id: 154587, type: 'ANIME', format: 'TV', seasonYear: 2023, title: { romaji: 'Frieren' } },
-              ],
-            },
+  routes = [
+    [
+      'graphql.anilist.co',
+      {
+        data: {
+          Page: {
+            media: [
+              {
+                id: 154587,
+                type: 'ANIME',
+                format: 'TV',
+                seasonYear: 2023,
+                title: { romaji: 'Frieren' },
+              },
+            ],
           },
         },
-      ],
-    ];
-    expect(await cachedAniListIdByTitle(client, { ...animated, genres: ['anime'] })).toBe(154587);
-    expect(await cachedAniListIdByTitle(client, { ...animated, type: 'MOVIE', genres: ['Animation'] })).toBeNull();
-    expect(await cachedAniListIdByTitle(client, animated)).toBe(154587);
-    expect(requestedUrls).toHaveLength(2);
-  });
+      },
+    ],
+  ];
+  expect(await cachedAniListIdByTitle(client, { ...animated, genres: ['anime'] })).toBe(154587);
+  expect(
+    await cachedAniListIdByTitle(client, { ...animated, type: 'MOVIE', genres: ['Animation'] }),
+  ).toBeNull();
+  expect(await cachedAniListIdByTitle(client, animated)).toBe(154587);
+  expect(requestedUrls).toHaveLength(2);
 });
 
 describe('cachedAniZipEpisodeMap', () => {
-  test('maps entry episodes to canonical ones, and a failure resolves null', async () => {
-    routes = [
-      [
-        'anilist_id=1',
-        { episodes: { '1': { seasonNumber: 2, episodeNumber: 13 } } },
-      ],
-    ];
-    const map = await cachedAniZipEpisodeMap(freshClient(), 1);
-    expect(map).toEqual(new Map([[1, { season: 2, number: 13 }]]));
+  test('maps entry episodes to canonical ones and checks offsets against the airing schedule once', async () => {
+    routes = [['anilist_id=1', { episodes: { '1': { seasonNumber: 2, episodeNumber: 13 } } }]];
+    expect(await cachedAniZipEpisodeMap(freshClient(), 1)).toEqual(
+      new Map([[1, { season: 2, number: 13 }]]),
+    );
     routes = [['anilist_id=1', {}, 500]];
     expect(await cachedAniZipEpisodeMap(freshClient(), 1)).toBeNull();
-  });
 
-  test.each([
-    {
-      name: 'a confirmed offset',
-      days: ['2023-07-02', '2023-07-09', '2023-07-16'],
-      expected: new Map([
-        [2, { season: 2, number: 1, anidb: 1 }],
-        [3, { season: 2, number: 2, anidb: 2 }],
-      ]),
-    },
-    {
-      name: 'an unrelated early special',
-      days: ['2023-07-09', '2023-07-16'],
-      expected: new Map([[1, { season: 2, number: 1 }], [2, { season: 2, number: 2 }]]),
-    },
-    { name: 'a missing schedule', days: [], expected: 'unverified' },
-    {
-      name: 'a conflicting date',
-      days: ['2023-07-02', '2023-07-09', '2023-07-13'],
-      expected: 'unverified',
-    },
-  ])('uses the shared cache for $name', async ({ days, expected }) => {
-    routes = [
-      ['anilist_id=146065', {
-        episodes: {
-          '1': { seasonNumber: 2, episodeNumber: 1, airDate: '2023-07-10' },
-          '2': { seasonNumber: 2, episodeNumber: 2, airDate: '2023-07-17' },
-          S1: { seasonNumber: 0, episodeNumber: 2, airDate: '2023-07-03' },
-        },
-      }],
-      ['graphql.anilist.co', {
-        data: { Media: {
-          episodes: days.length || 3,
-          airingSchedule: { edges: days.map((day, index) => ({
-            node: { episode: index + 1, airingAt: Date.parse(day) / 1000 },
-          })) },
-        } },
-      }],
+    const cases: {
+      days: string[];
+      expected: Awaited<ReturnType<typeof cachedAniZipEpisodeMap>>;
+    }[] = [
+      {
+        days: ['2023-07-02', '2023-07-09', '2023-07-16'],
+        expected: new Map([
+          [2, { season: 2, number: 1, anidb: 1 }],
+          [3, { season: 2, number: 2, anidb: 2 }],
+        ]),
+      },
+      {
+        days: ['2023-07-09', '2023-07-16'],
+        expected: new Map([
+          [1, { season: 2, number: 1 }],
+          [2, { season: 2, number: 2 }],
+        ]),
+      },
+      { days: [], expected: 'unverified' },
+      { days: ['2023-07-02', '2023-07-09', '2023-07-13'], expected: 'unverified' },
     ];
-    const client = freshClient();
-    client.setQueryData(['mapping', 'anizip-episodes', 146065], new Map());
-    expect(await cachedAniZipEpisodeMap(client, 146065)).toEqual(expected);
-    expect(await cachedAniZipEpisodeMap(client, 146065)).toEqual(expected);
-    expect(requestedUrls).toHaveLength(2);
+    for (const { days, expected } of cases) {
+      requestedUrls.length = 0;
+      routes = [
+        [
+          'anilist_id=146065',
+          {
+            episodes: {
+              '1': { seasonNumber: 2, episodeNumber: 1, airDate: '2023-07-10' },
+              '2': { seasonNumber: 2, episodeNumber: 2, airDate: '2023-07-17' },
+              S1: { seasonNumber: 0, episodeNumber: 2, airDate: '2023-07-03' },
+            },
+          },
+        ],
+        [
+          'graphql.anilist.co',
+          {
+            data: {
+              Media: {
+                episodes: days.length || 3,
+                airingSchedule: {
+                  edges: days.map((day, index) => ({
+                    node: { episode: index + 1, airingAt: Date.parse(day) / 1000 },
+                  })),
+                },
+              },
+            },
+          },
+        ],
+      ];
+      const client = freshClient();
+      client.setQueryData(['mapping', 'anizip-episodes', 146065], new Map());
+      expect({ days, map: await cachedAniZipEpisodeMap(client, 146065) }).toEqual({
+        days,
+        map: expected,
+      });
+      expect(await cachedAniZipEpisodeMap(client, 146065)).toEqual(expected);
+      expect(requestedUrls).toHaveLength(2);
+    }
   });
 
-  test('does not cache unverified after a transient schedule failure', async () => {
+  test('a transient or rate-limited schedule read is unverified without caching it', async () => {
     const anizip = {
       episodes: {
         '1': { seasonNumber: 2, episodeNumber: 1, airDate: '2023-07-10' },
@@ -847,53 +734,36 @@ describe('cachedAniZipEpisodeMap', () => {
     expect(await cachedAniZipEpisodeMap(client, 146065)).toEqual(
       new Map([[2, { season: 2, number: 1, anidb: 1 }]]),
     );
-  });
 
-  test('preserves rate-limit errors for the query client retry policy', async () => {
     const { createQueryClient } = await import('./query-client');
-    const client = createQueryClient();
+    const retrying = createQueryClient();
+    requestedUrls.length = 0;
     routes = [
-      [
-        'anilist_id=146065',
-        {
-          episodes: {
-            '1': { seasonNumber: 2, episodeNumber: 1, airDate: '2023-07-10' },
-            S1: { seasonNumber: 0, episodeNumber: 2, airDate: '2023-07-03' },
-          },
-        },
-      ],
+      ['anilist_id=146065', anizip],
       ['graphql.anilist.co', {}, 429],
     ];
     // Keep the rate-limit cooldown in the past when the test restores the clock.
     setSystemTime(new Date('2000-01-01'));
     try {
-      expect(await cachedAniZipEpisodeMap(client, 146065)).toBe('unverified');
+      expect(await cachedAniZipEpisodeMap(retrying, 146065)).toBe('unverified');
       expect(requestedUrls).toHaveLength(2);
     } finally {
-      client.clear();
+      retrying.clear();
       setSystemTime();
     }
   });
 });
 
-describe('cachedTmdbTvIdByTvdb', () => {
-  test('finds the TMDB show behind a TVDB id', async () => {
-    withTmdbToken();
-    routes = [['/find/267440?external_source=tvdb_id', { tv_results: [{ id: 1429 }] }]];
-    expect(await cachedTmdbTvIdByTvdb(freshClient(), 267440)).toBe(1429);
-  });
-
-  test('a TMDB outage resolves null and asks again next time', async () => {
-    withTmdbToken();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    routes = [['/find/267440', {}, 503]];
-    expect(await cachedTmdbTvIdByTvdb(client, 267440)).toBeNull();
-    routes = [['/find/267440', { tv_results: [{ id: 1429 }] }]];
-    expect(await cachedTmdbTvIdByTvdb(client, 267440)).toBe(1429);
-  });
+test('cachedTmdbTvIdByTvdb finds the TMDB show behind a TVDB id and re-asks after an outage', async () => {
+  withTmdbToken();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  routes = [['/find/267440', {}, 503]];
+  expect(await cachedTmdbTvIdByTvdb(client, 267440)).toBeNull();
+  routes = [['/find/267440?external_source=tvdb_id', { tv_results: [{ id: 1429 }] }]];
+  expect(await cachedTmdbTvIdByTvdb(client, 267440)).toBe(1429);
 });
 
-describe('cachedTmdbAnimeMatch', () => {
+test('cachedTmdbAnimeMatch searches the English title without its year once it has an AniList id and a token', async () => {
   const entry = media({
     type: 'ANIME',
     title: 'Sousou no Frieren',
@@ -901,125 +771,120 @@ describe('cachedTmdbAnimeMatch', () => {
     year: 2023,
     externalIds: { anilist: 154587 },
   });
+  expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toBeNull();
+  withTmdbToken();
+  expect(await cachedTmdbAnimeMatch(freshClient(), { ...entry, externalIds: {} })).toBeNull();
+  expect(requestedUrls).toHaveLength(0);
 
-  test('needs an AniList id and a TMDB token', async () => {
-    expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toBeNull();
-    withTmdbToken();
-    expect(await cachedTmdbAnimeMatch(freshClient(), { ...entry, externalIds: {} })).toBeNull();
-    expect(requestedUrls).toHaveLength(0);
+  routes = [
+    [
+      '/search/multi',
+      {
+        results: [{ media_type: 'tv', id: 209867, name: 'Frieren', first_air_date: '2023-09-29' }],
+      },
+    ],
+  ];
+  expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toEqual({
+    tmdbId: 209867,
+    isFilm: false,
   });
+  expect(requestedUrls[0]).toContain('query=Frieren&');
 
-  test('searches by the English title without its year and reports how TMDB filed it', async () => {
-    withTmdbToken();
-    routes = [
-      [
-        '/search/multi',
-        { results: [{ media_type: 'tv', id: 209867, name: 'Frieren', first_air_date: '2023-09-29' }] },
-      ],
-    ];
-    expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toEqual({
-      tmdbId: 209867,
-      isFilm: false,
-    });
-    expect(requestedUrls[0]).toContain('query=Frieren&');
-
-    routes = [
-      [
-        '/search/multi',
-        { results: [{ media_type: 'movie', id: 5, title: 'Frieren', release_date: '2023-01-01' }] },
-      ],
-    ];
-    expect(await cachedTmdbAnimeMatch(freshClient(), { ...entry, isFilm: true })).toEqual({
-      tmdbId: 5,
-      isFilm: true,
-    });
-    routes = [['/search/multi', { results: [] }]];
-    expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toBeNull();
+  routes = [
+    [
+      '/search/multi',
+      { results: [{ media_type: 'movie', id: 5, title: 'Frieren', release_date: '2023-01-01' }] },
+    ],
+  ];
+  expect(await cachedTmdbAnimeMatch(freshClient(), { ...entry, isFilm: true })).toEqual({
+    tmdbId: 5,
+    isFilm: true,
   });
+  routes = [['/search/multi', { results: [] }]];
+  expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toBeNull();
 });
 
-describe('cachedTmdbMovieIdByTitle', () => {
-  test('a year-filtered miss retries the search without the filter', async () => {
-    withTmdbToken();
-    routes = [
-      ['primary_release_year=2025', { results: [] }],
-      [
-        '/search/movie',
-        { results: [{ id: 7, title: 'Labyrinth', release_date: '2024-12-30' }] },
-      ],
-    ];
-    expect(await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: 2025 })).toBe(
-      7,
-    );
-    expect(requestedUrls).toHaveLength(2);
-    expect(requestedUrls[1]).not.toContain('primary_release_year');
-  });
+test('cachedTmdbMovieIdByTitle drops the year filter only after a miss and re-resolves once a token is saved', async () => {
+  const tokenless = freshClient();
+  expect(await cachedTmdbMovieIdByTitle(tokenless, { title: 'Heat', year: 1995 })).toBeNull();
+  withTmdbToken();
+  routes = [['api.themoviedb.org/3/search/movie', heatTmdbSearch]];
+  expect(await cachedTmdbMovieIdByTitle(tokenless, { title: 'Heat', year: 1995 })).toBe(949);
 
-  test('a filtered hit or an undated title spends one request', async () => {
-    withTmdbToken();
-    routes = [
-      ['/search/movie', { results: [{ id: 7, title: 'Labyrinth', release_date: '2025-02-01' }] }],
-    ];
-    expect(await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: 2025 })).toBe(
-      7,
-    );
-    expect(requestedUrls).toHaveLength(1);
-    routes = [['/search/movie', { results: [] }]];
-    expect(
-      await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: undefined }),
-    ).toBeNull();
-    expect(requestedUrls).toHaveLength(2);
-  });
+  requestedUrls.length = 0;
+  routes = [
+    ['primary_release_year=2025', { results: [] }],
+    ['/search/movie', { results: [{ id: 7, title: 'Labyrinth', release_date: '2024-12-30' }] }],
+  ];
+  expect(await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: 2025 })).toBe(7);
+  expect(requestedUrls).toHaveLength(2);
+  expect(requestedUrls[1]).not.toContain('primary_release_year');
+
+  requestedUrls.length = 0;
+  routes = [
+    ['/search/movie', { results: [{ id: 7, title: 'Labyrinth', release_date: '2025-02-01' }] }],
+  ];
+  expect(await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: 2025 })).toBe(7);
+  expect(requestedUrls).toHaveLength(1);
+  routes = [['/search/movie', { results: [] }]];
+  expect(
+    await cachedTmdbMovieIdByTitle(freshClient(), { title: 'Labyrinth', year: undefined }),
+  ).toBeNull();
+  expect(requestedUrls).toHaveLength(2);
 });
 
-describe('cachedSimklAnimeIds ids', () => {
-  test('reads the ids of an anime match, and nothing for a show', async () => {
-    routes = [
-      ['/search/id', [{ type: 'anime', title: 'Frieren', ids: { simkl: 7 } }]],
-      [
-        '/tv/7',
-        { type: 'anime', title: 'Frieren', ids: { simkl: 7, tvdb: 424536, anilist: 154587 } },
-      ],
-    ];
-    expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toMatchObject({
-      simkl: 7,
-      tvdb: 424536,
-    });
-    routes = [['/search/id', [{ type: 'tv', title: 'Heat', ids: { simkl: 8 } }]]];
-    expect(await cachedSimklAnimeIds(freshClient(), { tmdb: 1, type: 'show' })).toBeNull();
-    expect(requestedUrls.some((url) => url.includes('/tv/8'))).toBe(false);
-  });
-
-  test('without a usable Simkl session, asks nothing', async () => {
-    clearProviderSession('simkl');
-    expect(await cachedSimklAnimeIds(freshClient(), { anilist: 154587 })).toBeNull();
-    expect(requestedUrls.some((url) => url.includes('api.simkl.com'))).toBe(false);
-  });
-});
-
-describe('useMovieCatalogueQuery', () => {
-  function enabledFor(item: NormalizedMediaItem | undefined) {
-    const client = freshClient();
-    function Read() {
-      useMovieCatalogueQuery(item);
-      return null;
-    }
-    renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
-    const query = client.getQueryCache().getAll().at(-1)!;
-    const observer = new QueryObserver(client, { ...query.options, queryKey: query.queryKey });
-    const enabled = observer.getCurrentResult().isEnabled;
-    client.clear();
-    return enabled;
+function enabledFor(item: NormalizedMediaItem | undefined) {
+  const client = freshClient();
+  function Read() {
+    useMovieCatalogueQuery(item);
+    return null;
   }
+  renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
+  const query = client.getQueryCache().getAll().at(-1)!;
+  const observer = new QueryObserver(client, { ...query.options, queryKey: query.queryKey });
+  const enabled = observer.getCurrentResult().isEnabled;
+  client.clear();
+  return enabled;
+}
+test('useMovieCatalogueQuery searches only for a titled movie with no catalogue id', () => {
+  const film = media({ type: 'MOVIE', title: 'Heat', year: 1995 });
+  expect(enabledFor(film)).toBe(true);
+  expect(enabledFor(undefined)).toBe(false);
+  expect(enabledFor({ ...film, type: 'TV' })).toBe(false);
+  expect(enabledFor({ ...film, title: '' })).toBe(false);
+  expect(enabledFor({ ...film, externalIds: { letterboxd: 'heat' } })).toBe(false);
+  expect(enabledFor({ ...film, externalIds: { trakt: 1 } })).toBe(false);
+  expect(enabledFor({ ...film, externalIds: { tmdb: 949 } })).toBe(false);
+});
 
-  test('searches only for a titled movie with no catalogue id', () => {
-    const film = media({ type: 'MOVIE', title: 'Heat', year: 1995 });
-    expect(enabledFor(film)).toBe(true);
-    expect(enabledFor(undefined)).toBe(false);
-    expect(enabledFor({ ...film, type: 'TV' })).toBe(false);
-    expect(enabledFor({ ...film, title: '' })).toBe(false);
-    expect(enabledFor({ ...film, externalIds: { letterboxd: 'heat' } })).toBe(false);
-    expect(enabledFor({ ...film, externalIds: { trakt: 1 } })).toBe(false);
-    expect(enabledFor({ ...film, externalIds: { tmdb: 949 } })).toBe(false);
+describe('mappingQueryKeys', () => {
+  test('an unknown year shares one entry', () => {
+    expect(mappingQueryKeys.traktSearch('Heat', undefined, 'none')).toEqual([
+      'mapping',
+      'trakt-search',
+      'Heat',
+      'any',
+      'none',
+    ]);
+    expect(mappingQueryKeys.tmdbMovieSearch('Heat', undefined, 'tmdb')).toEqual([
+      'mapping',
+      'tmdb-movie-search',
+      'Heat',
+      'any',
+      'tmdb',
+    ]);
+    expect(mappingQueryKeys.anilistFilmSearch('ChaO', undefined)).toEqual([
+      'mapping',
+      'anilist-film-search',
+      'ChaO',
+      'any',
+    ]);
+    expect(mappingQueryKeys.anilistTitleSearch('TV', 'Frieren', undefined)).toEqual([
+      'mapping',
+      'anilist-title-search',
+      'TV',
+      'Frieren',
+      'any',
+    ]);
   });
 });

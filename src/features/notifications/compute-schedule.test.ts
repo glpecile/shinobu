@@ -114,35 +114,38 @@ function inputs(
 }
 
 describe('computeNotificationSchedule', () => {
-  test('episode airing in 3 days is included with its exact instant', () => {
+  test('schedules each episode at its exact instant inside the half-open seven-day window', () => {
     const result = computeNotificationSchedule(inputs([traktInput('a', isoOffset(72))], []), NOW);
     expect(result).toHaveLength(1);
     expect(result[0].fireInstant).toBe(isoOffset(72));
-  });
 
-  test('episode aired 1 minute before now is excluded', () => {
-    const result = computeNotificationSchedule(
-      inputs([traktInput('a', isoOffset(-1 / 60))], []),
+    for (const firstAired of [isoOffset(-1 / 60), isoOffset(8 * 24), isoOffset(7 * 24), null]) {
+      expect(computeNotificationSchedule(inputs([traktInput('a', firstAired)], []), NOW)).toEqual(
+        [],
+      );
+    }
+
+    const premiere = computeNotificationSchedule(
+      inputs([], [], [], [calendarInput('w1', isoOffset(48), { season: 1, number: 1 })]),
       NOW,
     );
-    expect(result).toEqual([]);
+    expect(premiere).toHaveLength(1);
+    expect(premiere[0]).toMatchObject({
+      kind: 'episode',
+      itemId: 'w1',
+      season: 1,
+      episode: 1,
+    });
+
+    const bare: CalendarUpNextInput = {
+      item: item('x'),
+      source: 'trakt',
+      episode: { season: 1, number: 1, firstAired: null },
+    };
+    expect(computeNotificationSchedule(inputs([], [], [], [bare]), NOW)).toHaveLength(0);
   });
 
-  test('episode 8 days out is excluded, and exactly now+7d is excluded (half-open window)', () => {
-    const eightDaysOut = computeNotificationSchedule(
-      inputs([traktInput('a', isoOffset(8 * 24))], []),
-      NOW,
-    );
-    expect(eightDaysOut).toEqual([]);
-
-    const exactlySevenDays = computeNotificationSchedule(
-      inputs([traktInput('b', isoOffset(7 * 24))], []),
-      NOW,
-    );
-    expect(exactlySevenDays).toEqual([]);
-  });
-
-  test('one anime on AniList, Simkl and Trakt notifies once', () => {
+  test('one airing reached by several trackers or both Trakt sources fires once; another episode still fires', () => {
     const anime = {
       progress: [
         {
@@ -157,30 +160,34 @@ describe('computeNotificationSchedule', () => {
         anilistInput('anilist-1', isoOffset(24), 11, { externalIds: { anilist: 5, mal: 100 } }),
       ],
     };
+    const crossTracker = computeNotificationSchedule(inputs(anime.progress, anime.anilist), NOW);
+    expect(crossTracker).toHaveLength(1);
+    expect(crossTracker[0].itemId).toBe('anilist-1');
 
-    const result = computeNotificationSchedule(inputs(anime.progress, anime.anilist), NOW);
-    expect(result).toHaveLength(1);
-    expect(result[0].itemId).toBe('anilist-1');
-  });
+    const airing = isoOffset(36);
+    expect(
+      computeNotificationSchedule(
+        inputs(
+          [traktInput('dup', airing)],
+          [],
+          [],
+          [calendarInput('dup', airing, { season: 1, number: 2 })],
+        ),
+        NOW,
+      ),
+    ).toHaveLength(1);
 
-  test('hash is order-insensitive on input but changes when an instant changes', () => {
-    const a = traktInput('a', isoOffset(24));
-    const b = traktInput('b', isoOffset(48));
-
-    const forward = computeNotificationSchedule(inputs([a, b], []), NOW);
-    const backward = computeNotificationSchedule(inputs([b, a], []), NOW);
-    expect(hashSchedule(forward)).toBe(hashSchedule(backward));
-
-    const changed = computeNotificationSchedule(
-      inputs([a, traktInput('b', isoOffset(49))], []),
+    const twoEpisodes = computeNotificationSchedule(
+      inputs(
+        [traktInput('show', isoOffset(24))],
+        [],
+        [],
+        [calendarInput('show', isoOffset(48), { season: 1, number: 3 })],
+      ),
       NOW,
     );
-    expect(hashSchedule(changed)).not.toBe(hashSchedule(forward));
-  });
-
-  test('a null firstAired is excluded (unknown instant is not schedulable)', () => {
-    const result = computeNotificationSchedule(inputs([traktInput('a', null)], []), NOW);
-    expect(result).toEqual([]);
+    expect(twoEpisodes).toHaveLength(2);
+    expect(twoEpisodes.map((c) => (c.kind === 'episode' ? c.episode : null))).toEqual([2, 3]);
   });
 });
 
@@ -191,32 +198,25 @@ describe('computeNotificationSchedule — release candidates', () => {
     return computeNotificationSchedule(inputs([], [], [releaseInput('f1', date)]), now);
   }
 
-  test('a release dated today is not scheduled once 09:00 local has passed', () => {
+  test('a release fires at 09:00 local once per kind, unless that moment passed or the kind is muted', () => {
     expect(scheduleRelease(localTime(RELEASE_DAY, 9, 1))).toEqual([]);
     expect(scheduleRelease(localTime(RELEASE_DAY, 23, 59))).toEqual([]);
-  });
+    expect(scheduleRelease(localTime(RELEASE_DAY, 9, 0))).toEqual([]);
 
-  test('before 09:00 local the same release is scheduled, firing at 09:00 local', () => {
-    const result = scheduleRelease(localTime(RELEASE_DAY, 8, 59));
-    expect(result).toHaveLength(1);
-    expect(result[0].fireInstant).toBe(localTime(RELEASE_DAY, 9).toISOString());
-    expect(result[0]).toMatchObject({
+    const before = scheduleRelease(localTime(RELEASE_DAY, 8, 59));
+    expect(before).toHaveLength(1);
+    expect(before[0].fireInstant).toBe(localTime(RELEASE_DAY, 9).toISOString());
+    expect(before[0]).toMatchObject({
       kind: 'release',
       release: 'theatrical',
       itemId: 'f1',
       title: 'Film f1',
     });
-  });
 
-  test('at exactly 09:00 local it is not scheduled — the moment has arrived', () => {
-    expect(scheduleRelease(localTime(RELEASE_DAY, 9, 0))).toEqual([]);
-  });
-
-  test('one film on two watchlists yields one candidate per release kind', () => {
     const now = localTime('2026-07-23', 12);
     const date = localDay(now, 2);
     const shared = { externalIds: { tmdb: 555 } };
-    const result = computeNotificationSchedule(
+    const twoLists = computeNotificationSchedule(
       inputs(
         [],
         [],
@@ -228,17 +228,13 @@ describe('computeNotificationSchedule — release candidates', () => {
       ),
       now,
     );
-    expect(result).toHaveLength(2);
-    expect(result.map((c) => (c.kind === 'release' ? c.release : c.kind)).sort()).toEqual([
+    expect(twoLists).toHaveLength(2);
+    expect(twoLists.map((c) => (c.kind === 'release' ? c.release : c.kind)).sort()).toEqual([
       'digital',
       'theatrical',
     ]);
-  });
 
-  test('a muted kind is left out of the batch', () => {
-    const now = localTime('2026-07-23', 12);
-    const date = localDay(now, 2);
-    const result = computeNotificationSchedule(
+    const muted = computeNotificationSchedule(
       inputs(
         [traktInput('e1', new Date(now.getTime() + 60 * 60 * 1000).toISOString())],
         [],
@@ -247,10 +243,10 @@ describe('computeNotificationSchedule — release candidates', () => {
       now,
       new Set(['theatrical']),
     );
-    expect(result.map(notificationKind).sort()).toEqual(['digital', 'episode']);
+    expect(muted.map(notificationKind).sort()).toEqual(['digital', 'episode']);
   });
 
-  test('the 50-cap holds nearest-first across mixed kinds', () => {
+  test('the 50-cap holds nearest-first across mixed kinds, with a season drop costing one slot', () => {
     const now = localTime('2026-07-23', 12);
     const episodes = Array.from({ length: 48 }, (_, index) =>
       traktInput(`e${index}`, new Date(now.getTime() + (index + 1) * 60 * 60 * 1000).toISOString()),
@@ -267,62 +263,32 @@ describe('computeNotificationSchedule — release candidates', () => {
     expect(result.some((c) => c.kind === 'episode')).toBe(true);
     const instants = result.map((c) => new Date(c.fireInstant).getTime());
     expect(instants).toEqual([...instants].sort((a, b) => a - b));
-  });
-});
 
-describe('computeNotificationSchedule — watchlisted episodes (R9)', () => {
-  test('a never-watched watchlisted show still schedules its premiere', () => {
-    const result = computeNotificationSchedule(
-      inputs([], [], [], [calendarInput('w1', isoOffset(48), { season: 1, number: 1 })]),
-      NOW,
+    const dropNow = localTime('2026-07-27', 12);
+    const dropDay = localDay(dropNow, 4);
+    const drop = Array.from({ length: 60 }, (_, index) =>
+      calendarInput('bat', localTime(dropDay, 4, index).toISOString(), {
+        season: 2,
+        number: index + 1,
+      }),
     );
-
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
-      kind: 'episode',
-      itemId: 'w1',
-      season: 1,
-      episode: 1,
-    });
-  });
-
-  test('an airing reached by both Trakt sources fires once, not twice', () => {
-    const airing = isoOffset(36);
-    const result = computeNotificationSchedule(
+    const capped = computeNotificationSchedule(
       inputs(
-        [traktInput('dup', airing)],
         [],
         [],
-        [calendarInput('dup', airing, { season: 1, number: 2 })],
+        [],
+        [
+          ...drop,
+          calendarInput('andor', localTime(localDay(dropNow, 5), 21).toISOString(), {
+            season: 2,
+            number: 9,
+          }),
+        ],
       ),
-      NOW,
+      dropNow,
     );
-
-    expect(result).toHaveLength(1);
-  });
-
-  test('a different episode of the same show is not swallowed by the dedupe', () => {
-    const result = computeNotificationSchedule(
-      inputs(
-        [traktInput('show', isoOffset(24))],
-        [],
-        [],
-        [calendarInput('show', isoOffset(48), { season: 1, number: 3 })],
-      ),
-      NOW,
-    );
-
-    expect(result).toHaveLength(2);
-    expect(result.map((c) => (c.kind === 'episode' ? c.episode : null))).toEqual([2, 3]);
-  });
-
-  test('a calendar row with no air instant contributes nothing', () => {
-    const bare: CalendarUpNextInput = {
-      item: item('x'),
-      source: 'trakt',
-      episode: { season: 1, number: 1, firstAired: null },
-    };
-    expect(computeNotificationSchedule(inputs([], [], [], [bare]), NOW)).toHaveLength(0);
+    expect(capped).toHaveLength(2);
+    expect(capped.map((candidate) => candidate.itemId)).toEqual(['bat', 'andor']);
   });
 });
 
@@ -340,39 +306,30 @@ describe('computeNotificationSchedule — season drops', () => {
     );
   }
 
-  test('a whole season landing at once is one notification', () => {
-    const result = computeNotificationSchedule(inputs([], [], [], seasonDrop('bat', 10)), now);
-
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({
+  test('one show’s same-day episodes batch into one counted notification; other shows and days stay apart', () => {
+    const whole = computeNotificationSchedule(inputs([], [], [], seasonDrop('bat', 10)), now);
+    expect(whole).toHaveLength(1);
+    expect(whole[0]).toMatchObject({
       kind: 'episode',
       itemId: 'bat',
       season: 2,
       episode: 1,
       count: 10,
     });
-    expect(result[0].fireInstant).toBe(localTime(dropDay, 4, 0).toISOString());
-  });
+    expect(whole[0].fireInstant).toBe(localTime(dropDay, 4, 0).toISOString());
 
-  test('a lone episode carries no count at all', () => {
-    const result = computeNotificationSchedule(inputs([], [], [], seasonDrop('bat', 1)), now);
+    const lone = computeNotificationSchedule(inputs([], [], [], seasonDrop('bat', 1)), now);
+    expect(lone).toHaveLength(1);
+    expect(lone[0]).not.toHaveProperty('count');
 
-    expect(result).toHaveLength(1);
-    expect(result[0]).not.toHaveProperty('count');
-  });
-
-  test('two shows dropping the same day stay two notifications', () => {
-    const result = computeNotificationSchedule(
+    const twoShows = computeNotificationSchedule(
       inputs([], [], [], [...seasonDrop('bat', 4), ...seasonDrop('andor', 3)]),
       now,
     );
+    expect(twoShows).toHaveLength(2);
+    expect(twoShows.map((candidate) => candidate.itemId)).toEqual(['bat', 'andor']);
 
-    expect(result).toHaveLength(2);
-    expect(result.map((candidate) => candidate.itemId)).toEqual(['bat', 'andor']);
-  });
-
-  test('one show airing on two days is two notifications, neither batched', () => {
-    const result = computeNotificationSchedule(
+    const twoDays = computeNotificationSchedule(
       inputs(
         [],
         [],
@@ -390,14 +347,11 @@ describe('computeNotificationSchedule — season drops', () => {
       ),
       now,
     );
+    expect(twoDays).toHaveLength(2);
+    expect(twoDays.every((candidate) => !('count' in candidate))).toBe(true);
 
-    expect(result).toHaveLength(2);
-    expect(result.every((candidate) => !('count' in candidate))).toBe(true);
-  });
-
-  test('a batch already half-landed counts only what is still ahead', () => {
     const today = localDay(now, 0);
-    const result = computeNotificationSchedule(
+    const halfLanded = computeNotificationSchedule(
       inputs(
         [],
         [],
@@ -411,35 +365,24 @@ describe('computeNotificationSchedule — season drops', () => {
       ),
       now,
     );
-
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ episode: 3, count: 2 });
-  });
-
-  test('a season drop costs one slot against the 50-notification cap', () => {
-    const result = computeNotificationSchedule(
-      inputs(
-        [],
-        [],
-        [],
-        [
-          ...seasonDrop('bat', 60),
-          calendarInput('andor', localTime(localDay(now, 5), 21).toISOString(), {
-            season: 2,
-            number: 9,
-          }),
-        ],
-      ),
-      now,
-    );
-
-    expect(result).toHaveLength(2);
-    expect(result.map((candidate) => candidate.itemId)).toEqual(['bat', 'andor']);
+    expect(halfLanded).toHaveLength(1);
+    expect(halfLanded[0]).toMatchObject({ episode: 3, count: 2 });
   });
 });
 
 describe('hashSchedule', () => {
-  test('an unbatched episode hashes exactly as it did before batching', () => {
+  test('ignores input order but changes with an instant or a batch count, and is stable for a lone episode', () => {
+    const a = traktInput('a', isoOffset(24));
+    const b = traktInput('b', isoOffset(48));
+    const forward = computeNotificationSchedule(inputs([a, b], []), NOW);
+    const backward = computeNotificationSchedule(inputs([b, a], []), NOW);
+    expect(hashSchedule(forward)).toBe(hashSchedule(backward));
+    const changed = computeNotificationSchedule(
+      inputs([a, traktInput('b', isoOffset(49))], []),
+      NOW,
+    );
+    expect(hashSchedule(changed)).not.toBe(hashSchedule(forward));
+
     const single: NotificationCandidate = {
       kind: 'episode',
       itemId: 'a',
@@ -448,11 +391,8 @@ describe('hashSchedule', () => {
       episode: 2,
       fireInstant: '2026-07-31T04:00:00.000Z',
     };
-
     expect(hashSchedule([single])).toBe('a/1/2/2026-07-31T04:00:00.000Z');
-  });
 
-  test('a batch that gains an episode reschedules', () => {
     const base: NotificationCandidate = {
       kind: 'episode',
       itemId: 'bat',
@@ -461,7 +401,6 @@ describe('hashSchedule', () => {
       episode: 1,
       fireInstant: '2026-07-31T04:00:00.000Z',
     };
-
     expect(hashSchedule([{ ...base, count: 10 }])).not.toBe(hashSchedule([{ ...base, count: 11 }]));
     expect(hashSchedule([{ ...base, count: 10 }])).not.toBe(hashSchedule([base]));
   });

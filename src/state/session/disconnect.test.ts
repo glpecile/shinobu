@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, expect, mock, test } from 'bun:test';
 import { QueryClient, QueryObserver, type QueryObserverResult } from '@tanstack/react-query';
 
 // The graph reaches modules that read Metro's `__DEV__` global at import time.
@@ -55,14 +55,16 @@ const { DIARY_QUERY_ROOT } = await import('@/state/queries/diary-pages');
 const { UP_NEXT_QUERY_ROOT } = await import('@/state/queries/up-next-cache');
 const { WATCHLIST_QUERY_ROOT } = await import('@/state/queries/watchlist-cache');
 
-beforeEach(() => {
+function reset() {
   store.clear();
   listeners.clear();
   requested.length = 0;
-});
+}
 
-describe('disconnectProvider — Simkl (plan 0034 U5)', () => {
-  test("clears the token, every ['simkl']-rooted query and the merged caches", () => {
+beforeEach(reset);
+
+test('disconnect clears the session, its caches and its flow, and revokes Hardcover', async () => {
+  {
     setProviderSession('simkl', { accessToken: 'tok-1' });
     const queryClient = new QueryClient();
     queryClient.setQueryData(simklQueryKeys.userSettings(), {
@@ -88,42 +90,34 @@ describe('disconnectProvider — Simkl (plan 0034 U5)', () => {
     expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
     expect(queryClient.getQueryData(diaryKey)).toBeUndefined();
     expect(queryClient.getQueryData(['trakt', 'viewer'])).toBe('unrelated' as never);
-  });
+  }
+  reset();
+  setProviderSession('simkl', { accessToken: 'tok-1' });
+  saveSimklAuthFlow({ verifier: 'v'.repeat(64), state: 's'.repeat(32) });
 
-  test('drops a pending PKCE flow with the session', () => {
-    setProviderSession('simkl', { accessToken: 'tok-1' });
-    saveSimklAuthFlow({ verifier: 'v'.repeat(64), state: 's'.repeat(32) });
+  disconnectProvider(new QueryClient(), 'simkl');
 
-    disconnectProvider(new QueryClient(), 'simkl');
+  expect(getSimklAuthFlow()).toBeNull();
+  reset();
+  setProviderSession('trakt', { accessToken: 'tok-t' });
+  saveSimklAuthFlow({ verifier: 'v'.repeat(64), state: 's'.repeat(32) });
 
-    expect(getSimklAuthFlow()).toBeNull();
-  });
+  disconnectProvider(new QueryClient(), 'trakt');
 
-  test('a non-simkl disconnect leaves a pending Simkl flow alone', () => {
-    setProviderSession('trakt', { accessToken: 'tok-t' });
-    saveSimklAuthFlow({ verifier: 'v'.repeat(64), state: 's'.repeat(32) });
+  expect(getSimklAuthFlow()).not.toBeNull();
+  expect(getProviderSession('trakt')).toBeNull();
+  reset();
+  setProviderSession('hardcover', { accessToken: 'at-1', refreshToken: 'rt-1' });
 
-    disconnectProvider(new QueryClient(), 'trakt');
+  disconnectProvider(new QueryClient(), 'hardcover');
+  await Promise.resolve();
 
-    expect(getSimklAuthFlow()).not.toBeNull();
-    expect(getProviderSession('trakt')).toBeNull();
-  });
+  expect(requested).toEqual(['https://api.hardcover.app/oauth2/revoke']);
+  expect(getProviderSession('hardcover')).toBeNull();
 });
 
-describe('disconnectProvider — Hardcover', () => {
-  test('revokes the refresh token on Hardcover and clears the session', async () => {
-    setProviderSession('hardcover', { accessToken: 'at-1', refreshToken: 'rt-1' });
-
-    disconnectProvider(new QueryClient(), 'hardcover');
-    await Promise.resolve();
-
-    expect(requested).toEqual(['https://api.hardcover.app/oauth2/revoke']);
-    expect(getProviderSession('hardcover')).toBeNull();
-  });
-});
-
-describe('syncQueryCacheWithSessions', () => {
-  test('a session cleared outside Disconnect purges like one', () => {
+test('session changes outside Disconnect purge, refresh or keep the matching caches', async () => {
+  {
     setProviderSession('anilist', { accessToken: 'a' });
     const queryClient = new QueryClient();
     const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
@@ -136,9 +130,9 @@ describe('syncQueryCacheWithSessions', () => {
     expect(queryClient.getQueryData(['anilist', 'viewer'])).toBeUndefined();
     expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
     unsubscribe();
-  });
-
-  test('a reconnect over a V1 session drops the merged gathers', () => {
+  }
+  reset();
+  {
     setProviderSession('simkl', { accessToken: 'v1' });
     const queryClient = new QueryClient();
     const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
@@ -149,9 +143,9 @@ describe('syncQueryCacheWithSessions', () => {
 
     expect(queryClient.getQueryData(upNextKey)).toBeUndefined();
     unsubscribe();
-  });
-
-  test('a refused refresh marks the merged gathers stale', () => {
+  }
+  reset();
+  {
     setProviderSession('simkl', { accessToken: 'at', refreshToken: 'rt' });
     const queryClient = new QueryClient();
     const upNextKey = [...UP_NEXT_QUERY_ROOT, 'inputs'];
@@ -165,9 +159,9 @@ describe('syncQueryCacheWithSessions', () => {
     expect(queryClient.getQueryState(upNextKey)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(watchlistKey)?.isInvalidated).toBe(true);
     unsubscribe();
-  });
-
-  test('a Trakt token refresh after saving credentials keeps the Trakt cache', () => {
+  }
+  reset();
+  {
     setProviderSession('trakt', { accessToken: 'at' });
     const queryClient = new QueryClient();
     const unsubscribe = syncQueryCacheWithSessions(queryClient);
@@ -178,10 +172,14 @@ describe('syncQueryCacheWithSessions', () => {
 
     expect(queryClient.getQueryData(['trakt', 'viewer'])).toBe('cached' as never);
     unsubscribe();
-  });
-
-  test('reconnecting a retained session drops the previous account cache before gathering', async () => {
-    setProviderSession('simkl', { accessToken: 'old', refreshToken: 'old-rt', reconnectNeeded: true });
+  }
+  reset();
+  {
+    setProviderSession('simkl', {
+      accessToken: 'old',
+      refreshToken: 'old-rt',
+      reconnectNeeded: true,
+    });
     const queryClient = new QueryClient();
     const libraryKey = simklQueryKeys.allItems(undefined, 'watching');
     const diaryKey = [...DIARY_QUERY_ROOT, 'feed', 'simkl', '', ''];
@@ -212,45 +210,42 @@ describe('syncQueryCacheWithSessions', () => {
     expect(queryClient.getQueryData(['trakt', 'viewer'])).toBe('unrelated' as never);
     unsubscribe();
     queryClient.clear();
-  });
+  }
+});
 
-  test.each([
-    ['watchlist', watchlistOptions],
-    ['up-next', upNextOptions],
-  ] as const)(
-    'a new connect refetches the active %s gather with that provider; a token refresh does not',
-    async (_, options) => {
-      // Session reads are client-only (`currentUsableProviders`).
-      (globalThis as { window?: unknown }).window = {};
-      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-      const unsubscribe = syncQueryCacheWithSessions(queryClient);
-      const observer = new QueryObserver<unknown>(queryClient, options(queryClient));
-      const idle = () =>
-        new Promise<QueryObserverResult>((resolve) => {
-          const stop = observer.subscribe((result) => {
-            if (result.fetchStatus === 'idle') {
-              stop();
-              resolve(result);
-            }
-          });
+test('a new connect refetches the active watchlist and up-next gathers; a token refresh does not', async () => {
+  for (const options of [watchlistOptions, upNextOptions]) {
+    reset();
+    // Session reads are client-only (`currentUsableProviders`).
+    (globalThis as { window?: unknown }).window = {};
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const unsubscribe = syncQueryCacheWithSessions(queryClient);
+    const observer = new QueryObserver<unknown>(queryClient, options(queryClient));
+    const idle = () =>
+      new Promise<QueryObserverResult>((resolve) => {
+        const stop = observer.subscribe((result) => {
+          if (result.fetchStatus === 'idle') {
+            stop();
+            resolve(result);
+          }
         });
-      const stopObserving = observer.subscribe(() => {});
-      await idle();
+      });
+    const stopObserving = observer.subscribe(() => {});
+    await idle();
 
-      setProviderClientId('trakt', 'cid');
-      setProviderClientSecret('trakt', 'secret');
-      setProviderSession('trakt', { accessToken: 't-1' });
-      await idle();
-      expect(requested.some((url) => url.startsWith('https://api.trakt.tv/'))).toBe(true);
+    setProviderClientId('trakt', 'cid');
+    setProviderClientSecret('trakt', 'secret');
+    setProviderSession('trakt', { accessToken: 't-1' });
+    await idle();
+    expect(requested.some((url) => url.startsWith('https://api.trakt.tv/'))).toBe(true);
 
-      requested.length = 0;
-      setProviderSession('trakt', { accessToken: 't-2' });
-      expect(observer.getCurrentResult().fetchStatus).toBe('idle');
-      expect(requested).toEqual([]);
-      stopObserving();
-      unsubscribe();
-      queryClient.clear();
-      delete (globalThis as { window?: unknown }).window;
-    },
-  );
+    requested.length = 0;
+    setProviderSession('trakt', { accessToken: 't-2' });
+    expect(observer.getCurrentResult().fetchStatus).toBe('idle');
+    expect(requested).toEqual([]);
+    stopObserving();
+    unsubscribe();
+    queryClient.clear();
+    delete (globalThis as { window?: unknown }).window;
+  }
 });

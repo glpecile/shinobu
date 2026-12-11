@@ -10,7 +10,7 @@ import {
 } from './reconcile';
 
 describe('reconcileLogTargets (the plan 0011 sync rule)', () => {
-  test('nobody has it → log everywhere', () => {
+  test('logs where missing, skips where ahead, rewatches on parity', () => {
     expect(
       reconcileLogTargets([
         { provider: 'trakt', hasIt: false },
@@ -20,9 +20,6 @@ describe('reconcileLogTargets (the plan 0011 sync rule)', () => {
       { provider: 'trakt', action: 'log' },
       { provider: 'anilist', action: 'log' },
     ]);
-  });
-
-  test('one side ahead → catch up the other only, never double-log', () => {
     expect(
       reconcileLogTargets([
         { provider: 'trakt', hasIt: true },
@@ -32,9 +29,6 @@ describe('reconcileLogTargets (the plan 0011 sync rule)', () => {
       { provider: 'trakt', action: 'skip' },
       { provider: 'anilist', action: 'log' },
     ]);
-  });
-
-  test('parity → rewatch on all', () => {
     expect(
       reconcileLogTargets([
         { provider: 'trakt', hasIt: true },
@@ -63,15 +57,9 @@ function movie(externalIds: NormalizedMediaItem['externalIds']): NormalizedMedia
 describe('traktHasFilm', () => {
   const watched = [movie({ trakt: 1, tmdb: 100 })];
 
-  test('matches on trakt id', () => {
+  test('traktHasFilm matches on a shared trakt or tmdb id', () => {
     expect(traktHasFilm(watched, movie({ trakt: 1 }))).toBe(true);
-  });
-
-  test('matches on tmdb when the item has no trakt id (ani.zip-mapped anime)', () => {
     expect(traktHasFilm(watched, movie({ tmdb: 100, anilist: 5 }))).toBe(true);
-  });
-
-  test('no shared id → not watched', () => {
     expect(traktHasFilm(watched, movie({ tmdb: 999 }))).toBe(false);
   });
 });
@@ -79,29 +67,23 @@ describe('traktHasFilm', () => {
 describe('traktHasEpisodes', () => {
   const completed = new Set(['1-1', '1-2', '1-3']);
 
-  test('all intended episodes completed', () => {
+  test('traktHasEpisodes needs every intended episode completed', () => {
     expect(
       traktHasEpisodes(completed, [
         { season: 1, number: 2 },
         { season: 1, number: 3 },
       ]),
     ).toBe(true);
-  });
-
-  test('any missing episode → not recorded', () => {
     expect(traktHasEpisodes(completed, [{ season: 1, number: 4 }])).toBe(false);
   });
 });
 
 describe('anilist snapshots', () => {
-  test('film: COMPLETED or REPEATING counts, CURRENT does not', () => {
+  test('AniList snapshots count completed films and progress past the highest intended episode', () => {
     expect(anilistHasFilm({ status: 'COMPLETED', progress: 1 })).toBe(true);
     expect(anilistHasFilm({ status: 'REPEATING', progress: 0 })).toBe(true);
     expect(anilistHasFilm({ status: 'PLANNING', progress: 0 })).toBe(false);
     expect(anilistHasFilm(null)).toBe(false);
-  });
-
-  test('episodes: progress covers the highest intended entry episode', () => {
     expect(anilistHasEpisodes({ status: 'CURRENT', progress: 5 }, [5])).toBe(true);
     expect(anilistHasEpisodes({ status: 'CURRENT', progress: 4 }, [5])).toBe(false);
     expect(anilistHasEpisodes({ status: 'COMPLETED', progress: 0 }, [12])).toBe(true);

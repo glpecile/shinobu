@@ -63,7 +63,7 @@ describe('getWikidataRatings', () => {
     ]);
   });
 
-  test('anime without a TMDB id looks up by MAL and AniList, and no scores is an empty list', async () => {
+  test('anime without a TMDB id looks up by MAL and AniList, with UNION only for both', async () => {
     const ratings = await Effect.runPromise(
       getWikidataRatings(
         respond([], (query) => {
@@ -76,9 +76,7 @@ describe('getWikidataRatings', () => {
     );
 
     expect(ratings).toEqual([]);
-  });
 
-  test('anime with a single provider id omits UNION', async () => {
     await Effect.runPromise(
       getWikidataRatings(
         respond([], (query) => {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 
 import type { NormalizedMediaItem } from '@/types/media';
 
-import { mergeCatalogueMetadata } from './merge-metadata';
+import { applyPrimaryMetadata, mergeCatalogueMetadata } from './merge-metadata';
 
 const letterboxdItem: NormalizedMediaItem = {
   id: 'letterboxd-jinsei',
@@ -34,8 +34,12 @@ const catalogue: NormalizedMediaItem = {
 };
 
 describe('mergeCatalogueMetadata', () => {
-  test('fills missing metadata without touching identity or user state', () => {
-    const merged = mergeCatalogueMetadata(letterboxdItem, catalogue);
+  test('fills missing metadata and ids without touching identity, user state or existing fields', () => {
+    const merged = mergeCatalogueMetadata(letterboxdItem, {
+      ...catalogue,
+      releaseDate: '2025-11-14',
+      releaseCalendar: { theatrical: '2025-11-14', digital: '2026-01-20' },
+    });
 
     expect(merged.id).toBe('letterboxd-jinsei');
     expect(merged.title).toBe('Jinsei');
@@ -45,58 +49,36 @@ describe('mergeCatalogueMetadata', () => {
     expect(merged.runtime).toBe(104);
     expect(merged.genres).toEqual(['Drama', 'Animation']);
     expect(merged.ratings).toEqual([{ source: 'tmdb', value: 7.8, scale: 10 }]);
-  });
-
-  test('unions external ids with the item side winning', () => {
-    const merged = mergeCatalogueMetadata(letterboxdItem, catalogue);
-
     expect(merged.externalIds).toEqual({
       letterboxd: 'jinsei',
       trakt: 999,
       tmdb: 555,
       imdb: 'tt0000001',
     });
-  });
-
-  test('keeps existing fields over catalogue values', () => {
-    const withOwnMeta: NormalizedMediaItem = {
-      ...letterboxdItem,
-      overview: 'Original overview.',
-      ratings: [{ source: 'tmdb', value: 9.1, scale: 10 }],
-    };
-    const merged = mergeCatalogueMetadata(withOwnMeta, catalogue);
-
-    expect(merged.overview).toBe('Original overview.');
-    expect(merged.ratings).toEqual([{ source: 'tmdb', value: 9.1, scale: 10 }]);
-    expect(merged.year).toBe(2025);
-  });
-
-  test('recovers an empty cover image from the catalogue', () => {
-    const artless: NormalizedMediaItem = { ...letterboxdItem, coverImage: '' };
-    const merged = mergeCatalogueMetadata(artless, catalogue);
-
-    expect(merged.coverImage).toBe('https://trakt.example/poster.jpg');
-  });
-
-  // Both merge functions enumerate fields explicitly, so an unlisted one is
-  // silently dropped — and dropping releaseDate would quietly un-gate the
-  // log button for unreleased films.
-  test('forwards the release date and release calendar when the item lacks them', () => {
-    const merged = mergeCatalogueMetadata(letterboxdItem, {
-      ...catalogue,
-      releaseDate: '2025-11-14',
-      releaseCalendar: { theatrical: '2025-11-14', digital: '2026-01-20' },
-    });
-
+    // Dropping releaseDate would quietly un-gate the log button for unreleased films.
     expect(merged.releaseDate).toBe('2025-11-14');
     expect(merged.releaseCalendar).toEqual({
       theatrical: '2025-11-14',
       digital: '2026-01-20',
     });
+
+    const withOwnMeta = mergeCatalogueMetadata(
+      {
+        ...letterboxdItem,
+        overview: 'Original overview.',
+        ratings: [{ source: 'tmdb', value: 9.1, scale: 10 }],
+      },
+      catalogue,
+    );
+    expect(withOwnMeta.overview).toBe('Original overview.');
+    expect(withOwnMeta.ratings).toEqual([{ source: 'tmdb', value: 9.1, scale: 10 }]);
+    expect(withOwnMeta.year).toBe(2025);
+
+    expect(
+      mergeCatalogueMetadata({ ...letterboxdItem, coverImage: '' }, catalogue).coverImage,
+    ).toBe('https://trakt.example/poster.jpg');
   });
 });
-
-import { applyPrimaryMetadata } from './merge-metadata';
 
 describe('applyPrimaryMetadata', () => {
   const item: NormalizedMediaItem = {
@@ -183,91 +165,90 @@ describe('applyPrimaryMetadata', () => {
     ).toBe(true);
   });
 
-  test('titles merge per key with the item winning', () => {
-    const merged = applyPrimaryMetadata(
-      { ...item, titles: { romaji: 'Arcane', native: 'アーケイン' } },
-      {
-        ...item,
+  test('keeps item titles, art and fields the primary lacks, and takes its release dates', () => {
+    {
+      const merged = applyPrimaryMetadata(
+        { ...item, titles: { romaji: 'Arcane', native: 'アーケイン' } },
+        {
+          ...item,
+          id: 'tmdb-tv-94605',
+          titles: { english: 'Arcane', native: 'Arcane: League of Legends' },
+        },
+      );
+      expect(merged.titles).toEqual({
+        english: 'Arcane',
+        romaji: 'Arcane',
+        native: 'アーケイン',
+      });
+      expect(applyPrimaryMetadata(item, { ...item, id: 'tmdb-tv-94605' }).titles).toBeUndefined();
+    }
+    {
+      const sparse = applyPrimaryMetadata(item, {
         id: 'tmdb-tv-94605',
-        titles: { english: 'Arcane', native: 'Arcane: League of Legends' },
-      },
-    );
-    expect(merged.titles).toEqual({
-      english: 'Arcane',
-      romaji: 'Arcane',
-      native: 'アーケイン',
-    });
-    expect(applyPrimaryMetadata(item, { ...item, id: 'tmdb-tv-94605' }).titles).toBeUndefined();
-  });
-
-  test('keeps item fields when primary lacks them, and passes through on null', () => {
-    const sparse = applyPrimaryMetadata(item, {
-      id: 'tmdb-tv-94605',
-      title: 'Arcane',
-      coverImage: '',
-      type: 'TV',
-      currentProgress: 0,
-      progressUnit: 'episode',
-      lastUpdated: '2026-07-19T01:00:00Z',
-      externalIds: { tmdb: 94605 },
-    });
-
-    expect(sparse.coverImage).toBe('https://trakt/poster.jpg');
-    expect(sparse.overview).toBe('Trakt synopsis.');
-    expect(sparse.ratings).toEqual(item.ratings);
-    expect(applyPrimaryMetadata(item, null)).toBe(item);
-  });
-
-  // The failover artwork actually exists for: a Trakt watched row or a
-  // Letterboxd slug arrives artless, so TMDB's poster is the only one there is.
-  test('TMDB artwork fills an artless item but never replaces existing art', () => {
-    const primary: NormalizedMediaItem = {
-      id: 'tmdb-tv-94605',
-      title: 'Arcane',
-      coverImage: 'https://tmdb/poster.jpg',
-      backdropImage: 'https://tmdb/backdrop.jpg',
-      type: 'TV',
-      currentProgress: 0,
-      progressUnit: 'episode',
-      lastUpdated: '2026-07-19T01:00:00Z',
-      externalIds: { tmdb: 94605 },
-    };
-
-    const artless = applyPrimaryMetadata({ ...item, coverImage: '' }, primary);
-    expect(artless.coverImage).toBe('https://tmdb/poster.jpg');
-
-    const arted = applyPrimaryMetadata(
-      { ...item, backdropImage: 'https://trakt/backdrop.jpg' },
-      primary,
-    );
-    expect(arted.coverImage).toBe('https://trakt/poster.jpg');
-    expect(arted.backdropImage).toBe('https://trakt/backdrop.jpg');
-  });
-
-  // Release dates are catalogue metadata, not user state: TMDB wins, and the
-  // fields must survive the explicit field enumeration (silent-drop trap).
-  test('TMDB release + home-release dates override the item’s', () => {
-    const merged = applyPrimaryMetadata(
-      { ...item, type: 'MOVIE', releaseDate: '2020-01-01' },
-      {
-        id: 'tmdb-movie-1',
         title: 'Arcane',
         coverImage: '',
-        type: 'MOVIE',
+        type: 'TV',
         currentProgress: 0,
         progressUnit: 'episode',
         lastUpdated: '2026-07-19T01:00:00Z',
-        releaseDate: '2026-09-18',
-        releaseCalendar: { digital: '2026-11-25', physical: '2026-11-25' },
-        externalIds: { tmdb: 1 },
-      },
-    );
+        externalIds: { tmdb: 94605 },
+      });
 
-    expect(merged.releaseDate).toBe('2026-09-18');
-    expect(merged.releaseCalendar).toEqual({
-      digital: '2026-11-25',
-      physical: '2026-11-25',
-    });
-    expect(merged.currentProgress).toBe(5);
+      expect(sparse.coverImage).toBe('https://trakt/poster.jpg');
+      expect(sparse.overview).toBe('Trakt synopsis.');
+      expect(sparse.ratings).toEqual(item.ratings);
+      expect(applyPrimaryMetadata(item, null)).toBe(item);
+    }
+    // The failover artwork actually exists for: a Trakt watched row or a
+    // Letterboxd slug arrives artless, so TMDB's poster is the only one there is.
+    {
+      const primary: NormalizedMediaItem = {
+        id: 'tmdb-tv-94605',
+        title: 'Arcane',
+        coverImage: 'https://tmdb/poster.jpg',
+        backdropImage: 'https://tmdb/backdrop.jpg',
+        type: 'TV',
+        currentProgress: 0,
+        progressUnit: 'episode',
+        lastUpdated: '2026-07-19T01:00:00Z',
+        externalIds: { tmdb: 94605 },
+      };
+
+      const artless = applyPrimaryMetadata({ ...item, coverImage: '' }, primary);
+      expect(artless.coverImage).toBe('https://tmdb/poster.jpg');
+
+      const arted = applyPrimaryMetadata(
+        { ...item, backdropImage: 'https://trakt/backdrop.jpg' },
+        primary,
+      );
+      expect(arted.coverImage).toBe('https://trakt/poster.jpg');
+      expect(arted.backdropImage).toBe('https://trakt/backdrop.jpg');
+    }
+    // Release dates are catalogue metadata, not user state: TMDB wins, and the
+    // fields must survive the explicit field enumeration (silent-drop trap).
+    {
+      const merged = applyPrimaryMetadata(
+        { ...item, type: 'MOVIE', releaseDate: '2020-01-01' },
+        {
+          id: 'tmdb-movie-1',
+          title: 'Arcane',
+          coverImage: '',
+          type: 'MOVIE',
+          currentProgress: 0,
+          progressUnit: 'episode',
+          lastUpdated: '2026-07-19T01:00:00Z',
+          releaseDate: '2026-09-18',
+          releaseCalendar: { digital: '2026-11-25', physical: '2026-11-25' },
+          externalIds: { tmdb: 1 },
+        },
+      );
+
+      expect(merged.releaseDate).toBe('2026-09-18');
+      expect(merged.releaseCalendar).toEqual({
+        digital: '2026-11-25',
+        physical: '2026-11-25',
+      });
+      expect(merged.currentProgress).toBe(5);
+    }
   });
 });

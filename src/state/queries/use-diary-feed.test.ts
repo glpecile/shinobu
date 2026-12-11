@@ -74,188 +74,6 @@ function setup() {
   return { client, wrapper };
 }
 
-test('diary and film plays share RSS, refresh after logging, and separate accounts', async () => {
-  providers = ['letterboxd'];
-  setProviderSession('letterboxd', { accessToken: '', username: 'first' });
-  let requests = 0;
-  let release!: () => void;
-  const pending = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  transport = async () => {
-    requests++;
-    await pending;
-    return new Response(rss);
-  };
-  const { client, wrapper } = setup();
-  const read = renderHook(() => ({ diary: useDiaryFeedQuery(), plays: useFilmPlaysQuery(film) }), {
-    wrapper,
-  });
-  try {
-    await waitFor(() => expect(requests).toBe(1));
-    await act(async () => {
-      release();
-    });
-    await waitFor(() => {
-      expect(read.result.current.diary.entryCount).toBe(1);
-      expect(read.result.current.plays.data).toHaveLength(1);
-    });
-    expect(requests).toBe(1);
-    let releaseOld!: () => void;
-    let aborted = false;
-    transport = async (_url, init) => {
-      requests++;
-      if (requests === 2) {
-        init?.signal?.addEventListener('abort', () => {
-          aborted = true;
-        });
-        await new Promise<void>((resolve) => {
-          releaseOld = resolve;
-        });
-        return new Response('<rss><channel></channel></rss>');
-      }
-      return new Response(rss);
-    };
-    let refreshed!: Promise<unknown>;
-    act(() => {
-      refreshed = read.result.current.diary.refetch();
-    });
-    await waitFor(() => expect(requests).toBe(2));
-    await act(async () => {
-      invalidateAfterLog(client, film, ['letterboxd']);
-    });
-    await waitFor(() => expect(requests).toBe(3));
-    expect(aborted).toBe(true);
-    await act(async () => {
-      releaseOld();
-      await refreshed;
-    });
-    await waitFor(() => expect(read.result.current.diary.entryCount).toBe(1));
-    await act(async () => {
-      setProviderSession('letterboxd', { accessToken: '', username: 'second' });
-      read.rerender();
-    });
-    await waitFor(() => expect(requests).toBe(4));
-  } finally {
-    read.unmount();
-    client.clear();
-  }
-});
-
-test('logging during the first diary load starts a post-write RSS read', async () => {
-  providers = ['letterboxd'];
-  setProviderSession('letterboxd', { accessToken: '', username: 'first' });
-  let requests = 0;
-  let releaseOld!: () => void;
-  transport = async () => {
-    requests++;
-    if (requests === 1) {
-      await new Promise<void>((resolve) => {
-        releaseOld = resolve;
-      });
-      return new Response('<rss><channel></channel></rss>');
-    }
-    return new Response(rss);
-  };
-  const { client, wrapper } = setup();
-  const read = renderHook(() => useDiaryFeedQuery(), { wrapper });
-  try {
-    await waitFor(() => expect(requests).toBe(1));
-    await act(async () => {
-      invalidateAfterLog(client, film, ['letterboxd']);
-    });
-    await waitFor(() => expect(requests).toBe(2));
-    await act(async () => {
-      releaseOld();
-    });
-    await waitFor(() => expect(read.result.current.entryCount).toBe(1));
-  } finally {
-    read.unmount();
-    client.clear();
-  }
-});
-
-test('repeated pagination shares a page request and does not cancel refresh', async () => {
-  providers = ['trakt'];
-  setProviderSession('trakt', { accessToken: 'test' });
-  setProviderClientId('trakt', 'test');
-  const { client, wrapper } = setup();
-  client.setQueryData(diaryQueryKeys.feed(['trakt'], '', ''), {
-    pages: [{ slices: { trakt: { entries: [entry], next: 2 } } }],
-    pageParams: [{ trakt: 1 }],
-  });
-  let requests = 0;
-  let aborted = 0;
-  let release!: () => void;
-  transport = (_url, init) => {
-    requests++;
-    init?.signal?.addEventListener('abort', () => {
-      aborted++;
-    });
-    return new Promise((resolve) => {
-      release = () => resolve(Response.json([]));
-    });
-  };
-  const read = renderHook(() => useDiaryFeedQuery(), { wrapper });
-  try {
-    act(() => {
-      read.result.current.fetchNextPage();
-      read.result.current.fetchNextPage();
-    });
-    await waitFor(() => expect(requests).toBe(1));
-    await act(async () => {
-      release();
-    });
-    await waitFor(() => expect(read.result.current.isFetchingNextPage).toBe(false));
-    expect(aborted).toBe(0);
-    let refreshed!: Promise<unknown>;
-    act(() => {
-      refreshed = read.result.current.refetch();
-    });
-    await waitFor(() => expect(requests).toBe(2));
-    act(() => {
-      read.result.current.fetchNextPage();
-    });
-    expect(aborted).toBe(0);
-    expect(requests).toBe(2);
-    await act(async () => {
-      release();
-      await refreshed;
-    });
-  } finally {
-    read.unmount();
-    client.clear();
-  }
-});
-
-test('film plays keep their fetch when the catalogue merge adds an IMDb id', async () => {
-  providers = ['trakt'];
-  setProviderSession('trakt', { accessToken: 'test' });
-  setProviderClientId('trakt', 'test');
-  let requests = 0;
-  transport = async () => {
-    requests++;
-    return Response.json([]);
-  };
-  const { client, wrapper } = setup();
-  const traktFilm: NormalizedMediaItem = { ...film, externalIds: { trakt: 1, tmdb: 10494 } };
-  const read = renderHook(({ item }) => useFilmPlaysQuery(item), {
-    wrapper,
-    initialProps: { item: traktFilm },
-  });
-  try {
-    await waitFor(() => expect(read.result.current.isSuccess).toBe(true));
-    read.rerender({
-      item: { ...traktFilm, externalIds: { ...traktFilm.externalIds, imdb: 'tt0156887' } },
-    });
-    expect(read.result.current.isFetching).toBe(false);
-    expect(requests).toBe(1);
-  } finally {
-    read.unmount();
-    client.clear();
-  }
-});
-
 function page(item: NormalizedMediaItem, provider: ProviderId) {
   return {
     pages: [
@@ -269,39 +87,230 @@ function page(item: NormalizedMediaItem, provider: ProviderId) {
   };
 }
 
-test('the manga list loads only once a diary page holds a book', async () => {
-  providers = ['anilist', 'hardcover'];
-  setProviderSession('anilist', { accessToken: 'test' });
-  setProviderSession('hardcover', { accessToken: 'test' });
-  let requests = 0;
-  transport = async () => {
-    requests++;
-    return Response.json({ data: null });
-  };
-  const { client, wrapper } = setup();
-  const manga = {
-    ...film,
-    id: 'anilist-30013',
-    type: 'MANGA' as const,
-    externalIds: { anilist: 30013 },
-  };
-  const book = { ...film, id: 'hardcover-1', type: 'BOOK' as const, externalIds: { hardcover: 1 } };
-  client.setQueryData(
-    diaryQueryKeys.feed(['anilist', 'hardcover'], '', ''),
-    page(manga, 'anilist'),
-  );
-  const read = renderHook(() => useDiaryFeedQuery(), { wrapper });
-  try {
-    expect(requests).toBe(0);
-    act(() => {
-      client.setQueryData(
-        diaryQueryKeys.feed(['anilist', 'hardcover'], '', ''),
-        page(book, 'hardcover'),
-      );
+test('diary and film plays share RSS, refresh after any log, and separate accounts', async () => {
+  {
+    providers = ['letterboxd'];
+    setProviderSession('letterboxd', { accessToken: '', username: 'first' });
+    let requests = 0;
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
     });
-    await waitFor(() => expect(requests).toBeGreaterThan(0));
-  } finally {
-    read.unmount();
-    client.clear();
+    transport = async () => {
+      requests++;
+      await pending;
+      return new Response(rss);
+    };
+    const { client, wrapper } = setup();
+    const read = renderHook(
+      () => ({ diary: useDiaryFeedQuery(), plays: useFilmPlaysQuery(film) }),
+      {
+        wrapper,
+      },
+    );
+    try {
+      await waitFor(() => expect(requests).toBe(1));
+      await act(async () => {
+        release();
+      });
+      await waitFor(() => {
+        expect(read.result.current.diary.entryCount).toBe(1);
+        expect(read.result.current.plays.data).toHaveLength(1);
+      });
+      expect(requests).toBe(1);
+      let releaseOld!: () => void;
+      let aborted = false;
+      transport = async (_url, init) => {
+        requests++;
+        if (requests === 2) {
+          init?.signal?.addEventListener('abort', () => {
+            aborted = true;
+          });
+          await new Promise<void>((resolve) => {
+            releaseOld = resolve;
+          });
+          return new Response('<rss><channel></channel></rss>');
+        }
+        return new Response(rss);
+      };
+      let refreshed!: Promise<unknown>;
+      act(() => {
+        refreshed = read.result.current.diary.refetch();
+      });
+      await waitFor(() => expect(requests).toBe(2));
+      await act(async () => {
+        invalidateAfterLog(client, film, ['letterboxd']);
+      });
+      await waitFor(() => expect(requests).toBe(3));
+      expect(aborted).toBe(true);
+      await act(async () => {
+        releaseOld();
+        await refreshed;
+      });
+      await waitFor(() => expect(read.result.current.diary.entryCount).toBe(1));
+      await act(async () => {
+        setProviderSession('letterboxd', { accessToken: '', username: 'second' });
+        read.rerender();
+      });
+      await waitFor(() => expect(requests).toBe(4));
+    } finally {
+      read.unmount();
+      client.clear();
+    }
+  }
+  {
+    providers = ['letterboxd'];
+    setProviderSession('letterboxd', { accessToken: '', username: 'first' });
+    let requests = 0;
+    let releaseOld!: () => void;
+    transport = async () => {
+      requests++;
+      if (requests === 1) {
+        await new Promise<void>((resolve) => {
+          releaseOld = resolve;
+        });
+        return new Response('<rss><channel></channel></rss>');
+      }
+      return new Response(rss);
+    };
+    const { client, wrapper } = setup();
+    const read = renderHook(() => useDiaryFeedQuery(), { wrapper });
+    try {
+      await waitFor(() => expect(requests).toBe(1));
+      await act(async () => {
+        invalidateAfterLog(client, film, ['letterboxd']);
+      });
+      await waitFor(() => expect(requests).toBe(2));
+      await act(async () => {
+        releaseOld();
+      });
+      await waitFor(() => expect(read.result.current.entryCount).toBe(1));
+    } finally {
+      read.unmount();
+      client.clear();
+    }
+  }
+});
+
+test('diary reads spend no extra request on pagination, an added IMDb id, or a manga-only page', async () => {
+  {
+    providers = ['trakt'];
+    setProviderSession('trakt', { accessToken: 'test' });
+    setProviderClientId('trakt', 'test');
+    const { client, wrapper } = setup();
+    client.setQueryData(diaryQueryKeys.feed(['trakt'], '', ''), {
+      pages: [{ slices: { trakt: { entries: [entry], next: 2 } } }],
+      pageParams: [{ trakt: 1 }],
+    });
+    let requests = 0;
+    let aborted = 0;
+    let release!: () => void;
+    transport = (_url, init) => {
+      requests++;
+      init?.signal?.addEventListener('abort', () => {
+        aborted++;
+      });
+      return new Promise((resolve) => {
+        release = () => resolve(Response.json([]));
+      });
+    };
+    const read = renderHook(() => useDiaryFeedQuery(), { wrapper });
+    try {
+      act(() => {
+        read.result.current.fetchNextPage();
+        read.result.current.fetchNextPage();
+      });
+      await waitFor(() => expect(requests).toBe(1));
+      await act(async () => {
+        release();
+      });
+      await waitFor(() => expect(read.result.current.isFetchingNextPage).toBe(false));
+      expect(aborted).toBe(0);
+      let refreshed!: Promise<unknown>;
+      act(() => {
+        refreshed = read.result.current.refetch();
+      });
+      await waitFor(() => expect(requests).toBe(2));
+      act(() => {
+        read.result.current.fetchNextPage();
+      });
+      expect(aborted).toBe(0);
+      expect(requests).toBe(2);
+      await act(async () => {
+        release();
+        await refreshed;
+      });
+    } finally {
+      read.unmount();
+      client.clear();
+    }
+  }
+  {
+    providers = ['trakt'];
+    setProviderSession('trakt', { accessToken: 'test' });
+    setProviderClientId('trakt', 'test');
+    let requests = 0;
+    transport = async () => {
+      requests++;
+      return Response.json([]);
+    };
+    const { client, wrapper } = setup();
+    const traktFilm: NormalizedMediaItem = { ...film, externalIds: { trakt: 1, tmdb: 10494 } };
+    const read = renderHook(({ item }) => useFilmPlaysQuery(item), {
+      wrapper,
+      initialProps: { item: traktFilm },
+    });
+    try {
+      await waitFor(() => expect(read.result.current.isSuccess).toBe(true));
+      read.rerender({
+        item: { ...traktFilm, externalIds: { ...traktFilm.externalIds, imdb: 'tt0156887' } },
+      });
+      expect(read.result.current.isFetching).toBe(false);
+      expect(requests).toBe(1);
+    } finally {
+      read.unmount();
+      client.clear();
+    }
+  }
+  {
+    providers = ['anilist', 'hardcover'];
+    setProviderSession('anilist', { accessToken: 'test' });
+    setProviderSession('hardcover', { accessToken: 'test' });
+    let requests = 0;
+    transport = async () => {
+      requests++;
+      return Response.json({ data: null });
+    };
+    const { client, wrapper } = setup();
+    const manga = {
+      ...film,
+      id: 'anilist-30013',
+      type: 'MANGA' as const,
+      externalIds: { anilist: 30013 },
+    };
+    const book = {
+      ...film,
+      id: 'hardcover-1',
+      type: 'BOOK' as const,
+      externalIds: { hardcover: 1 },
+    };
+    client.setQueryData(
+      diaryQueryKeys.feed(['anilist', 'hardcover'], '', ''),
+      page(manga, 'anilist'),
+    );
+    const read = renderHook(() => useDiaryFeedQuery(), { wrapper });
+    try {
+      expect(requests).toBe(0);
+      act(() => {
+        client.setQueryData(
+          diaryQueryKeys.feed(['anilist', 'hardcover'], '', ''),
+          page(book, 'hardcover'),
+        );
+      });
+      await waitFor(() => expect(requests).toBeGreaterThan(0));
+    } finally {
+      read.unmount();
+      client.clear();
+    }
   }
 });

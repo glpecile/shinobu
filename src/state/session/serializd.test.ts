@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, expect, mock, test } from 'bun:test';
 
 // react-native-mmkv is a native module that can't load under bun — back the
 // session store with an in-memory Map so the connect/disconnect flow is testable.
@@ -18,27 +18,19 @@ const { getProviderSession, onProviderConnected } = await import('./tokens');
 
 beforeEach(() => store.clear());
 
-describe('connectSerializd', () => {
-  test('stores the token + username under session.serializd', () => {
-    connectSerializd({ accessToken: 'tok-1', username: 'gian' });
-    expect(getProviderSession('serializd')).toMatchObject({
-      accessToken: 'tok-1',
-      username: 'gian',
-    });
-    expect(getSerializdUsername()).toBe('gian');
-    expect(getSerializdSession()).toEqual({ accessToken: 'tok-1', username: 'gian' });
+test('connectSerializd stores a complete session and announces only a first connect', () => {
+  const connected: string[] = [];
+  onProviderConnected((id) => connected.push(id));
+  connectSerializd({ accessToken: 'tok-1', username: 'gian' });
+  expect(getProviderSession('serializd')).toMatchObject({
+    accessToken: 'tok-1',
+    username: 'gian',
   });
+  expect(getSerializdUsername()).toBe('gian');
+  expect(getSerializdSession()).toEqual({ accessToken: 'tok-1', username: 'gian' });
+  connectSerializd({ accessToken: 'tok-2', username: 'gian' });
+  expect(connected).toEqual(['serializd']);
 
-  test('announces a first connect, not an overwrite such as a token refresh', () => {
-    const connected: string[] = [];
-    onProviderConnected((id) => connected.push(id));
-    connectSerializd({ accessToken: 'tok-1', username: 'gian' });
-    connectSerializd({ accessToken: 'tok-2', username: 'gian' });
-    expect(connected).toEqual(['serializd']);
-  });
-
-  test('a session missing the token or username is treated as disconnected', () => {
-    connectSerializd({ accessToken: '', username: 'gian' });
-    expect(getSerializdSession()).toBeNull();
-  });
+  connectSerializd({ accessToken: '', username: 'gian' });
+  expect(getSerializdSession()).toBeNull();
 });

@@ -48,8 +48,8 @@ const rows: PersonCreditRow[] = [
   },
 ];
 
-describe('mergeCreditRows', () => {
-  test('folds a title credited on several rows into one credit with every role', () => {
+describe('mergeCreditRows and roleCounts', () => {
+  test('folds a title credited on several rows into one credit, counted once per role', () => {
     const { credits, roles } = mergeCreditRows(rows);
     expect(roles).toEqual(['Directing', 'Writing']);
     expect(credits.map((credit) => credit.item.id)).toEqual(['m3', 'm1', 'm2', 't1', 'm4']);
@@ -57,11 +57,7 @@ describe('mergeCreditRows', () => {
       { role: 'Directing', detail: 'Director' },
       { role: 'Writing', detail: 'Writer, Original Story' },
     ]);
-  });
-});
 
-describe('roleCounts', () => {
-  test('counts titles per role under the format, dropping roles left empty', () => {
     const filmography = mergeCreditRows(rows);
     expect(roleCounts(filmography, 'ALL')).toEqual([
       { role: 'Directing', count: 4 },
@@ -108,36 +104,25 @@ describe('roleCounts', () => {
 describe('timelineRows', () => {
   const { credits } = mergeCreditRows(rows);
 
-  test('leads with the upcoming head, then one head per year, newest first; folded heads keep their entries', () => {
-    const result = timelineRows(credits, {
+  test('groups by year under an upcoming head, honours folds, joins roles and chunks posters', () => {
+    const folded = timelineRows(credits, {
       format: 'ALL',
       role: null,
       folded: new Set([UPCOMING_HEAD, 'head-2013']),
       now: NOW,
     });
     expect(
-      result.map((row) => (row.kind === 'head' ? [row.year, row.count, row.open] : row.key)),
+      folded.map((row) => (row.kind === 'head' ? [row.year, row.count, row.open] : row.key)),
     ).toEqual([[null, 2, false], [2023, 1, true], 'm1', [2013, 1, false], [1984, 1, true], 't1']);
-  });
 
-  test('opens the upcoming head soonest-first with undated work last, and marks group ends', () => {
-    const result = timelineRows(credits, {
-      format: 'ALL',
-      role: null,
-      folded: new Set(),
-      now: NOW,
-    });
+    const all = timelineRows(credits, { format: 'ALL', role: null, folded: new Set(), now: NOW });
     expect(
-      result
+      all
         .slice(0, 3)
         .map((row) =>
           row.kind === 'entry' ? [row.key, row.last] : row.kind === 'head' && row.open,
         ),
     ).toEqual([true, ['m4', false], ['m3', true]]);
-  });
-
-  test('joins every role on a credit, or only the filtered one', () => {
-    const all = timelineRows(credits, { format: 'ALL', role: null, folded: new Set(), now: NOW });
     const heronRow = all.find((row) => row.kind === 'entry' && row.key === 'm1');
     expect(heronRow?.kind === 'entry' && heronRow.roles).toBe('Director, Writer, Original Story');
 
@@ -149,10 +134,8 @@ describe('timelineRows', () => {
     });
     expect(writing.map((row) => row.key)).toEqual(['head-upcoming', 'head-2023', 'm1']);
     expect(writing[2].kind === 'entry' && writing[2].roles).toBe('Writer, Original Story');
-  });
 
-  test('poster rows stay within each year, preserve roles and keep folded years closed', () => {
-    const result = timelineRows(
+    const posters = timelineRows(
       [
         ...credits,
         {
@@ -173,7 +156,7 @@ describe('timelineRows', () => {
       },
     );
     expect(
-      result.map((row) =>
+      posters.map((row) =>
         row.kind === 'posters'
           ? row.entries.map((entry) => [entry.credit.item.id, entry.roles])
           : row.key,

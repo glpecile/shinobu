@@ -1,5 +1,5 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { afterAll, describe, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 
 GlobalRegistrator.register();
 afterAll(() => GlobalRegistrator.unregister());
@@ -44,7 +44,7 @@ const {
 
 const items = [{ id: 'trakt-1' }, { id: 'trakt-2' }, { id: 'trakt-3' }];
 
-test('preference snapshots change only when their own keys change', () => {
+test('preference snapshots change only on their own keys, and hidden items read legacy values', () => {
   const read = renderHook(() => ({
     items: useHiddenItems(),
     lists: useHiddenLists(),
@@ -82,67 +82,34 @@ test('preference snapshots change only when their own keys change', () => {
     read.unmount();
     store.clear();
   }
-});
-
-test.each([
-  { saved: 'Old film', title: 'Old film' },
-  { saved: '{"title":"Old film","type":"UNKNOWN","id":"wrong-item"}', title: 'Old film' },
-])(
-  'hidden item storage keeps its key identity and tolerates legacy or unknown types: $saved',
-  ({ saved, title }) => {
-    const read = renderHook(() => useHiddenItems());
+  for (const saved of ['Old film', '{"title":"Old film","type":"UNKNOWN","id":"wrong-item"}']) {
+    const legacy = renderHook(() => useHiddenItems());
     try {
       act(() => prefsStorage.set('hiddenItem.trakt-9', saved));
-      expect(read.result.current).toEqual([{ id: 'trakt-9', title }]);
+      expect(legacy.result.current).toEqual([{ id: 'trakt-9', title: 'Old film' }]);
     } finally {
-      read.unmount();
+      legacy.unmount();
       store.clear();
     }
-  },
-);
-
-describe('visibleItems', () => {
-  // The perf contract behind plan 0024 U7: a fresh array every render broke
-  // React Compiler's memoization for every card in a long carousel.
-  test('returns the very array it was given when nothing is hidden', () => {
-    expect(visibleItems(items, [])).toBe(items);
-  });
-
-  test('drops hidden ids and keeps the rest in order', () => {
-    expect(visibleItems(items, [{ id: 'trakt-2', title: 'Show 2' }])).toEqual([
-      { id: 'trakt-1' },
-      { id: 'trakt-3' },
-    ]);
-  });
+  }
 });
 
-interface MergedRow {
-  key: string;
-  ids: string[];
-}
+const idsOf = (row: { ids: string[] }) => row.ids;
 
-const idsOf = (row: MergedRow) => row.ids;
+test('visible filters drop hidden ids, merged rows by any id, and keep the array when nothing matches', () => {
+  expect(visibleItems(items, [])).toBe(items);
+  expect(visibleItems(items, [{ id: 'trakt-2', title: 'Show 2' }])).toEqual([
+    { id: 'trakt-1' },
+    { id: 'trakt-3' },
+  ]);
 
-describe('visibleByIds (plan 0031 KTD-13)', () => {
-  const rows: MergedRow[] = [
+  const rows = [
     { key: 'a', ids: ['trakt-1', 'letterboxd-heat'] },
     { key: 'b', ids: ['anilist-2'] },
     { key: 'c', ids: ['letterboxd-drive'] },
   ];
-
-  test('drops a merged row when ANY contributing id is hidden (R30)', () => {
-    // The bug this exists to prevent: hiding a film from the Letterboxd row and
-    // then watching it reappear in the merged grid as its Trakt twin.
-    expect(
-      visibleByIds(rows, [{ id: 'letterboxd-heat', title: 'Heat' }], idsOf).map((row) => row.key),
-    ).toEqual(['b', 'c']);
-  });
-
-  // The stronger half of the identity contract, and the load-bearing one: with
-  // `visibleItems`'s weaker short-circuit, hiding one unrelated item anywhere
-  // would hand Up Next a fresh array on every render and re-break the plan 0024
-  // KTD4 memoization on Continue Watching and Calendar.
-  test('returns the same array when the hidden set matches none of the rows', () => {
-    expect(visibleByIds(rows, [{ id: 'trakt-999', title: 'Elsewhere' }], idsOf)).toBe(rows);
-  });
+  expect(
+    visibleByIds(rows, [{ id: 'letterboxd-heat', title: 'Heat' }], idsOf).map((row) => row.key),
+  ).toEqual(['b', 'c']);
+  expect(visibleByIds(rows, [{ id: 'trakt-999', title: 'Elsewhere' }], idsOf)).toBe(rows);
 });

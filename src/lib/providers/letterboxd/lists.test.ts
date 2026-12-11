@@ -27,19 +27,74 @@ const readList = (html: string) =>
     { fetch: async () => new Response(html) },
     { owner: 'jack', slug: 'empty', page: 1 },
   );
+const poster = (slug: string) =>
+  `<div data-component-class="LazyPoster" data-item-name="${slug} (2003)" data-item-slug="${slug}"></div>`;
+const flip = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
+const film = {
+  id: 'tmdb-movie-550',
+  title: 'Fight Club',
+  coverImage: '',
+  type: 'MOVIE' as const,
+  currentProgress: 0,
+  progressUnit: 'episode' as const,
+  lastUpdated: '',
+  externalIds: { tmdb: 550 },
+};
+const animeFilm = { ...film, type: 'ANIME' as const, isFilm: true };
+const animeSeries = { ...film, type: 'ANIME' as const };
+const tvFilm = { ...film, type: 'TV' as const, isFilm: true };
+
+const like = (
+  response: { status: number; body: string } | Error,
+  deps: Partial<Parameters<typeof setListLiked>[0]> = {},
+) =>
+  flip(
+    setListLiked(
+      {
+        fetch: async () => new Response(),
+        username: 'gian',
+        userscriptListLikeFetch: async () => {
+          if (response instanceof Error) throw response;
+          return response;
+        },
+        ...deps,
+      },
+      { owner: 'jack', slug: 'classics', liked: true },
+    ),
+  );
+const change = (
+  item: typeof film | typeof animeFilm | typeof animeSeries | typeof tvFilm,
+  response: { status: number; body: string } | Error = { status: 200, body: membershipReceipt({}) },
+) =>
+  setListMembership(
+    {
+      username: 'gian',
+      fetch: async () => new Response(),
+      listMembershipFetch: async () => {
+        if (response instanceof Error) throw response;
+        return response;
+      },
+    },
+    { owner: 'gian', slug: 'classics', item, present: true },
+  );
+
+const membershipReceipt = (fields: Record<string, unknown>) =>
+  JSON.stringify({ result: true, present: true, filmSlug: 'fight-club', ...fields });
 
 test('created and liked lists retain the creator, collection metadata and film previews', async () => {
   for (const [kind, page, path] of [
     ['created', 1, '/jack/lists/'],
     ['created', 2, '/jack/lists/page/2/'],
     ['liked', 1, '/jack/likes/lists/page/1/'],
+    ['liked', 3, '/jack/likes/lists/page/3/'],
   ] as const) {
     const result = await Effect.runPromise(
       getListsPage(
         {
           username: 'jack',
-          fetch: async (url) => {
+          fetch: async (url, init) => {
             expect(String(url)).toBe(`https://letterboxd.com${path}`);
+            expect(init?.signal).toBeInstanceOf(AbortSignal);
             return new Response(SUMMARY + NEXT);
           },
         },
@@ -75,7 +130,7 @@ test('empty created and liked pages terminate, but unknown markup is an error', 
   }
 });
 
-test('list films exclude sidebar posters and end on the provider pagination signal', async () => {
+test('list films exclude sidebar posters, end on the pagination signal, and need a list title', async () => {
   for (const [page, suffix, next] of [
     [1, '', NEXT],
     [2, 'page/2/', ''],
@@ -92,41 +147,18 @@ test('list films exclude sidebar posters and end on the provider pagination sign
       ),
     );
     expect(result.title).toBe('Classics');
-    expect(result.items.map((film) => film.id)).toEqual(['letterboxd-21-grams']);
+    expect(result.items.map((item) => item.id)).toEqual(['letterboxd-21-grams']);
     expect(result.hasNextPage).toBe(page === 1);
   }
-});
-
-test('an empty list is valid, while a successful non-list response is not', async () => {
   expect(await Effect.runPromise(readList('<h1 class="title-1 prettify">Empty</h1>'))).toEqual({
     title: 'Empty',
     items: [],
     hasNextPage: false,
   });
-  expect((await Effect.runPromise(Effect.flip(readList('<h1>Sign in</h1>'))))._tag).toBe(
-    'ProviderDecodeError',
-  );
+  expect((await flip(readList('<h1>Sign in</h1>')))._tag).toBe('ProviderDecodeError');
 });
 
-test('unavailable and challenged pages fail rather than silently ending pagination', async () => {
-  for (const [status, tag] of [
-    [404, 'ProviderNetworkError'],
-    [403, 'ProviderNetworkError'],
-    [429, 'ProviderRateLimitError'],
-  ] as const) {
-    const result = await Effect.runPromise(
-      Effect.flip(
-        getListFilmsPage(
-          { fetch: async () => new Response('', { status }) },
-          { owner: 'jack', slug: 'classics', page: 2 },
-        ),
-      ),
-    );
-    expect(result._tag).toBe(tag);
-  }
-});
-
-test('malformed list addresses and page numbers never reach the network', async () => {
+test('malformed list addresses, accounts and page numbers never reach the network', async () => {
   const deps = {
     fetch: async () => {
       throw new Error('must not fetch');
@@ -148,6 +180,12 @@ test('malformed list addresses and page numbers never reach the network', async 
       )
     )._tag,
   ).toBe('ProviderAuthError');
+  expect(
+    await flip(getListsPage({ ...deps, username: 'jack!' }, { kind: 'created', page: 1 })),
+  ).toMatchObject({ _tag: 'ProviderAuthError', provider: 'letterboxd', refreshFailed: true });
+  expect(
+    await flip(getListsPage({ ...deps, username: 'jack' }, { kind: 'created', page: 0 })),
+  ).toMatchObject({ _tag: 'ProviderDecodeError', provider: 'letterboxd' });
   for (const [owner, username, session, tag] of [
     ['../settings', 'gian', { cookie: 'session', csrf: 'csrf' }, 'ProviderDecodeError'],
     ['gian', 'gian', { cookie: 'session', csrf: 'csrf' }, 'ProviderDecodeError'],
@@ -199,37 +237,7 @@ test('list likes acknowledge only the requested state, through either authentica
   }
 });
 
-test.each([
-  [200, '{"result":false,"liked":true}', 'ProviderDecodeError'],
-  [200, '{"result":true,"liked":false}', 'ProviderDecodeError'],
-  [200, '<html>Sign in</html>', 'ProviderDecodeError'],
-  [401, '', 'ProviderAuthError'],
-  [429, '', 'ProviderRateLimitError'],
-  [0, 'Verification required', 'ProviderDecodeError'],
-  [500, '', 'ProviderDecodeError'],
-] as const)('list likes reject unconfirmed receipts (%s %s)', async (status, body, tag) => {
-  const effect = setListLiked(
-    {
-      fetch: async () => new Response(),
-      username: 'gian',
-      userscriptListLikeFetch: async () => ({ status, body }),
-    },
-    { owner: 'jack', slug: 'classics', liked: true },
-  );
-  expect((await Effect.runPromise(Effect.flip(effect)))._tag).toBe(tag);
-});
-
 test('membership changes require ownership and acknowledge only the requested state', async () => {
-  const item = {
-    id: 'tmdb-movie-550',
-    title: 'Fight Club',
-    coverImage: '',
-    type: 'MOVIE' as const,
-    currentProgress: 0,
-    progressUnit: 'episode' as const,
-    lastUpdated: '',
-    externalIds: { tmdb: 550 },
-  };
   for (const present of [true, false]) {
     let writes = 0;
     const deps = {
@@ -254,7 +262,7 @@ test('membership changes require ownership and acknowledge only the requested st
         };
       },
     };
-    const params = { owner: 'gian', slug: 'classics', item, present };
+    const params = { owner: 'gian', slug: 'classics', item: film, present };
     expect(await Effect.runPromise(setListMembership(deps, params))).toMatchObject({
       present,
       filmSlug: 'fight-club',
@@ -295,16 +303,6 @@ test('membership changes require ownership and acknowledge only the requested st
 });
 
 test('creation sends films only and accepts a receipt for a list the account owns', async () => {
-  const film = {
-    id: 'tmdb-movie-550',
-    title: 'Fight Club',
-    coverImage: '',
-    type: 'MOVIE' as const,
-    currentProgress: 0,
-    progressUnit: 'episode' as const,
-    lastUpdated: '',
-    externalIds: { tmdb: 550 },
-  };
   const draft = {
     name: ' Classics ',
     description: '',
@@ -343,40 +341,9 @@ test('creation sends films only and accepts a receipt for a list the account own
         'ProviderDecodeError',
       );
   }
-  const unused = {
-    username: 'gian',
-    fetch: async () => new Response(),
-    listCreateFetch: async () => {
-      throw new Error('unexpected write');
-    },
-  };
-  expect(
-    (
-      await Effect.runPromise(
-        Effect.flip(createList(unused, { ...draft, items: [{ ...film, type: 'TV' as const }] })),
-      )
-    )._tag,
-  ).toBe('ProviderDecodeError');
 });
 
-const poster = (slug: string) =>
-  `<div data-component-class="LazyPoster" data-item-name="${slug} (2003)" data-item-slug="${slug}"></div>`;
-const flip = <A, E>(effect: Effect.Effect<A, E>) => Effect.runPromise(Effect.flip(effect));
-const film = {
-  id: 'tmdb-movie-550',
-  title: 'Fight Club',
-  coverImage: '',
-  type: 'MOVIE' as const,
-  currentProgress: 0,
-  progressUnit: 'episode' as const,
-  lastUpdated: '',
-  externalIds: { tmdb: 550 },
-};
-const animeFilm = { ...film, type: 'ANIME' as const, isFilm: true };
-const animeSeries = { ...film, type: 'ANIME' as const };
-const tvFilm = { ...film, type: 'TV' as const, isFilm: true };
-
-test('list summaries tolerate extra attributes and skip summaries that are not lists', async () => {
+test('list and film pages tolerate extra attributes and entities, and skip summaries that are not lists', async () => {
   const html = `<div class="list-summary-list">
     <article data-id="1" class="js-list list-summary">
       <h2 class="name">
@@ -415,46 +382,20 @@ test('list summaries tolerate extra attributes and skip summaries that are not l
   ]);
   expect('filmCount' in (result.lists[2] ?? {})).toBe(false);
   expect(result.hasNextPage).toBe(true);
-});
 
-test('liked lists page past the first and invalid accounts or pages never fetch', async () => {
-  const urls: string[] = [];
-  const deps = {
-    username: 'jack',
-    fetch: async (url: string | URL | Request, init?: RequestInit) => {
-      urls.push(String(url));
-      expect(init?.signal).toBeInstanceOf(AbortSignal);
-      return new Response('<div class="list-summary-list"></div>');
-    },
-  };
-
-  await Effect.runPromise(getListsPage(deps, { kind: 'liked', page: 3 }));
-  expect(urls).toEqual(['https://letterboxd.com/jack/likes/lists/page/3/']);
-
-  expect(
-    await flip(getListsPage({ ...deps, username: 'jack!' }, { kind: 'created', page: 1 })),
-  ).toMatchObject({ _tag: 'ProviderAuthError', provider: 'letterboxd', refreshFailed: true });
-  expect(await flip(getListsPage(deps, { kind: 'created', page: 0 }))).toMatchObject({
-    _tag: 'ProviderDecodeError',
-    provider: 'letterboxd',
-  });
-  expect(urls).toHaveLength(1);
-});
-
-test('a list title decodes entities and surrounding space, and its grid tolerates attributes', async () => {
-  const html = `<h1 data-x="1" class="prettify title-1" id="t">
-    &quot;Jack&#39;s&quot; &apos;Best&apos;&nbsp;&lt;3&gt; &amp; more
-  </h1><ul data-x="1" class="films poster-list -grid" id="g">${poster('21-grams')}</ul>`;
-
-  const result = await Effect.runPromise(
+  const films = await Effect.runPromise(
     getListFilmsPage(
-      { fetch: async () => new Response(html) },
+      {
+        fetch: async () =>
+          new Response(`<h1 data-x="1" class="prettify title-1" id="t">
+    &quot;Jack&#39;s&quot; &apos;Best&apos;&nbsp;&lt;3&gt; &amp; more
+  </h1><ul data-x="1" class="films poster-list -grid" id="g">${poster('21-grams')}</ul>`),
+      },
       { owner: 'jack', slug: 'best', page: 1 },
     ),
   );
-
-  expect(result.title).toBe(`"Jack's" 'Best' <3> & more`);
-  expect(result.items.map((item) => item.id)).toEqual(['letterboxd-21-grams']);
+  expect(films.title).toBe(`"Jack's" 'Best' <3> & more`);
+  expect(films.items.map((item) => item.id)).toEqual(['letterboxd-21-grams']);
 });
 
 test('list page failures name Letterboxd and keep the status', async () => {
@@ -466,11 +407,12 @@ test('list page failures name Letterboxd and keep the status', async () => {
       throw new Error('offline');
     }),
   ).toMatchObject({ _tag: 'ProviderNetworkError', provider: 'letterboxd' });
-  expect(await read(async () => new Response('', { status: 404 }))).toMatchObject({
-    _tag: 'ProviderNetworkError',
-    provider: 'letterboxd',
-    status: 404,
-  });
+  for (const status of [403, 404])
+    expect(await read(async () => new Response('', { status }))).toMatchObject({
+      _tag: 'ProviderNetworkError',
+      provider: 'letterboxd',
+      status,
+    });
   expect(await read(async () => new Response('', { status: 429 }))).toMatchObject({
     _tag: 'ProviderRateLimitError',
     provider: 'letterboxd',
@@ -500,56 +442,22 @@ test('list page failures name Letterboxd and keep the status', async () => {
   ).toMatchObject({ provider: 'letterboxd' });
 });
 
-describe('setListLiked', () => {
-  const like = (
-    response: { status: number; body: string } | Error,
-    deps: Partial<Parameters<typeof setListLiked>[0]> = {},
-  ) =>
-    flip(
-      setListLiked(
-        {
-          fetch: async () => new Response(),
-          username: 'gian',
-          userscriptListLikeFetch: async () => {
-            if (response instanceof Error) throw response;
-            return response;
-          },
-          ...deps,
-        },
-        { owner: 'jack', slug: 'classics', liked: true },
-      ),
-    );
+test('list likes fail closed without a transport, on your own list, and on unconfirmed receipts', async () => {
   const receipt = '{"result":true,"liked":true}';
 
-  test('a signed-in account still needs a transport', async () => {
-    expect(
-      await like(
-        { status: 200, body: receipt },
-        { userscriptListLikeFetch: undefined, session: { cookie: 'c', csrf: 'x' } },
-      ),
-    ).toMatchObject({ _tag: 'ProviderAuthError', provider: 'letterboxd', refreshFailed: true });
+  expect(
+    await like(
+      { status: 200, body: receipt },
+      { userscriptListLikeFetch: undefined, session: { cookie: 'c', csrf: 'x' } },
+    ),
+  ).toMatchObject({ _tag: 'ProviderAuthError', provider: 'letterboxd', refreshFailed: true });
+  expect(await like({ status: 200, body: receipt }, { username: 'Jack' })).toMatchObject({
+    _tag: 'ProviderDecodeError',
+    provider: 'letterboxd',
+    detail: 'You cannot like your own list.',
   });
-
-  test('liking your own list explains itself', async () => {
-    expect(
-      await flip(
-        setListLiked(
-          {
-            fetch: async () => new Response(),
-            username: 'Jack',
-            userscriptListLikeFetch: async () => ({ status: 200, body: receipt }),
-          },
-          { owner: 'jack', slug: 'classics', liked: true },
-        ),
-      ),
-    ).toMatchObject({
-      _tag: 'ProviderDecodeError',
-      provider: 'letterboxd',
-      detail: 'You cannot like your own list.',
-    });
-  });
-
-  test.each([
+  const unconfirmed = { detail: 'Letterboxd did not confirm the requested like state.' };
+  for (const [response, error] of [
     [new Error('offline'), { _tag: 'ProviderNetworkError' }],
     [
       { status: 401, body: '' },
@@ -577,55 +485,29 @@ describe('setListLiked', () => {
       { status: 200, body: '{"result":"yes","liked":true}' },
       { detail: 'No confirmed like receipt. Check Letterboxd before retrying.' },
     ],
-    [
-      { status: 200, body: '{"result":true,"liked":false}' },
-      { detail: 'Letterboxd did not confirm the requested like state.' },
-    ],
-  ] as const)('%p fails as %p', async (response, error) => {
+    [{ status: 200, body: '{"result":false,"liked":true}' }, unconfirmed],
+    [{ status: 200, body: '{"result":true,"liked":false}' }, unconfirmed],
+  ] as const)
     expect(await like(response)).toMatchObject({ provider: 'letterboxd', ...error });
-  });
 });
 
 describe('setListMembership', () => {
-  const change = (
-    item: typeof film | typeof animeFilm | typeof animeSeries | typeof tvFilm,
-    response: { status: number; body: string } | Error = {
-      status: 200,
-      body: JSON.stringify({ result: true, present: true, filmSlug: 'fight-club' }),
-    },
-  ) =>
-    setListMembership(
-      {
-        username: 'gian',
-        fetch: async () => new Response(),
-        listMembershipFetch: async () => {
-          if (response instanceof Error) throw response;
-          return response;
-        },
-      },
-      { owner: 'gian', slug: 'classics', item, present: true },
-    );
-
-  test('an anime film can join a list', async () => {
+  test('only films and anime films reach the list, through a signed-in transport', async () => {
     expect(await Effect.runPromise(change(animeFilm))).toEqual({
       result: true,
       present: true,
       filmSlug: 'fight-club',
     });
-  });
-
-  test.each([animeSeries, tvFilm, { ...film, externalIds: {} } as unknown as typeof film])(
-    'a non-film or unaddressable item %# never reaches the network',
-    async (item) => {
+    for (const item of [
+      animeSeries,
+      tvFilm,
+      { ...film, externalIds: {} } as unknown as typeof film,
+    ])
       expect(await flip(change(item, new Error('must not write')))).toMatchObject({
         _tag: 'ProviderDecodeError',
         provider: 'letterboxd',
         detail: 'Choose a film to edit this list.',
       });
-    },
-  );
-
-  test('a list the account does not own needs a sign-in', async () => {
     expect(
       await flip(
         setListMembership(
@@ -636,26 +518,33 @@ describe('setListMembership', () => {
     ).toMatchObject({ _tag: 'ProviderAuthError', provider: 'letterboxd', refreshFailed: true });
   });
 
-  const fallback = 'Could not confirm the change. Open Letterboxd before retrying.';
-  const noReceipt = 'No confirmed list receipt. Open Letterboxd before retrying.';
-  const receipt = (fields: Record<string, unknown>) =>
-    JSON.stringify({ result: true, present: true, filmSlug: 'fight-club', ...fields });
-
-  test.each([
-    [new Error('offline'), { _tag: 'ProviderNetworkError' }],
-    [{ status: 199, body: receipt({}) }, { detail: fallback }],
-    [{ status: 300, body: receipt({}) }, { detail: fallback }],
-    [{ status: 500, body: 'oops' }, { detail: fallback }],
-    [{ status: 0, body: '{"message":5}' }, { detail: '{"message":5}' }],
-    [{ status: 200, body: receipt({ result: false }) }, { detail: noReceipt }],
-    [{ status: 200, body: receipt({ filmSlug: 'fight-club!' }) }, { detail: noReceipt }],
-    [{ status: 200, body: receipt({ filmSlug: '!fight-club' }) }, { detail: noReceipt }],
-    [
-      { status: 200, body: receipt({ present: false }) },
-      { detail: 'Letterboxd did not confirm the requested membership.' },
-    ],
-  ] as const)('%p fails as %p', async (response, error) => {
-    expect(await flip(change(film, response))).toMatchObject({ provider: 'letterboxd', ...error });
+  test('unconfirmed membership receipts fail', async () => {
+    const fallback = 'Could not confirm the change. Open Letterboxd before retrying.';
+    const noReceipt = 'No confirmed list receipt. Open Letterboxd before retrying.';
+    for (const [response, error] of [
+      [new Error('offline'), { _tag: 'ProviderNetworkError' }],
+      [{ status: 199, body: membershipReceipt({}) }, { detail: fallback }],
+      [{ status: 300, body: membershipReceipt({}) }, { detail: fallback }],
+      [{ status: 500, body: 'oops' }, { detail: fallback }],
+      [{ status: 0, body: '{"message":5}' }, { detail: '{"message":5}' }],
+      [{ status: 200, body: membershipReceipt({ result: false }) }, { detail: noReceipt }],
+      [
+        { status: 200, body: membershipReceipt({ filmSlug: 'fight-club!' }) },
+        { detail: noReceipt },
+      ],
+      [
+        { status: 200, body: membershipReceipt({ filmSlug: '!fight-club' }) },
+        { detail: noReceipt },
+      ],
+      [
+        { status: 200, body: membershipReceipt({ present: false }) },
+        { detail: 'Letterboxd did not confirm the requested membership.' },
+      ],
+    ] as const)
+      expect(await flip(change(film, response))).toMatchObject({
+        provider: 'letterboxd',
+        ...error,
+      });
   });
 });
 
@@ -693,83 +582,78 @@ describe('createList', () => {
     return { effect, requests };
   };
 
-  test('sends a trimmed description and anime films', async () => {
+  test('sends a trimmed description and anime films, up to fifty', async () => {
     const { effect, requests } = create();
 
     expect(await Effect.runPromise(effect)).toEqual({ owner: 'gian', slug: 'classics' });
     expect(requests).toMatchObject([
       { description: 'Old favourites', filmPaths: ['/tmdb/550/', '/tmdb/550/'] },
     ]);
+    expect(
+      await Effect.runPromise(create({ items: Array.from({ length: 50 }, () => film) }).effect),
+    ).toEqual({ owner: 'gian', slug: 'classics' });
   });
 
-  test('fifty films are allowed', async () => {
-    const { effect } = create({ items: Array.from({ length: 50 }, () => film) });
-
-    expect(await Effect.runPromise(effect)).toEqual({ owner: 'gian', slug: 'classics' });
-  });
-
-  test.each([{ username: null }, { listCreateFetch: undefined }])(
-    'a missing session %p needs a sign-in',
-    async (deps) => {
-      expect(await flip(create({}, undefined, deps).effect)).toMatchObject({
+  test('a missing session or an invalid draft is refused before writing', async () => {
+    for (const deps of [{ username: null }, { listCreateFetch: undefined }]) {
+      const { effect, requests } = create({}, undefined, deps);
+      expect(await flip(effect)).toMatchObject({
         _tag: 'ProviderAuthError',
         provider: 'letterboxd',
         refreshFailed: true,
       });
-    },
-  );
-
-  test.each([
-    [{ name: '   ' }, 'Give the list a name.'],
-    [
-      { items: Array.from({ length: 51 }, () => film) },
-      'Start with up to 50 films, then add the rest from the list.',
-    ],
-    [{ items: [film, animeSeries] }, 'Only films can be added to a Letterboxd list.'],
-    [{ items: [tvFilm] }, 'Only films can be added to a Letterboxd list.'],
-  ])('%p is refused before writing', async (overrides, detail) => {
-    const { effect, requests } = create(overrides);
-
-    expect(await flip(effect)).toMatchObject({
-      _tag: 'ProviderDecodeError',
-      provider: 'letterboxd',
-      detail,
-    });
-    expect(requests).toEqual([]);
+      expect(requests).toEqual([]);
+    }
+    const refused: Array<[Parameters<typeof create>[0], string]> = [
+      [{ name: '   ' }, 'Give the list a name.'],
+      [
+        { items: Array.from({ length: 51 }, () => film) },
+        'Start with up to 50 films, then add the rest from the list.',
+      ],
+      [{ items: [film, animeSeries] }, 'Only films can be added to a Letterboxd list.'],
+      [{ items: [tvFilm] }, 'Only films can be added to a Letterboxd list.'],
+    ];
+    for (const [overrides, detail] of refused) {
+      const { effect, requests } = create(overrides);
+      expect(await flip(effect)).toMatchObject({
+        _tag: 'ProviderDecodeError',
+        provider: 'letterboxd',
+        detail,
+      });
+      expect(requests).toEqual([]);
+    }
   });
 
-  const fallback =
-    'Could not confirm the new list. Check your lists on Letterboxd before retrying.';
-  const valid = '{"result":true,"listPath":"/gian/list/classics/"}';
-
-  test.each([
-    [new Error('offline'), { _tag: 'ProviderNetworkError' }],
-    [{ status: 199, body: valid }, { detail: fallback }],
-    [{ status: 300, body: valid }, { detail: fallback }],
-    [{ status: 500, body: valid }, { detail: fallback }],
-    [
-      { status: 200, body: '{"result":"yes","listPath":"/gian/list/classics/"}' },
-      { detail: 'No confirmed list receipt. Check your lists on Letterboxd before retrying.' },
-    ],
-    [
-      { status: 200, body: '{"result":true,"listPath":"/gian/lists/"}' },
-      { detail: 'Letterboxd returned a different list. Check your lists before retrying.' },
-    ],
-  ] as const)('%p fails as %p', async (response, error) => {
-    expect(await flip(create({}, response).effect)).toMatchObject({
-      provider: 'letterboxd',
-      ...error,
-    });
+  test('unconfirmed or foreign creation receipts fail', async () => {
+    const fallback =
+      'Could not confirm the new list. Check your lists on Letterboxd before retrying.';
+    const valid = '{"result":true,"listPath":"/gian/list/classics/"}';
+    for (const [response, error] of [
+      [new Error('offline'), { _tag: 'ProviderNetworkError' }],
+      [{ status: 199, body: valid }, { detail: fallback }],
+      [{ status: 300, body: valid }, { detail: fallback }],
+      [{ status: 500, body: valid }, { detail: fallback }],
+      [
+        { status: 200, body: '{"result":"yes","listPath":"/gian/list/classics/"}' },
+        { detail: 'No confirmed list receipt. Check your lists on Letterboxd before retrying.' },
+      ],
+      [
+        { status: 200, body: '{"result":true,"listPath":"/gian/lists/"}' },
+        { detail: 'Letterboxd returned a different list. Check your lists before retrying.' },
+      ],
+    ] as const)
+      expect(await flip(create({}, response).effect)).toMatchObject({
+        provider: 'letterboxd',
+        ...error,
+      });
   });
 });
 
 describe('renameList', () => {
+  const valid = '{"result":true,"listPath":"/gian/list/new-name/"}';
   const rename = (
     params: { owner?: string; slug?: string; name?: string } = {},
-    response: { status: number; body: string } | Error = {
-      status: 200,
-      body: '{"result":true,"listPath":"/gian/list/new-name/"}',
-    },
+    response: { status: number; body: string } | Error = { status: 200, body: valid },
     deps: Record<string, unknown> = {},
   ) => {
     const requests: unknown[] = [];
@@ -789,7 +673,7 @@ describe('renameList', () => {
     return { effect, requests };
   };
 
-  test('renames an owned list and answers with its new address', async () => {
+  test('renames an owned list on any 2xx receipt and answers with its new address', async () => {
     const { effect, requests } = rename();
 
     expect(await Effect.runPromise(effect)).toEqual({
@@ -800,72 +684,63 @@ describe('renameList', () => {
     expect(requests).toEqual([
       { listPath: '/gian/list/classics/', username: 'Gian', name: 'New name' },
     ]);
+    expect(
+      await Effect.runPromise(rename({ owner: 'GIAN' }, undefined, { username: 'gian' }).effect),
+    ).toMatchObject({ owner: 'gian' });
+    expect(await Effect.runPromise(rename({}, { status: 299, body: valid }).effect)).toMatchObject({
+      slug: 'new-name',
+    });
   });
 
-  test.each([{ name: '  ' }, { slug: 'Bad Slug' }])(
-    '%p needs a name and a list',
-    async (params) => {
+  test('a rename needs a name, a list and its owner signed in before writing', async () => {
+    for (const params of [{ name: '  ' }, { slug: 'Bad Slug' }]) {
       const { effect, requests } = rename(params);
-
       expect(await flip(effect)).toMatchObject({
         _tag: 'ProviderDecodeError',
         provider: 'letterboxd',
         detail: 'Give the list a name.',
       });
       expect(requests).toEqual([]);
-    },
-  );
-
-  test.each([
-    [{}, { username: null }],
-    [{ owner: 'jack' }, {}],
-    [{}, { listRenameFetch: undefined }],
-  ])('%p with %p needs the owner signed in', async (params, deps) => {
-    const { effect, requests } = rename(params, undefined, deps);
-
-    expect(await flip(effect)).toMatchObject({
-      _tag: 'ProviderAuthError',
-      provider: 'letterboxd',
-      refreshFailed: true,
-    });
-    expect(requests).toEqual([]);
+    }
+    const unsigned: Array<[Parameters<typeof rename>[0], Parameters<typeof rename>[2]]> = [
+      [{}, { username: null }],
+      [{ owner: 'jack' }, {}],
+      [{}, { listRenameFetch: undefined }],
+    ];
+    for (const [params, deps] of unsigned) {
+      const { effect, requests } = rename(params, undefined, deps);
+      expect(await flip(effect)).toMatchObject({
+        _tag: 'ProviderAuthError',
+        provider: 'letterboxd',
+        refreshFailed: true,
+      });
+      expect(requests).toEqual([]);
+    }
   });
 
-  test('an uppercase owner matches the signed-in account', async () => {
-    const { effect } = rename({ owner: 'GIAN' }, undefined, { username: 'gian' });
-
-    expect(await Effect.runPromise(effect)).toMatchObject({ owner: 'gian' });
-  });
-
-  const fallback = 'Could not confirm the new name. Check the list on Letterboxd before retrying.';
-  const valid = '{"result":true,"listPath":"/gian/list/new-name/"}';
-  const different = 'Letterboxd returned a different list. Check your lists before retrying.';
-
-  test.each([
-    [new Error('offline'), { _tag: 'ProviderNetworkError' }],
-    [{ status: 199, body: valid }, { detail: fallback }],
-    [{ status: 300, body: valid }, { detail: fallback }],
-    [{ status: 500, body: valid }, { detail: fallback }],
-    [{ status: 0, body: '{"message":"Verify first."}' }, { detail: 'Verify first.' }],
-    [
-      { status: 200, body: '{"result":false,"listPath":"/gian/list/new-name/"}' },
-      { detail: 'No confirmed list receipt. Check the list on Letterboxd before retrying.' },
-    ],
-    [
-      { status: 200, body: '{"result":true,"listPath":"/jack/list/new-name/"}' },
-      { detail: different },
-    ],
-    [{ status: 200, body: '{"result":true,"listPath":"/gian/lists/"}' }, { detail: different }],
-  ] as const)('%p fails as %p', async (response, error) => {
-    expect(await flip(rename({}, response).effect)).toMatchObject({
-      provider: 'letterboxd',
-      ...error,
-    });
-  });
-
-  test('a 299 receipt is a success', async () => {
-    const { effect } = rename({}, { status: 299, body: valid });
-
-    expect(await Effect.runPromise(effect)).toMatchObject({ slug: 'new-name' });
+  test('unconfirmed or foreign rename receipts fail', async () => {
+    const fallback =
+      'Could not confirm the new name. Check the list on Letterboxd before retrying.';
+    const different = 'Letterboxd returned a different list. Check your lists before retrying.';
+    for (const [response, error] of [
+      [new Error('offline'), { _tag: 'ProviderNetworkError' }],
+      [{ status: 199, body: valid }, { detail: fallback }],
+      [{ status: 300, body: valid }, { detail: fallback }],
+      [{ status: 500, body: valid }, { detail: fallback }],
+      [{ status: 0, body: '{"message":"Verify first."}' }, { detail: 'Verify first.' }],
+      [
+        { status: 200, body: '{"result":false,"listPath":"/gian/list/new-name/"}' },
+        { detail: 'No confirmed list receipt. Check the list on Letterboxd before retrying.' },
+      ],
+      [
+        { status: 200, body: '{"result":true,"listPath":"/jack/list/new-name/"}' },
+        { detail: different },
+      ],
+      [{ status: 200, body: '{"result":true,"listPath":"/gian/lists/"}' }, { detail: different }],
+    ] as const)
+      expect(await flip(rename({}, response).effect)).toMatchObject({
+        provider: 'letterboxd',
+        ...error,
+      });
   });
 });

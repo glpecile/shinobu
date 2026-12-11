@@ -51,34 +51,36 @@ function Refresh({ children }: PropsWithChildren) {
   );
 }
 
-test('Android puts the refresh gesture outside the native scroll gesture', () => {
-  process.env.EXPO_OS = 'android';
-  const view = render(
-    <GestureScrollView refreshControl={<Refresh />}>
-      <span>Content</span>
-    </GestureScrollView>,
-  );
-  try {
-    expect(view.getByTestId('refresh').contains(view.getByTestId('native-scroll'))).toBe(true);
-    expect(scrollProps.refreshControl).toBeUndefined();
-    act(() => scrollProps.onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER?.({ handlerTag: 42 }));
-    expect(view.getByTestId('refresh').getAttribute('data-gesture')).toBe('42');
-  } finally {
-    view.unmount();
+test('Android puts the refresh gesture outside the native scroll gesture; iOS keeps the native control inside', async () => {
+  {
+    process.env.EXPO_OS = 'android';
+    const view = render(
+      <GestureScrollView refreshControl={<Refresh />}>
+        <span>Content</span>
+      </GestureScrollView>,
+    );
+    try {
+      expect(view.getByTestId('refresh').contains(view.getByTestId('native-scroll'))).toBe(true);
+      expect(scrollProps.refreshControl).toBeUndefined();
+      act(() => scrollProps.onGestureUpdate_CAN_CAUSE_INFINITE_RERENDER?.({ handlerTag: 42 }));
+      expect(view.getByTestId('refresh').getAttribute('data-gesture')).toBe('42');
+    } finally {
+      view.unmount();
+    }
   }
-});
 
-test('iOS keeps the native refresh control inside the scroll view', () => {
-  process.env.EXPO_OS = 'ios';
-  const view = render(
-    <GestureScrollView refreshControl={<Refresh />}>
-      <span>Content</span>
-    </GestureScrollView>,
-  );
-  try {
-    expect(view.getByTestId('native-scroll').contains(view.getByTestId('refresh'))).toBe(true);
-    expect(scrollProps.refreshControl).toBeDefined();
-  } finally {
-    view.unmount();
+  {
+    process.env.EXPO_OS = 'ios';
+    const view = render(
+      <GestureScrollView refreshControl={<Refresh />}>
+        <span>Content</span>
+      </GestureScrollView>,
+    );
+    try {
+      expect(view.getByTestId('native-scroll').contains(view.getByTestId('refresh'))).toBe(true);
+      expect(scrollProps.refreshControl).toBeDefined();
+    } finally {
+      view.unmount();
+    }
   }
 });

@@ -40,46 +40,6 @@ mock.module('@/components/presstable', () => ({
 }));
 const { DiaryMonth, DiaryMonthSkeleton } = await import('./diary-activity');
 
-test('a loaded active day keeps its reveal surface and becomes selectable', () => {
-  const onSelectDay = mock(() => {});
-  const props = {
-    month: '2026-11',
-    today: '2026-11-29',
-    format: 'ALL' as const,
-    onSelectDay,
-  };
-  const view = render(<DiaryMonth {...props} activity={new Map()} oldest="2026-11-20" />);
-  try {
-    const surface = view.getByText('12').closest('[data-reveal]');
-    view.rerender(
-      <DiaryMonth
-        {...props}
-        activity={
-          new Map([
-            [
-              '2026-11-12',
-              {
-                label: '1 film',
-                units: 1,
-                films: 1,
-                episodes: 0,
-                chapters: 0,
-                bookIds: [],
-              },
-            ],
-          ])
-        }
-        oldest="2026-11-01"
-      />,
-    );
-    expect(view.getByText('12').closest('[data-reveal]') === surface).toBe(true);
-    fireEvent.click(view.getByRole('button', { name: 'Thu, Nov 12 · 1 film' }));
-    expect(onSelectDay).toHaveBeenCalledWith('2026-11-12');
-  } finally {
-    view.unmount();
-  }
-});
-
 function day(units: number, label: string, counts: Partial<DaySummary> = {}): DaySummary {
   return { label, units, films: 0, episodes: 0, chapters: 0, bookIds: [], ...counts };
 }
@@ -108,7 +68,7 @@ function renderMonth(props: Partial<ComponentProps<typeof DiaryMonth>>) {
   return { view, labels, press, onSelectDay, onSelectFormat };
 }
 
-test('a current month labels its days, streaks and mix', () => {
+test('a current month labels its days, streaks and mix, and selects a day or format', () => {
   const { view, labels, press, onSelectDay, onSelectFormat } = renderMonth({
     reading: { chapters: true, books: true },
     activity: new Map([
@@ -151,32 +111,19 @@ test('a current month labels its days, streaks and mix', () => {
   } finally {
     view.unmount();
   }
-});
 
-test('a pressed legend row clears its own filter', () => {
-  const { view, press, onSelectFormat } = renderMonth({ format: 'TV' });
+  const filtered = renderMonth({ format: 'TV', reading: { chapters: true, books: false } });
   try {
-    press('0 episodes, Across 0 days');
-    press('0 movies, Across 0 days');
-    expect(onSelectFormat.mock.calls).toEqual([['ALL'], ['MOVIE']]);
+    expect(filtered.labels).toContain('0 chapters, Across 0 days');
+    expect(filtered.labels).not.toContain('0 books, Across 0 days');
+    filtered.press('0 episodes, Across 0 days');
+    filtered.press('0 movies, Across 0 days');
+    expect(filtered.onSelectFormat.mock.calls).toEqual([['ALL'], ['MOVIE']]);
   } finally {
-    view.unmount();
+    filtered.view.unmount();
   }
-});
 
-test('reading rows show only for the counts a provider can fill', () => {
-  const { view, labels } = renderMonth({ reading: { chapters: true, books: false } });
-  try {
-    expect(labels).toContain('0 chapters, Across 0 days');
-    expect(labels).not.toContain('0 books, Across 0 days');
-    expect(labels).toContain('0 episodes, Across 0 days');
-  } finally {
-    view.unmount();
-  }
-});
-
-test('the mix counts every known day but never a day not loaded yet', () => {
-  const { view, labels } = renderMonth({
+  const mixed = renderMonth({
     activity: new Map([['2026-11-03', day(1, '1 film', { films: 1 })]]),
     mix: new Map([
       ['2026-11-03', day(1, '1 film', { films: 1 })],
@@ -185,14 +132,14 @@ test('the mix counts every known day but never a day not loaded yet', () => {
     ]),
   });
   try {
-    expect(labels).toContain('1 movie, Across 1 day');
-    expect(labels).toContain('2 episodes, Across 1 day');
+    expect(mixed.labels).toContain('1 movie, Across 1 day');
+    expect(mixed.labels).toContain('2 episodes, Across 1 day');
   } finally {
-    view.unmount();
+    mixed.view.unmount();
   }
 });
 
-test('streaks count back from yesterday until today is logged', () => {
+test('streaks count back from yesterday and are lower bounds until the month is loaded', () => {
   const quiet = renderMonth({
     activity: new Map([['2026-11-28', day(1, '1 film', { films: 1 })]]),
   });
@@ -210,12 +157,11 @@ test('streaks count back from yesterday until today is logged', () => {
   } finally {
     empty.view.unmount();
   }
-});
 
-test('a streak that reaches the oldest loaded day is a lower bound', () => {
-  const { view, labels, press } = renderMonth({
+  const onLoadMore = mock(() => {});
+  const current = renderMonth({
     today: '2026-11-03',
-    onLoadMore: mock(() => {}),
+    onLoadMore,
     activity: new Map(
       ['2026-11-01', '2026-11-02', '2026-11-03'].map((key) => [
         key,
@@ -224,19 +170,18 @@ test('a streak that reaches the oldest loaded day is a lower bound', () => {
     ),
   });
   try {
-    expect(labels).toContain('at least 3 day streak, Since Sun, Nov 1');
-    expect(labels).toContain('3 longest streak, Sun, Nov 1 – Today');
-    expect(labels).toContain('3 movies, Across 3 days');
-    expect(view.getByText('3+')).toBeDefined();
-    press('Load more');
+    expect(current.labels).toContain('at least 3 day streak, Since Sun, Nov 1');
+    expect(current.labels).toContain('3 longest streak, Sun, Nov 1 – Today');
+    expect(current.labels).toContain('3 movies, Across 3 days');
+    expect(current.view.getByText('3+')).toBeDefined();
+    current.press('Load more');
+    expect(onLoadMore).toHaveBeenCalledTimes(1);
   } finally {
-    view.unmount();
+    current.view.unmount();
   }
-});
 
-test('a past month not fully loaded shows lower bounds and offers more', () => {
-  const onLoadMore = mock(() => {});
-  const { view, labels, press } = renderMonth({
+  onLoadMore.mockClear();
+  const past = renderMonth({
     month: '2025-02',
     oldest: '2025-02-10',
     onLoadMore,
@@ -245,7 +190,7 @@ test('a past month not fully loaded shows lower bounds and offers more', () => {
     ),
   });
   try {
-    expect(view.container.textContent).toStartWith('February 2025MTWTFSS123');
+    expect(past.view.container.textContent).toStartWith('February 2025MTWTFSS123');
     for (const label of [
       'Sat, Feb 1, 2025 · not loaded yet',
       'Sun, Feb 9, 2025 · not loaded yet',
@@ -254,13 +199,13 @@ test('a past month not fully loaded shows lower bounds and offers more', () => {
       'at least 2 longest streak, Mon, Feb 10, 2025 – Tue, Feb 11, 2025',
       'at least 2 movies, Across 2 days',
     ])
-      expect(labels).toContain(label);
-    expect(labels).not.toContain('Sat, Mar 1, 2025 · nothing logged');
-    expect([...labels].some((label) => label?.includes('day streak'))).toBe(false);
-    press('Load more');
+      expect(past.labels).toContain(label);
+    expect(past.labels).not.toContain('Sat, Mar 1, 2025 · nothing logged');
+    expect([...past.labels].some((label) => label?.includes('day streak'))).toBe(false);
+    past.press('Load more');
     expect(onLoadMore).toHaveBeenCalledTimes(1);
   } finally {
-    view.unmount();
+    past.view.unmount();
   }
   const done = renderMonth({ month: '2025-02', oldest: '', onLoadMore });
   try {
@@ -271,12 +216,56 @@ test('a past month not fully loaded shows lower bounds and offers more', () => {
   }
 });
 
-test('every month is titled by name', () => {
+test('a loaded day keeps its reveal surface, and the skeleton counts nothing yet', () => {
+  const props = { onSelectDay: mock(() => {}), onSelectFormat: mock(() => {}) };
+  const view = render(
+    <DiaryMonth
+      {...props}
+      activity={new Map()}
+      format="ALL"
+      month="2026-11"
+      oldest="2026-11-20"
+      today="2026-11-29"
+    />,
+  );
+  try {
+    const surface = view.getByText('12').closest('[data-reveal]');
+    view.rerender(
+      <DiaryMonth
+        {...props}
+        activity={new Map([['2026-11-12', day(1, '1 film', { films: 1 })]])}
+        format="ALL"
+        month="2026-11"
+        oldest="2026-11-01"
+        today="2026-11-29"
+      />,
+    );
+    expect(view.getByText('12').closest('[data-reveal]') === surface).toBe(true);
+    fireEvent.click(view.getByRole('button', { name: 'Thu, Nov 12 · 1 film' }));
+    expect(props.onSelectDay).toHaveBeenCalledWith('2026-11-12');
+  } finally {
+    view.unmount();
+  }
+
+  const skeleton = render(<DiaryMonthSkeleton reading={{ chapters: true, books: true }} />);
+  try {
+    const labels = [...skeleton.container.querySelectorAll('[aria-label]')].map((node) =>
+      node.getAttribute('aria-label'),
+    );
+    expect(labels).toContain('Today · not loaded yet');
+    for (const label of ['day streak', 'longest streak', 'movies', 'episodes', 'chapters', 'books'])
+      expect(labels).toContain(label);
+    expect(skeleton.queryAllByRole('button')).toHaveLength(0);
+    expect(skeleton.container.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(6);
+  } finally {
+    skeleton.unmount();
+  }
+
   const titles = Array.from({ length: 12 }, (_, index) => {
     const month = `2026-${`${index + 1}`.padStart(2, '0')}`;
-    const { view } = renderMonth({ month, oldest: '', today: '2026-12-31' });
-    const title = view.container.textContent?.split('MTWTFSS')[0];
-    view.unmount();
+    const { view: titled } = renderMonth({ month, oldest: '', today: '2026-12-31' });
+    const title = titled.container.textContent?.split('MTWTFSS')[0];
+    titled.unmount();
     return title;
   });
   expect(titles).toEqual([
@@ -293,20 +282,4 @@ test('every month is titled by name', () => {
     'November',
     'December',
   ]);
-});
-
-test('the skeleton shows this month with nothing counted yet', () => {
-  const view = render(<DiaryMonthSkeleton reading={{ chapters: true, books: true }} />);
-  try {
-    const labels = [...view.container.querySelectorAll('[aria-label]')].map((node) =>
-      node.getAttribute('aria-label'),
-    );
-    expect(labels).toContain('Today · not loaded yet');
-    for (const label of ['day streak', 'longest streak', 'movies', 'episodes', 'chapters', 'books'])
-      expect(labels).toContain(label);
-    expect(view.queryAllByRole('button')).toHaveLength(0);
-    expect(view.container.querySelectorAll('[data-skeleton]').length).toBeGreaterThan(6);
-  } finally {
-    view.unmount();
-  }
 });

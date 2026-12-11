@@ -16,26 +16,24 @@ const seasons: NormalizedSeason[] = [1, 2].map((number) => ({
 }));
 
 describe('seasonRows', () => {
-  test('closed seasons omit their episodes and logging actions', () => {
+  test('closed seasons hide their rows; open Dragon Ball-sized seasons expand in order with distinct keys', () => {
     const rows = seasonRows(seasons, new Set());
     expect(rows.map((row) => [row.kind, row.season.number])).toEqual([
       ['season', 1],
       ['season', 2],
     ]);
-  });
 
-  test('Dragon Ball-sized seasons expand into ordered individual rows with distinct keys', () => {
-    const rows = seasonRows(seasons, new Set([1, 2]));
-    const episodes = rows.filter((row) => row.kind === 'episode');
+    const open = seasonRows(seasons, new Set([1, 2]));
+    const episodes = open.filter((row) => row.kind === 'episode');
     expect(episodes.map((row) => [row.season.number, row.episode.number])).toEqual([
       ...Array.from({ length: 39 }, (_, index) => [1, index + 1]),
       ...Array.from({ length: 35 }, (_, index) => [2, index + 1]),
     ]);
     expect(episodes.filter((row) => row.last).map((row) => row.episode.number)).toEqual([39, 35]);
-    expect(rows.filter((row) => row.kind === 'mark').map((row) => row.season.number)).toEqual([
+    expect(open.filter((row) => row.kind === 'mark').map((row) => row.season.number)).toEqual([
       1, 2,
     ]);
-    expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length);
+    expect(new Set(open.map((row) => row.key)).size).toBe(open.length);
     expect(
       seasonRows(seasons, new Set([2])).some(
         (row) => row.kind === 'episode' && row.season.number === 1,
@@ -43,7 +41,7 @@ describe('seasonRows', () => {
     ).toBe(false);
   });
 
-  test('an unaired or empty season has no season-wide logging action', () => {
+  test('season-wide logging needs an aired episode, which undated released anime counts as', () => {
     const rows = seasonRows(
       [
         {
@@ -56,9 +54,7 @@ describe('seasonRows', () => {
       new Set([1, 2]),
     );
     expect(rows.map((row) => row.kind)).toEqual(['season', 'episode', 'season']);
-  });
 
-  test('released anime with no schedule keeps its season logging action without inventing dates', () => {
     const season: NormalizedSeason = {
       number: 1,
       title: 'Episodes',
@@ -79,8 +75,8 @@ describe('seasonRows', () => {
       season.episodes,
       null,
     );
-    const rows = seasonRows([season], new Set([1]), (episode) => aired.includes(episode));
-    expect(rows.map((row) => row.kind)).toEqual(['season', 'mark', 'episode']);
+    const anime = seasonRows([season], new Set([1]), (episode) => aired.includes(episode));
+    expect(anime.map((row) => row.kind)).toEqual(['season', 'mark', 'episode']);
     expect(season.episodes[0].firstAired).toBeUndefined();
   });
 });

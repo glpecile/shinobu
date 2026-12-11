@@ -55,65 +55,65 @@ const settle = async () => {
 };
 
 describe('createSimklLogQueue', () => {
-  test('writes inside the lock coalesce into one POST when it lifts', async () => {
-    const send = mock(async (entries: SimklLogEntry[]) => entries.map(() => ok));
-    const { clock, advance } = fakeClock();
-    const queue = createSimklLogQueue(send, clock);
+  test('writes inside the lock coalesce into one POST, unbatchable writes go alone, each gets its own result', async () => {
+    {
+      const send = mock(async (entries: SimklLogEntry[]) => entries.map(() => ok));
+      const { clock, advance } = fakeClock();
+      const queue = createSimklLogQueue(send, clock);
 
-    const first = queue.log(entry(1));
-    await settle();
-    const second = queue.log(entry(2));
-    const third = queue.log(entry(3));
-    await advance(SIMKL_WRITE_GAP_MS / 2);
-    const fourth = queue.log(entry(4));
-    expect(send).toHaveBeenCalledTimes(1);
+      const first = queue.log(entry(1));
+      await settle();
+      const second = queue.log(entry(2));
+      const third = queue.log(entry(3));
+      await advance(SIMKL_WRITE_GAP_MS / 2);
+      const fourth = queue.log(entry(4));
+      expect(send).toHaveBeenCalledTimes(1);
 
-    await advance(SIMKL_WRITE_GAP_MS);
-    await settle();
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls[1][0]).toEqual([entry(2), entry(3), entry(4)]);
-    await expect(Promise.all([first, second, third, fourth])).resolves.toEqual([ok, ok, ok, ok]);
-  });
-
-  test('a write that is not batchable goes out alone, in its turn', async () => {
-    const send = mock(async (entries: SimklLogEntry[]) => entries.map(() => ok));
-    const { clock, advance } = fakeClock();
-    const alone = entry(9);
-    const queue = createSimklLogQueue(send, clock, (sent) => sent !== alone);
-    const writes = [queue.log(entry(1))];
-    await settle();
-    writes.push(queue.log(entry(2)), queue.log(alone), queue.log(entry(3)));
-    for (const sent of [2, 3, 4]) {
       await advance(SIMKL_WRITE_GAP_MS);
       await settle();
-      expect(send).toHaveBeenCalledTimes(sent);
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(send.mock.calls[1][0]).toEqual([entry(2), entry(3), entry(4)]);
+      await expect(Promise.all([first, second, third, fourth])).resolves.toEqual([ok, ok, ok, ok]);
     }
-    await expect(Promise.all(writes)).resolves.toEqual([ok, ok, ok, ok]);
-    expect(send.mock.calls.map(([sent]) => sent)).toEqual([
-      [entry(1)],
-      [entry(2)],
-      [alone],
-      [entry(3)],
-    ]);
-  });
-
-  test('each write of a batch gets its own result', async () => {
-    const send = mock(async (entries: SimklLogEntry[]) =>
-      entries.map((sent) =>
-        sent.episode?.number === 3 ? { status: 'skipped' as const, reason: 'no match' } : ok,
-      ),
-    );
-    const { clock, advance } = fakeClock();
-    const queue = createSimklLogQueue(send, clock);
-    const first = queue.log(entry(1));
-    await settle();
-    const rest = [queue.log(entry(2)), queue.log(entry(3))];
-    await advance(SIMKL_WRITE_GAP_MS);
-    await expect(Promise.all([first, ...rest])).resolves.toEqual([
-      ok,
-      ok,
-      { status: 'skipped', reason: 'no match' },
-    ]);
+    {
+      const send = mock(async (entries: SimklLogEntry[]) => entries.map(() => ok));
+      const { clock, advance } = fakeClock();
+      const alone = entry(9);
+      const queue = createSimklLogQueue(send, clock, (sent) => sent !== alone);
+      const writes = [queue.log(entry(1))];
+      await settle();
+      writes.push(queue.log(entry(2)), queue.log(alone), queue.log(entry(3)));
+      for (const sent of [2, 3, 4]) {
+        await advance(SIMKL_WRITE_GAP_MS);
+        await settle();
+        expect(send).toHaveBeenCalledTimes(sent);
+      }
+      await expect(Promise.all(writes)).resolves.toEqual([ok, ok, ok, ok]);
+      expect(send.mock.calls.map(([sent]) => sent)).toEqual([
+        [entry(1)],
+        [entry(2)],
+        [alone],
+        [entry(3)],
+      ]);
+    }
+    {
+      const send = mock(async (entries: SimklLogEntry[]) =>
+        entries.map((sent) =>
+          sent.episode?.number === 3 ? { status: 'skipped' as const, reason: 'no match' } : ok,
+        ),
+      );
+      const { clock, advance } = fakeClock();
+      const queue = createSimklLogQueue(send, clock);
+      const first = queue.log(entry(1));
+      await settle();
+      const rest = [queue.log(entry(2)), queue.log(entry(3))];
+      await advance(SIMKL_WRITE_GAP_MS);
+      await expect(Promise.all([first, ...rest])).resolves.toEqual([
+        ok,
+        ok,
+        { status: 'skipped', reason: 'no match' },
+      ]);
+    }
   });
 
   test('a write that arrives during an in-flight POST waits for the lock after it', async () => {
@@ -142,63 +142,66 @@ describe('createSimklLogQueue', () => {
     await expect(second).resolves.toEqual(ok);
   });
 
-  test('a batch bounced by the lock retries with backoff, then fails after five attempts', async () => {
-    const bounce = new ProviderRateLimitError({ provider: 'simkl' });
-    let calls = 0;
-    const send = mock(async () => {
-      calls += 1;
-      throw bounce;
-    });
-    const { clock, advance } = fakeClock();
-    const queue = createSimklLogQueue(send, clock);
+  test('a lock bounce retries five times with backoff; other errors and quota fail only their own POST', async () => {
+    {
+      const bounce = new ProviderRateLimitError({ provider: 'simkl' });
+      let calls = 0;
+      const send = mock(async () => {
+        calls += 1;
+        throw bounce;
+      });
+      const { clock, advance } = fakeClock();
+      const queue = createSimklLogQueue(send, clock);
 
-    const outcome = queue.log(entry(1)).then(
-      () => 'resolved',
-      (error: unknown) => error,
-    );
-    await settle();
-    expect(calls).toBe(1);
-    for (const wait of [2_000, 4_000, 8_000, 16_000]) {
-      await advance(wait);
+      const outcome = queue.log(entry(1)).then(
+        () => 'resolved',
+        (error: unknown) => error,
+      );
       await settle();
+      expect(calls).toBe(1);
+      for (const wait of [2_000, 4_000, 8_000, 16_000]) {
+        await advance(wait);
+        await settle();
+      }
+      expect(calls).toBe(5);
+      await expect(outcome).resolves.toBe(bounce);
     }
-    expect(calls).toBe(5);
-    await expect(outcome).resolves.toBe(bounce);
-  });
+    {
+      const boom = new Error('ProviderNetworkError: offline');
+      const send = mock(async (entries: SimklLogEntry[]) => {
+        if (entries[0]?.episode?.number === 1) throw boom;
+        return [ok];
+      });
+      const { clock, advance } = fakeClock();
+      const queue = createSimklLogQueue(send, clock);
 
-  test('a non-lock error rejects only that POST’s waiters', async () => {
-    const boom = new Error('ProviderNetworkError: offline');
-    const send = mock(async (entries: SimklLogEntry[]) => {
-      if (entries[0]?.episode?.number === 1) throw boom;
-      return [ok];
-    });
-    const { clock, advance } = fakeClock();
-    const queue = createSimklLogQueue(send, clock);
-
-    const first = queue.log(entry(1)).then(
-      () => 'resolved',
-      (error: unknown) => error,
-    );
-    await settle();
-    const second = queue.log(entry(2));
-    await expect(first).resolves.toBe(boom);
-    await advance(SIMKL_WRITE_GAP_MS);
-    await settle();
-    await expect(second).resolves.toEqual(ok);
-    expect(send).toHaveBeenCalledTimes(2);
-  });
-
-  test('a quota response with a reset delay fails without replaying the write', async () => {
-    const quota = new ProviderRateLimitError({ provider: 'simkl', retryAfterMs: 45_000_000 });
-    const send = mock(async () => {
-      throw quota;
-    });
-    const { clock, advance } = fakeClock();
-    const queue = createSimklLogQueue(send, clock);
-    const outcome = queue.log(entry(1)).catch((error: unknown) => error);
-    await settle();
-    await advance(60_000);
-    expect(send).toHaveBeenCalledTimes(1);
-    await expect(outcome).resolves.toBe(quota);
+      const first = queue.log(entry(1)).then(
+        () => 'resolved',
+        (error: unknown) => error,
+      );
+      await settle();
+      const second = queue.log(entry(2));
+      await expect(first).resolves.toBe(boom);
+      await advance(SIMKL_WRITE_GAP_MS);
+      await settle();
+      await expect(second).resolves.toEqual(ok);
+      expect(send).toHaveBeenCalledTimes(2);
+    }
+    {
+      const quota = new ProviderRateLimitError({
+        provider: 'simkl',
+        retryAfterMs: 45_000_000,
+      });
+      const send = mock(async () => {
+        throw quota;
+      });
+      const { clock, advance } = fakeClock();
+      const queue = createSimklLogQueue(send, clock);
+      const outcome = queue.log(entry(1)).catch((error: unknown) => error);
+      await settle();
+      await advance(60_000);
+      expect(send).toHaveBeenCalledTimes(1);
+      await expect(outcome).resolves.toBe(quota);
+    }
   });
 });

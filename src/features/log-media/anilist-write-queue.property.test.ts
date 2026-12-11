@@ -386,36 +386,16 @@ function lawProperty(check: Check) {
 
 const OPTIONS = { numRuns: 100, seed: 1 };
 
-describe.each([
-  [
-    'C1: every submit settles once with the outcome of a run that ran, even when a run throws',
-    checkC1,
-  ],
-  [
-    'C2: waiting writes of one non-null key fold into the highest rank and share its outcome; null never folds',
-    checkC2,
-  ],
-  [
-    'C3: runs never overlap and start when the settle window (5 s, restarted until the 30 s hold cap) closes',
-    checkC3,
-  ],
-  [
-    'C4: a lower rank is never sent after a higher one succeeded in a burst, unless a rewatch reset the key',
-    checkC4,
-  ],
-] as const)('%s', (_law, check) => {
-  test('generated schedules', () => fc.assert(lawProperty(check), OPTIONS));
+describe('queue laws on generated schedules', () => {
+  test('C1: every submit settles once with the outcome of a run that ran, even when a run throws', () =>
+    fc.assert(lawProperty(checkC1), OPTIONS));
+  test('C2: waiting writes of one non-null key fold into the highest rank and share its outcome; null never folds', () =>
+    fc.assert(lawProperty(checkC2), OPTIONS));
+  test('C3: runs never overlap and start when the settle window (5 s, restarted until the 30 s hold cap) closes', () =>
+    fc.assert(lawProperty(checkC3), OPTIONS));
+  test('C4: a lower rank is never sent after a higher one succeeded in a burst, unless a rewatch reset the key', () =>
+    fc.assert(lawProperty(checkC4), OPTIONS));
 });
-
-// Each history states the runs it starts ("id@time") and how every caller settles ("v<run>" or "e<run>").
-async function expectHistory(history: Sub[], starts: string[], outcomes: string[]) {
-  const a = await play(history);
-  for (const check of allLaws) expect(check(a)).toBeUndefined();
-  expect(a.runs.map((r) => `${r.id}@${r.start}`)).toEqual(starts);
-  expect(
-    a.callers.map((c) => `${c.settled[0]?.kind === 'value' ? 'v' : 'e'}${a.carrier[c.i]}`),
-  ).toEqual(outcomes);
-}
 
 const foldTie = [
   sub(0, K, 1, 3000, 'ok'),
@@ -437,65 +417,68 @@ const cap = (last: number): Sub[] => [
   sub(last, null, 0, 0, 'ok'),
 ];
 
-describe('constructed histories', () => {
-  test('a synchronous throw does not wedge the queue', () =>
-    expectHistory(
+test('constructed histories start the owed runs and settle every caller with the right outcome', async () => {
+  // Each row states the runs it starts ("id@time") and how every caller settles ("v<run>" or "e<run>").
+  const rows: Array<[string, Sub[], string[], string[]]> = [
+    [
+      'a synchronous throw does not wedge the queue',
       [sub(0, K, 1, 0, 'throw'), sub(1000, K, 2, 0, 'ok')],
       ['0@0', '1@6000'],
       ['e0', 'v1'],
-    ));
-
-  test('fold tie: three writes fold into the first rank-5 write', () =>
-    expectHistory(foldTie, ['0@0', '2@8000'], ['v0', 'v2', 'v2', 'v2']));
-
-  test('null keys never fold', () =>
-    expectHistory(nullPair, ['0@0', '1@8000', '2@13000'], ['v0', 'v1', 'v2']));
-
-  test('lower while higher in flight shares the higher outcome', () =>
-    expectHistory([sub(0, K, 5, 3000, 'ok'), sub(100, K, 3, 0, 'ok')], ['0@0'], ['v0', 'v0']));
-
-  test('lower in the window after a successful higher shares the higher outcome', () =>
-    expectHistory([sub(0, K, 5, 500, 'ok'), sub(2100, K, 3, 0, 'ok')], ['0@0'], ['v0', 'v0']));
-
-  test('lower after a failed higher is sent', () =>
-    expectHistory(lowerAfterFailedHigher, ['0@0', '1@7100'], ['e0', 'v1']));
-
-  test('lower in a later burst is sent', () =>
-    expectHistory(
+    ],
+    ['fold tie', foldTie, ['0@0', '2@8000'], ['v0', 'v2', 'v2', 'v2']],
+    ['null keys never fold', nullPair, ['0@0', '1@8000', '2@13000'], ['v0', 'v1', 'v2']],
+    [
+      'lower while higher in flight',
+      [sub(0, K, 5, 3000, 'ok'), sub(100, K, 3, 0, 'ok')],
+      ['0@0'],
+      ['v0', 'v0'],
+    ],
+    [
+      'lower in the window after a successful higher',
+      [sub(0, K, 5, 500, 'ok'), sub(2100, K, 3, 0, 'ok')],
+      ['0@0'],
+      ['v0', 'v0'],
+    ],
+    ['lower after a failed higher', lowerAfterFailedHigher, ['0@0', '1@7100'], ['e0', 'v1']],
+    [
+      'lower in a later burst',
       [sub(0, K, 5, 500, 'ok'), sub(6000, K, 3, 0, 'ok')],
       ['0@0', '1@6000'],
       ['v0', 'v1'],
-    ));
+    ],
+    ['rewatch resets the burst', rewatchReset, ['0@0', '1@7000', '2@13000'], ['v0', 'v1', 'v2']],
+    ['submit 4999 ms after a settle', edge(4999), ['0@0', '1@9999'], ['v0', 'v1']],
+    ['submit 5000 ms after a settle', edge(5000), ['0@0', '1@10000'], ['v0', 'v1']],
+    ['submit 5001 ms after a settle', edge(5001), ['0@0', '1@5001'], ['v0', 'v1']],
+  ];
+  for (const [name, history, starts, outcomes] of rows) {
+    const a = await play(history);
+    expect([name, ...allLaws.map((check) => check(a))]).toEqual([
+      name,
+      ...allLaws.map(() => undefined),
+    ]);
+    expect([name, a.runs.map((r) => `${r.id}@${r.start}`)]).toEqual([name, starts]);
+    expect([
+      name,
+      a.callers.map((c) => `${c.settled[0]?.kind === 'value' ? 'v' : 'e'}${a.carrier[c.i]}`),
+    ]).toEqual([name, outcomes]);
+  }
+});
 
-  test('rewatch resets the burst', () =>
-    expectHistory(rewatchReset, ['0@0', '1@7000', '2@13000'], ['v0', 'v1', 'v2']));
-
-  test('submit 4999 ms after a settle restarts the window', () =>
-    expectHistory(edge(4999), ['0@0', '1@9999'], ['v0', 'v1']));
-
-  test('submit 5000 ms after a settle still restarts the window', () =>
-    expectHistory(edge(5000), ['0@0', '1@10000'], ['v0', 'v1']));
-
-  test('submit 5001 ms after a settle starts at once', () =>
-    expectHistory(edge(5001), ['0@0', '1@5001'], ['v0', 'v1']));
-
-  test('submit 29999 ms after a settle restarts the window', async () => {
-    const a = await play(cap(5));
-    for (const check of allLaws) expect(check(a)).toBeUndefined();
-    expect(a.runs[1]!.start).toBe(34_999);
-  });
-
-  test('submit 30000 ms after a settle hits the hold cap', async () => {
-    const a = await play(cap(6));
-    for (const check of allLaws) expect(check(a)).toBeUndefined();
-    expect(a.runs[1]!.start).toBe(34_994);
-  });
-
-  test('submit 30001 ms after a settle hits the hold cap', async () => {
-    const a = await play(cap(7));
-    for (const check of allLaws) expect(check(a)).toBeUndefined();
-    expect(a.runs[1]!.start).toBe(34_994);
-  });
+test('a submit restarts the settle window until the 30 s hold cap', async () => {
+  for (const [last, start] of [
+    [5, 34_999],
+    [6, 34_994],
+    [7, 34_994],
+  ] as const) {
+    const a = await play(cap(last));
+    expect([last, ...allLaws.map((check) => check(a))]).toEqual([
+      last,
+      ...allLaws.map(() => undefined),
+    ]);
+    expect([last, a.runs[1]!.start]).toEqual([last, start]);
+  }
 });
 
 const renameRuns = (t: Trace, map: (id: number) => number) => {
@@ -506,8 +489,8 @@ const setStart = (field: 'time' | 'seq', value: number) => (t: Trace) => {
   t.starts.find((r) => r.id === 1)![field] = value;
 };
 
-describe('calibration: each law check fails on a corrupted run', () => {
-  test.each<[string, Check, Sub[], (t: Trace) => void]>([
+test('calibration: each law check fails on a corrupted run', async () => {
+  const rows: Array<[string, Check, Sub[], (t: Trace) => void]> = [
     [
       'a caller never settles',
       checkC1,
@@ -574,11 +557,12 @@ describe('calibration: each law check fails on a corrupted run', () => {
         t.settled.find((c) => c.i === 0)!.kind = 'value';
       },
     ],
-  ])('%s', async (_name, check, history, corrupt) => {
+  ];
+  for (const [name, check, history, corrupt] of rows) {
     const plan = resolvePlan(history);
     const trace = await drive(plan);
-    expect(check(analyze(plan, trace))).toBeUndefined();
+    expect([name, check(analyze(plan, trace))]).toEqual([name, undefined]);
     corrupt(trace);
-    expect(check(analyze(plan, trace))).toBeString();
-  });
+    expect([name, typeof check(analyze(plan, trace))]).toEqual([name, 'string']);
+  }
 });

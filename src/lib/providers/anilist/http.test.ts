@@ -18,189 +18,48 @@ function depsReplying(response: () => Response, tokens = fakeTokens()): AniListD
   return { tokens, fetch: async () => response() };
 }
 
+function failureOf(deps: AniListDeps, request = anilistGraphQL, query = 'query { Viewer { id } }') {
+  return Effect.runPromise(Effect.flip(request(deps, query)));
+}
+
 describe('anilistGraphQL error mapping', () => {
-  test('AniList’s HTTP 500 bad-request envelope is a permanent query rejection', async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        anilistGraphQL(
-          depsReplying(() =>
-            Response.json({ error: { status: 500, messages: ['Bad request'] } }, { status: 500 }),
-          ),
-          'query { X }',
-        ),
+  test('maps each AniList failure shape to its typed error', async () => {
+    const badRequest = await failureOf(
+      depsReplying(() =>
+        Response.json({ error: { status: 500, messages: ['Bad request'] } }, { status: 500 }),
       ),
     );
-    expect(error._tag).toBe('ProviderNetworkError');
-    if (error._tag === 'ProviderNetworkError') {
-      expect(error.retryable).toBe(false);
-      expect(error.status).toBe(500);
-      expect(error.message).toContain('Bad request');
+    expect(badRequest._tag).toBe('ProviderNetworkError');
+    if (badRequest._tag === 'ProviderNetworkError') {
+      expect(badRequest.retryable).toBe(false);
+      expect(badRequest.status).toBe(500);
+      expect(badRequest.message).toContain('Bad request');
     }
-  });
 
-  test('an API-disabled response is not a rate limit even with HTTP 429', async () => {
-    let calls = 0;
-    let cleared = false;
-    const error = await Effect.runPromise(
-      Effect.flip(
-        anilistAuthedRequest(
-          depsReplying(
-            () => {
-              calls += 1;
-              return Response.json(
-                {
-                  errors: [
-                    {
-                      message:
-                        'The AniList API has been temporarily disabled due to severe stability issues.',
-                      status: 403,
-                    },
-                  ],
-                },
-                { status: 429 },
-              );
-            },
-            fakeTokens({
-              clear: () => {
-                cleared = true;
-              },
-            }),
-          ),
-          'query { Viewer { id } }',
-        ),
-      ),
+    const html = await failureOf(
+      depsReplying(() => new Response('<html>Service unavailable</html>', { status: 503 })),
     );
-    expect(error._tag).toBe('ProviderNetworkError');
-    if (error._tag === 'ProviderNetworkError') {
-      expect(error.status).toBe(429);
-      expect(error.message).toContain('temporarily disabled');
-      expect(error.message).not.toContain('rate limited');
-    }
-    expect(calls).toBe(1);
-    expect(cleared).toBe(false);
-  });
+    expect(html._tag).toBe('ProviderNetworkError');
+    if (html._tag === 'ProviderNetworkError') expect(html.status).toBe(503);
 
-  test('an HTML service failure retains its HTTP status instead of becoming a decode error', async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        anilistGraphQL(
-          depsReplying(() => new Response('<html>Service unavailable</html>', { status: 503 })),
-          'query { Viewer { id } }',
-        ),
-      ),
-    );
-    expect(error._tag).toBe('ProviderNetworkError');
-    if (error._tag === 'ProviderNetworkError') expect(error.status).toBe(503);
-  });
-
-  test.each([
-    { shape: 'null envelope', body: null },
-    { shape: 'non-array errors', body: { errors: {} } },
-  ])('rejects a $shape as a typed decode error', async ({ body }) => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        anilistGraphQL(
-          depsReplying(() => Response.json(body)),
-          'query { Viewer { id } }',
-        ),
-      ),
-    );
-    expect(error._tag).toBe('ProviderDecodeError');
-  });
-
-  test('HTTP 401 maps to ProviderAuthError with refreshFailed (no refresh grant exists)', async () => {
-    const result = await Effect.runPromise(
-      Effect.result(
-        anilistGraphQL(
-          depsReplying(() => new Response('', { status: 401 })),
-          'query { Viewer { id } }',
-        ),
-      ),
-    );
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      expect(result.failure._tag).toBe('ProviderAuthError');
-      expect(result.failure._tag === 'ProviderAuthError' && result.failure.refreshFailed).toBe(
-        true,
+    for (const body of [null, { errors: {} }]) {
+      expect((await failureOf(depsReplying(() => Response.json(body))))._tag).toBe(
+        'ProviderDecodeError',
       );
     }
-  });
 
-  test('a 400 body with "Invalid token" GraphQL error is also an auth error', async () => {
-    const body = { errors: [{ message: 'Invalid token', status: 400 }] };
-    const result = await Effect.runPromise(
-      Effect.result(
-        anilistGraphQL(
-          depsReplying(() => Response.json(body, { status: 400 })),
-          'query { Viewer { id } }',
-        ),
+    const unauthorized = await failureOf(depsReplying(() => new Response('', { status: 401 })));
+    expect(unauthorized._tag).toBe('ProviderAuthError');
+    expect(unauthorized._tag === 'ProviderAuthError' && unauthorized.refreshFailed).toBe(true);
+
+    const invalidToken = await failureOf(
+      depsReplying(() =>
+        Response.json({ errors: [{ message: 'Invalid token', status: 400 }] }, { status: 400 }),
       ),
     );
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      expect(result.failure._tag).toBe('ProviderAuthError');
-    }
-  });
+    expect(invalidToken._tag).toBe('ProviderAuthError');
 
-  test('a long Retry-After propagates without an early retry', async () => {
-    let calls = 0;
-    const result = await Effect.runPromise(
-      Effect.result(
-        anilistAuthedRequest(
-          depsReplying(() => {
-            calls += 1;
-            return new Response('', { status: 429, headers: { 'Retry-After': '30' } });
-          }),
-          'query { Viewer { id } }',
-        ),
-      ),
-    );
-    expect(calls).toBe(1);
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      expect(result.failure._tag).toBe('ProviderRateLimitError');
-      expect(result.failure._tag === 'ProviderRateLimitError' && result.failure.retryAfterMs).toBe(
-        30_000,
-      );
-    }
-  }, 10_000);
-
-  test.each([
-    { headers: { 'X-RateLimit-Reset': String(Math.ceil(Date.now() / 1000) + 60) } },
-    { headers: {} as Record<string, string> },
-  ])(
-    'a cooldown blocks subsequent public and authenticated calls without spending requests: $headers',
-    async ({ headers }) => {
-      let calls = 0;
-      const deps = depsReplying(() => {
-        calls++;
-        return new Response('', { status: 429, headers });
-      });
-      const error = await Effect.runPromise(Effect.flip(anilistGraphQL(deps, '{ X }')));
-      expect(error._tag).toBe('ProviderRateLimitError');
-      if (error._tag === 'ProviderRateLimitError')
-        expect(error.retryAfterMs).toBeGreaterThan(55_000);
-      await Effect.runPromise(Effect.flip(anilistGraphQL(deps, '{ Y }')));
-      await Effect.runPromise(Effect.flip(anilistAuthedRequest(deps, '{ Viewer { id } }')));
-      expect(calls).toBe(1);
-    },
-  );
-
-  test('every request carries the app Referer (AniList 403s referer-less clients)', async () => {
-    let sent: RequestInit | undefined;
-    const deps: AniListDeps = {
-      tokens: fakeTokens(),
-      fetch: async (_url, init) => {
-        sent = init;
-        return Response.json({ data: { Media: { id: 1 } }, errors: null });
-      },
-    };
-    await Effect.runPromise(anilistGraphQL(deps, '{ Media(id: 1) { id } }'));
-    expect(new Headers(sent?.headers).get('Referer')).toBe(ANILIST_REFERER);
-  });
-
-  test('a 403 with the "temporarily disabled" body is a refusal with its status, not a rate limit', async () => {
-    const body = {
+    const disabled = {
       errors: [
         {
           message: 'The AniList API has been temporarily disabled due to severe stability issues.',
@@ -209,80 +68,128 @@ describe('anilistGraphQL error mapping', () => {
       ],
       data: null,
     };
-    const result = await Effect.runPromise(
-      Effect.result(
-        anilistGraphQL(
-          depsReplying(() => Response.json(body, { status: 403 })),
-          '{ Media(id: 1) { id } }',
-        ),
+    const refused = await failureOf(depsReplying(() => Response.json(disabled, { status: 403 })));
+    expect(refused._tag).toBe('ProviderNetworkError');
+    if (refused._tag === 'ProviderNetworkError') {
+      expect(refused.status).toBe(403);
+      expect(refused.message).toContain('refused the request (HTTP 403)');
+    }
+
+    let calls = 0;
+    let cleared = false;
+    const disabledAs429 = await failureOf(
+      depsReplying(
+        () => {
+          calls += 1;
+          return Response.json(disabled, { status: 429 });
+        },
+        fakeTokens({
+          clear: () => {
+            cleared = true;
+          },
+        }),
+      ),
+      anilistAuthedRequest,
+    );
+    expect(disabledAs429._tag).toBe('ProviderNetworkError');
+    if (disabledAs429._tag === 'ProviderNetworkError') {
+      expect(disabledAs429.status).toBe(429);
+      expect(disabledAs429.message).toContain('temporarily disabled');
+      expect(disabledAs429.message).not.toContain('rate limited');
+    }
+    expect(calls).toBe(1);
+    expect(cleared).toBe(false);
+
+    const partial = await failureOf(
+      depsReplying(() =>
+        Response.json({
+          data: null,
+          errors: [
+            { message: 'Not Found.', status: 404 },
+            { message: null, status: null },
+          ],
+        }),
       ),
     );
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      expect(result.failure._tag).toBe('ProviderNetworkError');
-      if (result.failure._tag === 'ProviderNetworkError') {
-        expect(result.failure.status).toBe(403);
-        expect(result.failure.message).toContain('refused the request (HTTP 403)');
-      }
-    }
+    expect(partial.message).toContain('Not Found.; unknown');
   });
 
-  test('GraphQL errors on a 200 fail instead of returning partial data', async () => {
-    const body = {
-      data: null,
-      errors: [
-        { message: 'Not Found.', status: 404 },
-        { message: null, status: null },
-      ],
-    };
-    const result = await Effect.runPromise(
-      Effect.result(
-        anilistGraphQL(
-          depsReplying(() => Response.json(body)),
-          'query { X }',
-        ),
-      ),
+  test('a long Retry-After or a cooldown fails without spending more requests', async () => {
+    let calls = 0;
+    const longWait = await failureOf(
+      depsReplying(() => {
+        calls += 1;
+        return new Response('', {
+          status: 429,
+          headers: { 'Retry-After': '30' },
+        });
+      }),
+      anilistAuthedRequest,
     );
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      expect(result.failure.message).toContain('Not Found.; unknown');
+    expect(calls).toBe(1);
+    expect(longWait._tag).toBe('ProviderRateLimitError');
+    expect(longWait._tag === 'ProviderRateLimitError' && longWait.retryAfterMs).toBe(30_000);
+
+    for (const headers of [
+      { 'X-RateLimit-Reset': String(Math.ceil(Date.now() / 1000) + 60) },
+      {} as Record<string, string>,
+    ]) {
+      let cooldownCalls = 0;
+      const deps = depsReplying(() => {
+        cooldownCalls++;
+        return new Response('', { status: 429, headers });
+      });
+      const error = await failureOf(deps, anilistGraphQL, '{ X }');
+      expect(error._tag).toBe('ProviderRateLimitError');
+      if (error._tag === 'ProviderRateLimitError')
+        expect(error.retryAfterMs).toBeGreaterThan(55_000);
+      await failureOf(deps, anilistGraphQL, '{ Y }');
+      await failureOf(deps, anilistAuthedRequest);
+      expect(cooldownCalls).toBe(1);
     }
-  });
+  }, 10_000);
 });
 
 describe('anilistAuthedRequest', () => {
-  test('an auth failure clears the stored session (reconnect is the only recovery)', async () => {
+  test('sends the Referer, clears the session on auth failure, and needs a stored session', async () => {
+    let sent: RequestInit | undefined;
+    await Effect.runPromise(
+      anilistGraphQL(
+        {
+          tokens: fakeTokens(),
+          fetch: async (_url, init) => {
+            sent = init;
+            return Response.json({ data: { Media: { id: 1 } }, errors: null });
+          },
+        },
+        '{ Media(id: 1) { id } }',
+      ),
+    );
+    expect(new Headers(sent?.headers).get('Referer')).toBe(ANILIST_REFERER);
+
     let cleared = false;
     const tokens = fakeTokens({
       clear: () => {
         cleared = true;
       },
     });
-    const result = await Effect.runPromise(
-      Effect.result(
-        anilistAuthedRequest(
-          depsReplying(() => new Response('', { status: 401 }), tokens),
-          'query { Viewer { id } }',
-        ),
-      ),
+    await failureOf(
+      depsReplying(() => new Response('', { status: 401 }), tokens),
+      anilistAuthedRequest,
     );
-    expect(result._tag).toBe('Failure');
     expect(cleared).toBe(true);
-  });
 
-  test('no stored session fails without a network call', async () => {
     let fetched = false;
-    const deps: AniListDeps = {
-      tokens: fakeTokens({ get: () => null }),
-      fetch: async () => {
-        fetched = true;
-        return Response.json({ data: {} });
+    await failureOf(
+      {
+        tokens: fakeTokens({ get: () => null }),
+        fetch: async () => {
+          fetched = true;
+          return Response.json({ data: {} });
+        },
       },
-    };
-    const result = await Effect.runPromise(
-      Effect.result(anilistAuthedRequest(deps, 'query { Viewer { id } }')),
+      anilistAuthedRequest,
     );
-    expect(result._tag).toBe('Failure');
     expect(fetched).toBe(false);
   });
 

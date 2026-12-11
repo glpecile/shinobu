@@ -110,19 +110,10 @@ const offlineFetch: HttpFetch = async () => {
   throw new Error('Network request failed');
 };
 
+const notFound: HttpFetch = async () => new Response(null, { status: 404 });
+
 describe('fetchAniZipEpisodeMap', () => {
-  test('a sequel entry maps entry-relative episodes into its canonical season', async () => {
-    const map = await fetchAniZipEpisodeMap(jsonFetch(DANDADAN_S2), LOOKUP);
-
-    // `absolute` rides along because TVDB's seasons are frequently not the
-    // trackers' — see season-layout.ts.
-    expect(map).toBeInstanceOf(Map);
-    if (!(map instanceof Map)) throw new Error('Expected episode map');
-    expect(map.get(1)).toEqual({ season: 2, number: 1, absolute: 13 });
-    expect(map.get(12)).toEqual({ season: 2, number: 12, absolute: 24 });
-  });
-
-  test('specials keys and season-less entries drop out, numbered episodes survive', async () => {
+  test('maps numbered episodes into their canonical season, and a missing table is a miss', async () => {
     const map = await fetchAniZipEpisodeMap(
       jsonFetch({
         episodes: {
@@ -137,41 +128,27 @@ describe('fetchAniZipEpisodeMap', () => {
     expect(map).toBeInstanceOf(Map);
     if (!(map instanceof Map)) throw new Error('Expected episode map');
     expect([...map.keys()].sort((a, b) => a - b)).toEqual([1, 2, 12]);
-  });
+    expect(map.get(1)).toEqual({ season: 2, number: 1, absolute: 13 });
+    expect(map.get(12)).toEqual({ season: 2, number: 12, absolute: 24 });
 
-  test('a document with no episodes block is a miss, not an empty map', async () => {
     expect(
       await fetchAniZipEpisodeMap(jsonFetch({ mappings: DANDADAN_S2.mappings }), LOOKUP),
     ).toBeNull();
+    expect(await fetchAniZipEpisodeMap(notFound, LOOKUP)).toBeNull();
   });
 
-  test('an unknown id is a miss', async () => {
-    expect(
-      await fetchAniZipEpisodeMap(async () => new Response(null, { status: 404 }), LOOKUP),
-    ).toBeNull();
-  });
-
-  test('a 500, malformed JSON, and network errors reject instead of becoming a miss', async () => {
-    await expect(fetchAniZipEpisodeMap(jsonFetch({}, false), LOOKUP)).rejects.toThrow();
-    await expect(fetchAniZipEpisodeMap(malformedFetch, LOOKUP)).rejects.toThrow();
-    await expect(fetchAniZipEpisodeMap(offlineFetch, LOOKUP)).rejects.toThrow();
-  });
-
-  test('a leading special on the premiere date still requires schedule verification', async () => {
-    const doc = {
+  test('a leading special or a specials-only table stays unverified', async () => {
+    const leading = {
       episodes: {
         S1: { seasonNumber: 0, episodeNumber: 1, airDate: '2024-04-06' },
         '1': { seasonNumber: 1, episodeNumber: 1, airDate: '2024-04-06' },
         '2': { seasonNumber: 1, episodeNumber: 2, airDate: '2024-04-13' },
       },
     };
-    expect(await fetchAniZipEpisodeMap(jsonFetch(doc), LOOKUP, async () => null)).toBe(
+    expect(await fetchAniZipEpisodeMap(jsonFetch(leading), LOOKUP, async () => null)).toBe(
       'unverified',
     );
-  });
-
-  test('a specials-only table is unverified instead of a verified empty map', async () => {
-    const doc = {
+    const specialsOnly = {
       episodes: {
         S1: { seasonNumber: 0, episodeNumber: 1, airDate: '2023-07-03' },
       },
@@ -180,14 +157,14 @@ describe('fetchAniZipEpisodeMap', () => {
       episodes: 1,
       airing: [{ episode: 1, airingAt: Date.parse('2023-07-03') / 1000 }],
     };
-    expect(await fetchAniZipEpisodeMap(jsonFetch(doc), LOOKUP, async () => schedule)).toBe(
+    expect(await fetchAniZipEpisodeMap(jsonFetch(specialsOnly), LOOKUP, async () => schedule)).toBe(
       'unverified',
     );
   });
 });
 
-describe('fetchAniZipIds (unchanged by the episode-map sibling)', () => {
-  test('decodes the mappings block, TMDB string id included', async () => {
+describe('fetchAniZipIds', () => {
+  test('decodes the mappings block, and a missing block or unknown id is null', async () => {
     expect(await fetchAniZipIds(jsonFetch(DANDADAN_S2), LOOKUP)).toEqual({
       anilist: 185660,
       tvdb: 432832,
@@ -196,23 +173,14 @@ describe('fetchAniZipIds (unchanged by the episode-map sibling)', () => {
       mal: 60543,
       type: 'TV',
     });
-  });
-
-  test('no mappings block → null', async () => {
     expect(await fetchAniZipIds(jsonFetch({ episodes: DANDADAN_S2.episodes }), LOOKUP)).toBeNull();
+    expect(await fetchAniZipIds(notFound, LOOKUP)).toBeNull();
   });
+});
 
-  test('an unknown id returns null', async () => {
-    expect(
-      await fetchAniZipIds(async () => new Response(null, { status: 404 }), LOOKUP),
-    ).toBeNull();
-  });
-
-  test.each([
-    ['503 response', async () => new Response(null, { status: 503 })],
-    ['malformed JSON', malformedFetch],
-    ['network error', offlineFetch],
-  ] as const)('%s rejects instead of becoming a mapping miss', async (_, fetch) => {
+test('a 5xx, malformed JSON or network error rejects instead of becoming a miss', async () => {
+  for (const fetch of [jsonFetch({}, false), malformedFetch, offlineFetch]) {
+    await expect(fetchAniZipEpisodeMap(fetch, LOOKUP)).rejects.toThrow();
     await expect(fetchAniZipIds(fetch, LOOKUP)).rejects.toThrow();
-  });
+  }
 });

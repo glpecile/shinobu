@@ -31,7 +31,7 @@ describe('incoming Letterboxd film lookup', () => {
     ]);
   });
 
-  test('a missing film returns a lookup miss without invalidating a session', async () => {
+  test('a missing film is a lookup miss, failed pages and unsafe slugs fail tagged', async () => {
     expect(
       await Effect.runPromise(
         getFilmItem(
@@ -40,23 +40,22 @@ describe('incoming Letterboxd film lookup', () => {
         ),
       ),
     ).toBeNull();
-  });
 
-  test.each([
-    [200, '<html>Just a moment...</html>', 'ProviderDecodeError'],
-    [429, '', 'ProviderRateLimitError'],
-    [500, '', 'ProviderNetworkError'],
-  ] as const)('contains a failed film page with status %s', async (status, html, tag) => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        getFilmItem({ tmdb: null, fetch: async () => new Response(html, { status }) }, 'alien'),
-      ),
-    );
-    expect(error._tag).toBe(tag);
-  });
+    const cases = [
+      [200, '<html>Just a moment...</html>', 'ProviderDecodeError'],
+      [429, '', 'ProviderRateLimitError'],
+      [500, '', 'ProviderNetworkError'],
+    ] as const;
+    for (const [status, html, tag] of cases) {
+      const error = await Effect.runPromise(
+        Effect.flip(
+          getFilmItem({ tmdb: null, fetch: async () => new Response(html, { status }) }, 'alien'),
+        ),
+      );
+      expect(error._tag).toBe(tag);
+    }
 
-  test('rejects unsafe slugs before any request', async () => {
-    const error = await Effect.runPromise(
+    const unsafe = await Effect.runPromise(
       Effect.flip(
         getFilmItem(
           {
@@ -69,57 +68,11 @@ describe('incoming Letterboxd film lookup', () => {
         ),
       ),
     );
-    expect(error._tag).toBe('ProviderDecodeError');
+    expect(unsafe._tag).toBe('ProviderDecodeError');
   });
 
-  test.each([
-    [
-      [
-        {
-          id: 228880,
-          media_type: 'tv',
-          name: 'Beast Boy: Lone Wolf',
-          first_air_date: '2024-10-28',
-        },
-      ],
-      228880,
-    ],
-    [
-      [{ id: 1, media_type: 'tv', name: 'Beast Boy: Lone Wolf', first_air_date: '2023-10-28' }],
-      undefined,
-    ],
-    [[{ id: 1, media_type: 'tv', name: 'Other Show', first_air_date: '2024-10-28' }], undefined],
-    [
-      [
-        { id: 1, media_type: 'tv', name: 'Beast Boy: Lone Wolf', first_air_date: '2024-10-28' },
-        { id: 2, media_type: 'tv', name: 'Beast Boy: Lone Wolf', first_air_date: '2024-01-01' },
-      ],
-      undefined,
-    ],
-  ])('TV matches require unique exact title and year: %j', async (results, expected) => {
-    const item = await Effect.runPromise(
-      getFilmItem(
-        {
-          fetch: async () =>
-            new Response(`<body data-tmdb-type="movie" data-tmdb-id="">${metadata}</body>`),
-          tmdb: {
-            token: 'test',
-            fetch: async (url) =>
-              new Response(
-                JSON.stringify({ results: String(url).includes('/search/movie') ? [] : results }),
-              ),
-          },
-        },
-        'beast-boy-lone-wolf',
-      ),
-    );
-    expect(item?.tmdbTvVariant).toBe(expected);
-    expect(item?.externalIds).toEqual({ letterboxd: 'beast-boy-lone-wolf' });
-    expect(item?.type).toBe('MOVIE');
-  });
-
-  test('an exact movie match wins without searching TV', async () => {
-    const item = await Effect.runPromise(
+  test('an exact movie match wins; TV matches need a unique exact title and year', async () => {
+    const movieMatch = await Effect.runPromise(
       getFilmItem(
         {
           fetch: async () => new Response(metadata),
@@ -138,13 +91,62 @@ describe('incoming Letterboxd film lookup', () => {
         'beast-boy-lone-wolf',
       ),
     );
-    expect(item?.externalIds.tmdb).toBe(7);
-    expect(item?.tmdbTvVariant).toBeUndefined();
+    expect(movieMatch?.externalIds.tmdb).toBe(7);
+    expect(movieMatch?.tmdbTvVariant).toBeUndefined();
+
+    const cases = [
+      [
+        [
+          {
+            id: 228880,
+            media_type: 'tv',
+            name: 'Beast Boy: Lone Wolf',
+            first_air_date: '2024-10-28',
+          },
+        ],
+        228880,
+      ],
+      [
+        [{ id: 1, media_type: 'tv', name: 'Beast Boy: Lone Wolf', first_air_date: '2023-10-28' }],
+        undefined,
+      ],
+      [[{ id: 1, media_type: 'tv', name: 'Other Show', first_air_date: '2024-10-28' }], undefined],
+      [
+        [
+          { id: 1, media_type: 'tv', name: 'Beast Boy: Lone Wolf', first_air_date: '2024-10-28' },
+          { id: 2, media_type: 'tv', name: 'Beast Boy: Lone Wolf', first_air_date: '2024-01-01' },
+        ],
+        undefined,
+      ],
+    ] as const;
+    for (const [results, expected] of cases) {
+      const item = await Effect.runPromise(
+        getFilmItem(
+          {
+            fetch: async () =>
+              new Response(`<body data-tmdb-type="movie" data-tmdb-id="">${metadata}</body>`),
+            tmdb: {
+              token: 'test',
+              fetch: async (url) =>
+                new Response(
+                  JSON.stringify({
+                    results: String(url).includes('/search/movie') ? [] : results,
+                  }),
+                ),
+            },
+          },
+          'beast-boy-lone-wolf',
+        ),
+      );
+      expect(item?.tmdbTvVariant).toBe(expected);
+      expect(item?.externalIds).toEqual({ letterboxd: 'beast-boy-lone-wolf' });
+      expect(item?.type).toBe('MOVIE');
+    }
   });
 });
 
 describe('Letterboxd poster recovery', () => {
-  test('uses the canonical portrait upload, not the landscape social image or guessed filename', async () => {
+  test('uses the canonical portrait upload and rejects missing or untrusted poster metadata', async () => {
     const poster =
       'https://a.ltrbxd.com/resized/sm/upload/3x/qu/ti/2g/nITg6iRWo3CVWJEnhV4AiD3ukfx-0-600-0-900-crop.jpg?v=d394e337a5';
     const result = await Effect.runPromise(
@@ -166,18 +168,18 @@ describe('Letterboxd poster recovery', () => {
       ),
     );
     expect(result?.coverImage).toBe(poster);
-  });
 
-  test.each([
-    '<html>No poster</html>',
-    '<script type="application/ld+json">not JSON</script>',
-    '<script type="application/ld+json">{"@type":"Movie","name":"Onibaba","image":"https://evil.test/poster.jpg"}</script>',
-  ])('unavailable or untrusted poster metadata is a recovery miss', async (html) => {
-    const item = await Effect.runPromise(
-      getFilmItem({ tmdb: null, fetch: async () => new Response(html) }, 'onibaba').pipe(
-        Effect.orElseSucceed(() => null),
-      ),
-    );
-    expect(item?.coverImage || null).toBeNull();
+    for (const html of [
+      '<html>No poster</html>',
+      '<script type="application/ld+json">not JSON</script>',
+      '<script type="application/ld+json">{"@type":"Movie","name":"Onibaba","image":"https://evil.test/poster.jpg"}</script>',
+    ]) {
+      const item = await Effect.runPromise(
+        getFilmItem({ tmdb: null, fetch: async () => new Response(html) }, 'onibaba').pipe(
+          Effect.orElseSucceed(() => null),
+        ),
+      );
+      expect(item?.coverImage || null).toBeNull();
+    }
   });
 });

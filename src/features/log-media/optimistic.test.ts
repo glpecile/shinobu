@@ -41,48 +41,46 @@ const unseasoned: UpNextEntry = {
 };
 
 describe('withLoggedEpisodes', () => {
-  test('a log of another show or episode changes nothing, and keeps the list identity', () => {
-    const entries = [seasoned, unseasoned];
-    const logged = [loggedWatch({ item: traktShow, episodes: [{ season: 1, number: 11 }] })!];
+  test('a logged episode moves or removes only its own show’s Up Next card', () => {
+    {
+      const entries = [seasoned, unseasoned];
+      const logged = [loggedWatch({ item: traktShow, episodes: [{ season: 1, number: 11 }] })!];
 
-    expect(withLoggedEpisodes(entries, logged)).toBe(entries);
-  });
+      expect(withLoggedEpisodes(entries, logged)).toBe(entries);
+    }
+    {
+      const logged = [loggedWatch({ item: traktShow, episodes: [{ season: 1, number: 12 }] })!];
 
-  test('a seasoned card leaves the rail: the next number may belong to another season', () => {
-    const logged = [loggedWatch({ item: traktShow, episodes: [{ season: 1, number: 12 }] })!];
+      expect(withLoggedEpisodes([seasoned], logged)).toEqual([]);
+    }
+    {
+      const logged = [
+        loggedWatch({
+          item: traktShow,
+          episodes: [{ season: 1, number: 12 }],
+          next: { season: 2, number: 1 },
+        })!,
+      ];
 
-    expect(withLoggedEpisodes([seasoned], logged)).toEqual([]);
-  });
+      expect(withLoggedEpisodes([seasoned], logged)).toMatchObject([
+        { episode: { season: 2, number: 1 }, episodesBehind: 2 },
+      ]);
+    }
+    {
+      const one = [loggedWatch({ item: anime, entryEpisodes: [4] })!];
+      const both = [...one, loggedWatch({ item: anime, entryEpisodes: [5] })!];
 
-  test('a seasoned card moves to the episode the catch-up chain proved', () => {
-    const logged = [
-      loggedWatch({
-        item: traktShow,
-        episodes: [{ season: 1, number: 12 }],
-        next: { season: 2, number: 1 },
-      })!,
-    ];
+      expect(withLoggedEpisodes([unseasoned], one)).toMatchObject([
+        { episode: { number: 5 }, episodesBehind: 1 },
+      ]);
+      expect(withLoggedEpisodes([unseasoned], both)).toEqual([]);
+    }
+    {
+      const copy = show('simkl-7', { simkl: 7, trakt: 1 });
+      const logged = [loggedWatch({ item: copy, episodes: [{ season: 1, number: 12 }] })!];
 
-    expect(withLoggedEpisodes([seasoned], logged)).toMatchObject([
-      { episode: { season: 2, number: 1 }, episodesBehind: 2 },
-    ]);
-  });
-
-  test('an unseasoned card counts forward while its backlog lasts, then leaves', () => {
-    const one = [loggedWatch({ item: anime, entryEpisodes: [4] })!];
-    const both = [...one, loggedWatch({ item: anime, entryEpisodes: [5] })!];
-
-    expect(withLoggedEpisodes([unseasoned], one)).toMatchObject([
-      { episode: { number: 5 }, episodesBehind: 1 },
-    ]);
-    expect(withLoggedEpisodes([unseasoned], both)).toEqual([]);
-  });
-
-  test('a log made from another tracker’s copy of the show moves the card too', () => {
-    const copy = show('simkl-7', { simkl: 7, trakt: 1 });
-    const logged = [loggedWatch({ item: copy, episodes: [{ season: 1, number: 12 }] })!];
-
-    expect(withLoggedEpisodes([seasoned], logged)).toEqual([]);
+      expect(withLoggedEpisodes([seasoned], logged)).toEqual([]);
+    }
   });
 });
 

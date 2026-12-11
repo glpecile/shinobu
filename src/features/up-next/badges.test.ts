@@ -37,66 +37,43 @@ function entry(
 }
 
 describe('isNewEpisode', () => {
-  test('an episode aired today or in the last six days is new', () => {
+  test('an episode aired in the last six days is new; older or undated ones are not', () => {
     expect(isNewEpisode(entry({ firstAired: localInstant(7, 23, 9) }), NOW)).toBe(true);
     expect(isNewEpisode(entry({ firstAired: localInstant(7, 18) }), NOW)).toBe(true);
-  });
-
-  test('a week-old episode is no longer new', () => {
     expect(isNewEpisode(entry({ firstAired: localInstant(7, 16) }), NOW)).toBe(false);
-  });
-
-  test('an episode with no air instant is never new', () => {
     expect(isNewEpisode(entry(), NOW)).toBe(false);
   });
 });
 
 describe('continueWatchingBadges', () => {
-  test('shows episode runtime, falling back to the show runtime', () => {
+  test('runtime with a show fallback, then New, and a behind pill only from two episodes up', () => {
     expect(continueWatchingBadges(entry({ runtime: 48 }), NOW)).toEqual([{ label: '48m' }]);
     expect(continueWatchingBadges(entry({}, { ...ITEM, runtime: 24 }), NOW)).toEqual([
       { label: '24m' },
     ]);
-  });
-
-  test('a recent episode adds the New pill after the runtime', () => {
     expect(
       continueWatchingBadges(entry({ runtime: 48, firstAired: localInstant(7, 22) }), NOW),
     ).toEqual([{ label: '48m' }, { label: 'New', tone: 'accent' }]);
-  });
-});
-
-describe('calendarBadges', () => {
-  test('leads with the relative day, then the local air time', () => {
-    expect(calendarBadges(entry({ firstAired: localInstant(7, 24, 21) }), NOW)).toEqual([
-      { label: 'Tomorrow', tone: 'accent' },
-      { label: '21:00' },
-    ]);
-  });
-
-  test('a date-only air date keeps the day badge and drops the time', () => {
-    expect(calendarBadges(entry({ firstAired: '2026-07-24' }), NOW)).toEqual([
-      { label: 'Tomorrow', tone: 'accent' },
-    ]);
-  });
-
-  test('an entry with no instant carries no badges at all', () => {
-    expect(calendarBadges(entry(), NOW)).toEqual([]);
-  });
-});
-
-describe('continueWatchingBadges — behind count', () => {
-  test('two or more aired-unwatched episodes get a behind pill', () => {
     expect(continueWatchingBadges({ ...entry(), episodesBehind: 1284 }, NOW)).toContainEqual({
       label: '1,284 behind',
     });
-  });
-
-  test('one behind is what the card already says by existing — no pill', () => {
     expect(continueWatchingBadges({ ...entry(), episodesBehind: 1 }, NOW)).toEqual([]);
     expect(continueWatchingBadges(entry(), NOW)).toEqual([]);
     expect(
       continueWatchingBadges({ ...entry({ runtime: Infinity }), episodesBehind: Infinity }, NOW),
     ).toEqual([]);
+  });
+});
+
+describe('calendarBadges', () => {
+  test('relative day then local time; a date-only air date drops the time; no instant, no badges', () => {
+    expect(calendarBadges(entry({ firstAired: localInstant(7, 24, 21) }), NOW)).toEqual([
+      { label: 'Tomorrow', tone: 'accent' },
+      { label: '21:00' },
+    ]);
+    expect(calendarBadges(entry({ firstAired: '2026-07-24' }), NOW)).toEqual([
+      { label: 'Tomorrow', tone: 'accent' },
+    ]);
+    expect(calendarBadges(entry(), NOW)).toEqual([]);
   });
 });

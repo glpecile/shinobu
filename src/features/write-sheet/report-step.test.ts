@@ -4,7 +4,7 @@ import type { WriteReportLike } from './is-clean-report';
 import { retryTargets, thrownStep, type ReportStep } from './report-step';
 
 describe('report step retry targets', () => {
-  test('a retry that throws after a partial report resends only the failed providers', () => {
+  test('a throw retries what was targeted, or only the failures after a partial report', () => {
     const partial: WriteReportLike = {
       succeeded: ['trakt'],
       failed: ['anilist'],
@@ -20,9 +20,6 @@ describe('report step retry targets', () => {
     expect(retryTargets(thrown)).toEqual(['anilist']);
     expect(thrown).toMatchObject({ kind: 'thrown', report: partial });
     expect(thrownStep(thrown, retryTargets(thrown))).toEqual(thrown);
-  });
-
-  test('a first write that throws retries what it targeted', () => {
     expect(retryTargets(thrownStep({ kind: 'form' }, ['trakt', 'anilist']))).toEqual([
       'trakt',
       'anilist',

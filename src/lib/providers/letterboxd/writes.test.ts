@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
+import type { ProviderError } from '@/lib/providers/errors';
 import type { NormalizedMediaItem } from '@/types/media';
 import type {
   LetterboxdDeps,
@@ -57,9 +58,9 @@ function fakeDeps(options: {
 }
 
 describe('logToLetterboxd', () => {
-  test('logs through a userscript without captured cookies or a CORS-blocked film fetch', async () => {
+  test('routes the diary write through the userscript or the WebView with its options', async () => {
     let captured: LetterboxdWebRequest | undefined;
-    const deps: LetterboxdDeps = {
+    const userscript: LetterboxdDeps = {
       username: 'gian',
       fetch: async () => {
         throw new Error('Web film fetch must not run');
@@ -70,137 +71,93 @@ describe('logToLetterboxd', () => {
       },
     };
     await Effect.runPromise(
-      logToLetterboxd(deps, movie({ tmdb: 999 }), { tags: ['spike'], liked: true }),
+      logToLetterboxd(userscript, movie({ tmdb: 999 }), { tags: ['spike'], liked: true }),
     );
     expect(captured?.filmPath).toBe('/tmdb/999/');
     expect(captured?.tags).toEqual(['spike']);
     expect(captured?.liked).toBe(true);
-  });
-  test('navigates to the film page and drives the diary write in the WebView', async () => {
-    let captured: LetterboxdWebRequest | undefined;
-    const deps = fakeDeps({ onWrite: (r) => (captured = r) });
 
+    const native = fakeDeps({ onWrite: (r) => (captured = r) });
     await Effect.runPromise(
-      logToLetterboxd(deps, movie({ letterboxd: 'tuner' }), {
+      logToLetterboxd(native, movie({ letterboxd: 'tuner' }), {
         watchedAt: '2026-07-15T20:00:00.000Z',
         tags: ['rewatch-night', ' imax '],
         liked: true,
+        rewatch: true,
       }),
     );
-
     expect(captured?.filmPath).toBe('/film/tuner/');
     expect(captured?.viewingDateStr).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(captured?.tags).toEqual(['rewatch-night', 'imax']);
     expect(captured?.liked).toBe(true);
-  });
-
-  test('resolves via the /tmdb/ redirect when there is no Letterboxd slug', async () => {
-    let captured: LetterboxdWebRequest | undefined;
-    const deps = fakeDeps({ onWrite: (r) => (captured = r) });
-
-    await Effect.runPromise(logToLetterboxd(deps, movie({ tmdb: 999 })));
-
-    expect(captured?.filmPath).toBe('/tmdb/999/');
-  });
-
-  test('reports a TMDB id Letterboxd has no film for, not a dead session', async () => {
-    const deps = fakeDeps({ webResponse: { status: 0, body: 'no-production-lid' } });
-    const outcome = await Effect.runPromise(
-      Effect.flip(logToLetterboxd(deps, movie({ tmdb: 999 }))),
-    );
-    expect(outcome._tag).toBe('ProviderDecodeError');
-    expect((outcome as { detail: string }).detail).toContain('/tmdb/999/');
-  });
-
-  test('reports a Cloudflare challenge as a non-retryable failure, not a dead session', async () => {
-    const deps = fakeDeps({ webResponse: { status: 0, body: 'challenge' } });
-    const outcome = await Effect.runPromise(
-      Effect.flip(logToLetterboxd(deps, movie({ letterboxd: 'parasite-2019' }))),
-    );
-    expect(outcome).toMatchObject({ _tag: 'ProviderNetworkError', status: 403, retryable: false });
-  });
-
-  test('marks a parity rewatch', async () => {
-    let captured: LetterboxdWebRequest | undefined;
-    const deps = fakeDeps({ onWrite: (r) => (captured = r) });
-
-    await Effect.runPromise(
-      logToLetterboxd(deps, movie({ letterboxd: 'tuner' }), { rewatch: true }),
-    );
-
     expect(captured?.rewatch).toBe(true);
-  });
 
-  test('does not mark a rewatch by default', async () => {
-    let captured: LetterboxdWebRequest | undefined;
-    const deps = fakeDeps({ onWrite: (r) => (captured = r) });
-
-    await Effect.runPromise(logToLetterboxd(deps, movie({ letterboxd: 'tuner' })));
-
+    await Effect.runPromise(logToLetterboxd(native, movie({ tmdb: 999 })));
+    expect(captured?.filmPath).toBe('/tmdb/999/');
     expect(captured?.rewatch).toBe(false);
     expect(captured?.liked).toBe(false);
   });
 
-  test('fails as a dead session when the WebView write transport is absent (web)', async () => {
-    const deps = fakeDeps({ withWebFetch: false });
-    const outcome = await Effect.runPromise(
-      Effect.flip(logToLetterboxd(deps, movie({ letterboxd: 'tuner' }))),
+  test('fails as a dead session without a transport and as a decode error without an id', async () => {
+    const noTransport = await Effect.runPromise(
+      Effect.flip(
+        logToLetterboxd(fakeDeps({ withWebFetch: false }), movie({ letterboxd: 'tuner' })),
+      ),
     );
-    expect(outcome._tag).toBe('ProviderAuthError');
+    expect(noTransport._tag).toBe('ProviderAuthError');
+    const noId = await Effect.runPromise(
+      Effect.flip(logToLetterboxd(fakeDeps({}), movie({ trakt: 42 }))),
+    );
+    expect(noId._tag).toBe('ProviderDecodeError');
   });
 
-  test('fails when the item has no slug or tmdb id to resolve', async () => {
-    const deps = fakeDeps({});
-    const outcome = await Effect.runPromise(
-      Effect.flip(logToLetterboxd(deps, movie({ trakt: 42 }))),
+  test('maps write responses to tagged errors that keep the reason', async () => {
+    const missing = await Effect.runPromise(
+      Effect.flip(
+        logToLetterboxd(
+          fakeDeps({ webResponse: { status: 0, body: 'no-production-lid' } }),
+          movie({ tmdb: 999 }),
+        ),
+      ),
     );
-    expect(outcome._tag).toBe('ProviderDecodeError');
-  });
+    expect(missing._tag).toBe('ProviderDecodeError');
+    expect((missing as { detail: string }).detail).toContain('/tmdb/999/');
 
-  test('maps a 200 carrying an Error message to a decode error with the message', async () => {
-    const deps = fakeDeps({
-      webResponse: {
-        status: 200,
-        body: '{"messages":[{"type":"Error","title":"Already logged"}]}',
-      },
+    const challenge = await Effect.runPromise(
+      Effect.flip(
+        logToLetterboxd(
+          fakeDeps({ webResponse: { status: 0, body: 'challenge' } }),
+          movie({ letterboxd: 'parasite-2019' }),
+        ),
+      ),
+    );
+    expect(challenge).toMatchObject({
+      _tag: 'ProviderNetworkError',
+      status: 403,
+      retryable: false,
     });
-    const outcome = await Effect.runPromise(
-      Effect.flip(logToLetterboxd(deps, movie({ letterboxd: 'tuner' }))),
-    );
-    expect(outcome._tag).toBe('ProviderDecodeError');
-    expect((outcome as { detail: string }).detail).toContain('Already logged');
-  });
 
-  test('maps a 400 validation body to a decode error with the message', async () => {
-    const deps = fakeDeps({
-      webResponse: {
-        status: 400,
-        body: '{"messages":[{"type":"Error","title":"Invalid production"}]}',
-      },
-    });
-    const outcome = await Effect.runPromise(
-      Effect.flip(logToLetterboxd(deps, movie({ letterboxd: 'tuner' }))),
-    );
-    expect(outcome._tag).toBe('ProviderDecodeError');
-    expect((outcome as { detail: string }).detail).toContain('Invalid production');
-  });
-
-  test('maps a 403 (expired session / CSRF) to a dead-session auth error', async () => {
-    const deps = fakeDeps({ webResponse: { status: 403, body: '' } });
-    const outcome = await Effect.runPromise(
-      Effect.flip(logToLetterboxd(deps, movie({ letterboxd: 'tuner' }))),
-    );
-    expect(outcome._tag).toBe('ProviderAuthError');
-  });
-
-  test('treats an HTML (non-JSON) save response as a dead session', async () => {
-    const deps = fakeDeps({
-      webResponse: { status: 200, body: '<html>Sign in</html>' },
-    });
-    const outcome = await Effect.runPromise(
-      Effect.flip(logToLetterboxd(deps, movie({ letterboxd: 'tuner' }))),
-    );
-    expect(outcome._tag).toBe('ProviderAuthError');
+    const cases: [LetterboxdWebResponse, ProviderError['_tag'], string | null][] = [
+      [
+        { status: 200, body: '{"messages":[{"type":"Error","title":"Already logged"}]}' },
+        'ProviderDecodeError',
+        'Already logged',
+      ],
+      [
+        { status: 400, body: '{"messages":[{"type":"Error","title":"Invalid production"}]}' },
+        'ProviderDecodeError',
+        'Invalid production',
+      ],
+      [{ status: 403, body: '' }, 'ProviderAuthError', null],
+      [{ status: 200, body: '<html>Sign in</html>' }, 'ProviderAuthError', null],
+    ];
+    for (const [webResponse, tag, detail] of cases) {
+      const outcome = await Effect.runPromise(
+        Effect.flip(logToLetterboxd(fakeDeps({ webResponse }), movie({ letterboxd: 'tuner' }))),
+      );
+      expect(outcome._tag).toBe(tag);
+      if (detail) expect((outcome as { detail: string }).detail).toContain(detail);
+    }
   });
 });
 
@@ -240,18 +197,19 @@ describe('editLetterboxdLog', () => {
     return captured;
   }
 
-  test('sends the new day and keeps like and tags out when unchanged', async () => {
+  test('sends only the fields that changed', async () => {
     expect(await edit({ watchedAt: '2026-11-02T20:00:00.000Z' })).toEqual({
       filmPath: '/film/tuner/',
       viewingId: 1621285235,
       viewingLid: 'hHdtwz',
       diaryDate: '2026-11-02',
     });
-  });
-
-  test('keeps the date when it does not move, and passes like and tags through', async () => {
     expect(
-      await edit({ watchedAt: null, liked: false, tags: { add: [' cosy ', ''], remove: ['imax'] } }),
+      await edit({
+        watchedAt: null,
+        liked: false,
+        tags: { add: [' cosy ', ''], remove: ['imax'] },
+      }),
     ).toMatchObject({
       diaryDate: null,
       liked: false,
@@ -260,7 +218,7 @@ describe('editLetterboxdLog', () => {
     });
   });
 
-  test('reports an unreadable log as a decode error', async () => {
+  test('reports an unreadable log as a decode error and a missing transport as a dead session', async () => {
     const deps: LetterboxdDeps = {
       username: 'gian',
       fetch: async () => {
@@ -268,13 +226,11 @@ describe('editLetterboxdLog', () => {
       },
       userscriptEditFetch: async () => ({ status: 0, body: 'no-viewing' }),
     };
-    const exit = await Effect.runPromiseExit(
+    const unreadable = await Effect.runPromiseExit(
       editLetterboxdLog(deps, { log, watchedAt: null, day: '2026-11-01', viewingId: 1 }),
     );
-    expect(JSON.stringify(exit)).toContain('Could not read the Letterboxd log');
-  });
+    expect(JSON.stringify(unreadable)).toContain('Could not read the Letterboxd log');
 
-  test('fails as a dead session without an edit transport', async () => {
     const exit = await Effect.runPromiseExit(
       editLetterboxdLog(fakeDeps({}), { log, watchedAt: null, day: '2026-11-01', viewingId: 1 }),
     );

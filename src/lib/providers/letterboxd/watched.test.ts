@@ -22,14 +22,38 @@ const deps = (html: string, status = 200): LetterboxdDeps => ({
   fetch: async () => new Response(html, { status }),
 });
 
-test('a public member viewing records a watch even without a date or RSS entry', async () => {
+test('a public member viewing is the only watch evidence', async () => {
   expect(await Effect.runPromise(getLetterboxdFilmWatch(deps(viewing), item))).toMatchObject({
     externalIds: { letterboxd: 'vampire-hunter-d' },
     currentProgress: 1,
   });
+  expect(await Effect.runPromise(getLetterboxdFilmWatch(deps('', 404), item))).toBeNull();
+  for (const html of [
+    viewing.replace('Glp', 'someone-else'),
+    viewing.replace('/film/vampire-hunter-d/', '/film/wrong-film/'),
+    '<html>Just a moment...</html>',
+  ]) {
+    expect(
+      (await Effect.runPromise(Effect.flip(getLetterboxdFilmWatch(deps(html), item))))._tag,
+    ).toBe('ProviderDecodeError');
+  }
+
+  const unsafe = deps('');
+  unsafe.fetch = async () => {
+    throw new Error('must not fetch');
+  };
+  expect(
+    (
+      await Effect.runPromise(
+        Effect.flip(
+          getLetterboxdFilmWatch(unsafe, { ...item, externalIds: { letterboxd: '../sign-in' } }),
+        ),
+      )
+    )._tag,
+  ).toBe('ProviderDecodeError');
 });
 
-test('native resolves a slug from the manual redirect without downloading the film page', async () => {
+test('resolves a slug from the native manual redirect or the web proxy og:url', async () => {
   const init: RequestInit[] = [];
   const d = deps('');
   d.fetch = async (_url, options) => {
@@ -38,9 +62,7 @@ test('native resolves a slug from the manual redirect without downloading the fi
   };
   expect(await Effect.runPromise(resolveFilmSlug(d, 9463))).toBe('vampire-hunter-d');
   expect(init[0].redirect).toBe('manual');
-});
 
-test('the web proxy follows the redirect, so its page names the film through og:url', async () => {
   expect(
     await Effect.runPromise(
       resolveFilmSlug(
@@ -49,34 +71,4 @@ test('the web proxy follows the redirect, so its page names the film through og:
       ),
     ),
   ).toBe('vampire-hunter-d');
-});
-
-test('an absent public viewing supplies no positive watch evidence', async () => {
-  expect(await Effect.runPromise(getLetterboxdFilmWatch(deps('', 404), item))).toBeNull();
-});
-
-test.each([
-  viewing.replace('Glp', 'someone-else'),
-  viewing.replace('/film/vampire-hunter-d/', '/film/wrong-film/'),
-  '<html>Just a moment...</html>',
-])('untrusted or mismatched pages cannot light the watched eye', async (html) => {
-  expect(
-    (await Effect.runPromise(Effect.flip(getLetterboxdFilmWatch(deps(html), item))))._tag,
-  ).toBe('ProviderDecodeError');
-});
-
-test('unsafe identities stop before a request', async () => {
-  const d = deps('');
-  d.fetch = async () => {
-    throw new Error('must not fetch');
-  };
-  expect(
-    (
-      await Effect.runPromise(
-        Effect.flip(
-          getLetterboxdFilmWatch(d, { ...item, externalIds: { letterboxd: '../sign-in' } }),
-        ),
-      )
-    )._tag,
-  ).toBe('ProviderDecodeError');
 });

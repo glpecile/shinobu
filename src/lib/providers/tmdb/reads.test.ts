@@ -18,7 +18,7 @@ function recordingFetch(urls: string[]) {
 }
 
 describe('searchMovie', () => {
-  test('constrains the search by primary_release_year when a year is known', async () => {
+  test('filters by primary_release_year only when a year is known', async () => {
     const urls: string[] = [];
     await Effect.runPromise(
       searchMovie(
@@ -30,21 +30,22 @@ describe('searchMovie', () => {
     expect(urls).toHaveLength(1);
     expect(urls[0]).toContain('/search/movie?query=Motor%20City');
     expect(urls[0]).toContain('primary_release_year=2025');
-  });
 
-  test('omits the year filter entirely for a yearless item', async () => {
-    const urls: string[] = [];
+    const yearlessUrls: string[] = [];
     await Effect.runPromise(
-      searchMovie({ fetch: recordingFetch(urls), token: 'test-token' }, { query: 'Labyrinth' }),
+      searchMovie(
+        { fetch: recordingFetch(yearlessUrls), token: 'test-token' },
+        { query: 'Labyrinth' },
+      ),
     );
 
-    expect(urls).toHaveLength(1);
-    expect(urls[0]).not.toContain('primary_release_year');
+    expect(yearlessUrls).toHaveLength(1);
+    expect(yearlessUrls[0]).not.toContain('primary_release_year');
   });
 });
 
 describe('getMediaCatalogue', () => {
-  test('appends release_dates to the movie document — one round-trip, not two', async () => {
+  test('appends release_dates to movies only, and carries TV completion status', async () => {
     const urls: string[] = [];
     const fetch = (input: RequestInfo | URL): Promise<Response> => {
       urls.push(String(input));
@@ -62,19 +63,17 @@ describe('getMediaCatalogue', () => {
 
     expect(urls).toHaveLength(1);
     expect(urls[0]).toContain('append_to_response=credits,release_dates');
-  });
 
-  test.each([
-    ['Ended', true],
-    ['Canceled', true],
-    ['Returning Series', false],
-    [undefined, undefined],
-  ] as const)(
-    'TV catalogue carries completion status %s without movie release dates',
-    async (status, ended) => {
-      const urls: string[] = [];
-      const fetch = (input: RequestInfo | URL): Promise<Response> => {
-        urls.push(String(input));
+    const statuses = [
+      ['Ended', true],
+      ['Canceled', true],
+      ['Returning Series', false],
+      [undefined, undefined],
+    ] as const;
+    for (const [status, ended] of statuses) {
+      const tvUrls: string[] = [];
+      const tvFetch = (input: RequestInfo | URL): Promise<Response> => {
+        tvUrls.push(String(input));
         return Promise.resolve(
           new Response(JSON.stringify({ id: 94605, name: 'Arcane', status }), {
             status: 200,
@@ -84,14 +83,14 @@ describe('getMediaCatalogue', () => {
       };
 
       const result = await Effect.runPromise(
-        getMediaCatalogue({ fetch, token: 'test-token' }, { kind: 'tv', tmdbId: 94605 }),
+        getMediaCatalogue({ fetch: tvFetch, token: 'test-token' }, { kind: 'tv', tmdbId: 94605 }),
       );
 
-      expect(urls[0]).toContain('append_to_response=aggregate_credits');
-      expect(urls[0]).not.toContain('release_dates');
+      expect(tvUrls[0]).toContain('append_to_response=aggregate_credits');
+      expect(tvUrls[0]).not.toContain('release_dates');
       expect(result.catalogue.seriesEnded).toBe(ended);
-    },
-  );
+    }
+  });
 });
 
 const tokyoSeasonFetch = (): Promise<Response> =>
@@ -100,14 +99,16 @@ const tokyoSeasonFetch = (): Promise<Response> =>
       JSON.stringify({
         origin_country: ['JP'],
         seasons: [{ season_number: 1, episode_count: 1 }],
-        'season/1': { episodes: [{ episode_number: 9, name: 'E9', air_date: '2026-12-06' }] },
+        'season/1': {
+          episodes: [{ episode_number: 9, name: 'E9', air_date: '2026-12-06' }],
+        },
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     ),
   );
 
 describe('getTvSeasons', () => {
-  test('reads the layout and seasons 0–19 in one call, and normalizes', async () => {
+  test('reads the layout and seasons 0–19 in one call, normalizes, and anchors Japanese air dates in Tokyo', async () => {
     const urls: string[] = [];
     const fetch = (input: RequestInfo | URL): Promise<Response> => {
       urls.push(String(input));
@@ -163,9 +164,7 @@ describe('getTvSeasons', () => {
       },
       { number: 2, title: 'Episode 2', firstAired: '2099-08-01', runtime: 25 },
     ]);
-  });
 
-  test('anchors a Japanese air date at Tokyo midnight', async () => {
     const [season] = await Effect.runPromise(
       getTvSeasons({ fetch: tokyoSeasonFetch, token: 'test-token' }, { tmdbId: 283938 }),
     );
@@ -228,7 +227,14 @@ describe('getTvEpisode', () => {
             credits: {
               cast: [{ id: 1, name: 'Regular', character: 'Frank', order: 3 }],
               guest_stars: [{ id: 2, name: 'Guest', character: 'Clown', order: 0 }],
-              crew: [{ id: 3, name: 'Dir', job: 'Director', department: 'Directing' }],
+              crew: [
+                {
+                  id: 3,
+                  name: 'Dir',
+                  job: 'Director',
+                  department: 'Directing',
+                },
+              ],
             },
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },

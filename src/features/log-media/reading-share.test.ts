@@ -2,14 +2,11 @@ import { expect, test } from 'bun:test';
 
 import { pageAt, percentRead, remainingPages, stepPage } from './reading-share';
 
-test('a share between the ends stays a progress log on a short book', () => {
+test('page, percent and remaining pages stay bounded, and only the last page reads as 100%', () => {
   expect(pageAt(99, 50)).toBe(49);
   expect(pageAt(1, 20)).toBe(1);
   expect(pageAt(0, 20)).toBe(0);
   expect(pageAt(100, 20)).toBe(20);
-});
-
-test('only the last page reads as 100%', () => {
   expect(percentRead(299, 300)).toBe(99);
   expect(percentRead(300, 300)).toBe(100);
   expect(percentRead(1, 300)).toBe(1);
@@ -18,9 +15,6 @@ test('only the last page reads as 100%', () => {
   expect(percentRead(10, 0)).toBe(0);
   expect(percentRead(Number.NaN, 160)).toBe(0);
   expect(percentRead(10, Number.POSITIVE_INFINITY)).toBe(0);
-});
-
-test('remaining pages stay bounded to the book', () => {
   expect(remainingPages(2, 160)).toBe(158);
   expect(remainingPages(159, 160)).toBe(1);
   expect(remainingPages(160, 160)).toBe(0);

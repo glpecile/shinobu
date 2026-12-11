@@ -1,8 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
-import type { HttpFetch } from '@/lib/http/types';
-import type { TokenStore } from '@/lib/providers/token-store';
 import { ProviderDecodeError } from '@/lib/providers/errors';
 import type { AniListDeps } from './deps';
 import {
@@ -22,52 +20,6 @@ import {
   searchReadingWorks,
 } from './reads';
 
-test('a filtered activity page retains AniList pagination', async () => {
-  const media = { id: 21, type: 'ANIME', format: 'TV', title: { english: 'One Piece' } };
-  const fetch: HttpFetch = async () =>
-    Response.json({
-      data: {
-        Page: {
-          pageInfo: { hasNextPage: true },
-          activities: [
-            { id: 5002, status: 'watched episode', progress: '1', createdAt: 1_752_000_100, media },
-            { id: 5001, status: 'plans to watch', progress: null, createdAt: 1_752_000_000, media },
-          ],
-        },
-      },
-    });
-  const tokens: TokenStore = {
-    get: () => ({ accessToken: 'tok' }),
-    set: () => {},
-    clear: () => {},
-  };
-
-  const result = await Effect.runPromise(
-    getListActivity({ fetch, tokens }, { viewerId: 1, page: 1 }),
-  );
-
-  expect(result.hasNextPage).toBe(true);
-  expect(result.entries).toHaveLength(1);
-  expect(result.readTo).toBe(new Date(1_752_000_000 * 1000).toISOString());
-});
-
-test.each([
-  ['ANIME', 'media(search: $search, type: ANIME, sort: SEARCH_MATCH)'],
-  ['MANGA', 'media(search: $search, type: MANGA, sort: SEARCH_MATCH)'],
-] as const)('a %s title search asks AniList for that type alone', async (type, media) => {
-  const bodies: string[] = [];
-  const fetch: HttpFetch = async (_input, init) => {
-    bodies.push(String(init?.body));
-    return Response.json({ data: { Page: { media: [] } } });
-  };
-  const tokens: TokenStore = { get: () => null, set: () => {}, clear: () => {} };
-
-  await Effect.runPromise(searchMedia({ fetch, tokens }, { query: 'frieren', type }));
-
-  expect(bodies).toHaveLength(1);
-  expect(JSON.parse(bodies[0] ?? '').query).toContain(media);
-});
-
 interface SentRequest {
   query: string;
   variables: Record<string, unknown>;
@@ -83,7 +35,11 @@ function stub(data: unknown) {
       requests.push({ ...body, authorization: headers.get('Authorization') });
       return Response.json({ data });
     },
-    tokens: { get: () => ({ accessToken: 'tok' }), set: () => {}, clear: () => {} },
+    tokens: {
+      get: () => ({ accessToken: 'tok' }),
+      set: () => {},
+      clear: () => {},
+    },
   };
   return { deps, requests };
 }
@@ -106,7 +62,7 @@ describe('getViewer', () => {
   });
 });
 
-describe('getCurrentAnime', () => {
+describe('current lists', () => {
   const entry = (id: number, updatedAt: number, status: string) => ({
     id: id * 10,
     status,
@@ -115,91 +71,137 @@ describe('getCurrentAnime', () => {
     media: media(id),
   });
 
-  test('reads every list once per media, most recently updated first', async () => {
-    const { deps, requests } = stub({
+  test('read each media once, newest first, keeping the statuses each list tracks', async () => {
+    const anime = stub({
       MediaListCollection: {
         lists: [
           null,
           { entries: null },
-          { entries: [null, entry(1, 100, 'CURRENT'), entry(2, 200, 'PLANNING')] },
+          {
+            entries: [null, entry(1, 100, 'CURRENT'), entry(2, 200, 'PLANNING')],
+          },
           { entries: [entry(1, 300, 'PLANNING')] },
         ],
       },
     });
-
-    const result = await Effect.runPromise(getCurrentAnime(deps, { viewerId: 7 }));
-
-    expect(result.map((row) => [row.item.id, row.status, row.entryId])).toEqual([
+    const animeRows = await Effect.runPromise(getCurrentAnime(anime.deps, { viewerId: 7 }));
+    expect(animeRows.map((row) => [row.item.id, row.status, row.entryId])).toEqual([
       ['anilist-2', 'PLANNING', 20],
       ['anilist-1', 'CURRENT', 10],
     ]);
-    expect(requests[0]?.variables).toEqual({ userId: 7 });
-    expect(requests[0]?.query).toContain(
+    expect(anime.requests[0]?.variables).toEqual({ userId: 7 });
+    expect(anime.requests[0]?.query).toContain(
       'MediaListCollection(userId: $userId, type: ANIME, status_in: [CURRENT, PLANNING])',
     );
-    expect(requests[0]?.query).toContain('title { english romaji native }');
+    expect(anime.requests[0]?.query).toContain('title { english romaji native }');
     expect(MEDIA_FIELDS).toContain('description(asHtml: false)');
-    expect(requests[0]?.query).toContain('nextAiringEpisode { episode airingAt }');
-  });
+    expect(anime.requests[0]?.query).toContain('nextAiringEpisode { episode airingAt }');
 
-  test('an empty collection is an empty list', async () => {
-    const { deps } = stub({ MediaListCollection: null });
+    expect(
+      await Effect.runPromise(
+        getCurrentAnime(stub({ MediaListCollection: null }).deps, {
+          viewerId: 7,
+        }),
+      ),
+    ).toEqual([]);
 
-    expect(await Effect.runPromise(getCurrentAnime(deps, { viewerId: 7 }))).toEqual([]);
-  });
-});
-
-describe('getCurrentManga', () => {
-  test('keeps reading, rereading and planned manga, newest first', async () => {
-    const { deps, requests } = stub({
+    const manga = stub({
       MediaListCollection: {
         lists: [
           {
             entries: [
-              { id: 1, status: 'REPEATING', updatedAt: 100, media: media(1, { type: 'MANGA' }) },
-              { id: 2, status: 'CURRENT', updatedAt: 300, media: media(2, { type: 'MANGA' }) },
-              { id: 3, status: 'PLANNING', updatedAt: 200, media: media(3, { type: 'MANGA' }) },
+              {
+                id: 1,
+                status: 'REPEATING',
+                updatedAt: 100,
+                media: media(1, { type: 'MANGA' }),
+              },
+              {
+                id: 2,
+                status: 'CURRENT',
+                updatedAt: 300,
+                media: media(2, { type: 'MANGA' }),
+              },
+              {
+                id: 3,
+                status: 'PLANNING',
+                updatedAt: 200,
+                media: media(3, { type: 'MANGA' }),
+              },
             ],
           },
         ],
       },
     });
-
-    const result = await Effect.runPromise(getCurrentManga(deps, { viewerId: 7 }));
-
-    expect(result.map((row) => [row.item.id, row.status])).toEqual([
+    const mangaRows = await Effect.runPromise(getCurrentManga(manga.deps, { viewerId: 7 }));
+    expect(mangaRows.map((row) => [row.item.id, row.status])).toEqual([
       ['anilist-2', 'CURRENT'],
       ['anilist-3', 'PLANNING'],
       ['anilist-1', 'REPEATING'],
     ]);
-    expect(requests[0]?.variables).toEqual({ userId: 7 });
-    expect(requests[0]?.query).toContain(
+    expect(manga.requests[0]?.variables).toEqual({ userId: 7 });
+    expect(manga.requests[0]?.query).toContain(
       'MediaListCollection(userId: $userId, type: MANGA, status_in: [CURRENT, REPEATING, PLANNING])',
     );
   });
 });
 
 describe('getListActivity', () => {
-  test('sends the paging variables and drops the media filter when absent', async () => {
-    const { deps, requests } = stub({ Page: null });
-
-    const result = await Effect.runPromise(getListActivity(deps, { viewerId: 1, page: 2 }));
-
-    expect(result).toEqual({ entries: [], hasNextPage: false, readTo: undefined });
-    expect(requests[0]?.variables).toEqual({ userId: 1, page: 2, perPage: 50 });
-    expect(requests[0]?.query).toContain(
+  test('pages watch activity, narrows to one media, and reads to the oldest activity', async () => {
+    const empty = stub({ Page: null });
+    expect(await Effect.runPromise(getListActivity(empty.deps, { viewerId: 1, page: 2 }))).toEqual({
+      entries: [],
+      hasNextPage: false,
+      readTo: undefined,
+    });
+    expect(empty.requests[0]?.variables).toEqual({
+      userId: 1,
+      page: 2,
+      perPage: 50,
+    });
+    expect(empty.requests[0]?.query).toContain(
       'activities(userId: $userId, mediaId: $mediaId, type: MEDIA_LIST, sort: ID_DESC)',
     );
-    expect(requests[0]?.query).toContain('Page(page: $page, perPage: $perPage)');
-  });
+    expect(empty.requests[0]?.query).toContain('Page(page: $page, perPage: $perPage)');
 
-  test('narrows to one media and keeps only watch activity', async () => {
-    const { deps, requests } = stub({
+    const filtered = stub({
+      Page: {
+        pageInfo: { hasNextPage: true },
+        activities: [
+          {
+            id: 5002,
+            status: 'watched episode',
+            progress: '1',
+            createdAt: 1_752_000_100,
+            media: media(21),
+          },
+          {
+            id: 5001,
+            status: 'plans to watch',
+            progress: null,
+            createdAt: 1_752_000_000,
+            media: media(21),
+          },
+        ],
+      },
+    });
+    const page = await Effect.runPromise(getListActivity(filtered.deps, { viewerId: 1, page: 1 }));
+    expect(page.hasNextPage).toBe(true);
+    expect(page.entries).toHaveLength(1);
+    expect(page.readTo).toBe(new Date(1_752_000_000 * 1000).toISOString());
+
+    const narrowed = stub({
       Page: {
         pageInfo: null,
         activities: [
           null,
-          { id: 3, status: 'watched episode', progress: '4', createdAt: null, media: media(9) },
+          {
+            id: 3,
+            status: 'watched episode',
+            progress: '4',
+            createdAt: null,
+            media: media(9),
+          },
           {
             id: 2,
             status: 'watched episode',
@@ -210,12 +212,20 @@ describe('getListActivity', () => {
         ],
       },
     });
-
     const result = await Effect.runPromise(
-      getListActivity(deps, { viewerId: 1, page: 1, perPage: 10, mediaId: 9 }),
+      getListActivity(narrowed.deps, {
+        viewerId: 1,
+        page: 1,
+        perPage: 10,
+        mediaId: 9,
+      }),
     );
-
-    expect(requests[0]?.variables).toEqual({ userId: 1, mediaId: 9, page: 1, perPage: 10 });
+    expect(narrowed.requests[0]?.variables).toEqual({
+      userId: 1,
+      mediaId: 9,
+      page: 1,
+      perPage: 10,
+    });
     expect(result.entries.map((entry) => entry.id)).toEqual(['anilist-3', 'anilist-2']);
     expect(result.hasNextPage).toBe(false);
     expect(result.readTo).toBe(new Date(1_752_000_000 * 1000).toISOString());
@@ -223,37 +233,57 @@ describe('getListActivity', () => {
 });
 
 describe('getSeasonalAnime', () => {
-  test.each([
-    ['MOVIE', { format: 'MOVIE' }],
-    ['TV', { formatNot: 'MOVIE' }],
-    ['ALL', {}],
-    [undefined, {}],
-  ] as const)('format %s sends only its own filter', async (format, filter) => {
-    const { deps, requests } = stub({ Page: null });
+  test('sends only the chosen format filter and maps airing items to their next episode', async () => {
+    const filters = [
+      ['MOVIE', { format: 'MOVIE' }],
+      ['TV', { formatNot: 'MOVIE' }],
+      ['ALL', {}],
+      [undefined, {}],
+    ] as const;
+    for (const [format, filter] of filters) {
+      const { deps, requests } = stub({ Page: null });
+      expect(await Effect.runPromise(getSeasonalAnime(deps, { year: 2026, format }))).toEqual({
+        items: [],
+        hasNextPage: false,
+        nextAiring: {},
+      });
+      expect(requests[0]?.variables).toEqual({
+        page: 1,
+        perPage: 30,
+        seasonYear: 2026,
+        ...filter,
+      });
+    }
 
-    const result = await Effect.runPromise(getSeasonalAnime(deps, { year: 2026, format }));
+    for (const pageInfo of [{ hasNextPage: false }, undefined]) {
+      const { deps } = stub({ Page: { pageInfo, media: [] } });
+      expect(await Effect.runPromise(getSeasonalAnime(deps, { year: 2026 }))).toEqual({
+        items: [],
+        hasNextPage: false,
+        nextAiring: {},
+      });
+    }
 
-    expect(result).toEqual({ items: [], hasNextPage: false, nextAiring: {} });
-
-    expect(requests[0]?.variables).toEqual({ page: 1, perPage: 30, seasonYear: 2026, ...filter });
-  });
-
-  test('normalizes the page and maps each airing item to its next episode', async () => {
     const { deps, requests } = stub({
       Page: {
         pageInfo: { hasNextPage: true },
         media: [
           null,
-          media(1, { nextAiringEpisode: { episode: 5, airingAt: 1_752_000_000 } }),
+          media(1, {
+            nextAiringEpisode: { episode: 5, airingAt: 1_752_000_000 },
+          }),
           media(2),
         ],
       },
     });
-
     const result = await Effect.runPromise(
-      getSeasonalAnime(deps, { season: 'SUMMER', year: 2026, limit: 12, page: 3 }),
+      getSeasonalAnime(deps, {
+        season: 'SUMMER',
+        year: 2026,
+        limit: 12,
+        page: 3,
+      }),
     );
-
     expect(requests[0]?.variables).toEqual({
       page: 3,
       perPage: 12,
@@ -266,25 +296,17 @@ describe('getSeasonalAnime', () => {
     expect(result.items.map((item) => item.id)).toEqual(['anilist-1', 'anilist-2']);
     expect(result.hasNextPage).toBe(true);
     expect(result.nextAiring).toEqual({
-      'anilist-1': { episode: 5, airingAt: new Date(1_752_000_000 * 1000).toISOString() },
+      'anilist-1': {
+        episode: 5,
+        airingAt: new Date(1_752_000_000 * 1000).toISOString(),
+      },
     });
   });
-
-  test.each([{ hasNextPage: false }, undefined])(
-    'pageInfo %p means no next page',
-    async (pageInfo) => {
-      const { deps } = stub({ Page: { pageInfo, media: [] } });
-
-      const result = await Effect.runPromise(getSeasonalAnime(deps, { year: 2026 }));
-
-      expect(result).toEqual({ items: [], hasNextPage: false, nextAiring: {} });
-    },
-  );
 });
 
-describe('searchAniListStaff', () => {
-  test('keeps hits with an id and a name, native name as fallback', async () => {
-    const { deps, requests } = stub({
+describe('searchAniListStaff and searchAniListStudio', () => {
+  test('keep hits with an id and a name, native name as fallback, and honour the limit', async () => {
+    const people = stub({
       Page: {
         staff: [
           null,
@@ -292,34 +314,36 @@ describe('searchAniListStaff', () => {
           { id: 1, name: { full: null, native: '宮崎駿' }, image: null },
           { id: 2, name: null },
           { id: 3, name: { full: null, native: null } },
-          { id: 4, name: { full: 'Hayao Miyazaki' }, image: { medium: 'm.png' } },
+          {
+            id: 4,
+            name: { full: 'Hayao Miyazaki' },
+            image: { medium: 'm.png' },
+          },
         ],
       },
     });
-
-    const result = await Effect.runPromise(searchAniListStaff(deps, { name: 'Miyazaki' }));
-
-    expect(result).toEqual([
+    expect(await Effect.runPromise(searchAniListStaff(people.deps, { name: 'Miyazaki' }))).toEqual([
       { id: 1, name: '宮崎駿', image: undefined },
       { id: 4, name: 'Hayao Miyazaki', image: 'm.png' },
     ]);
-    expect(requests[0]?.variables).toEqual({ search: 'Miyazaki', perPage: 5 });
-    expect(requests[0]?.query).toContain(
+    expect(people.requests[0]?.variables).toEqual({
+      search: 'Miyazaki',
+      perPage: 5,
+    });
+    expect(people.requests[0]?.query).toContain(
       'staff(search: $search) { id name { full native } image { medium } }',
     );
-  });
 
-  test('a limit overrides the page size, and no page is no hits', async () => {
-    const { deps, requests } = stub({ Page: null });
+    const noPeople = stub({ Page: null });
+    expect(
+      await Effect.runPromise(searchAniListStaff(noPeople.deps, { name: 'x', limit: 2 })),
+    ).toEqual([]);
+    expect(noPeople.requests[0]?.variables).toEqual({
+      search: 'x',
+      perPage: 2,
+    });
 
-    expect(await Effect.runPromise(searchAniListStaff(deps, { name: 'x', limit: 2 }))).toEqual([]);
-    expect(requests[0]?.variables).toEqual({ search: 'x', perPage: 2 });
-  });
-});
-
-describe('searchAniListStudio', () => {
-  test('keeps studios with an id and a name', async () => {
-    const { deps, requests } = stub({
+    const studios = stub({
       Page: {
         studios: [
           null,
@@ -329,18 +353,17 @@ describe('searchAniListStudio', () => {
         ],
       },
     });
-
-    const result = await Effect.runPromise(searchAniListStudio(deps, { name: 'MAPPA' }));
-
-    expect(result).toEqual([{ id: 6, name: 'MAPPA' }]);
-    expect(requests[0]?.variables).toEqual({ search: 'MAPPA', perPage: 5 });
-    expect(requests[0]?.query).toContain('studios(search: $search) { id name }');
-  });
-
-  test('no page is no hits', async () => {
-    const { deps } = stub({ Page: null });
-
-    expect(await Effect.runPromise(searchAniListStudio(deps, { name: 'x' }))).toEqual([]);
+    expect(await Effect.runPromise(searchAniListStudio(studios.deps, { name: 'MAPPA' }))).toEqual([
+      { id: 6, name: 'MAPPA' },
+    ]);
+    expect(studios.requests[0]?.variables).toEqual({
+      search: 'MAPPA',
+      perPage: 5,
+    });
+    expect(studios.requests[0]?.query).toContain('studios(search: $search) { id name }');
+    expect(
+      await Effect.runPromise(searchAniListStudio(stub({ Page: null }).deps, { name: 'x' })),
+    ).toEqual([]);
   });
 });
 
@@ -362,12 +385,21 @@ describe('getAniListStaff', () => {
           node: media(1, { seasonYear: 1999 }),
           characters: [{ name: { full: 'Luffy' } }, null, { name: null }, { name: { full: null } }],
         },
-        { node: media(1, { seasonYear: 1999 }), characters: [{ name: { full: 'Luffy' } }] },
-        { node: media(1, { seasonYear: 1999 }), characters: [{ name: { full: 'Zoro' } }] },
+        {
+          node: media(1, { seasonYear: 1999 }),
+          characters: [{ name: { full: 'Luffy' } }],
+        },
+        {
+          node: media(1, { seasonYear: 1999 }),
+          characters: [{ name: { full: 'Zoro' } }],
+        },
         { node: media(2), characters: [{ name: { full: 'Sanji' } }] },
         { node: media(2), characters: null },
         { node: media(3), characters: null },
-        { node: media(3), characters: [{ name: { full: 'Nami' } }, { name: { full: 'Robin' } }] },
+        {
+          node: media(3),
+          characters: [{ name: { full: 'Nami' } }, { name: { full: 'Robin' } }],
+        },
         { node: media(6), characters: [] },
       ],
     },
@@ -423,94 +455,164 @@ describe('getAniListStaff', () => {
           'anilist-2': 'Sanji',
           'anilist-3': 'Nami, Robin',
         },
-        roles: { 'anilist-1': 'Luffy, Zoro', 'anilist-2': 'Sanji', 'anilist-3': 'Nami, Robin' },
+        roles: {
+          'anilist-1': 'Luffy, Zoro',
+          'anilist-2': 'Sanji',
+          'anilist-3': 'Nami, Robin',
+        },
       },
     ]);
   });
 
-  test.each(['Actor', 'Voice Actor'])('a %s leads with the acting row', async (occupation) => {
-    const { deps } = stub({ Staff: staff({ primaryOccupations: [occupation] }) });
+  test('orders rows by occupation, keeps biography Markdown, drops incomplete dates, and fails on a missing record', async () => {
+    for (const occupation of ['Actor', 'Voice Actor']) {
+      const { deps } = stub({
+        Staff: staff({ primaryOccupations: [occupation] }),
+      });
+      const result = await Effect.runPromise(getAniListStaff(deps, { id: 42 }));
+      expect(result.rows.map((row) => row.role)).toEqual(['Acting', occupation]);
+    }
 
-    const result = await Effect.runPromise(getAniListStaff(deps, { id: 42 }));
+    for (const [description, biography, markdown] of [
+      [
+        '[Website](https://example.com) | [Twitter](https://x.com/baku)<br><br>An animator.',
+        'Website | Twitter\n\nAn animator.',
+        '[Website](https://example.com) | [Twitter](https://x.com/baku)\n\nAn animator.',
+      ],
+      [
+        "__Agency:__ I'm Enterprise<br>*Voice actor.*",
+        "__Agency:__ I'm Enterprise\n*Voice actor.*",
+        "__Agency:__ I'm Enterprise\n*Voice actor.*",
+      ],
+    ]) {
+      const { person } = await Effect.runPromise(
+        getAniListStaff(stub({ Staff: staff({ description }) }).deps, { id: 42 }),
+      );
+      expect({
+        description,
+        biography: person.biography,
+        markdown: person.biographyMarkdown,
+      }).toEqual({ description, biography, markdown });
+    }
 
-    expect(result.rows.map((row) => row.role)).toEqual(['Acting', occupation]);
-  });
-
-  test('a bare record has no optional fields and only the rows it has credits for', async () => {
-    const { deps } = stub({
-      Staff: {
-        id: 42,
-        name: { full: null, native: '田中真弓' },
-        description: null,
-        homeTown: null,
-        staffMedia: { edges: [{ node: media(4), staffRole: 'Key Animation' }] },
-      },
-    });
-
-    const result = await Effect.runPromise(getAniListStaff(deps, { id: 42 }));
-
-    expect(result.person).toEqual({
+    const bare = await Effect.runPromise(
+      getAniListStaff(
+        stub({
+          Staff: {
+            id: 42,
+            name: { full: null, native: '田中真弓' },
+            description: null,
+            homeTown: null,
+            staffMedia: {
+              edges: [{ node: media(4), staffRole: 'Key Animation' }],
+            },
+          },
+        }).deps,
+        { id: 42 },
+      ),
+    );
+    expect(bare.person).toEqual({
       anilistId: 42,
       name: '田中真弓',
       headshot: '',
       headshotFull: '',
     });
-    expect(result.rows.map((row) => row.role)).toEqual(['Credits']);
-  });
+    expect(bare.rows.map((row) => row.role)).toEqual(['Credits']);
 
-  test.each([[{ month: 1, day: 2 }], [{ year: 2000, day: 2 }], [{ year: 2000, month: 1 }]])(
-    'an incomplete date %p is no date',
-    async (date) => {
+    for (const date of [
+      { month: 1, day: 2 },
+      { year: 2000, day: 2 },
+      { year: 2000, month: 1 },
+    ]) {
       const { deps } = stub({
-        Staff: { id: 42, name: null, description: '<br>', dateOfBirth: date, dateOfDeath: date },
+        Staff: {
+          id: 42,
+          name: null,
+          description: '<br>',
+          dateOfBirth: date,
+          dateOfDeath: date,
+        },
       });
-
       const result = await Effect.runPromise(getAniListStaff(deps, { id: 42 }));
-
-      expect(result.person).toEqual({ anilistId: 42, name: '', headshot: '', headshotFull: '' });
+      expect(result.person).toEqual({
+        anilistId: 42,
+        name: '',
+        headshot: '',
+        headshotFull: '',
+      });
       expect(result.rows).toEqual([]);
-    },
-  );
+    }
 
-  test('a complete death date pads month and day', async () => {
-    const { deps } = stub({ Staff: { id: 42, dateOfDeath: { year: 2020, month: 11, day: 3 } } });
+    const dead = await Effect.runPromise(
+      getAniListStaff(
+        stub({
+          Staff: { id: 42, dateOfDeath: { year: 2020, month: 11, day: 3 } },
+        }).deps,
+        { id: 42 },
+      ),
+    );
+    expect(dead.person.deathday).toBe('2020-11-03');
 
-    const result = await Effect.runPromise(getAniListStaff(deps, { id: 42 }));
-
-    expect(result.person.deathday).toBe('2020-11-03');
-  });
-
-  test('a missing staff record is a decode error', async () => {
-    const { deps } = stub({ Staff: null });
-
-    const error = await Effect.runPromise(Effect.flip(getAniListStaff(deps, { id: 42 })));
-
+    const error = await Effect.runPromise(
+      Effect.flip(getAniListStaff(stub({ Staff: null }).deps, { id: 42 })),
+    );
     expect(error).toBeInstanceOf(ProviderDecodeError);
     expect(error).toMatchObject({ provider: 'anilist' });
   });
 });
 
-describe('searchMedia', () => {
-  test('searches every type with the default page size', async () => {
-    const { deps, requests } = stub({ Page: { media: [null, media(1)] } });
+describe('media searches', () => {
+  test('searchMedia and searchAnimeFilms scope by type and format, with a default page size', async () => {
+    for (const [type, scope] of [
+      ['ANIME', 'media(search: $search, type: ANIME, sort: SEARCH_MATCH)'],
+      ['MANGA', 'media(search: $search, type: MANGA, sort: SEARCH_MATCH)'],
+    ] as const) {
+      const { deps, requests } = stub({ Page: { media: [] } });
+      await Effect.runPromise(searchMedia(deps, { query: 'frieren', type }));
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.query).toContain(scope);
+    }
 
-    const result = await Effect.runPromise(searchMedia(deps, { query: 'frieren' }));
+    const all = stub({ Page: { media: [null, media(1)] } });
+    expect(
+      (await Effect.runPromise(searchMedia(all.deps, { query: 'frieren' }))).map((item) => item.id),
+    ).toEqual(['anilist-1']);
+    expect(all.requests[0]?.variables).toEqual({
+      search: 'frieren',
+      perPage: 20,
+    });
+    expect(all.requests[0]?.query).toContain('media(search: $search, sort: SEARCH_MATCH)');
 
-    expect(result.map((item) => item.id)).toEqual(['anilist-1']);
-    expect(requests[0]?.variables).toEqual({ search: 'frieren', perPage: 20 });
-    expect(requests[0]?.query).toContain('media(search: $search, sort: SEARCH_MATCH)');
+    const limited = stub({ Page: null });
+    expect(await Effect.runPromise(searchMedia(limited.deps, { query: 'x', limit: 3 }))).toEqual(
+      [],
+    );
+    expect(limited.requests[0]?.variables).toEqual({ search: 'x', perPage: 3 });
+
+    const films = stub({
+      Page: { media: [null, media(1, { format: 'MOVIE' })] },
+    });
+    expect(
+      (await Effect.runPromise(searchAnimeFilms(films.deps, { query: 'chao' }))).map(
+        (item) => item.id,
+      ),
+    ).toEqual(['anilist-1']);
+    expect(films.requests[0]?.variables).toEqual({
+      search: 'chao',
+      perPage: 10,
+    });
+    expect(films.requests[0]?.query).toContain(
+      'media(search: $search, type: ANIME, format: MOVIE, sort: SEARCH_MATCH)',
+    );
+
+    const noFilms = stub({ Page: null });
+    expect(
+      await Effect.runPromise(searchAnimeFilms(noFilms.deps, { query: 'x', limit: 4 })),
+    ).toEqual([]);
+    expect(noFilms.requests[0]?.variables).toEqual({ search: 'x', perPage: 4 });
   });
 
-  test('a limit overrides the page size, and no page is no results', async () => {
-    const { deps, requests } = stub({ Page: null });
-
-    expect(await Effect.runPromise(searchMedia(deps, { query: 'x', limit: 3 }))).toEqual([]);
-    expect(requests[0]?.variables).toEqual({ search: 'x', perPage: 3 });
-  });
-});
-
-describe('searchReadingWorks', () => {
-  test('collects every title and staff name of each manga', async () => {
+  test('searchReadingWorks collects every title and staff name of each manga', async () => {
     const { deps, requests } = stub({
       Page: {
         media: [
@@ -521,17 +623,33 @@ describe('searchReadingWorks', () => {
             volumes: 3,
             title: { romaji: 'Romaji', english: null, native: '' },
             synonyms: [null, 'Alias'],
-            staff: { nodes: [{ name: { full: 'Author', native: null, alternative: ['Pen'] } }] },
+            staff: {
+              nodes: [
+                {
+                  name: { full: 'Author', native: null, alternative: ['Pen'] },
+                },
+              ],
+            },
           },
-          { id: 2, format: null, volumes: null, title: null, synonyms: null, staff: null },
+          {
+            id: 2,
+            format: null,
+            volumes: null,
+            title: null,
+            synonyms: null,
+            staff: null,
+          },
         ],
       },
     });
-
-    const result = await Effect.runPromise(searchReadingWorks(deps, { query: 'mushoku' }));
-
-    expect(result).toEqual([
-      { id: 1, format: 'NOVEL', volumes: 3, titles: ['Romaji', 'Alias'], staff: ['Author', 'Pen'] },
+    expect(await Effect.runPromise(searchReadingWorks(deps, { query: 'mushoku' }))).toEqual([
+      {
+        id: 1,
+        format: 'NOVEL',
+        volumes: 3,
+        titles: ['Romaji', 'Alias'],
+        staff: ['Author', 'Pen'],
+      },
       { id: 2, format: null, volumes: null, titles: [], staff: [] },
     ]);
     expect(requests[0]?.variables).toEqual({ search: 'mushoku' });
@@ -539,33 +657,9 @@ describe('searchReadingWorks', () => {
     expect(requests[0]?.query).toContain(
       'staff(perPage: 25) { nodes { name { full native alternative } } }',
     );
-  });
-
-  test('no page is no works', async () => {
-    const { deps } = stub({ Page: null });
-
-    expect(await Effect.runPromise(searchReadingWorks(deps, { query: 'x' }))).toEqual([]);
-  });
-});
-
-describe('searchAnimeFilms', () => {
-  test('searches anime films with the default page size', async () => {
-    const { deps, requests } = stub({ Page: { media: [null, media(1, { format: 'MOVIE' })] } });
-
-    const result = await Effect.runPromise(searchAnimeFilms(deps, { query: 'chao' }));
-
-    expect(result.map((item) => item.id)).toEqual(['anilist-1']);
-    expect(requests[0]?.variables).toEqual({ search: 'chao', perPage: 10 });
-    expect(requests[0]?.query).toContain(
-      'media(search: $search, type: ANIME, format: MOVIE, sort: SEARCH_MATCH)',
-    );
-  });
-
-  test('a limit overrides the page size, and no page is no results', async () => {
-    const { deps, requests } = stub({ Page: null });
-
-    expect(await Effect.runPromise(searchAnimeFilms(deps, { query: 'x', limit: 4 }))).toEqual([]);
-    expect(requests[0]?.variables).toEqual({ search: 'x', perPage: 4 });
+    expect(
+      await Effect.runPromise(searchReadingWorks(stub({ Page: null }).deps, { query: 'x' })),
+    ).toEqual([]);
   });
 });
 
@@ -578,7 +672,7 @@ describe('getSeriesNeighbours', () => {
     episodes: number | null,
   ) => ({ relationType, node: { id, type, format, episodes } });
 
-  test('picks the single TV or ONA prequel and lists every later series', async () => {
+  test('picks the single TV or ONA prequel and lists later series, unknown when hidden', async () => {
     const { deps, requests } = stub({
       Media: {
         relations: {
@@ -596,65 +690,72 @@ describe('getSeriesNeighbours', () => {
         },
       },
     });
-
-    const result = await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: 8 }));
-
-    expect(result).toEqual({ prequel: { id: 1, episodes: 12 }, later: [2, 3] });
+    expect(await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: 8 }))).toEqual({
+      prequel: { id: 1, episodes: 12 },
+      later: [2, 3],
+    });
     expect(requests[0]?.variables).toEqual({ id: 8 });
     expect(requests[0]?.query).toContain(
       'relations { edges { relationType node { id type format episodes } } }',
     );
-  });
 
-  test('an entry with only sequels and source material is the first series', async () => {
-    const { deps } = stub({
-      Media: {
-        relations: {
-          edges: [
-            edge('SEQUEL', 2, 'ANIME', 'TV', 12),
-            edge('ADAPTATION', 5, 'MANGA', 'MANGA', null),
-          ],
+    const cases: {
+      media: unknown;
+      expected: {
+        prequel: 'none' | { id: number; episodes: number } | null;
+        later?: number[] | null;
+      };
+    }[] = [
+      {
+        media: {
+          relations: {
+            edges: [
+              edge('SEQUEL', 2, 'ANIME', 'TV', 12),
+              edge('ADAPTATION', 5, 'MANGA', 'MANGA', null),
+            ],
+          },
         },
+        expected: { prequel: 'none', later: [2] },
       },
-    });
-
-    expect(await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: 1 }))).toEqual({
-      prequel: 'none',
-      later: [2],
-    });
-  });
-
-  test.each([null, { relations: null }])(
-    'unknown relations %p leave the cour order unknown',
-    async (data) => {
-      const { deps } = stub({ Media: data });
-
-      expect(await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: 1 }))).toEqual({
-        prequel: null,
-        later: null,
-      });
-    },
-  );
-
-  test('a hidden non-prequel relation leaves later cours unknown', async () => {
-    const { deps } = stub({
-      Media: {
-        relations: {
-          edges: [{ relationType: 'SEQUEL', node: null }],
+      { media: { relations: { edges: [] } }, expected: { prequel: 'none' } },
+      { media: null, expected: { prequel: null, later: null } },
+      { media: { relations: null }, expected: { prequel: null, later: null } },
+      {
+        media: {
+          relations: { edges: [{ relationType: 'SEQUEL', node: null }] },
         },
+        expected: { prequel: 'none', later: null },
       },
-    });
-
-    expect(await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: 1 }))).toEqual({
-      prequel: 'none',
-      later: null,
-    });
+      {
+        media: { relations: { edges: [edge('OTHER', 1, 'ANIME', 'TV', 12)] } },
+        expected: { prequel: null },
+      },
+      {
+        media: {
+          relations: { edges: [{ relationType: 'PREQUEL', node: null }] },
+        },
+        expected: { prequel: null },
+      },
+      {
+        media: {
+          relations: { edges: [edge('PREQUEL', 1, 'ANIME', 'TV', 12)] },
+        },
+        expected: { prequel: { id: 1, episodes: 12 } },
+      },
+    ];
+    for (const [row, { media: data, expected }] of cases.entries()) {
+      const result = await Effect.runPromise(
+        getSeriesNeighbours(stub({ Media: data }).deps, { mediaId: 1 }),
+      );
+      expect({ row, prequel: result.prequel }).toEqual({ row, prequel: expected.prequel });
+      if (expected.later !== undefined) expect(result.later).toEqual(expected.later);
+    }
   });
 });
 
 describe('getEntryState', () => {
-  test('reads a manga entry against its chapter and volume counts', async () => {
-    const { deps, requests } = stub({
+  test('reads an entry against its chapter, volume or episode count, normalizing bare fields', async () => {
+    const manga = stub({
       Media: {
         type: 'MANGA',
         episodes: null,
@@ -673,10 +774,7 @@ describe('getEntryState', () => {
         },
       },
     });
-
-    const result = await Effect.runPromise(getEntryState(deps, { mediaId: 3 }));
-
-    expect(result).toEqual({
+    expect(await Effect.runPromise(getEntryState(manga.deps, { mediaId: 3 }))).toEqual({
       total: 100,
       volumes: 10,
       entry: {
@@ -691,44 +789,76 @@ describe('getEntryState', () => {
         customLists: ['Favourites'],
       },
     });
-    expect(requests[0]?.variables).toEqual({ mediaId: 3 });
-    expect(requests[0]?.query).toContain(
+    expect(manga.requests[0]?.variables).toEqual({ mediaId: 3 });
+    expect(manga.requests[0]?.query).toContain(
       'mediaListEntry { id status progress progressVolumes repeat score notes startedAt { year month day } customLists }',
     );
-  });
 
-  test('reads an anime entry against its episode count', async () => {
-    const { deps } = stub({
+    const filled = stub({
       Media: {
         type: 'ANIME',
         episodes: 12,
-        chapters: null,
-        mediaListEntry: { id: null, status: 'COMPLETED', customLists: ['Rewatching', 3, null] },
+        mediaListEntry: {
+          id: 88_215,
+          status: 'PLANNING',
+          progress: 0,
+          repeat: 0,
+          score: 8.5,
+          notes: 'recommended by a friend',
+          startedAt: { year: 2026, month: null, day: null },
+          customLists: { Rewatching: false, 'Winter 2026': true },
+        },
       },
     });
-
-    const result = await Effect.runPromise(getEntryState(deps, { mediaId: 3 }));
-
-    expect(result.total).toBe(12);
-    expect(result.volumes).toBeNull();
-    expect(result.entry?.id).toBeNull();
-    expect(result.entry?.customLists).toEqual(['Rewatching']);
-  });
-
-  test.each([null, 'Rewatching'])('custom lists %p are none', async (customLists) => {
-    const { deps } = stub({
-      Media: { type: 'ANIME', mediaListEntry: { status: 'CURRENT', customLists } },
+    expect((await Effect.runPromise(getEntryState(filled.deps, { mediaId: 3 }))).entry).toEqual({
+      id: 88_215,
+      status: 'PLANNING',
+      progress: 0,
+      progressVolumes: 0,
+      repeat: 0,
+      score: 8.5,
+      notes: 'recommended by a friend',
+      startedAt: { year: 2026, month: null, day: null },
+      customLists: ['Winter 2026'],
     });
 
-    const result = await Effect.runPromise(getEntryState(deps, { mediaId: 3 }));
+    const anime = await Effect.runPromise(
+      getEntryState(
+        stub({
+          Media: {
+            type: 'ANIME',
+            episodes: 12,
+            chapters: null,
+            mediaListEntry: {
+              id: null,
+              status: 'COMPLETED',
+              customLists: ['Rewatching', 3, null],
+            },
+          },
+        }).deps,
+        { mediaId: 3 },
+      ),
+    );
+    expect(anime.total).toBe(12);
+    expect(anime.volumes).toBeNull();
+    expect(anime.entry?.id).toBeNull();
+    expect(anime.entry?.customLists).toEqual(['Rewatching']);
 
-    expect(result.entry?.customLists).toEqual([]);
-  });
+    for (const customLists of [null, 'Rewatching']) {
+      const { deps } = stub({
+        Media: {
+          type: 'ANIME',
+          mediaListEntry: { status: 'CURRENT', customLists },
+        },
+      });
+      expect(
+        (await Effect.runPromise(getEntryState(deps, { mediaId: 3 }))).entry?.customLists,
+      ).toEqual([]);
+    }
 
-  test('no media is no entry', async () => {
-    const { deps } = stub({ Media: null });
-
-    expect(await Effect.runPromise(getEntryState(deps, { mediaId: 3 }))).toEqual({
+    expect(
+      await Effect.runPromise(getEntryState(stub({ Media: null }).deps, { mediaId: 3 })),
+    ).toEqual({
       total: null,
       volumes: null,
       entry: null,

@@ -72,16 +72,15 @@ const TV_ITEM = {
 };
 
 describe('logToTrakt TV batch', () => {
-  test('a single `episode` posts the episode inside one season', async () => {
-    const captured = { body: null as unknown };
-    const options: TraktLogOptions = { episode: { season: 1, number: 3 } };
-    await Effect.runPromise(logToTrakt(capturingDeps(captured), TV_ITEM, options));
+  test('one episode or a whole batch posts grouped by season in one request, and neither fails', async () => {
+    const single = { body: null as unknown };
+    await Effect.runPromise(
+      logToTrakt(capturingDeps(single), TV_ITEM, { episode: { season: 1, number: 3 } }),
+    );
+    expect((single.body as TraktHistoryBody).shows[0].seasons).toEqual([
+      { number: 1, episodes: [{ number: 3 }] },
+    ]);
 
-    const body = captured.body as TraktHistoryBody;
-    expect(body.shows[0].seasons).toEqual([{ number: 1, episodes: [{ number: 3 }] }]);
-  });
-
-  test('a whole-season `episodes` batch groups by season in one request', async () => {
     const captured = { body: null as unknown };
     const options: TraktLogOptions = {
       episodes: [
@@ -104,14 +103,11 @@ describe('logToTrakt TV batch', () => {
         expect(episode.watched_at).toBe('2026-07-13T00:00:00Z');
       }
     }
-  });
 
-  test('a TV log with neither episode nor episodes fails loudly', async () => {
-    const captured = { body: null as unknown };
-    const result = await Effect.runPromise(
-      Effect.result(logToTrakt(capturingDeps(captured), TV_ITEM, {})),
+    const empty = await Effect.runPromise(
+      Effect.result(logToTrakt(capturingDeps({ body: null }), TV_ITEM, {})),
     );
-    expect(result._tag).toBe('Failure');
+    expect(empty._tag).toBe('Failure');
   });
 });
 
@@ -145,8 +141,8 @@ describe("logToTrakt outcome read (the watchlist add's three-way, on history)", 
     externalIds: { trakt: 42, tmdb: 43 },
   };
 
-  test('an added play is ok', async () => {
-    const result = await Effect.runPromise(
+  test('an added play is ok, a declined rewatch is a skip, and a non-empty not_found fails', async () => {
+    const added = await Effect.runPromise(
       logToTrakt(
         historyDeps({
           added: { movies: 1, episodes: 0 },
@@ -155,11 +151,9 @@ describe("logToTrakt outcome read (the watchlist add's three-way, on history)", 
         movie,
       ),
     );
-    expect(result).toEqual({ status: 'ok' });
-  });
+    expect(added).toEqual({ status: 'ok' });
 
-  test('a rewatch play Trakt declines (Disable Multiple Plays) is a reasoned skip, not not_found', async () => {
-    const result = await Effect.runPromise(
+    const declined = await Effect.runPromise(
       logToTrakt(
         historyDeps({
           added: { movies: 0, episodes: 0 },
@@ -168,11 +162,9 @@ describe("logToTrakt outcome read (the watchlist add's three-way, on history)", 
         movie,
       ),
     );
-    expect(result).toMatchObject({ status: 'skipped' });
-  });
+    expect(declined).toMatchObject({ status: 'skipped' });
 
-  test('a non-empty not_found still fails naming the item', async () => {
-    const result = await Effect.runPromise(
+    const notFound = await Effect.runPromise(
       Effect.flip(
         logToTrakt(
           historyDeps({
@@ -183,8 +175,8 @@ describe("logToTrakt outcome read (the watchlist add's three-way, on history)", 
         ),
       ),
     );
-    expect(result._tag).toBe('ProviderDecodeError');
-    expect((result as { detail: string }).detail).toContain('not_found');
+    expect(notFound._tag).toBe('ProviderDecodeError');
+    expect((notFound as { detail: string }).detail).toContain('not_found');
   });
 });
 
@@ -235,202 +227,143 @@ function json(body: unknown, status = 201, headers: Record<string, string> = {})
     });
 }
 
+const added = (kind: 'movies' | 'shows') =>
+  json({ added: { ...ZERO, [kind]: 1 }, existing: ZERO, not_found: EMPTY_NOT_FOUND });
+
 describe('addToTraktWatchlist', () => {
-  test('a movie posts ids only under `movies` and reports ok when added', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps(
+  test('posts ids only, under `movies` for movies and anime films and `shows` for TV', async () => {
+    for (const [item, kind, body] of [
+      [MOVIE_ITEM, 'movies', { movies: [{ ids: { trakt: 42, tmdb: 43 } }] }],
+      [TV_ITEM, 'shows', { shows: [{ ids: { trakt: 7, tmdb: 8 } }] }],
       [
-        json({
-          added: { ...ZERO, movies: 1 },
-          existing: ZERO,
-          not_found: EMPTY_NOT_FOUND,
-        }),
+        { ...MOVIE_ITEM, type: 'ANIME' as const, isFilm: true },
+        'movies',
+        { movies: [{ ids: { trakt: 42, tmdb: 43 } }] },
       ],
-      calls,
-    );
-
-    const result = await Effect.runPromise(addToTraktWatchlist(deps, MOVIE_ITEM));
-
-    expect(result).toEqual({ status: 'ok' });
-    // Ids and nothing else — no watched_at, no seasons/episodes (R3).
-    expect(calls.bodies[0]).toEqual({ movies: [{ ids: { trakt: 42, tmdb: 43 } }] });
-  });
-
-  test('a TV show posts under `shows`', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps(
-      [
-        json({
-          added: { ...ZERO, shows: 1 },
-          existing: ZERO,
-          not_found: EMPTY_NOT_FOUND,
-        }),
-      ],
-      calls,
-    );
-
-    const result = await Effect.runPromise(addToTraktWatchlist(deps, TV_ITEM));
-
-    expect(result).toEqual({ status: 'ok' });
-    expect(calls.bodies[0]).toEqual({ shows: [{ ids: { trakt: 7, tmdb: 8 } }] });
-  });
-
-  test('an anime film posts as a movie, mirroring the log routing', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps(
-      [
-        json({
-          added: { ...ZERO, movies: 1 },
-          existing: ZERO,
-          not_found: EMPTY_NOT_FOUND,
-        }),
-      ],
-      calls,
-    );
-
-    await Effect.runPromise(
-      addToTraktWatchlist(deps, {
-        ...MOVIE_ITEM,
-        type: 'ANIME' as const,
-        isFilm: true,
-      }),
-    );
-
-    expect(calls.bodies[0]).toHaveProperty('movies');
-  });
-
-  test('a re-add is a reasoned skip, read off `existing` and not a membership query', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps(
-      [
-        json({
-          added: ZERO,
-          existing: { ...ZERO, movies: 1 },
-          not_found: EMPTY_NOT_FOUND,
-        }),
-      ],
-      calls,
-    );
-
-    const result = await Effect.runPromise(addToTraktWatchlist(deps, MOVIE_ITEM));
-
-    expect(result).toEqual({ status: 'skipped', reason: 'already on your watchlist' });
-    // Exactly one request: the idempotency signal is the write's own response
-    // (R16), never a read issued before it.
-    expect(calls.bodies).toHaveLength(1);
-  });
-
-  test('a non-empty not_found fails naming the item', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps(
-      [
-        json({
-          added: ZERO,
-          existing: ZERO,
-          not_found: { ...EMPTY_NOT_FOUND, movies: [{ ids: { tmdb: 43 } }] },
-        }),
-      ],
-      calls,
-    );
-
-    const result = await Effect.runPromise(Effect.result(addToTraktWatchlist(deps, MOVIE_ITEM)));
-
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      expect(result.failure.message).toContain('Sinners');
+    ] as const) {
+      const calls = { bodies: [] as unknown[] };
+      const result = await Effect.runPromise(
+        addToTraktWatchlist(watchlistDeps([added(kind)], calls), item),
+      );
+      expect(result).toEqual({ status: 'ok' });
+      expect(calls.bodies).toEqual([body]);
     }
   });
 
-  test('an all-zero response is a failure, not a silent ok', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps(
-      [json({ added: ZERO, existing: ZERO, not_found: EMPTY_NOT_FOUND })],
-      calls,
+  test('a re-add skips off `existing` in one request; not_found and all-zero responses fail', async () => {
+    const existing = { bodies: [] as unknown[] };
+    const skipped = await Effect.runPromise(
+      addToTraktWatchlist(
+        watchlistDeps(
+          [json({ added: ZERO, existing: { ...ZERO, movies: 1 }, not_found: EMPTY_NOT_FOUND })],
+          existing,
+        ),
+        MOVIE_ITEM,
+      ),
     );
+    expect(skipped).toEqual({ status: 'skipped', reason: 'already on your watchlist' });
+    expect(existing.bodies).toHaveLength(1);
 
-    const result = await Effect.runPromise(Effect.result(addToTraktWatchlist(deps, MOVIE_ITEM)));
-
-    expect(result._tag).toBe('Failure');
-  });
-
-  test('an item with no usable id fails before any request', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps([], calls);
-
-    const result = await Effect.runPromise(
-      Effect.result(addToTraktWatchlist(deps, { ...MOVIE_ITEM, externalIds: { anilist: 1 } })),
+    const notFound = await Effect.runPromise(
+      Effect.result(
+        addToTraktWatchlist(
+          watchlistDeps(
+            [
+              json({
+                added: ZERO,
+                existing: ZERO,
+                not_found: { ...EMPTY_NOT_FOUND, movies: [{ ids: { tmdb: 43 } }] },
+              }),
+            ],
+            { bodies: [] },
+          ),
+          MOVIE_ITEM,
+        ),
+      ),
     );
+    expect(notFound._tag).toBe('Failure');
+    if (notFound._tag === 'Failure') {
+      expect(notFound.failure.message).toContain('Sinners');
+    }
 
-    expect(result._tag).toBe('Failure');
-    expect(calls.bodies).toHaveLength(0);
-  });
-
-  test('a MANGA item never reaches the network', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps([], calls);
-
-    const result = await Effect.runPromise(
-      Effect.result(addToTraktWatchlist(deps, { ...MOVIE_ITEM, type: 'MANGA' as const })),
-    );
-
-    expect(result._tag).toBe('Failure');
-    expect(calls.bodies).toHaveLength(0);
-  });
-
-  test('a 420 is a permanent account-limit failure and is never retried', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps(
-      [
-        () =>
-          new Response('', {
-            status: 420,
-            headers: { 'X-Account-Limit': '100', 'X-Upgrade-URL': 'https://trakt.tv/vip' },
+    const allZero = await Effect.runPromise(
+      Effect.result(
+        addToTraktWatchlist(
+          watchlistDeps([json({ added: ZERO, existing: ZERO, not_found: EMPTY_NOT_FOUND })], {
+            bodies: [],
           }),
-      ],
-      calls,
+          MOVIE_ITEM,
+        ),
+      ),
     );
+    expect(allZero._tag).toBe('Failure');
+  });
 
-    const result = await Effect.runPromise(Effect.result(addToTraktWatchlist(deps, MOVIE_ITEM)));
-
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      expect(result.failure.message).toContain('account limit');
-      expect(result.failure.message).toContain('100');
-      expect(result.failure.message).toContain('https://trakt.tv/vip');
+  test('an item with no usable id or a MANGA item fails before any request', async () => {
+    for (const item of [
+      { ...MOVIE_ITEM, externalIds: { anilist: 1 } },
+      { ...MOVIE_ITEM, type: 'MANGA' as const },
+    ]) {
+      const calls = { bodies: [] as unknown[] };
+      const result = await Effect.runPromise(
+        Effect.result(addToTraktWatchlist(watchlistDeps([], calls), item)),
+      );
+      expect(result._tag).toBe('Failure');
+      expect(calls.bodies).toHaveLength(0);
     }
-    // The account limit is permanent for this request — a retry could only fail
-    // again (and would double the write attempt).
-    expect(calls.bodies).toHaveLength(1);
   });
 
-  test('a 429 retries exactly once through withRateLimitRetry', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps(
-      [
-        rateLimited,
-        json({
-          added: { ...ZERO, movies: 1 },
-          existing: ZERO,
-          not_found: EMPTY_NOT_FOUND,
-        }),
-      ],
-      calls,
+  test('a 420 account limit is never retried; a 429 retries exactly once', async () => {
+    const limited = { bodies: [] as unknown[] };
+    const limit = await Effect.runPromise(
+      Effect.result(
+        addToTraktWatchlist(
+          watchlistDeps(
+            [
+              () =>
+                new Response('', {
+                  status: 420,
+                  headers: { 'X-Account-Limit': '100', 'X-Upgrade-URL': 'https://trakt.tv/vip' },
+                }),
+            ],
+            limited,
+          ),
+          MOVIE_ITEM,
+        ),
+      ),
     );
+    expect(limit._tag).toBe('Failure');
+    if (limit._tag === 'Failure') {
+      expect(limit.failure.message).toContain('account limit');
+      expect(limit.failure.message).toContain('100');
+      expect(limit.failure.message).toContain('https://trakt.tv/vip');
+    }
+    expect(limited.bodies).toHaveLength(1);
 
-    const result = await Effect.runPromise(addToTraktWatchlist(deps, MOVIE_ITEM));
+    const retried = { bodies: [] as unknown[] };
+    const ok = await Effect.runPromise(
+      addToTraktWatchlist(
+        watchlistDeps(
+          [
+            rateLimited,
+            json({ added: { ...ZERO, movies: 1 }, existing: ZERO, not_found: EMPTY_NOT_FOUND }),
+          ],
+          retried,
+        ),
+        MOVIE_ITEM,
+      ),
+    );
+    expect(ok).toEqual({ status: 'ok' });
+    expect(retried.bodies).toHaveLength(2);
 
-    expect(result).toEqual({ status: 'ok' });
-    expect(calls.bodies).toHaveLength(2);
-  });
-
-  test('a second 429 propagates instead of retrying forever', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = watchlistDeps([rateLimited, rateLimited], calls);
-
-    const result = await Effect.runPromise(Effect.result(addToTraktWatchlist(deps, MOVIE_ITEM)));
-
-    expect(result._tag).toBe('Failure');
-    expect(calls.bodies).toHaveLength(2);
+    const twice = { bodies: [] as unknown[] };
+    const failed = await Effect.runPromise(
+      Effect.result(
+        addToTraktWatchlist(watchlistDeps([rateLimited, rateLimited], twice), MOVIE_ITEM),
+      ),
+    );
+    expect(failed._tag).toBe('Failure');
+    expect(twice.bodies).toHaveLength(2);
   });
 });
 
@@ -454,50 +387,49 @@ function removeDeps(responses: Array<() => Response>, calls: { bodies: unknown[]
 }
 
 describe('removeFromTraktWatchlist (plan 0031 R34)', () => {
-  test('a deleted movie reports ok, posting ids only', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = removeDeps(
-      [json({ deleted: { ...ZERO, movies: 1 }, not_found: EMPTY_NOT_FOUND })],
-      calls,
+  test('a delete is ok posting ids only, nothing deleted is a skip, and not_found fails', async () => {
+    const deleted = { bodies: [] as unknown[] };
+    const ok = await Effect.runPromise(
+      removeFromTraktWatchlist(
+        removeDeps(
+          [json({ deleted: { ...ZERO, movies: 1 }, not_found: EMPTY_NOT_FOUND })],
+          deleted,
+        ),
+        MOVIE_ITEM,
+      ),
     );
+    expect(ok).toEqual({ status: 'ok' });
+    expect(deleted.bodies[0]).toEqual({ movies: [{ ids: { trakt: 42, tmdb: 43 } }] });
 
-    const result = await Effect.runPromise(removeFromTraktWatchlist(deps, MOVIE_ITEM));
-
-    expect(result).toEqual({ status: 'ok' });
-    expect(calls.bodies[0]).toEqual({ movies: [{ ids: { trakt: 42, tmdb: 43 } }] });
-  });
-
-  test('nothing deleted and nothing unmatched is a reasoned skip, not a failure', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = removeDeps([json({ deleted: ZERO, not_found: EMPTY_NOT_FOUND })], calls);
-
-    const result = await Effect.runPromise(removeFromTraktWatchlist(deps, MOVIE_ITEM));
-
-    // Trakt matched the item and had nothing to remove — the user's intent
-    // already holds, so this is `skipped`, never an error.
-    expect(result).toEqual({ status: 'skipped', reason: 'was not on your watchlist' });
-    expect(calls.bodies).toHaveLength(1);
-  });
-
-  test('a non-empty not_found fails naming the item', async () => {
-    const calls = { bodies: [] as unknown[] };
-    const deps = removeDeps(
-      [
-        json({
-          deleted: ZERO,
-          not_found: { ...EMPTY_NOT_FOUND, movies: [{ ids: { tmdb: 43 } }] },
-        }),
-      ],
-      calls,
+    const absent = { bodies: [] as unknown[] };
+    const skipped = await Effect.runPromise(
+      removeFromTraktWatchlist(
+        removeDeps([json({ deleted: ZERO, not_found: EMPTY_NOT_FOUND })], absent),
+        MOVIE_ITEM,
+      ),
     );
+    expect(skipped).toEqual({ status: 'skipped', reason: 'was not on your watchlist' });
+    expect(absent.bodies).toHaveLength(1);
 
-    const result = await Effect.runPromise(
-      Effect.result(removeFromTraktWatchlist(deps, MOVIE_ITEM)),
+    const notFound = await Effect.runPromise(
+      Effect.result(
+        removeFromTraktWatchlist(
+          removeDeps(
+            [
+              json({
+                deleted: ZERO,
+                not_found: { ...EMPTY_NOT_FOUND, movies: [{ ids: { tmdb: 43 } }] },
+              }),
+            ],
+            { bodies: [] },
+          ),
+          MOVIE_ITEM,
+        ),
+      ),
     );
-
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      expect(result.failure.message).toContain('Sinners');
+    expect(notFound._tag).toBe('Failure');
+    if (notFound._tag === 'Failure') {
+      expect(notFound.failure.message).toContain('Sinners');
     }
   });
 });
@@ -554,28 +486,26 @@ describe('editTraktPlay', () => {
     return { traktDeps, calls };
   }
 
-  test('adds the play at the new date before it removes the old play', async () => {
-    const { traktDeps, calls } = deps({});
-    expect(await Effect.runPromise(editTraktPlay(traktDeps, edit(501)))).toEqual({ status: 'ok' });
-    expect(calls).toEqual(['POST /sync/history', 'POST /sync/history/remove']);
-  });
+  test('adds the play at the new date before it removes the old one, and removes nothing when the add is declined', async () => {
+    const ok = deps({});
+    expect(await Effect.runPromise(editTraktPlay(ok.traktDeps, edit(501)))).toEqual({
+      status: 'ok',
+    });
+    expect(ok.calls).toEqual(['POST /sync/history', 'POST /sync/history/remove']);
 
-  test('with multiple plays disabled, fails and removes nothing', async () => {
-    const { traktDeps, calls } = deps({ addedFirst: 0 });
-    const exit = await Effect.runPromiseExit(editTraktPlay(traktDeps, edit(502)));
+    const declined = deps({ addedFirst: 0 });
+    const exit = await Effect.runPromiseExit(editTraktPlay(declined.traktDeps, edit(502)));
     expect(exit._tag).toBe('Failure');
-    expect(calls).toEqual(['POST /sync/history']);
+    expect(declined.calls).toEqual(['POST /sync/history']);
   });
 
-  test('a failed or missed remove is final: it reports the kept old play, with no retry', async () => {
+  test('a failed or missed remove keeps the old play; a lost, gateway or unreadable add removes nothing; neither retries', async () => {
     for (const opts of [{ removeFails: true }, { oldGone: true }]) {
       const { traktDeps } = deps(opts);
       const result = await Effect.runPromise(editTraktPlay(traktDeps, edit(503)));
       expect(result).toMatchObject({ status: 'skipped' });
     }
-  });
 
-  test('an add with no answer, a gateway error or an unreadable answer is final, and removes nothing', async () => {
     for (const answer of [
       () => {
         throw new TypeError('Network request failed');

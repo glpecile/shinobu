@@ -39,8 +39,10 @@ function deps(fetchImpl: LetterboxdDeps['fetch'], username = 'davidehrlich'): Le
   return { fetch: fetchImpl, username, session: null };
 }
 
-describe('parseDiaryFeed', () => {
-  test('extracts tmdb id, title, year, diary date, rewatch, and poster', () => {
+describe('Letterboxd diary', () => {
+  const FETCHED = '2026-07-21T12:00:00.000Z';
+
+  test('parses and normalizes feed items with and without a tmdb id', () => {
     const items = parseDiaryFeed(RSS);
     expect(items[0]).toEqual({
       guid: 'letterboxd-review-1407053961',
@@ -54,10 +56,6 @@ describe('parseDiaryFeed', () => {
       posterUrl:
         'https://a.ltrbxd.com/resized/film-poster/1/2/4/9/4/7/5/1249475-the-dink-0-600-0-900-crop.jpg?v=0f00f70cf0',
     });
-  });
-
-  test('an item without a tmdb id still parses on title+year', () => {
-    const items = parseDiaryFeed(RSS);
     expect(items[1]).toMatchObject({
       slug: 'obscure-short',
       title: 'Obscure Short',
@@ -66,15 +64,12 @@ describe('parseDiaryFeed', () => {
       liked: false,
     });
     expect(items[1].tmdbId).toBeUndefined();
-  });
-});
+    expect(
+      parseDiaryFeed(RSS.replace('<letterboxd:memberLike>Yes', '<letterboxd:memberLike>No'))[0]
+        .liked,
+    ).toBe(false);
 
-describe('normalizeDiaryItem', () => {
-  const FETCHED = '2026-07-21T12:00:00.000Z';
-
-  test('a tmdb-bearing item → date-only MOVIE entry with cross-provider ids', () => {
-    const [item] = parseDiaryFeed(RSS);
-    const entry = normalizeDiaryItem(item, FETCHED);
+    const entry = normalizeDiaryItem(items[0], FETCHED);
     expect(entry).toMatchObject({
       id: 'letterboxd-letterboxd-review-1407053961',
       provider: 'letterboxd',
@@ -88,96 +83,41 @@ describe('normalizeDiaryItem', () => {
       externalIds: { letterboxd: 'the-dink', tmdb: 1361774 },
     });
     expect(entry.item.lastUpdated).toBe(FETCHED);
+
+    const bare = normalizeDiaryItem(items[1], FETCHED);
+    expect(bare.liked).toBe(false);
+    expect(bare.item.externalIds.tmdb).toBeUndefined();
+    expect(bare.item.externalIds.letterboxd).toBe('obscure-short');
+    expect(bare.item.year).toBe(2019);
   });
 
-  test('an item without a tmdb id keeps title+year identity, no tmdb', () => {
-    const item = parseDiaryFeed(RSS)[1];
-    const entry = normalizeDiaryItem(item, FETCHED);
-    expect(entry.liked).toBe(false);
-    expect(entry.item.externalIds.tmdb).toBeUndefined();
-    expect(entry.item.externalIds.letterboxd).toBe('obscure-short');
-    expect(entry.item.year).toBe(2019);
-  });
-});
-
-describe('getDiary', () => {
-  test('page 1 fetches the RSS feed and normalizes it', async () => {
+  test('getDiary reads the RSS feed on page 1 and makes no request for page 2+', async () => {
     const requested: string[] = [];
-    const entries = await Effect.runPromise(
-      getDiary(
-        deps(async (input) => {
-          requested.push(String(input));
-          return new Response(RSS, { status: 200 });
-        }),
-        { page: 1 },
-      ),
-    );
+    const recording = deps(async (input) => {
+      requested.push(String(input));
+      return new Response(RSS, { status: 200 });
+    });
+    const entries = await Effect.runPromise(getDiary(recording, { page: 1 }));
     expect(requested).toEqual(['https://letterboxd.com/davidehrlich/rss/']);
     expect(entries).toHaveLength(2);
     expect(entries[0].provider).toBe('letterboxd');
+
+    expect(await Effect.runPromise(getDiary(recording, { page: 2 }))).toEqual([]);
+    expect(requested).toHaveLength(1);
   });
 
-  test('an explicit No in RSS is not a like', async () => {
-    const entries = await Effect.runPromise(
-      getDiary(
-        deps(
-          async () =>
-            new Response(RSS.replace('<letterboxd:memberLike>Yes', '<letterboxd:memberLike>No')),
-        ),
-        { page: 1 },
-      ),
-    );
-    expect(entries[0].liked).toBe(false);
-  });
-
-  test('page 2+ returns [] without a request (RSS is one window)', async () => {
-    let called = false;
-    const entries = await Effect.runPromise(
-      getDiary(
-        deps(async () => {
-          called = true;
-          return new Response(RSS, { status: 200 });
-        }),
-        { page: 2 },
-      ),
-    );
-    expect(entries).toEqual([]);
-    expect(called).toBe(false);
-  });
-
-  test('a private/nonexistent profile (404) is a dead session', async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        getDiary(
-          deps(async () => new Response('', { status: 404 })),
-          { page: 1 },
-        ),
-      ),
-    );
-    expect(error._tag).toBe('ProviderAuthError');
-  });
-
-  test('a non-feed body (private profile HTML) surfaces a decode error', async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        getDiary(
-          deps(async () => new Response('<html>Not found</html>', { status: 200 })),
-          { page: 1 },
-        ),
-      ),
-    );
-    expect(error._tag).toBe('ProviderDecodeError');
-  });
-
-  test('a missing username fails as a dead session, never empty-success', async () => {
-    const error = await Effect.runPromise(
-      Effect.flip(
-        getDiary(
-          deps(async () => new Response(RSS), ''),
-          { page: 1 },
-        ),
-      ),
-    );
-    expect(error._tag).toBe('ProviderAuthError');
+  test('getDiary fails on a dead profile, a non-feed body, or a missing username', async () => {
+    const cases = [
+      [deps(async () => new Response('', { status: 404 })), 'ProviderAuthError'],
+      [
+        deps(async () => new Response('<html>Not found</html>', { status: 200 })),
+        'ProviderDecodeError',
+      ],
+      [deps(async () => new Response(RSS), ''), 'ProviderAuthError'],
+    ] as const;
+    for (const [row, [d, tag]] of cases.entries()) {
+      const error = await Effect.runPromise(Effect.flip(getDiary(d, { page: 1 })));
+      expect({ row, tag: error._tag }).toEqual({ row, tag });
+    }
   });
 });

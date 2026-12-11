@@ -19,33 +19,6 @@ const watched = (watchedSeasons: number): SerializdWatchedShow => ({
   totalSeasons: 5,
 });
 
-test('a watching show is added to Paused and leaves Currently Watching, and an untracked or completed one is a skip', async () => {
-  const calls: Array<[string, unknown]> = [];
-  const deps: SerializdDeps = {
-    session,
-    baseUrl: 'https://api.test',
-    fetch: async (url, init) => {
-      calls.push([String(url), JSON.parse(String(init?.body))]);
-      return new Response('');
-    },
-  };
-  const paused = await Effect.runPromise(
-    setSerializdTrackingStatus(deps, item, 'watching', 'paused'),
-  );
-  const skipped = await Effect.runPromise(setSerializdTrackingStatus(deps, item, null, 'dropped'));
-  const completed = await Effect.runPromise(
-    setSerializdTrackingStatus(deps, item, 'completed', 'paused'),
-  );
-
-  expect(paused).toEqual({ status: 'ok' });
-  expect(calls).toEqual([
-    ['https://api.test/paused_shows', { show_id: 1396 }],
-    ['https://api.test/currently_watching/remove', { show_id: 1396 }],
-  ]);
-  expect(skipped).toEqual({ status: 'skipped', reason: 'not in your Serializd library' });
-  expect(completed).toEqual({ status: 'skipped', reason: 'Serializd tracks this as completed' });
-});
-
 test('a status comes from every page of the three lists, then from watched seasons', async () => {
   const calls: string[] = [];
   const lists = await Effect.runPromise(
@@ -78,9 +51,34 @@ test('a status comes from every page of the three lists, then from watched seaso
   expect(serializdTrackingState(lists, 8, undefined)).toBeNull();
 });
 
-test('a log moves a paused show to Currently Watching, and sends nothing for a show on neither list', async () => {
-  const posts: string[] = [];
+test('pausing moves a watching show off Currently Watching, logging resumes a paused one, and other states are skipped', async () => {
+  const calls: Array<[string, unknown]> = [];
   const deps: SerializdDeps = {
+    session,
+    baseUrl: 'https://api.test',
+    fetch: async (url, init) => {
+      calls.push([String(url), JSON.parse(String(init?.body))]);
+      return new Response('');
+    },
+  };
+  const paused = await Effect.runPromise(
+    setSerializdTrackingStatus(deps, item, 'watching', 'paused'),
+  );
+  const skipped = await Effect.runPromise(setSerializdTrackingStatus(deps, item, null, 'dropped'));
+  const completed = await Effect.runPromise(
+    setSerializdTrackingStatus(deps, item, 'completed', 'paused'),
+  );
+
+  expect(paused).toEqual({ status: 'ok' });
+  expect(calls).toEqual([
+    ['https://api.test/paused_shows', { show_id: 1396 }],
+    ['https://api.test/currently_watching/remove', { show_id: 1396 }],
+  ]);
+  expect(skipped).toEqual({ status: 'skipped', reason: 'not in your Serializd library' });
+  expect(completed).toEqual({ status: 'skipped', reason: 'Serializd tracks this as completed' });
+
+  const posts: string[] = [];
+  const resumeDeps: SerializdDeps = {
     session,
     baseUrl: 'https://api.test',
     fetch: async (url, init) => {
@@ -92,8 +90,8 @@ test('a log moves a paused show to Currently Watching, and sends nothing for a s
       });
     },
   };
-  await Effect.runPromise(resumeOnSerializd(deps, 1396));
-  await Effect.runPromise(resumeOnSerializd(deps, 8));
+  await Effect.runPromise(resumeOnSerializd(resumeDeps, 1396));
+  await Effect.runPromise(resumeOnSerializd(resumeDeps, 8));
 
   expect(posts).toEqual(['/currently_watching', '/paused_shows/remove']);
 });

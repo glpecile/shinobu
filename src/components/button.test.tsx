@@ -48,31 +48,33 @@ mock.module('@/lib/motion', () => ({
 mock.module('@/lib/theme-color', () => ({ useThemeColor: () => '#000' }));
 const { Button } = await import('./button');
 
-test('Button sets its own label, or Android keeps "busy" on it after loading', () => {
-  const view = render(<Button label="Log S1E12" onPress={() => {}} />);
-  try {
-    expect(view.getByRole('button').getAttribute('aria-label')).toBe('Log S1E12');
-  } finally {
-    view.unmount();
+test('Button names itself by its label, once when morphing and still while an icon-only button loads', async () => {
+  {
+    const view = render(<Button label="Log S1E12" onPress={() => {}} />);
+    try {
+      expect(view.getByRole('button').getAttribute('aria-label')).toBe('Log S1E12');
+    } finally {
+      view.unmount();
+    }
   }
-});
 
-test('a morphing Button reads its label once, not the copies MorphText measures', () => {
-  const view = render(<Button label="Show more" morphLabel onPress={() => {}} />);
-  try {
-    expect(view.getByRole('button', { name: 'Show more' })).toBeDefined();
-  } finally {
-    view.unmount();
+  {
+    const view = render(<Button label="Show more" morphLabel onPress={() => {}} />);
+    try {
+      expect(view.getByRole('button', { name: 'Show more' })).toBeDefined();
+    } finally {
+      view.unmount();
+    }
   }
-});
 
-test('an icon-only Button keeps its label while it loads', () => {
-  const view = render(
-    <Button iconOnly label="Like" loading loadingLabel="Saving…" onPress={() => {}} />,
-  );
-  try {
-    expect(view.getByRole('button', { name: 'Like' })).toBeDefined();
-  } finally {
-    view.unmount();
+  {
+    const view = render(
+      <Button iconOnly label="Like" loading loadingLabel="Saving…" onPress={() => {}} />,
+    );
+    try {
+      expect(view.getByRole('button', { name: 'Like' })).toBeDefined();
+    } finally {
+      view.unmount();
+    }
   }
 });

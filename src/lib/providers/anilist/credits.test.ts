@@ -20,7 +20,7 @@ const DEPS = {
 };
 
 describe('getAnimeCredits', () => {
-  test('normalizes Japanese voice actors, merged staff roles, and studios', async () => {
+  test('normalizes voice actors, merged staff roles and studios; tolerates no media', async () => {
     const fetch = mockFetch({
       data: {
         Media: {
@@ -102,13 +102,11 @@ describe('getAnimeCredits', () => {
     expect(credits.studios).toEqual([
       { id: 'anilist-studio-3', name: 'Science SARU', anilistId: 3 },
     ]);
-  });
-
-  test('tolerates a missing media response', async () => {
-    const fetch = mockFetch({ data: { Media: null } });
 
     await expect(
-      Effect.runPromise(getAnimeCredits({ ...DEPS, fetch }, { mediaId: 1 })),
+      Effect.runPromise(
+        getAnimeCredits({ ...DEPS, fetch: mockFetch({ data: { Media: null } }) }, { mediaId: 1 }),
+      ),
     ).resolves.toEqual({ cast: [], crew: [], studios: [] });
   });
 });

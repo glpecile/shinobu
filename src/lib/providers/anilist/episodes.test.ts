@@ -14,7 +14,15 @@ function mockFetch(response: unknown): HttpFetch {
     }) as Awaited<ReturnType<HttpFetch>>;
 }
 
-const DEPS = { fetch: mockFetch({}), tokens: { get: () => null, set: () => {}, clear: () => {} } };
+const DEPS = {
+  fetch: mockFetch({}),
+  tokens: { get: () => null, set: () => {}, clear: () => {} },
+};
+
+const episodesFor = (Media: unknown) =>
+  Effect.runPromise(
+    getAnimeEpisodes({ ...DEPS, fetch: mockFetch({ data: { Media } }) }, { mediaId: 1 }),
+  );
 
 describe('getAnimeEpisodes', () => {
   test('follows airing pageInfo so episodes beyond the connection cap retain their dates', async () => {
@@ -44,29 +52,28 @@ describe('getAnimeEpisodes', () => {
     expect(season.episodes[0].firstAired).toBe(new Date(1_000_000_000 * 1000).toISOString());
     expect(season.episodes[25].firstAired).toBe(new Date(1_000_086_400 * 1000).toISOString());
   });
-  test('joins airing dates to numbered streaming titles even when newest-first with duplicates', async () => {
-    const fetch = mockFetch({
-      data: {
-        Media: {
-          episodes: 2,
-          duration: 24,
-          airingSchedule: {
-            edges: [
-              { node: { episode: 1, airingAt: 1_000_000_000 } },
-              { node: { episode: 2, airingAt: 1_000_086_400 } },
-            ],
-          },
-          streamingEpisodes: [
-            { title: 'Episode 2 - The Second Case', thumbnail: 'https://img/2.jpg' },
-            { title: 'Episode 1 - The First Case', thumbnail: 'https://img/1.jpg' },
-            { title: 'Episode 2 - The Second Case', thumbnail: 'https://other/2.jpg' },
-          ],
-        },
+  test('builds episodes from streaming titles, the airing schedule and release dates', async () => {
+    const season = await episodesFor({
+      episodes: 2,
+      duration: 24,
+      airingSchedule: {
+        edges: [
+          { node: { episode: 1, airingAt: 1_000_000_000 } },
+          { node: { episode: 2, airingAt: 1_000_086_400 } },
+        ],
       },
+      streamingEpisodes: [
+        {
+          title: 'Episode 2 - The Second Case',
+          thumbnail: 'https://img/2.jpg',
+        },
+        { title: 'Episode 1 - The First Case', thumbnail: 'https://img/1.jpg' },
+        {
+          title: 'Episode 2 - The Second Case',
+          thumbnail: 'https://other/2.jpg',
+        },
+      ],
     });
-
-    const season = await Effect.runPromise(getAnimeEpisodes({ ...DEPS, fetch }, { mediaId: 1 }));
-
     expect(season.number).toBe(1);
     expect(season.title).toBe('Episodes');
     expect(season.episodes).toHaveLength(2);
@@ -82,81 +89,49 @@ describe('getAnimeEpisodes', () => {
       runtime: 24,
       firstAired: new Date(1_000_086_400 * 1000).toISOString(),
     });
-  });
 
-  test('falls back to synthetic titles when streaming titles have no episode identity', async () => {
-    const fetch = mockFetch({
-      data: {
-        Media: {
-          episodes: 1,
-          duration: null,
-          airingSchedule: { edges: [] },
-          streamingEpisodes: [{ title: 'Unnumbered title', thumbnail: '' }],
-        },
+    const unnumbered = await episodesFor({
+      episodes: 1,
+      duration: null,
+      airingSchedule: { edges: [] },
+      streamingEpisodes: [{ title: 'Unnumbered title', thumbnail: '' }],
+    });
+    expect(unnumbered.episodes).toHaveLength(1);
+    expect(unnumbered.episodes[0].title).toBe('Episode 1');
+    expect(unnumbered.episodes[0].runtime).toBeUndefined();
+    expect(unnumbered.episodes[0].firstAired).toBeUndefined();
+
+    const ongoing = await episodesFor({
+      episodes: null,
+      duration: 24,
+      airingSchedule: {
+        edges: [
+          { node: { episode: 1, airingAt: 1_000_000_000 } },
+          { node: { episode: 2, airingAt: 1_000_086_400 } },
+          { node: { episode: 3, airingAt: 1_000_172_800 } },
+        ],
+      },
+      streamingEpisodes: null,
+    });
+    expect(ongoing.episodes.map((episode) => episode.number)).toEqual([1, 2, 3]);
+
+    const singleDay = await episodesFor({
+      episodes: 3,
+      duration: 27,
+      streamingEpisodes: null,
+      status: 'FINISHED',
+      startDate: { year: 2026, month: 1, day: 15 },
+      endDate: { year: 2026, month: 1, day: 15 },
+      airingSchedule: {
+        edges: [{ node: { episode: 1, airingAt: 1_768_464_000 } }],
       },
     });
-
-    const season = await Effect.runPromise(getAnimeEpisodes({ ...DEPS, fetch }, { mediaId: 1 }));
-
-    expect(season.episodes).toHaveLength(1);
-    expect(season.episodes[0].title).toBe('Episode 1');
-    expect(season.episodes[0].runtime).toBeUndefined();
-    expect(season.episodes[0].firstAired).toBeUndefined();
-  });
-
-  test('uses scheduled episodes while an ongoing anime has no final count', async () => {
-    const fetch = mockFetch({
-      data: {
-        Media: {
-          episodes: null,
-          duration: 24,
-          airingSchedule: {
-            edges: [
-              { node: { episode: 1, airingAt: 1_000_000_000 } },
-              { node: { episode: 2, airingAt: 1_000_086_400 } },
-              { node: { episode: 3, airingAt: 1_000_172_800 } },
-            ],
-          },
-          streamingEpisodes: null,
-        },
-      },
-    });
-
-    const season = await Effect.runPromise(getAnimeEpisodes({ ...DEPS, fetch }, { mediaId: 1 }));
-
-    expect(season.episodes).toHaveLength(3);
-    expect(season.episodes.map((episode) => episode.number)).toEqual([1, 2, 3]);
-  });
-
-  test('dates every episode of a finished single-day release from its start date', async () => {
-    const fetch = mockFetch({
-      data: {
-        Media: {
-          episodes: 3,
-          duration: 27,
-          streamingEpisodes: null,
-          status: 'FINISHED',
-          startDate: { year: 2026, month: 1, day: 15 },
-          endDate: { year: 2026, month: 1, day: 15 },
-          airingSchedule: { edges: [{ node: { episode: 1, airingAt: 1_768_464_000 } }] },
-        },
-      },
-    });
-
-    const season = await Effect.runPromise(getAnimeEpisodes({ ...DEPS, fetch }, { mediaId: 1 }));
-
-    expect(season.episodes.map((episode) => episode.firstAired)).toEqual([
+    expect(singleDay.episodes.map((episode) => episode.firstAired)).toEqual([
       new Date(1_768_464_000 * 1000).toISOString(),
       '2026-01-15',
       '2026-01-15',
     ]);
-  });
 
-  test('tolerates a null Media response', async () => {
-    const fetch = mockFetch({ data: { Media: null } });
-
-    const season = await Effect.runPromise(getAnimeEpisodes({ ...DEPS, fetch }, { mediaId: 1 }));
-
-    expect(season.episodes).toHaveLength(0);
+    expect((await episodesFor(null)).episodes).toHaveLength(0);
   });
 });
