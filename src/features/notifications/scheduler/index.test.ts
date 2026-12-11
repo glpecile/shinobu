@@ -63,7 +63,7 @@ test('a newer mute or master-off wins over an in-flight replacement', async () =
   }
 });
 
-test('a failed native write leaves the same batch retryable', async () => {
+test('a failed native write stays retryable; the hash lands only after every write and clears on cancel', async () => {
   schedule = async () => {
     throw new Error('Native scheduling failed');
   };
@@ -74,9 +74,9 @@ test('a failed native write leaves the same batch retryable', async () => {
   schedule = defaultSchedule;
   expect(await replaceScheduledNotifications([candidate])).toBe('replaced');
   expect(pending).toEqual(['A release']);
-});
 
-test('the hash is stored only after every notification is scheduled and clears on cancel', async () => {
+  store.clear();
+  pending.length = 0;
   store.set('notifications.scheduleHash', 'stale');
   const started = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();

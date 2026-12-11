@@ -68,7 +68,7 @@ const run = <A>(effect: Effect.Effect<A, unknown>) => Effect.runPromise(Effect.r
 const DRAFT = { name: 'Dazai', description: '', privacy: 3, ranked: false } as const;
 
 describe('createHardcoverList', () => {
-  test('the list is created first, then the books in order, and a refused book is reported', async () => {
+  test('the list is created first, then the books in order; a refused book is reported, and a refused list or bad input adds nothing', async () => {
     const { deps, mutations } = hardcover({
       answer: ({ variables }) =>
         (variables.object as { book_id?: number }).book_id === 2 ? { id: null } : undefined,
@@ -93,42 +93,32 @@ describe('createHardcoverList', () => {
       { name: 'insert_list_book', variables: { object: { list_id: 900, book_id: 2 } } },
       { name: 'insert_list_book', variables: { object: { list_id: 900, book_id: 3 } } },
     ]);
-  });
 
-  test('errors on the list fail the create and add no book', async () => {
-    const { deps, mutations } = hardcover({
-      answer: () => ({ errors: ['Name is taken'], id: null }),
-    });
-
-    const result = await run(createHardcoverList(deps, { ...DRAFT, items: [BOOK] }));
-
-    expect(result).toMatchObject({
+    const taken = hardcover({ answer: () => ({ errors: ['Name is taken'], id: null }) });
+    const takenResult = await run(createHardcoverList(taken.deps, { ...DRAFT, items: [BOOK] }));
+    expect(takenResult).toMatchObject({
       _tag: 'Failure',
       failure: { _tag: 'ProviderNetworkError', retryable: false },
     });
-    expect(mutations).toHaveLength(1);
-  });
+    expect(taken.mutations).toHaveLength(1);
 
-  test('a book with no Hardcover id, or a ninth book, sends nothing', async () => {
-    const { deps, mutations } = hardcover();
-
+    const invalid = hardcover();
     const noId = await run(
-      createHardcoverList(deps, { ...DRAFT, items: [{ ...BOOK, externalIds: {} }] }),
+      createHardcoverList(invalid.deps, { ...DRAFT, items: [{ ...BOOK, externalIds: {} }] }),
     );
     const tooMany = await run(
-      createHardcoverList(deps, {
+      createHardcoverList(invalid.deps, {
         ...DRAFT,
         items: Array.from({ length: 9 }, (_, i) => book(i + 1, 'Book')),
       }),
     );
-
     expect([noId._tag, tooMany._tag]).toEqual(['Failure', 'Failure']);
-    expect(mutations).toEqual([]);
+    expect(invalid.mutations).toEqual([]);
   });
 });
 
 describe('list edits', () => {
-  test('an update sends every current field with the new name and description', async () => {
+  test('an update sends every current field with the new name and description, and a delete that does not succeed fails', async () => {
     const { deps, mutations } = hardcover({
       reads: {
         ListInput: {
@@ -168,18 +158,14 @@ describe('list edits', () => {
         },
       },
     ]);
-  });
 
-  test('a delete that does not succeed fails', async () => {
-    const { deps, mutations } = hardcover({ answer: () => ({ success: false }) });
-
-    const result = await run(deleteHardcoverList(deps, 7));
-
-    expect(result).toMatchObject({
+    const deletion = hardcover({ answer: () => ({ success: false }) });
+    const deleted = await run(deleteHardcoverList(deletion.deps, 7));
+    expect(deleted).toMatchObject({
       _tag: 'Failure',
       failure: { _tag: 'ProviderNetworkError', retryable: false },
     });
-    expect(mutations).toEqual([{ name: 'delete_list', variables: { id: 7 } }]);
+    expect(deletion.mutations).toEqual([{ name: 'delete_list', variables: { id: 7 } }]);
   });
 });
 
@@ -199,42 +185,28 @@ const row = (id: number, membership: { id: number }[]) => ({
 });
 
 describe('list books', () => {
-  test('a book already in the list answers its row and sends no mutation', async () => {
-    const { deps, mutations } = hardcover({ reads: { ListEntry: { list_books: [{ id: 55 }] } } });
+  test('an add inserts only a book not already listed, a removal sends the row id, and membership carries the row id', async () => {
+    const present = hardcover({ reads: { ListEntry: { list_books: [{ id: 55 }] } } });
+    const existing = await run(addBookToHardcoverList(present.deps, { listId: 7, item: BOOK }));
+    expect(existing).toMatchObject({ success: { entryId: '55' } });
+    expect(present.mutations).toEqual([]);
 
-    const result = await run(addBookToHardcoverList(deps, { listId: 7, item: BOOK }));
-
-    expect(result).toMatchObject({ success: { entryId: '55' } });
-    expect(mutations).toEqual([]);
-  });
-
-  test('a book that is not in the list is inserted', async () => {
-    const { deps, mutations } = hardcover({ reads: { ListEntry: { list_books: [] } } });
-
-    const result = await run(addBookToHardcoverList(deps, { listId: 7, item: BOOK }));
-
-    expect(result).toMatchObject({ success: { entryId: '900' } });
-    expect(mutations).toEqual([
+    const absent = hardcover({ reads: { ListEntry: { list_books: [] } } });
+    const inserted = await run(addBookToHardcoverList(absent.deps, { listId: 7, item: BOOK }));
+    expect(inserted).toMatchObject({ success: { entryId: '900' } });
+    expect(absent.mutations).toEqual([
       { name: 'insert_list_book', variables: { object: { list_id: 7, book_id: 427578 } } },
     ]);
-  });
 
-  test('a removal sends the row id', async () => {
-    const { deps, mutations } = hardcover();
+    const removal = hardcover();
+    await run(removeBookFromHardcoverList(removal.deps, 55));
+    expect(removal.mutations).toEqual([{ name: 'delete_list_book', variables: { id: 55 } }]);
 
-    await run(removeBookFromHardcoverList(deps, 55));
-
-    expect(mutations).toEqual([{ name: 'delete_list_book', variables: { id: 55 } }]);
-  });
-
-  test('membership carries the row id of a list that holds the book, and null otherwise', async () => {
-    const { deps } = hardcover({
+    const membership = hardcover({
       reads: { BookMembership: { me: [{ lists: [row(7, [{ id: 55 }]), row(8, [])] }] } },
     });
-
-    const result = await run(getHardcoverListMembership(deps, 427578));
-
-    expect(result).toMatchObject({
+    const lists = await run(getHardcoverListMembership(membership.deps, 427578));
+    expect(lists).toMatchObject({
       success: [
         { id: '7', title: 'Dazai', entryId: '55' },
         { id: '8', entryId: null },

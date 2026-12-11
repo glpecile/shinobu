@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import {
   emitTabPress,
@@ -18,35 +18,35 @@ function subscribe(seen: string[]): () => void {
   return onTabDoubleTap((tab) => seen.push(tab));
 }
 
-describe('emitTabPress', () => {
-  test('two presses inside the window are a double tap', () => {
+test('only two presses of the same tab inside the window are a double tap, and a triple tap fires once', async () => {
+  {
     const seen: string[] = [];
     const stop = subscribe(seen);
     emitTabPress('fast', 0);
     emitTabPress('fast', 200);
     stop();
     expect(seen).toEqual(['fast']);
-  });
+  }
 
-  test('two slow presses are two single taps', () => {
+  {
     const seen: string[] = [];
     const stop = subscribe(seen);
     emitTabPress('slow', 0);
     emitTabPress('slow', TAB_DOUBLE_TAP_MS);
     stop();
     expect(seen).toEqual([]);
-  });
+  }
 
-  test('two different tabs are never a double tap', () => {
+  {
     const seen: string[] = [];
     const stop = subscribe(seen);
     emitTabPress('home', 0);
     emitTabPress('log', 100);
     stop();
     expect(seen).toEqual([]);
-  });
+  }
 
-  test('a triple tap fires once, not twice', () => {
+  {
     const seen: string[] = [];
     const stop = subscribe(seen);
     emitTabPress('triple', 0);
@@ -54,18 +54,16 @@ describe('emitTabPress', () => {
     emitTabPress('triple', 200);
     stop();
     expect(seen).toEqual(['triple']);
-  });
+  }
 });
 
-describe('runTabRefresh', () => {
-  test('a refresh that throws still clears the tab', async () => {
-    await runTabRefresh('throws', () => {
-      throw new Error('offline');
-    });
-    expect(isTabRefreshing('throws')).toBe(false);
+test('a tab refresh runs once at a time and clears even when it throws', async () => {
+  await runTabRefresh('throws', () => {
+    throw new Error('offline');
   });
+  expect(isTabRefreshing('throws')).toBe(false);
 
-  test('a second refresh of a running tab does not start', async () => {
+  {
     let calls = 0;
     const { promise, resolve } = Promise.withResolvers<void>();
     const first = runTabRefresh('busy', () => {
@@ -80,5 +78,5 @@ describe('runTabRefresh', () => {
     await first;
     expect(calls).toBe(1);
     expect(isTabRefreshing('busy')).toBe(false);
-  });
+  }
 });

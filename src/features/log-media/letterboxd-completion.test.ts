@@ -33,7 +33,7 @@ const seasons: NormalizedSeason[] = [
 ];
 const watched = new Set(['1-1', '1-2']);
 
-test('completion offers the linked whole-entry confirmation', () => {
+test('completion offers the linked whole-entry confirmation only after a clean finale', () => {
   const request = letterboxdCompletionRequest(show, film, catalogue, seasons, watched);
   expect(request?.item.id).toBe('letterboxd-beast-boy-lone-wolf');
 });
@@ -54,38 +54,51 @@ test('only a clean canonical finale can bridge the pre-write snapshot; a rewatch
   ).toBeNull();
 });
 
-test.each([
-  ['returning series', film, { ...catalogue, seriesEnded: false }, seasons, watched],
-  ['unknown status', film, { ...catalogue, seriesEnded: undefined }, seasons, watched],
-  ['unconfirmed relationship', { ...film, tmdbTvVariant: undefined }, catalogue, seasons, watched],
-  ['other series', { ...film, tmdbTvVariant: 8 }, catalogue, seasons, watched],
-  ['episode gap', film, catalogue, seasons, new Set(['1-2'])],
-  ['incomplete catalogue', film, { ...catalogue, totalEpisodes: 3 }, seasons, watched],
-  ['unknown total', film, { ...catalogue, totalEpisodes: undefined }, seasons, watched],
-  ['missing seasons', film, catalogue, undefined, watched],
-  [
-    'unaired finale',
-    film,
-    catalogue,
+test('a partial or unconfirmed series cannot trigger a whole-series log', () => {
+  const cases = [
+    ['returning series', film, { ...catalogue, seriesEnded: false }, seasons, watched],
+    ['unknown status', film, { ...catalogue, seriesEnded: undefined }, seasons, watched],
     [
-      {
-        ...seasons[0],
-        episodes: [
-          { number: 1, title: 'First', firstAired: '2024-10-28' },
-          { number: 2, title: 'Last', firstAired: '2099-01-01' },
-        ],
-      },
+      'unconfirmed relationship',
+      { ...film, tmdbTvVariant: undefined },
+      catalogue,
+      seasons,
+      watched,
     ],
-    watched,
-  ],
-] as const)('%s cannot trigger a whole-series log', (_reason, entry, metadata, layout, keys) => {
-  expect(
-    letterboxdCompletionRequest(
-      show,
-      entry,
-      metadata,
-      layout?.map((season) => ({ ...season, episodes: [...season.episodes] })),
-      keys,
-    ),
-  ).toBeNull();
+    ['other series', { ...film, tmdbTvVariant: 8 }, catalogue, seasons, watched],
+    ['episode gap', film, catalogue, seasons, new Set(['1-2'])],
+    ['incomplete catalogue', film, { ...catalogue, totalEpisodes: 3 }, seasons, watched],
+    ['unknown total', film, { ...catalogue, totalEpisodes: undefined }, seasons, watched],
+    ['missing seasons', film, catalogue, undefined, watched],
+    [
+      'unaired finale',
+      film,
+      catalogue,
+      [
+        {
+          ...seasons[0],
+          episodes: [
+            { number: 1, title: 'First', firstAired: '2024-10-28' },
+            { number: 2, title: 'Last', firstAired: '2099-01-01' },
+          ],
+        },
+      ],
+      watched,
+    ],
+  ] as const;
+  for (const [reason, entry, metadata, layout, keys] of cases) {
+    expect({
+      reason,
+      request: letterboxdCompletionRequest(
+        show,
+        entry,
+        metadata,
+        layout?.map((season) => ({
+          ...season,
+          episodes: [...season.episodes],
+        })),
+        keys,
+      ),
+    }).toEqual({ reason, request: null });
+  }
 });

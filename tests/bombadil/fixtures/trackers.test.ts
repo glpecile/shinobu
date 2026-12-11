@@ -46,38 +46,42 @@ const hardcover = {
 };
 const run = Effect.runPromise;
 
-test('Simkl: a library with something in progress, planned and finished', async () => {
-  const { shows, movies } = await run(getAllItems(simkl));
-  const statuses = new Set([...shows, ...movies].map((entry) => entry.status));
-  expect([...statuses].toSorted()).toEqual(
-    expect.arrayContaining(['completed', 'plantowatch', 'watching']),
-  );
-  expect((await run(getAllItems(simkl, { status: 'watching' }))).movies).toEqual([]);
-});
-
-test('AniList: a viewer with a library and activity', async () => {
-  const viewer = await run(getViewer(anilist));
-  expect((await run(getCurrentAnime(anilist, { viewerId: viewer.id }))).length).toBeGreaterThan(0);
-  expect((await run(getCurrentManga(anilist, { viewerId: viewer.id }))).length).toBeGreaterThan(0);
-  expect((await run(getAniListLibrary(anilist, viewer.id))).length).toBeGreaterThan(0);
-  const activity = await run(getListActivity(anilist, { viewerId: viewer.id, page: 1 }));
-  expect(activity.entries.length).toBeGreaterThan(0);
-});
-
-test('Letterboxd: lists, a list and a watchlist', async () => {
-  for (const kind of ['created', 'liked'] as const) {
-    expect((await run(getListsPage(letterboxd, { kind, page: 1 }))).lists.length).toBeGreaterThan(
-      2,
+test('tracker fixtures answer every Simkl, AniList, Letterboxd, Serializd and Hardcover read the UI sweep makes', async () => {
+  {
+    const { shows, movies } = await run(getAllItems(simkl));
+    const statuses = new Set([...shows, ...movies].map((entry) => entry.status));
+    expect([...statuses].toSorted()).toEqual(
+      expect.arrayContaining(['completed', 'plantowatch', 'watching']),
     );
+    expect((await run(getAllItems(simkl, { status: 'watching' }))).movies).toEqual([]);
   }
-  const list = await run(
-    getListFilmsPage(letterboxd, { owner: 'fixture', slug: 'list-1', page: 1 }),
-  );
-  expect(list.items.length).toBeGreaterThan(20);
-  expect((await run(getWatchlist(letterboxd))).length).toBeGreaterThan(5);
-});
 
-test('Serializd: lists, a list, a diary and upcoming episodes', async () => {
+  {
+    const viewer = await run(getViewer(anilist));
+    expect((await run(getCurrentAnime(anilist, { viewerId: viewer.id }))).length).toBeGreaterThan(
+      0,
+    );
+    expect((await run(getCurrentManga(anilist, { viewerId: viewer.id }))).length).toBeGreaterThan(
+      0,
+    );
+    expect((await run(getAniListLibrary(anilist, viewer.id))).length).toBeGreaterThan(0);
+    const activity = await run(getListActivity(anilist, { viewerId: viewer.id, page: 1 }));
+    expect(activity.entries.length).toBeGreaterThan(0);
+  }
+
+  {
+    for (const kind of ['created', 'liked'] as const) {
+      expect((await run(getListsPage(letterboxd, { kind, page: 1 }))).lists.length).toBeGreaterThan(
+        2,
+      );
+    }
+    const list = await run(
+      getListFilmsPage(letterboxd, { owner: 'fixture', slug: 'list-1', page: 1 }),
+    );
+    expect(list.items.length).toBeGreaterThan(20);
+    expect((await run(getWatchlist(letterboxd))).length).toBeGreaterThan(5);
+  }
+
   for (const kind of ['created', 'liked'] as const) {
     const page = await run(
       getSerializdListsPage(serializd, { username: 'fixture', kind, page: 1 }),
@@ -87,30 +91,30 @@ test('Serializd: lists, a list, a diary and upcoming episodes', async () => {
   expect((await run(getSerializdList(serializd, '701'))).entries.length).toBeGreaterThan(10);
   expect((await run(getSerializdDiary(serializd, { page: 1 }))).entries.length).toBeGreaterThan(5);
   expect((await run(getSerializdUpcoming(serializd))).length).toBeGreaterThan(1);
-});
 
-test('Hardcover: a library, a journal, lists, a book and an author', async () => {
-  const viewer = await run(hardcoverReads.getViewer(hardcover));
-  const library = await run(hardcoverReads.getLibrary(hardcover));
-  expect(new Set(library.map((entry) => entry.statusId)).size).toBeGreaterThan(1);
-  const journal = await run(
-    hardcoverReads.getReadingJournal(hardcover, { userId: viewer.id, page: 1, perPage: 50 }),
-  );
-  expect(journal.entries.length).toBeGreaterThan(2);
-  for (const kind of ['created', 'liked'] as const) {
-    expect((await run(getHardcoverLists(hardcover, kind))).length).toBeGreaterThan(2);
+  {
+    const viewer = await run(hardcoverReads.getViewer(hardcover));
+    const library = await run(hardcoverReads.getLibrary(hardcover));
+    expect(new Set(library.map((entry) => entry.statusId)).size).toBeGreaterThan(1);
+    const journal = await run(
+      hardcoverReads.getReadingJournal(hardcover, { userId: viewer.id, page: 1, perPage: 50 }),
+    );
+    expect(journal.entries.length).toBeGreaterThan(2);
+    for (const kind of ['created', 'liked'] as const) {
+      expect((await run(getHardcoverLists(hardcover, kind))).length).toBeGreaterThan(2);
+    }
+    const list = await run(getHardcoverList(hardcover, { id: 501, viewerId: viewer.id, page: 1 }));
+    expect(list.mine && list.list.ranked).toBe(true);
+    expect(list.entries.length).toBeGreaterThan(20);
+    expect((await run(hardcoverReads.getBook(hardcover, 1001))).authors.length).toBeGreaterThan(0);
+    expect((await run(hardcoverReads.getBookEntry(hardcover, 1001)))?.openRead).not.toBeNull();
+    expect(
+      (await run(hardcoverReads.getAuthor(hardcover, { id: 77 }))).rows.length,
+    ).toBeGreaterThan(0);
+    expect(
+      (await run(hardcoverReads.searchBooks(hardcover, { query: 'a', perPage: 20 }))).length,
+    ).toBeGreaterThan(5);
   }
-  const list = await run(getHardcoverList(hardcover, { id: 501, viewerId: viewer.id, page: 1 }));
-  expect(list.mine && list.list.ranked).toBe(true);
-  expect(list.entries.length).toBeGreaterThan(20);
-  expect((await run(hardcoverReads.getBook(hardcover, 1001))).authors.length).toBeGreaterThan(0);
-  expect((await run(hardcoverReads.getBookEntry(hardcover, 1001)))?.openRead).not.toBeNull();
-  expect((await run(hardcoverReads.getAuthor(hardcover, { id: 77 }))).rows.length).toBeGreaterThan(
-    0,
-  );
-  expect(
-    (await run(hardcoverReads.searchBooks(hardcover, { query: 'a', perPage: 20 }))).length,
-  ).toBeGreaterThan(5);
 });
 
 test('no tracker accepts a write', async () => {

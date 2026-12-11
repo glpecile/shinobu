@@ -17,7 +17,10 @@ const id = '12345678-1234-1234-1234-123456789abc';
 test('keeps unsupported old-script writes blocked and detects installed-script capabilities', async () => {
   const app = new Window({ url: 'https://shinobu.glpecile.xyz/' });
   const original = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: app.document });
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: app.document,
+  });
   try {
     app.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '3');
     expect(hasLetterboxdUserscript('log')).toBe(true);
@@ -101,7 +104,7 @@ test('attaches on a localhost dev port only after the trust-localhost opt-in', a
   }
 });
 
-test.each([
+const membershipWrites = [
   {
     name: 'adds a list entry through the browser session and returns a receipt',
     username: 'gian',
@@ -133,6 +136,9 @@ test.each([
     present: false,
     owner: 'jack',
   },
+];
+
+const logWrites = [
   {
     name: 'hands a liked Shinobu log to the Letterboxd tab and returns its receipt',
     username: 'gian',
@@ -207,6 +213,9 @@ test.each([
     sent: true,
     message: 'No log receipt',
   },
+];
+
+const watchlistWrites = [
   {
     name: 'adds to the watchlist and returns the empty 204 receipt',
     username: 'gian',
@@ -277,6 +286,9 @@ test.each([
     message: '',
     watchlist: false,
   },
+];
+
+const listLikeWrites = [
   {
     name: 'likes a list through the signed-in tab and confirms its receipt',
     username: 'gian',
@@ -339,7 +351,24 @@ test.each([
     message: 'No confirmed like receipt',
     listLike: true,
   },
-])('$name', async ({ username, path, status, body, sent, message, ...options }) => {
+];
+
+type TabWrite =
+  | (typeof membershipWrites)[number]
+  | (typeof logWrites)[number]
+  | (typeof watchlistWrites)[number]
+  | (typeof listLikeWrites)[number];
+
+async function writeThroughTab({
+  name,
+  username,
+  path,
+  status,
+  body,
+  sent,
+  message,
+  ...options
+}: TabWrite) {
   const watchlist = 'watchlist' in options;
   const listLike = 'listLike' in options;
   const listMembership = 'present' in options;
@@ -373,7 +402,11 @@ test.each([
     location: film.location,
     document: film.document,
     DOMParser: film.DOMParser,
-    person: { loggedIn: true, username, trusted: !('trusted' in options) || options.trusted },
+    person: {
+      loggedIn: true,
+      username,
+      trusted: !('trusted' in options) || options.trusted,
+    },
     supermodelCSRF: 'test-csrf',
     fetch: async (url: string, init?: RequestInit) => {
       if (listMembership) {
@@ -444,7 +477,11 @@ test.each([
       request: {
         username: 'gian',
         ...(listMembership
-          ? { listPath: path, filmPath: '/film/alien/', present: options.present }
+          ? {
+              listPath: path,
+              filmPath: '/film/alien/',
+              present: options.present,
+            }
           : listLike
             ? { listPath: path, liked: options.listLike }
             : {
@@ -463,10 +500,14 @@ test.each([
   };
   await appListener!(event);
   const response = await result;
-  expect(closed).toBe(message === 'abc' || message === '');
-  expect(response.status).toBe(message === 'abc' || message === '' ? status : 0);
+  const answered = message === 'abc' || message === '';
+  expect({ name, closed, status: response.status, requests: requests.length }).toEqual({
+    name,
+    closed: answered,
+    status: answered ? status : 0,
+    requests: sent ? 1 : 0,
+  });
   expect(response.body).toContain(message);
-  expect(requests).toHaveLength(sent ? 1 : 0);
   if (sent) {
     expect(requests[0].credentials).toBe('include');
     expect(requests[0].method).toBe(watchlist || listMembership ? 'PATCH' : 'POST');
@@ -500,9 +541,25 @@ test.each([
   expect(storage.size).toBe(0);
   app.close();
   film.close();
+}
+
+test('a film log goes through the signed-in tab only for the same member and film, and only a real receipt counts', async () => {
+  for (const c of logWrites) await writeThroughTab(c);
 });
 
-test.each([
+test('a watchlist write through the tab acknowledges only a confirmed response', async () => {
+  for (const c of watchlistWrites) await writeThroughTab(c);
+});
+
+test('a list like through the tab checks the list and captcha before writing', async () => {
+  for (const c of listLikeWrites) await writeThroughTab(c);
+});
+
+test("a list membership write through the tab stays on the member's own lists", async () => {
+  for (const c of membershipWrites) await writeThroughTab(c);
+});
+
+const listCreations = [
   {
     name: 'creates a list in the signed-in tab and returns its path',
     owner: 'gian',
@@ -521,116 +578,146 @@ test.each([
     body: { messages: [] },
     result: 'did not confirm',
   },
-])('list creation $name', async ({ owner, body, result: expected }) => {
-  const app = new Window({ url: 'https://shinobu.glpecile.xyz/' });
-  const tab = new Window({ url: `https://letterboxd.com/list/new/#shinobu-log=${id}` });
-  const storage = new Map<string, unknown>();
-  let storageListener: ((key: string, old: unknown, value: unknown) => void) | undefined;
-  let appListener!: (event: unknown) => Promise<void>;
-  let receive!: (response: { status: number; body: string }) => void;
-  const response = new Promise<{ status: number; body: string }>((resolve) => {
-    receive = resolve;
-  });
-  const saves: RequestInit[] = [];
-  const appPage = {
-    location: app.location,
-    document: app.document,
-    addEventListener: (_name: string, callback: typeof appListener) => {
-      appListener = callback;
-    },
-    postMessage: (data: { response: { status: number; body: string } }) => receive(data.response),
-  };
-  const tabPage = {
-    location: tab.location,
-    document: tab.document,
-    DOMParser: tab.DOMParser,
-    person: { loggedIn: true, username: 'gian' },
-    supermodelCSRF: 'test-csrf',
-    fetch: async (url: string, init?: RequestInit) => {
-      if (url === '/film/alien/')
-        return new Response(
-          `<meta name="production:identifier" content='{"type":"film","lid":"2awY"}'>`,
-        );
-      expect(url).toBe('/api/v0/lists');
-      saves.push(init!);
-      return Response.json({
-        ...body,
-        data: {
-          id: 'newLid',
-          links: [{ type: 'letterboxd', url: `https://letterboxd.com/${owner}/list/rainy-day/` }],
-        },
-      });
-    },
-  };
-  const gm = {
-    getValue: async (key: string) => storage.get(key),
-    setValue: async (key: string, value: unknown) => {
-      storage.set(key, value);
-      if (key.includes('response-')) storageListener?.(key, undefined, value);
-    },
-    deleteValue: async (key: string) => {
-      storage.delete(key);
-    },
-    addValueChangeListener: async (_key: string, callback: typeof storageListener) => {
-      storageListener = callback;
-      return 1;
-    },
-    removeValueChangeListener: async () => {
-      storageListener = undefined;
-    },
-    openInTab: async (url: string) => {
-      expect(url).toBe(`https://letterboxd.com/list/new/#shinobu-log=${id}`);
-      await run(gm, tabPage);
-      return { close() {} };
-    },
-  };
-  await run(gm, appPage);
-  await appListener({
-    source: appPage,
-    origin: app.location.origin,
-    data: {
-      type: 'shinobu-letterboxd-list-create',
-      id,
-      request: {
-        username: 'gian',
-        name: 'Rainy day',
-        description: '',
-        tags: ['cosy'],
-        sharing: 'Friends',
-        ranked: true,
-        filmPaths: ['/film/alien/', '/film/alien/'],
+];
+
+test("list creation returns the new path, surfaces validation errors and refuses another member's receipt", async () => {
+  for (const { owner, body, result: expected } of listCreations) {
+    const app = new Window({ url: 'https://shinobu.glpecile.xyz/' });
+    const tab = new Window({
+      url: `https://letterboxd.com/list/new/#shinobu-log=${id}`,
+    });
+    const storage = new Map<string, unknown>();
+    let storageListener: ((key: string, old: unknown, value: unknown) => void) | undefined;
+    let appListener!: (event: unknown) => Promise<void>;
+    let receive!: (response: { status: number; body: string }) => void;
+    const response = new Promise<{ status: number; body: string }>((resolve) => {
+      receive = resolve;
+    });
+    const saves: RequestInit[] = [];
+    const appPage = {
+      location: app.location,
+      document: app.document,
+      addEventListener: (_name: string, callback: typeof appListener) => {
+        appListener = callback;
       },
-    },
-  });
-  const { status, body: received } = await response;
-  expect(saves).toHaveLength(1);
-  expect(JSON.parse(String(saves[0].body))).toEqual({
-    published: false,
-    sharePolicy: 'Friends',
-    name: 'Rainy day',
-    description: '',
-    ranked: true,
-    tags: ['cosy'],
-    entries: [{ action: 'ADD', listable: '2awY' }],
-  });
-  expect(status).toBe(expected.startsWith('/') ? 200 : 0);
-  expect(received).toContain(expected);
-  app.close();
-  tab.close();
+      postMessage: (data: { response: { status: number; body: string } }) => receive(data.response),
+    };
+    const tabPage = {
+      location: tab.location,
+      document: tab.document,
+      DOMParser: tab.DOMParser,
+      person: { loggedIn: true, username: 'gian' },
+      supermodelCSRF: 'test-csrf',
+      fetch: async (url: string, init?: RequestInit) => {
+        if (url === '/film/alien/')
+          return new Response(
+            `<meta name="production:identifier" content='{"type":"film","lid":"2awY"}'>`,
+          );
+        expect(url).toBe('/api/v0/lists');
+        saves.push(init!);
+        return Response.json({
+          ...body,
+          data: {
+            id: 'newLid',
+            links: [
+              {
+                type: 'letterboxd',
+                url: `https://letterboxd.com/${owner}/list/rainy-day/`,
+              },
+            ],
+          },
+        });
+      },
+    };
+    const gm = {
+      getValue: async (key: string) => storage.get(key),
+      setValue: async (key: string, value: unknown) => {
+        storage.set(key, value);
+        if (key.includes('response-')) storageListener?.(key, undefined, value);
+      },
+      deleteValue: async (key: string) => {
+        storage.delete(key);
+      },
+      addValueChangeListener: async (_key: string, callback: typeof storageListener) => {
+        storageListener = callback;
+        return 1;
+      },
+      removeValueChangeListener: async () => {
+        storageListener = undefined;
+      },
+      openInTab: async (url: string) => {
+        expect(url).toBe(`https://letterboxd.com/list/new/#shinobu-log=${id}`);
+        await run(gm, tabPage);
+        return { close() {} };
+      },
+    };
+    await run(gm, appPage);
+    await appListener({
+      source: appPage,
+      origin: app.location.origin,
+      data: {
+        type: 'shinobu-letterboxd-list-create',
+        id,
+        request: {
+          username: 'gian',
+          name: 'Rainy day',
+          description: '',
+          tags: ['cosy'],
+          sharing: 'Friends',
+          ranked: true,
+          filmPaths: ['/film/alien/', '/film/alien/'],
+        },
+      },
+    });
+    const { status, body: received } = await response;
+    expect(saves).toHaveLength(1);
+    expect(JSON.parse(String(saves[0].body))).toEqual({
+      published: false,
+      sharePolicy: 'Friends',
+      name: 'Rainy day',
+      description: '',
+      ranked: true,
+      tags: ['cosy'],
+      entries: [{ action: 'ADD', listable: '2awY' }],
+    });
+    expect(status).toBe(expected.startsWith('/') ? 200 : 0);
+    expect(received).toContain(expected);
+    app.close();
+    tab.close();
+  }
 });
 
-test.each([
+const logEdits = [
   {
     name: 'moves the date and sends back the tags and like it read',
     request: { diaryDate: '2026-11-02' },
-    viewing: { tags: ['cosy'], liked: true, rewatch: true, viewingDateStr: '2026-11-01' },
-    body: { diaryDetails: { diaryDate: '2026-11-02', rewatch: true }, tags: ['cosy'], like: true },
+    viewing: {
+      tags: ['cosy'],
+      liked: true,
+      rewatch: true,
+      viewingDateStr: '2026-11-01',
+    },
+    body: {
+      diaryDetails: { diaryDate: '2026-11-02', rewatch: true },
+      tags: ['cosy'],
+      like: true,
+    },
     message: 'hHdtwz',
   },
   {
     name: 'keeps the date and applies tag changes and like',
-    request: { diaryDate: null, addTags: ['new', 'kept'], removeTags: ['old'], liked: false },
-    viewing: { tags: ['old', 'kept'], liked: true, rewatch: false, viewingDateStr: '2026-11-01' },
+    request: {
+      diaryDate: null,
+      addTags: ['new', 'kept'],
+      removeTags: ['old'],
+      liked: false,
+    },
+    viewing: {
+      tags: ['old', 'kept'],
+      liked: true,
+      rewatch: false,
+      viewingDateStr: '2026-11-01',
+    },
     body: {
       diaryDetails: { diaryDate: '2026-11-01', rewatch: false },
       tags: ['kept', 'new'],
@@ -652,89 +739,100 @@ test.each([
     body: null,
     message: 'Could not read the Letterboxd log',
   },
-])('log edit $name', async ({ request, viewing, body, message }) => {
-  const app = new Window({ url: 'https://shinobu.glpecile.xyz/' });
-  const tab = new Window({ url: `https://letterboxd.com/film/alien/#shinobu-log=${id}` });
-  tab.document.body.innerHTML = `<meta name="production:identifier" content='{"lid":"2awY","type":"film"}'>`;
-  const storage = new Map<string, unknown>();
-  let storageListener: ((key: string, old: unknown, value: unknown) => void) | undefined;
-  let appListener!: (event: unknown) => Promise<void>;
-  let receive!: (response: { status: number; body: string }) => void;
-  const response = new Promise<{ status: number; body: string }>((resolve) => {
-    receive = resolve;
-  });
-  const saves: Array<{ url: string; init: RequestInit }> = [];
-  const appPage = {
-    location: app.location,
-    document: app.document,
-    addEventListener: (_name: string, callback: typeof appListener) => {
-      appListener = callback;
-    },
-    postMessage: (data: { response: { status: number; body: string } }) => receive(data.response),
-  };
-  const tabPage = {
-    location: tab.location,
-    document: tab.document,
-    person: { loggedIn: true, username: 'gian' },
-    supermodelCSRF: 'page-csrf',
-    fetch: async (url: string, init?: RequestInit) => {
-      if (url === '/viewing/1621285235/json/')
-        return Response.json({ ...viewing, viewingLid: 'hHdtwz', csrf: 'viewing-csrf', rating: 8 });
-      saves.push({ url, init: init! });
-      return Response.json({ logEntry: { id: 'hHdtwz' }, messages: [] });
-    },
-  };
-  const gm = {
-    getValue: async (key: string) => storage.get(key),
-    setValue: async (key: string, value: unknown) => {
-      storage.set(key, value);
-      if (key.includes('response-')) storageListener?.(key, undefined, value);
-    },
-    deleteValue: async (key: string) => {
-      storage.delete(key);
-    },
-    addValueChangeListener: async (_key: string, callback: typeof storageListener) => {
-      storageListener = callback;
-      return 1;
-    },
-    removeValueChangeListener: async () => {
-      storageListener = undefined;
-    },
-    openInTab: async (url: string) => {
-      expect(url).toBe(`https://letterboxd.com/film/alien/#shinobu-log=${id}`);
-      await run(gm, tabPage);
-      return { close() {} };
-    },
-  };
-  await run(gm, appPage);
-  await appListener({
-    source: appPage,
-    origin: app.location.origin,
-    data: {
-      type: 'shinobu-letterboxd-edit',
-      id,
-      request: {
-        username: 'gian',
-        filmPath: '/film/alien/',
-        viewingId: 1621285235,
-        viewingLid: 'hHdtwz',
-        ...request,
+];
+
+test('a log edit sends back what it read plus the changes, and sends nothing on an incomplete read', async () => {
+  for (const { request, viewing, body, message } of logEdits) {
+    const app = new Window({ url: 'https://shinobu.glpecile.xyz/' });
+    const tab = new Window({
+      url: `https://letterboxd.com/film/alien/#shinobu-log=${id}`,
+    });
+    tab.document.body.innerHTML = `<meta name="production:identifier" content='{"lid":"2awY","type":"film"}'>`;
+    const storage = new Map<string, unknown>();
+    let storageListener: ((key: string, old: unknown, value: unknown) => void) | undefined;
+    let appListener!: (event: unknown) => Promise<void>;
+    let receive!: (response: { status: number; body: string }) => void;
+    const response = new Promise<{ status: number; body: string }>((resolve) => {
+      receive = resolve;
+    });
+    const saves: Array<{ url: string; init: RequestInit }> = [];
+    const appPage = {
+      location: app.location,
+      document: app.document,
+      addEventListener: (_name: string, callback: typeof appListener) => {
+        appListener = callback;
       },
-    },
-  });
-  const received = await response;
-  expect(received.body).toContain(message);
-  if (body == null) {
-    expect(saves).toHaveLength(0);
-  } else {
-    expect(saves).toHaveLength(1);
-    expect(saves[0].url).toBe('/api/v0/production-log-entry/hHdtwz');
-    expect(saves[0].init.method).toBe('PATCH');
-    expect(new Headers(saves[0].init.headers).get('X-CSRF-TOKEN')).toBe('viewing-csrf');
-    expect(JSON.parse(String(saves[0].init.body))).toEqual(body);
+      postMessage: (data: { response: { status: number; body: string } }) => receive(data.response),
+    };
+    const tabPage = {
+      location: tab.location,
+      document: tab.document,
+      person: { loggedIn: true, username: 'gian' },
+      supermodelCSRF: 'page-csrf',
+      fetch: async (url: string, init?: RequestInit) => {
+        if (url === '/viewing/1621285235/json/')
+          return Response.json({
+            ...viewing,
+            viewingLid: 'hHdtwz',
+            csrf: 'viewing-csrf',
+            rating: 8,
+          });
+        saves.push({ url, init: init! });
+        return Response.json({ logEntry: { id: 'hHdtwz' }, messages: [] });
+      },
+    };
+    const gm = {
+      getValue: async (key: string) => storage.get(key),
+      setValue: async (key: string, value: unknown) => {
+        storage.set(key, value);
+        if (key.includes('response-')) storageListener?.(key, undefined, value);
+      },
+      deleteValue: async (key: string) => {
+        storage.delete(key);
+      },
+      addValueChangeListener: async (_key: string, callback: typeof storageListener) => {
+        storageListener = callback;
+        return 1;
+      },
+      removeValueChangeListener: async () => {
+        storageListener = undefined;
+      },
+      openInTab: async (url: string) => {
+        expect(url).toBe(`https://letterboxd.com/film/alien/#shinobu-log=${id}`);
+        await run(gm, tabPage);
+        return { close() {} };
+      },
+    };
+    await run(gm, appPage);
+    await appListener({
+      source: appPage,
+      origin: app.location.origin,
+      data: {
+        type: 'shinobu-letterboxd-edit',
+        id,
+        request: {
+          username: 'gian',
+          filmPath: '/film/alien/',
+          viewingId: 1621285235,
+          viewingLid: 'hHdtwz',
+          ...request,
+        },
+      },
+    });
+    const received = await response;
+    expect(received.body).toContain(message);
+    if (body == null) {
+      expect(saves).toHaveLength(0);
+    } else {
+      expect(saves).toHaveLength(1);
+      expect(saves[0].url).toBe('/api/v0/production-log-entry/hHdtwz');
+      expect(saves[0].init.method).toBe('PATCH');
+      expect(new Headers(saves[0].init.headers).get('X-CSRF-TOKEN')).toBe('viewing-csrf');
+      expect(JSON.parse(String(saves[0].init.body))).toEqual(body);
+    }
+    app.close();
+    tab.close();
   }
-  app.close();
-  tab.close();
 });
 
 test('refuses an edit with a malformed viewing id before opening a tab', async () => {

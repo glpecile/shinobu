@@ -105,79 +105,26 @@ function chao(overrides: Partial<NormalizedMediaItem> = {}): NormalizedMediaItem
 const ALL: readonly ProviderId[] = ['trakt', 'anilist', 'letterboxd', 'serializd'];
 const client = new QueryClient();
 
-describe('enrichExternalIds — anime film AniList fallback', () => {
-  beforeEach(() => {
-    calls.length = 0;
-    anizipAnilistId = null;
-    anilistFilmId = null;
-    anilistTitleId = null;
-  });
+function reset() {
+  calls.length = 0;
+  traktLookups.length = 0;
+  simklLookups.length = 0;
+  matchCalls = 0;
+  anizipAnilistId = null;
+  anilistFilmId = null;
+  anilistTitleId = null;
+  anizipBridge = null;
+  tmdbByTvdb = null;
+  simklIds = null;
+  tmdbAnimeMatch = null;
+  traktLookupResult = null;
+  traktSearchResult = null;
+  letterboxdFilm = null;
+  readingBridge = null;
+}
 
-  test('adopts the AniList id when ani.zip misses and the search matches', async () => {
-    anilistFilmId = 5678;
-
-    const enriched = await enrichExternalIds(client, chao(), ALL);
-
-    expect(enriched.externalIds.anilist).toBe(5678);
-    expect(calls).toContain('anizip:{"tmdbId":1234}');
-    expect(calls).toContain('anilist-film:ChaO:2025');
-  });
-
-  test('ignores an ani.zip record whose TMDB id is a TV id', async () => {
-    anizipBridge = { anilist: 16498, tvdb: 267440, tmdb: 1429 };
-
-    const enriched = await enrichExternalIds(
-      client,
-      chao({ externalIds: { trakt: 1, tmdb: 1429 } }),
-      ALL,
-    );
-    anizipBridge = null;
-
-    expect(enriched.externalIds.anilist).toBeUndefined();
-  });
-
-  test('falls back to the title match for an anime AniList files as a series or ONA', async () => {
-    anilistTitleId = 165933;
-
-    const enriched = await enrichExternalIds(client, chao({ title: 'Undetectable Box' }), ALL);
-
-    expect(enriched.externalIds.anilist).toBe(165933);
-    expect(calls).toEqual([
-      'anizip:{"tmdbId":1234}',
-      'anilist-film:Undetectable Box:2025',
-      'anilist-title:Undetectable Box',
-    ]);
-  });
-
-  test('never runs the search when AniList is not connected', async () => {
-    anilistFilmId = 5678;
-
-    const enriched = await enrichExternalIds(client, chao(), ['trakt', 'letterboxd']);
-
-    expect(calls.some((call) => call.startsWith('anilist-'))).toBe(false);
-    expect(enriched.externalIds.anilist).toBeUndefined();
-  });
-
-  test('skips the search entirely when ani.zip already resolved the id', async () => {
-    anizipAnilistId = 42;
-    anilistFilmId = 5678;
-
-    const enriched = await enrichExternalIds(client, chao(), ALL);
-
-    expect(enriched.externalIds.anilist).toBe(42);
-    expect(calls.some((call) => call.startsWith('anilist-film:'))).toBe(false);
-  });
-
-  test('skips the search for a yearless film — the year gate is the confidence', async () => {
-    anilistFilmId = 5678;
-    const yearless = chao();
-    delete yearless.year;
-
-    await enrichExternalIds(client, yearless, ALL);
-
-    expect(calls.some((call) => call.startsWith('anilist-film:'))).toBe(false);
-  });
-});
+const enrich = (item: NormalizedMediaItem, connected: readonly ProviderId[]) =>
+  enrichExternalIds(client, item, connected);
 
 const idlessFilm = (): NormalizedMediaItem => ({
   id: 'letterboxd-hokum',
@@ -191,152 +138,25 @@ const idlessFilm = (): NormalizedMediaItem => ({
   externalIds: {},
 });
 
-describe('enrichExternalIds — Simkl needs the same bridges Trakt does', () => {
-  beforeEach(() => {
-    calls.length = 0;
+const slugged = (externalIds: NormalizedMediaItem['externalIds'] = {}) =>
+  chao({
+    title: 'Hokum',
+    externalIds: { letterboxd: 'hokum', ...externalIds },
   });
 
-  test('a Letterboxd TV relationship never searches for movie write identities', async () => {
-    await enrichExternalIds(client, { ...idlessFilm(), tmdbTvVariant: 228880 }, [...ALL, 'simkl']);
-    expect(calls).toEqual([]);
-  });
+const anime = (externalIds: NormalizedMediaItem['externalIds'], extra = {}) =>
+  chao({ id: 'anilist-9', type: 'ANIME', externalIds, ...extra });
 
-  test('a Simkl-only user resolves an id-less film by text search', async () => {
-    await enrichExternalIds(client, idlessFilm(), ['simkl', 'letterboxd']);
-    expect(calls).toContain('trakt-search');
-  });
-
-  test('no movie tracker connected still skips the search', async () => {
-    await enrichExternalIds(client, idlessFilm(), ['letterboxd']);
-    expect(calls).not.toContain('trakt-search');
-  });
-
-  test('a Simkl-only user bridges an AniList anime to tmdb/tvdb/imdb', async () => {
-    await enrichExternalIds(
-      client,
-      chao({ id: 'anilist-9', type: 'ANIME', externalIds: { anilist: 9 } }),
-      ['simkl', 'anilist'],
-    );
-    expect(calls.some((call) => call.startsWith('anizip:'))).toBe(true);
-  });
-
-  test('a series anime takes its TMDB id from TVDB over ani.zip’s', async () => {
-    anizipBridge = { tvdb: 384541, tmdb: 326788 };
-    tmdbByTvdb = 105248;
-    const enriched = await enrichExternalIds(
-      client,
-      chao({
-        id: 'anilist-195539',
-        type: 'ANIME',
-        isFilm: false,
-        externalIds: { anilist: 195539 },
-      }),
-      ['serializd'],
-    );
-    anizipBridge = null;
-    tmdbByTvdb = null;
-    expect(enriched.externalIds.tmdb).toBe(105248);
-  });
-});
-
-const slugOnly = (): NormalizedMediaItem => ({
-  ...idlessFilm(),
-  externalIds: { letterboxd: 'hokum' },
-});
-
-describe('enrichExternalIds — a Letterboxd film asks its own page first', () => {
-  beforeEach(() => {
-    calls.length = 0;
-    letterboxdFilm = null;
-  });
-
-  test('takes the page’s TMDB id and skips the text search', async () => {
-    letterboxdFilm = { externalIds: { letterboxd: 'hokum', tmdb: 4242 } };
-    const enriched = await enrichExternalIds(client, slugOnly(), ['simkl', 'letterboxd']);
-    expect(enriched.externalIds.tmdb).toBe(4242);
-    expect(calls).not.toContain('trakt-search');
-  });
-
-  test('a page that is a TV series keeps the log on Letterboxd', async () => {
-    letterboxdFilm = { externalIds: { letterboxd: 'hokum' }, tmdbTvVariant: 228880 };
-    const enriched = await enrichExternalIds(client, slugOnly(), ['simkl', 'letterboxd']);
-    expect(enriched.tmdbTvVariant).toBe(228880);
-    expect(calls).toEqual(['letterboxd-film']);
-  });
-
-  test('falls back to the text search when the page read fails', async () => {
-    await enrichExternalIds(client, slugOnly(), ['simkl', 'letterboxd']);
-    expect(calls.slice(0, 2)).toEqual(['letterboxd-film', 'trakt-search']);
-  });
-});
-
-describe('enrichExternalIds — a new release ani.zip has not mapped yet', () => {
-  beforeEach(() => {
-    simklIds = { simkl: 2953770, anilist: 203275, tvdb: 471128, tmdb: 328010 };
-  });
-
-  test('an AniList anime takes its TV ids from Simkl', async () => {
-    const enriched = await enrichExternalIds(
-      client,
-      chao({ id: 'anilist-203275', type: 'ANIME', externalIds: { anilist: 203275 } }),
-      ['serializd'],
-    );
-    expect(enriched.externalIds).toMatchObject({ tvdb: 471128, tmdb: 328010 });
-  });
-
-  test('a series keeps the TMDB id Simkl links before its TVDB id', async () => {
-    simklIds = { simkl: 2953770, anilist: 203275, tmdb: 328010 };
-    const enriched = await enrichExternalIds(
-      client,
-      chao({ id: 'anilist-203275', type: 'ANIME', externalIds: { anilist: 203275 } }),
-      ['serializd'],
-    );
-    expect(enriched.externalIds.tmdb).toBe(328010);
-  });
-
-  test('a one-episode work never takes a Simkl TMDB id as a movie id', async () => {
-    simklIds = { simkl: 2953770, anilist: 203275, tmdb: 328010 };
-    const enriched = await enrichExternalIds(
-      client,
-      chao({
-        id: 'anilist-203275',
-        type: 'ANIME',
-        totalEpisodes: 1,
-        externalIds: { anilist: 203275 },
-      }),
-      ['letterboxd'],
-    );
-    expect(enriched.isFilm).toBeUndefined();
-  });
-});
-
-describe('enrichExternalIds — an anime film no bridge maps', () => {
-  beforeEach(() => {
-    simklIds = null;
-    tmdbAnimeMatch = { tmdbId: 1294972, isFilm: true };
-  });
-
-  test('takes the TMDB title match', async () => {
-    const enriched = await enrichExternalIds(
-      client,
-      chao({ id: 'anilist-177686', type: 'ANIME', isFilm: true, externalIds: { anilist: 177686 } }),
-      ['letterboxd'],
-    );
-    expect(enriched.externalIds.tmdb).toBe(1294972);
-  });
-
-  test('a series ignores it', async () => {
-    const enriched = await enrichExternalIds(
-      client,
-      chao({ id: 'anilist-177686', type: 'ANIME', externalIds: { anilist: 177686 } }),
-      ['serializd'],
-    );
-    expect(enriched.externalIds.tmdb).toBeUndefined();
-  });
-});
+const tv = (externalIds: NormalizedMediaItem['externalIds']) =>
+  chao({ id: 'tmdb-tv-1', type: 'TV', externalIds });
 
 const film = () =>
-  chao({ id: 'anilist-405', type: 'ANIME', isFilm: true, externalIds: { anilist: 405 } });
+  chao({
+    id: 'anilist-405',
+    type: 'ANIME',
+    isFilm: true,
+    externalIds: { anilist: 405 },
+  });
 
 const ova = (totalEpisodes: number) =>
   chao({
@@ -347,279 +167,431 @@ const ova = (totalEpisodes: number) =>
     externalIds: { anilist: 256 },
   });
 
-describe('enrichExternalIds — a bridge id of the other kind', () => {
-  beforeEach(() => {
-    simklIds = null;
-    tmdbAnimeMatch = null;
-    tmdbByTvdb = null;
-  });
-
-  test('a film tied to a TVDB show takes the title match, not the show’s id', async () => {
-    anizipBridge = { anilist: 405, tvdb: 78960, tmdb: 19849, imdb: 'tt0283998' };
-    tmdbAnimeMatch = { tmdbId: 919, isFilm: true };
-    const enriched = await enrichExternalIds(client, film(), ['letterboxd']);
-    anizipBridge = null;
-    tmdbAnimeMatch = null;
-    expect(enriched.externalIds).toEqual({ anilist: 405, tmdb: 919 });
-  });
-
-  test('with no title match it takes no TMDB id', async () => {
-    anizipBridge = { anilist: 405, tvdb: 78960, tmdb: 19849 };
-    const enriched = await enrichExternalIds(client, film(), ['letterboxd']);
-    anizipBridge = null;
-    expect(enriched.externalIds.tmdb).toBeUndefined();
-  });
-
-  test('an OVA with no TVDB id never uses a movie id as a show id', async () => {
-    anizipBridge = { anilist: 256, tmdb: 37910, imdb: 'tt0370754' };
-    const enriched = await enrichExternalIds(
-      client,
-      chao({ id: 'anilist-256', type: 'ANIME', isFilm: false, externalIds: { anilist: 256 } }),
-      ['trakt', 'serializd'],
-    );
-    anizipBridge = null;
-    expect(enriched.externalIds).toEqual({ anilist: 256 });
-  });
-
-  test('a one-episode OVA bridged to a movie becomes a film', async () => {
-    anizipBridge = { anilist: 256, tmdb: 37910, imdb: 'tt0370754' };
-    const enriched = await enrichExternalIds(client, ova(1), ['letterboxd']);
-    anizipBridge = null;
-    expect(enriched.isFilm).toBe(true);
-    expect(enriched.externalIds).toEqual({ anilist: 256, tmdb: 37910, imdb: 'tt0370754' });
-  });
-
-  test('an unmapped one-episode ONA takes a TMDB movie match, never a show match', async () => {
-    tmdbAnimeMatch = { tmdbId: 901323, isFilm: true };
-    const asFilm = await enrichExternalIds(client, ova(1), ['letterboxd']);
-    tmdbAnimeMatch = { tmdbId: 5, isFilm: false };
-    const asShow = await enrichExternalIds(client, ova(1), ['letterboxd']);
-    tmdbAnimeMatch = null;
-    expect(asFilm).toMatchObject({ isFilm: true, externalIds: { tmdb: 901323 } });
-    expect(asShow.isFilm).toBe(false);
-    expect(asShow.externalIds.tmdb).toBeUndefined();
-  });
+const book = (): NormalizedMediaItem => ({
+  id: 'hardcover-61',
+  title: 'NISEMONOGATARI, Part 1: Fake Tale (Light Novel)',
+  coverImage: '',
+  type: 'BOOK',
+  currentProgress: 0,
+  progressUnit: 'page',
+  lastUpdated: '',
+  externalIds: { hardcover: 61 },
 });
 
-describe('enrichExternalIds — a Hardcover book bridged to AniList', () => {
-  const book: NormalizedMediaItem = {
-    id: 'hardcover-61',
-    title: 'NISEMONOGATARI, Part 1: Fake Tale (Light Novel)',
-    coverImage: '',
-    type: 'BOOK',
-    currentProgress: 0,
-    progressUnit: 'page',
-    lastUpdated: '',
-    externalIds: { hardcover: 61 },
-  };
-
-  beforeEach(() => {
-    calls.length = 0;
-    readingBridge = null;
+const newRelease = () =>
+  chao({
+    id: 'anilist-203275',
+    type: 'ANIME',
+    externalIds: { anilist: 203275 },
   });
 
-  test('a match adds the AniList id and the volume', async () => {
+describe('enrichExternalIds', () => {
+  beforeEach(reset);
+
+  test('a film or show finds its AniList id by ani.zip, then the film search, then the title', async () => {
+    anilistFilmId = 5678;
+    const bySearch = await enrich(chao(), ALL);
+    expect(bySearch.externalIds.anilist).toBe(5678);
+    expect(calls).toContain('anizip:{"tmdbId":1234}');
+    expect(calls).toContain('anilist-film:ChaO:2025');
+
+    reset();
+    anilistTitleId = 165933;
+    const byTitle = await enrich(chao({ title: 'Undetectable Box' }), ALL);
+    expect(byTitle.externalIds.anilist).toBe(165933);
+    expect(calls).toEqual([
+      'anizip:{"tmdbId":1234}',
+      'anilist-film:Undetectable Box:2025',
+      'anilist-title:Undetectable Box',
+    ]);
+
+    reset();
+    anizipAnilistId = 42;
+    anilistFilmId = 5678;
+    const byAniZip = await enrich(chao(), ALL);
+    expect(byAniZip.externalIds.anilist).toBe(42);
+    expect(calls.some((call) => call.startsWith('anilist-film:'))).toBe(false);
+
+    reset();
+    anizipBridge = { anilist: 77, tvdb: 5 };
+    const show = await enrich(tv({ tvdb: 5 }), ['anilist']);
+    expect(calls).toEqual(['anizip:{"tvdbId":5}']);
+    expect(show.externalIds.anilist).toBe(77);
+
+    reset();
+    anizipBridge = { anilist: 16498, tvdb: 267440, tmdb: 1429 };
+    const tvRecord = await enrich(chao({ externalIds: { trakt: 1, tmdb: 1429 } }), ALL);
+    expect(tvRecord.externalIds.anilist).toBeUndefined();
+  });
+
+  test('the AniList lookups skip what they cannot match with confidence', async () => {
+    anilistFilmId = 5678;
+    const notConnected = await enrich(chao(), ['trakt', 'letterboxd']);
+    expect(calls.some((call) => call.startsWith('anilist-'))).toBe(false);
+    expect(notConnected.externalIds.anilist).toBeUndefined();
+
+    reset();
+    anilistFilmId = 5678;
+    const yearless = chao();
+    delete yearless.year;
+    await enrich(yearless, ALL);
+    expect(calls.some((call) => call.startsWith('anilist-film:'))).toBe(false);
+
+    reset();
+    await enrich(tv({}), ['anilist']);
+    await enrich(tv({ tmdb: 3 }), ['anilist']);
+    await enrich(chao({ externalIds: { tvdb: 5 } }), ['anilist']);
+    expect(calls.filter((call) => call.startsWith('anizip:'))).toEqual([]);
+    expect(calls.filter((call) => call.startsWith('anilist-film:'))).toEqual([
+      'anilist-film:ChaO:2025',
+    ]);
+
+    reset();
+    await enrich(chao({ title: '' }), ['anilist']);
+    expect(calls).toEqual(['anizip:{"tmdbId":1234}', 'anilist-title:']);
+  });
+
+  test('runs no lookup for an item that needs none', async () => {
+    const cases: [string, NormalizedMediaItem, ProviderId[]][] = [
+      [
+        'a Letterboxd TV relationship',
+        { ...idlessFilm(), tmdbTvVariant: 228880 },
+        [...ALL, 'simkl'],
+      ],
+      ['a slugged film with Letterboxd alone', slugged(), ['letterboxd']],
+      ['an anime with no AniList id', anime({ tvdb: undefined }), ['serializd']],
+      ['an anime with a Trakt id', anime({ anilist: 9, trakt: 1 }), ['serializd']],
+      ['an anime with a TMDB id', anime({ anilist: 9, tmdb: 1 }), ['serializd']],
+      ['an anime with a TVDB id', anime({ anilist: 9, tvdb: 1 }), ['serializd']],
+      ['a film already on AniList', chao({ externalIds: { tmdb: 1, anilist: 5 } }), ['anilist']],
+      ['a show without AniList or Simkl', tv({ tvdb: 5 }), ['trakt']],
+      ['an anime with no AniList id on AniList', anime({ tvdb: 1 }), ['anilist']],
+      ['a non-anime film with Trakt', chao({ externalIds: { tmdb: 5 } }), ['trakt']],
+    ];
+    for (const [label, item, connected] of cases) {
+      reset();
+      await enrich(item, connected);
+      expect({ label, calls }).toEqual({ label, calls: [] });
+    }
+  });
+
+  test('a book bridges to AniList only when AniList is connected and it lacks the id', async () => {
     readingBridge = { anilistId: 143703, volume: 1 };
-    expect(await enrichExternalIds(client, book, ['hardcover', 'anilist'])).toMatchObject({
+    expect(await enrich(book(), ['hardcover', 'anilist'])).toMatchObject({
       externalIds: { hardcover: 61, anilist: 143703 },
       anilistVolume: 1,
     });
-  });
 
-  test('never looks without AniList connected', async () => {
-    expect(await enrichExternalIds(client, book, ['hardcover'])).toEqual(book);
+    reset();
+    readingBridge = { anilistId: 143703, volume: null };
+    expect(await enrich(book(), ['anilist'])).toStrictEqual({
+      ...book(),
+      externalIds: { hardcover: 61, anilist: 143703 },
+    });
+
+    reset();
+    const notConnected = book();
+    expect(await enrich(notConnected, ['hardcover'])).toEqual(notConnected);
+    const onAniList = { ...book(), externalIds: { hardcover: 61, anilist: 5 } };
+    const offHardcover = { ...book(), externalIds: {} };
+    expect(await enrich(onAniList, ['anilist'])).toBe(onAniList);
+    expect(await enrich(offHardcover, ['anilist'])).toBe(offHardcover);
     expect(calls).toEqual([]);
   });
-});
 
-describe('enrichExternalIds — which lookups each item takes', () => {
-  beforeEach(() => {
-    calls.length = 0;
-    traktLookups.length = 0;
-    simklLookups.length = 0;
-    matchCalls = 0;
-    anizipAnilistId = null;
-    anilistFilmId = null;
-    anilistTitleId = null;
-    anizipBridge = null;
-    tmdbByTvdb = null;
-    simklIds = null;
-    tmdbAnimeMatch = null;
-    traktLookupResult = null;
-    traktSearchResult = null;
-    letterboxdFilm = null;
-    readingBridge = null;
-  });
+  test('an id-less film runs the text search when Trakt or Simkl is connected, and takes only the match ids', async () => {
+    await enrich(idlessFilm(), ['simkl', 'letterboxd']);
+    expect(calls).toContain('trakt-search');
 
-  const anime = (externalIds: NormalizedMediaItem['externalIds'], extra = {}) =>
-    chao({ id: 'anilist-9', type: 'ANIME', externalIds, ...extra });
-  const tv = (externalIds: NormalizedMediaItem['externalIds']) =>
-    chao({ id: 'tmdb-tv-1', type: 'TV', externalIds });
+    reset();
+    await enrich(idlessFilm(), ['letterboxd']);
+    expect(calls).not.toContain('trakt-search');
 
-  describe('a book', () => {
-    const book = chao({ id: 'hardcover-61', type: 'BOOK', externalIds: { hardcover: 61 } });
+    reset();
+    traktSearchResult = { externalIds: { trakt: 7, tmdb: 8, imdb: 'tt9' } };
+    const full = await enrich(chao({ externalIds: {} }), ['trakt']);
+    traktSearchResult = { externalIds: { trakt: 7 } };
+    const traktOnly = await enrich(chao({ externalIds: {} }), ['trakt']);
+    expect(full.externalIds).toStrictEqual({ trakt: 7, tmdb: 8, imdb: 'tt9' });
+    expect(traktOnly.externalIds).toStrictEqual({ trakt: 7 });
 
-    test('already on AniList, or not on Hardcover, is left as it is', async () => {
-      const onAniList = { ...book, externalIds: { hardcover: 61, anilist: 5 } };
-      const offHardcover = { ...book, externalIds: {} };
-      expect(await enrichExternalIds(client, onAniList, ['anilist'])).toBe(onAniList);
-      expect(await enrichExternalIds(client, offHardcover, ['anilist'])).toBe(offHardcover);
-      expect(calls).toEqual([]);
-    });
-
-    test('a match with no volume adds only the AniList id', async () => {
-      readingBridge = { anilistId: 143703, volume: null };
-      expect(await enrichExternalIds(client, book, ['anilist'])).toStrictEqual({
-        ...book,
-        externalIds: { hardcover: 61, anilist: 143703 },
-      });
-    });
-  });
-
-  describe('a film’s Letterboxd page', () => {
-    const slugged = (externalIds: NormalizedMediaItem['externalIds'] = {}) =>
-      chao({ title: 'Hokum', externalIds: { letterboxd: 'hokum', ...externalIds } });
-
-    test('is read for a Simkl-only user', async () => {
-      await enrichExternalIds(client, slugged(), ['simkl']);
-      expect(calls).toContain('letterboxd-film');
-    });
-
-    test('is never read with Letterboxd alone connected', async () => {
-      await enrichExternalIds(client, slugged(), ['letterboxd']);
-      expect(calls).toEqual([]);
-    });
-
-    test.each([
-      ['a Trakt id', slugged({ trakt: 1 })],
-      ['a TMDB id', slugged({ tmdb: 1 })],
-      ['an IMDb id', slugged({ imdb: 'tt1' })],
-      ['no slug', chao({ title: 'Hokum', externalIds: {} })],
-      ['a show', { ...slugged(), type: 'TV' as const }],
-    ])('is never read for a film with %s', async (_, item) => {
-      await enrichExternalIds(client, item, ['simkl']);
-      expect(calls).not.toContain('letterboxd-film');
-    });
-  });
-
-  describe('the Trakt text search', () => {
-    test('takes every id the match has, and only those', async () => {
-      traktSearchResult = { externalIds: { trakt: 7, tmdb: 8, imdb: 'tt9' } };
-      const full = await enrichExternalIds(client, chao({ externalIds: {} }), ['trakt']);
-      traktSearchResult = { externalIds: { trakt: 7 } };
-      const traktOnly = await enrichExternalIds(client, chao({ externalIds: {} }), ['trakt']);
-
-      expect(full.externalIds).toStrictEqual({ trakt: 7, tmdb: 8, imdb: 'tt9' });
-      expect(traktOnly.externalIds).toStrictEqual({ trakt: 7 });
-    });
-
-    test.each([
+    const skips: [string, NormalizedMediaItem][] = [
       ['a Trakt id', chao({ externalIds: { trakt: 1 } })],
       ['a TMDB id', chao({ externalIds: { tmdb: 1 } })],
       ['an IMDb id', chao({ externalIds: { imdb: 'tt1' } })],
       ['no title', chao({ title: '', externalIds: {} })],
       ['a show', tv({})],
-    ])('never runs for a film with %s', async (_, item) => {
-      await enrichExternalIds(client, item, ['trakt']);
-      expect(calls).not.toContain('trakt-search');
-    });
+    ];
+    for (const [label, item] of skips) {
+      reset();
+      await enrich(item, ['trakt']);
+      expect({ label, searched: calls.includes('trakt-search') }).toEqual({
+        label,
+        searched: false,
+      });
+    }
   });
 
-  describe('the anime bridge', () => {
-    test.each<[string, ProviderId[], Partial<NormalizedMediaItem>, boolean]>([
+  test('a slugged film reads its Letterboxd page before the text search', async () => {
+    letterboxdFilm = { externalIds: { letterboxd: 'hokum', tmdb: 4242 } };
+    const fromPage = await enrich(slugged({}), ['simkl', 'letterboxd']);
+    expect(fromPage.externalIds.tmdb).toBe(4242);
+    expect(calls).not.toContain('trakt-search');
+
+    reset();
+    letterboxdFilm = {
+      externalIds: { letterboxd: 'hokum' },
+      tmdbTvVariant: 228880,
+    };
+    const series = await enrich(slugged({}), ['simkl', 'letterboxd']);
+    expect(series.tmdbTvVariant).toBe(228880);
+    expect(calls).toEqual(['letterboxd-film']);
+
+    reset();
+    await enrich(slugged({}), ['simkl', 'letterboxd']);
+    expect(calls.slice(0, 2)).toEqual(['letterboxd-film', 'trakt-search']);
+
+    reset();
+    await enrich(slugged(), ['simkl']);
+    expect(calls).toContain('letterboxd-film');
+
+    const skips: [string, NormalizedMediaItem][] = [
+      ['a Trakt id', slugged({ trakt: 1 })],
+      ['a TMDB id', slugged({ tmdb: 1 })],
+      ['an IMDb id', slugged({ imdb: 'tt1' })],
+      ['no slug', chao({ title: 'Hokum', externalIds: {} })],
+      ['a show', { ...slugged(), type: 'TV' as const }],
+    ];
+    for (const [label, item] of skips) {
+      reset();
+      await enrich(item, ['simkl']);
+      expect({ label, read: calls.includes('letterboxd-film') }).toEqual({
+        label,
+        read: false,
+      });
+    }
+  });
+
+  test('the anime bridge runs for the providers that need a TV or movie id', async () => {
+    const cases: [string, ProviderId[], Partial<NormalizedMediaItem>, boolean][] = [
       ['Trakt', ['trakt'], {}, true],
       ['Serializd', ['serializd'], {}, true],
       ['Simkl', ['simkl'], {}, true],
+      ['Simkl with AniList', ['simkl', 'anilist'], {}, true],
       ['Letterboxd for a series', ['letterboxd'], {}, false],
       ['Letterboxd for a film', ['letterboxd'], { isFilm: true }, true],
       ['Letterboxd for a one-episode work', ['letterboxd'], { totalEpisodes: 1 }, true],
       ['AniList for a film', ['anilist'], { isFilm: true }, false],
-    ])('runs with %s connected: %#', async (_, connected, extra, runs) => {
-      await enrichExternalIds(client, anime({ anilist: 9 }, extra), connected);
-      expect(calls.some((call) => call.startsWith('anizip:'))).toBe(runs);
+    ];
+    for (const [label, connected, extra, runs] of cases) {
+      reset();
+      await enrich(anime({ anilist: 9 }, extra), connected);
+      expect({ label, runs: calls.some((call) => call.startsWith('anizip:')) }).toEqual({
+        label,
+        runs,
+      });
+    }
+  });
+
+  test('a series takes its TV ids from ani.zip’s TVDB show, never a movie id', async () => {
+    anizipBridge = { tvdb: 384541, tmdb: 326788 };
+    tmdbByTvdb = 105248;
+    const viaTvdb = await enrich(
+      chao({
+        id: 'anilist-195539',
+        type: 'ANIME',
+        isFilm: false,
+        externalIds: { anilist: 195539 },
+      }),
+      ['serializd'],
+    );
+    expect(viaTvdb.externalIds.tmdb).toBe(105248);
+
+    reset();
+    anizipBridge = { tvdb: 7, tmdb: 50, imdb: 'tt2' };
+    expect((await enrich(anime({ anilist: 9 }), ['serializd'])).externalIds).toStrictEqual({
+      anilist: 9,
+      tvdb: 7,
+      tmdb: 50,
+      imdb: 'tt2',
     });
 
-    test.each([
-      ['no AniList id', { tvdb: undefined }],
-      ['a Trakt id', { anilist: 9, trakt: 1 }],
-      ['a TMDB id', { anilist: 9, tmdb: 1 }],
-      ['a TVDB id', { anilist: 9, tvdb: 1 }],
-    ])('never runs for an anime with %s', async (_, externalIds) => {
-      await enrichExternalIds(client, anime(externalIds), ['serializd']);
-      expect(calls).toEqual([]);
+    reset();
+    anizipBridge = { anilist: 9, imdb: 'tt0' };
+    expect((await enrich(anime({ anilist: 9 }), ['serializd'])).externalIds).toStrictEqual({
+      anilist: 9,
     });
 
-    test('asks Simkl only when ani.zip has neither a TVDB nor a TMDB id', async () => {
-      simklIds = { tvdb: 1, tmdb: 2 };
-      anizipBridge = { tvdb: 7 };
-      const tvdbOnly = await enrichExternalIds(client, anime({ anilist: 9 }), ['serializd']);
-      anizipBridge = { tmdb: 50 };
-      const tmdbOnly = await enrichExternalIds(client, anime({ anilist: 9 }), ['serializd']);
-      anizipBridge = { tvdb: 7, tmdb: 50 };
-      const both = await enrichExternalIds(client, anime({ anilist: 9 }), ['serializd']);
+    reset();
+    anizipBridge = { anilist: 256, tmdb: 37910, imdb: 'tt0370754' };
+    const ovaShow = await enrich(
+      chao({
+        id: 'anilist-256',
+        type: 'ANIME',
+        isFilm: false,
+        externalIds: { anilist: 256 },
+      }),
+      ['trakt', 'serializd'],
+    );
+    expect(ovaShow.externalIds).toEqual({ anilist: 256 });
 
-      expect(simklLookups).toEqual([]);
-      expect(tvdbOnly.externalIds).toStrictEqual({ anilist: 9, tvdb: 7 });
-      expect(tmdbOnly.externalIds).toStrictEqual({ anilist: 9 });
-      expect(both.externalIds).toStrictEqual({ anilist: 9, tvdb: 7, tmdb: 50 });
+    reset();
+    simklIds = null;
+    tmdbAnimeMatch = { tmdbId: 1294972, isFilm: true };
+    const series = await enrich(
+      chao({
+        id: 'anilist-177686',
+        type: 'ANIME',
+        externalIds: { anilist: 177686 },
+      }),
+      ['serializd'],
+    );
+    expect(series.externalIds.tmdb).toBeUndefined();
+  });
 
-      anizipBridge = null;
-      simklIds = { tvdb: 471128 };
-      const fromSimkl = await enrichExternalIds(client, anime({ anilist: 9 }), ['serializd']);
-      expect(simklLookups).toEqual([{ anilist: 9 }]);
-      expect(fromSimkl.externalIds).toStrictEqual({ anilist: 9, tvdb: 471128 });
+  test('a series asks Simkl only when ani.zip has neither a TVDB nor a TMDB id', async () => {
+    simklIds = { tvdb: 1, tmdb: 2 };
+    anizipBridge = { tvdb: 7 };
+    const tvdbOnly = await enrich(anime({ anilist: 9 }), ['serializd']);
+    anizipBridge = { tmdb: 50 };
+    const tmdbOnly = await enrich(anime({ anilist: 9 }), ['serializd']);
+    anizipBridge = { tvdb: 7, tmdb: 50 };
+    const both = await enrich(anime({ anilist: 9 }), ['serializd']);
+
+    expect(simklLookups).toEqual([]);
+    expect(tvdbOnly.externalIds).toStrictEqual({ anilist: 9, tvdb: 7 });
+    expect(tmdbOnly.externalIds).toStrictEqual({ anilist: 9 });
+    expect(both.externalIds).toStrictEqual({ anilist: 9, tvdb: 7, tmdb: 50 });
+
+    anizipBridge = null;
+    simklIds = { tvdb: 471128 };
+    const fromSimkl = await enrich(anime({ anilist: 9 }), ['serializd']);
+    expect(simklLookups).toEqual([{ anilist: 9 }]);
+    expect(fromSimkl.externalIds).toStrictEqual({ anilist: 9, tvdb: 471128 });
+
+    reset();
+    simklIds = { simkl: 2953770, anilist: 203275, tvdb: 471128, tmdb: 328010 };
+    expect((await enrich(newRelease(), ['serializd'])).externalIds).toMatchObject({
+      tvdb: 471128,
+      tmdb: 328010,
     });
 
-    test('a series takes its TVDB show’s IMDb id', async () => {
-      anizipBridge = { tvdb: 7, tmdb: 50, imdb: 'tt2' };
-      const enriched = await enrichExternalIds(client, anime({ anilist: 9 }), ['serializd']);
-      expect(enriched.externalIds).toStrictEqual({ anilist: 9, tvdb: 7, tmdb: 50, imdb: 'tt2' });
+    reset();
+    simklIds = { simkl: 2953770, anilist: 203275, tmdb: 328010 };
+    expect((await enrich(newRelease(), ['serializd'])).externalIds.tmdb).toBe(328010);
+  });
+
+  test('a film takes ani.zip’s movie id, else a TMDB title match, never its show’s id', async () => {
+    anizipBridge = { tmdb: 60, imdb: 'tt1' };
+    tmdbAnimeMatch = { tmdbId: 919, isFilm: true };
+    tmdbByTvdb = 999;
+    expect((await enrich(film(), ['letterboxd'])).externalIds).toStrictEqual({
+      anilist: 405,
+      tmdb: 60,
+      imdb: 'tt1',
+    });
+    expect(matchCalls).toBe(0);
+
+    reset();
+    tmdbAnimeMatch = { tmdbId: 1294972, isFilm: true };
+    const unmapped = await enrich(
+      chao({
+        id: 'anilist-177686',
+        type: 'ANIME',
+        isFilm: true,
+        externalIds: { anilist: 177686 },
+      }),
+      ['letterboxd'],
+    );
+    expect(unmapped.externalIds.tmdb).toBe(1294972);
+
+    reset();
+    anizipBridge = {
+      anilist: 405,
+      tvdb: 78960,
+      tmdb: 19849,
+      imdb: 'tt0283998',
+    };
+    tmdbAnimeMatch = { tmdbId: 919, isFilm: true };
+    expect((await enrich(film(), ['letterboxd'])).externalIds).toEqual({
+      anilist: 405,
+      tmdb: 919,
     });
 
-    test('a series with no TVDB id takes no other id', async () => {
-      anizipBridge = { anilist: 9, imdb: 'tt0' };
-      const enriched = await enrichExternalIds(client, anime({ anilist: 9 }), ['serializd']);
-      expect(enriched.externalIds).toStrictEqual({ anilist: 9 });
+    reset();
+    anizipBridge = { anilist: 405, tvdb: 78960, tmdb: 19849 };
+    expect((await enrich(film(), ['letterboxd'])).externalIds.tmdb).toBeUndefined();
+  });
+
+  test('a one-episode work becomes a film only on a movie id', async () => {
+    anizipBridge = { anilist: 256, tmdb: 37910, imdb: 'tt0370754' };
+    const bridged = await enrich(ova(1), ['letterboxd']);
+    expect(bridged.isFilm).toBe(true);
+    expect(bridged.externalIds).toEqual({
+      anilist: 256,
+      tmdb: 37910,
+      imdb: 'tt0370754',
     });
 
-    test('a film takes ani.zip’s movie id over a title match, and its IMDb id', async () => {
-      anizipBridge = { tmdb: 60, imdb: 'tt1' };
-      tmdbAnimeMatch = { tmdbId: 919, isFilm: true };
-      tmdbByTvdb = 999;
-      const enriched = await enrichExternalIds(client, film(), ['letterboxd']);
-      expect(enriched.externalIds).toStrictEqual({ anilist: 405, tmdb: 60, imdb: 'tt1' });
-      expect(matchCalls).toBe(0);
+    reset();
+    anizipBridge = { anilist: 256 };
+    tmdbAnimeMatch = { tmdbId: 901, isFilm: true };
+    expect(await enrich(ova(1), ['letterboxd'])).toMatchObject({
+      isFilm: true,
+      externalIds: { tmdb: 901 },
     });
 
-    test('a one-episode work ani.zip knows without ids takes a TMDB movie match', async () => {
-      anizipBridge = { anilist: 256 };
-      tmdbAnimeMatch = { tmdbId: 901, isFilm: true };
-      const enriched = await enrichExternalIds(client, ova(1), ['letterboxd']);
-      expect(enriched).toMatchObject({ isFilm: true, externalIds: { tmdb: 901 } });
+    reset();
+    tmdbAnimeMatch = { tmdbId: 901323, isFilm: true };
+    const asFilm = await enrich(ova(1), ['letterboxd']);
+    tmdbAnimeMatch = { tmdbId: 5, isFilm: false };
+    const asShow = await enrich(ova(1), ['letterboxd']);
+    expect(asFilm).toMatchObject({
+      isFilm: true,
+      externalIds: { tmdb: 901323 },
     });
+    expect(asShow.isFilm).toBe(false);
+    expect(asShow.externalIds.tmdb).toBeUndefined();
 
-    test('a one-episode work with no match at all stays a series', async () => {
-      const enriched = await enrichExternalIds(client, ova(1), ['letterboxd']);
-      expect(enriched.isFilm).toBe(false);
-      expect(enriched.externalIds).toStrictEqual({ anilist: 256 });
-    });
+    reset();
+    const noMatch = await enrich(ova(1), ['letterboxd']);
+    expect(noMatch.isFilm).toBe(false);
+    expect(noMatch.externalIds).toStrictEqual({ anilist: 256 });
 
-    test.each<[string, AniZipIds | null, NormalizedMediaItem['externalIds'] | null]>([
+    reset();
+    simklIds = { simkl: 2953770, anilist: 203275, tmdb: 328010 };
+    const simklOnly = await enrich(
+      chao({
+        id: 'anilist-203275',
+        type: 'ANIME',
+        totalEpisodes: 1,
+        externalIds: { anilist: 203275 },
+      }),
+      ['letterboxd'],
+    );
+    expect(simklOnly.isFilm).toBeUndefined();
+
+    const staysSeries: [string, AniZipIds | null, NormalizedMediaItem['externalIds'] | null][] = [
       ['ani.zip ties to a TVDB show', { tvdb: 7, tmdb: 9 }, null],
       ['ani.zip has only a TVDB id', { tvdb: 7 }, null],
       ['only Simkl has a TMDB id', null, { tmdb: 328010 }],
-    ])('a one-episode work stays a series when %s', async (_, bridge, simkl) => {
+    ];
+    for (const [label, bridge, simkl] of staysSeries) {
+      reset();
       anizipBridge = bridge;
       simklIds = simkl;
       tmdbAnimeMatch = { tmdbId: 901, isFilm: true };
-      const enriched = await enrichExternalIds(client, ova(1), ['letterboxd']);
-      expect(enriched.isFilm).toBe(false);
+      const enriched = await enrich(ova(1), ['letterboxd']);
+      expect({ label, isFilm: enriched.isFilm }).toEqual({
+        label,
+        isFilm: false,
+      });
       expect(enriched.externalIds.tmdb).not.toBe(901);
-    });
+    }
   });
 
-  describe('the Trakt id lookup for an anime', () => {
-    test.each<[string, NormalizedMediaItem, () => void, unknown]>([
+  test('an anime looks up its Trakt id by its best bridge id', async () => {
+    const cases: [string, NormalizedMediaItem, () => void, unknown][] = [
       [
         'a series by its TVDB id',
         anime({ anilist: 9 }, { isFilm: false }),
@@ -658,73 +630,45 @@ describe('enrichExternalIds — which lookups each item takes', () => {
         },
         { source: 'tmdb', id: 37910, kind: 'movie' },
       ],
-    ])('looks up %s', async (_, item, arrange, lookup) => {
+    ];
+    for (const [label, item, arrange, lookup] of cases) {
+      reset();
       arrange();
       traktLookupResult = { externalIds: { trakt: 70 } };
-      const enriched = await enrichExternalIds(client, item, ['trakt']);
-      expect(traktLookups).toEqual([lookup]);
+      const enriched = await enrich(item, ['trakt']);
+      expect({ label, lookups: traktLookups }).toEqual({
+        label,
+        lookups: [lookup],
+      });
       expect(enriched.externalIds.trakt).toBe(70);
-    });
-
-    test.each([
-      ['it has no id to look up by', anime({ anilist: 9 })],
-      ['it already has a Trakt id', anime({ anilist: 9, trakt: 1 })],
-      ['a film has only its show’s TVDB id', film().externalIds && anime({ anilist: 405, tvdb: 1 }, { isFilm: true })],
-    ])('never looks up when %s', async (_, item) => {
-      await enrichExternalIds(client, item, ['trakt']);
-      expect(traktLookups).toEqual([]);
-    });
-
-    test('never looks up without Trakt connected, or for a film that is not anime', async () => {
-      anizipBridge = { tvdb: 7 };
-      await enrichExternalIds(client, anime({ anilist: 9 }), ['serializd']);
-      await enrichExternalIds(client, chao({ externalIds: { tmdb: 5 } }), ['trakt']);
-      expect(traktLookups).toEqual([]);
-    });
-
-    test('a lookup with no Trakt id adds none', async () => {
-      anizipBridge = { tvdb: 7 };
-      traktLookupResult = { externalIds: {} };
-      const enriched = await enrichExternalIds(client, anime({ anilist: 9 }), ['trakt']);
-      expect(enriched.externalIds).toStrictEqual({ anilist: 9, tvdb: 7 });
-    });
+    }
   });
 
-  describe('the AniList lookups for a film or show', () => {
-    test('a show asks ani.zip by its TVDB id, and takes a TV record', async () => {
-      anizipBridge = { anilist: 77, tvdb: 5 };
-      const enriched = await enrichExternalIds(client, tv({ tvdb: 5 }), ['anilist']);
-      expect(calls).toEqual(['anizip:{"tvdbId":5}']);
-      expect(enriched.externalIds.anilist).toBe(77);
-    });
+  test('an anime skips the Trakt id lookup when it cannot or need not look', async () => {
+    const cases: [string, NormalizedMediaItem, ProviderId[]][] = [
+      ['it has no id to look up by', anime({ anilist: 9 }), ['trakt']],
+      ['it already has a Trakt id', anime({ anilist: 9, trakt: 1 }), ['trakt']],
+      [
+        'a film has only its show’s TVDB id',
+        anime({ anilist: 405, tvdb: 1 }, { isFilm: true }),
+        ['trakt'],
+      ],
+      ['Trakt is not connected', anime({ anilist: 9 }), ['serializd']],
+      ['a film is not anime', chao({ externalIds: { tmdb: 5 } }), ['trakt']],
+    ];
+    for (const [label, item, connected] of cases) {
+      reset();
+      anizipBridge = label === 'Trakt is not connected' ? { tvdb: 7 } : null;
+      await enrich(item, connected);
+      expect({ label, lookups: traktLookups }).toEqual({ label, lookups: [] });
+    }
 
-    test('a show with no TVDB id, and a film with no TMDB id, skip ani.zip', async () => {
-      await enrichExternalIds(client, tv({}), ['anilist']);
-      await enrichExternalIds(client, tv({ tmdb: 3 }), ['anilist']);
-      await enrichExternalIds(client, chao({ externalIds: { tvdb: 5 } }), ['anilist']);
-      expect(calls.filter((call) => call.startsWith('anizip:'))).toEqual([]);
-      expect(calls.filter((call) => call.startsWith('anilist-film:'))).toEqual([
-        'anilist-film:ChaO:2025',
-      ]);
-    });
-
-    test('a film with no title skips the film search', async () => {
-      await enrichExternalIds(client, chao({ title: '' }), ['anilist']);
-      expect(calls).toEqual(['anizip:{"tmdbId":1234}', 'anilist-title:']);
-    });
-
-    test.each<[string, NormalizedMediaItem, ProviderId[]]>([
-      ['a film already on AniList', chao({ externalIds: { tmdb: 1, anilist: 5 } }), ['anilist']],
-      ['a show without AniList or Simkl', tv({ tvdb: 5 }), ['trakt']],
-      ['an anime with no AniList id', anime({ tvdb: 1 }), ['anilist']],
-    ])('none run for %s', async (_, item, connected) => {
-      await enrichExternalIds(client, item, connected);
-      expect(calls).toEqual([]);
-    });
-
-    test('a film that is not anime takes no Trakt lookup', async () => {
-      await enrichExternalIds(client, chao({ externalIds: { tmdb: 5 } }), ['trakt']);
-      expect(calls).toEqual([]);
+    reset();
+    anizipBridge = { tvdb: 7 };
+    traktLookupResult = { externalIds: {} };
+    expect((await enrich(anime({ anilist: 9 }), ['trakt'])).externalIds).toStrictEqual({
+      anilist: 9,
+      tvdb: 7,
     });
   });
 });

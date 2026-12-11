@@ -94,7 +94,24 @@ function rotatingServer() {
 beforeEach(() => flowStore.clear());
 
 describe('exchangeHardcoverCode', () => {
-  test('exchanges the code with the PKCE verifier and stores both tokens and the requested scopes', async () => {
+  test('exchanges the code with the PKCE verifier, and a redirect from another issuer never sends it', async () => {
+    const foreign = makeDeps(() => rotated(2), { session: null });
+    const foreignUrl = new URL(
+      await beginHardcoverAuthFlow({ clientId: 'cid', redirectUri: REDIRECT }),
+    );
+    const refused = await Effect.runPromise(
+      Effect.result(
+        exchangeHardcoverCode(foreign.deps, {
+          code: 'code-1',
+          state: foreignUrl.searchParams.get('state') ?? '',
+          iss: null,
+          redirectUri: REDIRECT,
+        }),
+      ),
+    );
+    expect(refused._tag).toBe('Failure');
+    expect(foreign.calls).toHaveLength(0);
+
     const { deps, calls, slot } = makeDeps(() => rotated(2), { session: null });
     const url = new URL(await beginHardcoverAuthFlow({ clientId: 'cid', redirectUri: REDIRECT }));
     const flow = getHardcoverAuthFlow();
@@ -122,29 +139,10 @@ describe('exchangeHardcoverCode', () => {
     });
     expect(getHardcoverAuthFlow()).toBeNull();
   });
-
-  test('a redirect from another issuer never sends the code', async () => {
-    const { deps, calls } = makeDeps(() => rotated(2), { session: null });
-    const url = new URL(await beginHardcoverAuthFlow({ clientId: 'cid', redirectUri: REDIRECT }));
-
-    const result = await Effect.runPromise(
-      Effect.result(
-        exchangeHardcoverCode(deps, {
-          code: 'code-1',
-          state: url.searchParams.get('state') ?? '',
-          iss: null,
-          redirectUri: REDIRECT,
-        }),
-      ),
-    );
-
-    expect(result._tag).toBe('Failure');
-    expect(calls).toHaveLength(0);
-  });
 });
 
 describe('token refresh', () => {
-  test('two concurrent 401s refresh once and both run again with the new token', async () => {
+  test('concurrent 401s in one tab, or in two tabs sharing storage and the lock, spend one refresh token', async () => {
     const { deps, tokenCalls, slot } = makeDeps(rotatingServer(), {
       session: { ...STORED, scopes: ['read:library'] },
     });
@@ -162,10 +160,8 @@ describe('token refresh', () => {
       refreshToken: 'rt-2',
       scopes: ['read:library'],
     });
-  });
 
-  test('two tabs sharing storage and the lock spend one refresh token', async () => {
-    const slot = { session: { ...STORED } as ProviderSession | null };
+    const shared = { session: { ...STORED } as ProviderSession | null };
     let held: Promise<unknown> = Promise.resolve();
     const lock: HardcoverDeps['refreshLock'] = (run) => {
       const next = held.then(run);
@@ -173,8 +169,8 @@ describe('token refresh', () => {
       return next;
     };
     const server = rotatingServer();
-    const tabA = makeDeps(server, slot, lock);
-    const tabB = makeDeps(server, slot, lock);
+    const tabA = makeDeps(server, shared, lock);
+    const tabB = makeDeps(server, shared, lock);
 
     const sessions = await Promise.all([
       Effect.runPromise(coalescedRefreshSession(tabA.deps, 'at-1')),
@@ -185,58 +181,63 @@ describe('token refresh', () => {
     expect(sessions.map((session) => session.accessToken)).toEqual(['at-2', 'at-2']);
   });
 
-  test('a refused refresh token keeps the session, marks it and stops calling Hardcover', async () => {
-    const { deps, calls, slot } = makeDeps((call) =>
+  test('a refused, unanswered or rate-limited refresh keeps the session and stops calling Hardcover', async () => {
+    const refused = makeDeps((call) =>
       call.url === HARDCOVER_GRAPHQL_URL
         ? Response.json({ error: 'invalid_token' }, { status: 401 })
         : Response.json({ error: 'invalid_grant' }, { status: 400 }),
     );
-
-    const first = await Effect.runPromise(Effect.result(hardcoverRequest(deps, 'query A { a }')));
-    const callsAfterFirst = calls.length;
-    const second = await Effect.runPromise(Effect.result(hardcoverRequest(deps, 'query A { a }')));
-
-    for (const result of [first, second]) {
+    const refusedFirst = await Effect.runPromise(
+      Effect.result(hardcoverRequest(refused.deps, 'query A { a }')),
+    );
+    const callsAfterFirst = refused.calls.length;
+    const refusedSecond = await Effect.runPromise(
+      Effect.result(hardcoverRequest(refused.deps, 'query A { a }')),
+    );
+    for (const result of [refusedFirst, refusedSecond]) {
       expect(result).toMatchObject({
         _tag: 'Failure',
         failure: { _tag: 'ProviderAuthError', refreshFailed: true },
       });
     }
-    expect(slot.session).toEqual({ ...STORED, reconnectNeeded: true });
-    expect(calls).toHaveLength(callsAfterFirst);
-  });
+    expect(refused.slot.session).toEqual({ ...STORED, reconnectNeeded: true });
+    expect(refused.calls).toHaveLength(callsAfterFirst);
 
-  test('a refresh with no answer is never sent again and marks the session', async () => {
-    const { deps, tokenCalls, slot } = makeDeps((call) => {
+    const unanswered = makeDeps((call) => {
       if (call.url === HARDCOVER_TOKEN_URL) throw new TypeError('Network request failed');
       return Response.json({ error: 'invalid_token' }, { status: 401 });
     });
-
-    const first = await Effect.runPromise(Effect.result(hardcoverRequest(deps, 'query A { a }')));
-    const second = await Effect.runPromise(Effect.result(hardcoverRequest(deps, 'query A { a }')));
-
-    expect(first).toMatchObject({
+    const lostFirst = await Effect.runPromise(
+      Effect.result(hardcoverRequest(unanswered.deps, 'query A { a }')),
+    );
+    const lostSecond = await Effect.runPromise(
+      Effect.result(hardcoverRequest(unanswered.deps, 'query A { a }')),
+    );
+    expect(lostFirst).toMatchObject({
       _tag: 'Failure',
       failure: { _tag: 'ProviderNetworkError', retryable: false },
     });
-    expect(second).toMatchObject({
+    expect(lostSecond).toMatchObject({
       _tag: 'Failure',
       failure: { _tag: 'ProviderAuthError', refreshFailed: true },
     });
-    expect(tokenCalls()).toHaveLength(1);
-    expect(slot.session).toEqual({ ...STORED, reconnectNeeded: true });
-  });
+    expect(unanswered.tokenCalls()).toHaveLength(1);
+    expect(unanswered.slot.session).toEqual({ ...STORED, reconnectNeeded: true });
 
-  test('a 429 with no readable Retry-After holds later refreshes off the network', async () => {
-    const { deps, tokenCalls, slot } = makeDeps(() => new Response('', { status: 429 }));
-
-    const first = await Effect.runPromise(Effect.result(coalescedRefreshSession(deps, 'at-1')));
-    const second = await Effect.runPromise(Effect.result(coalescedRefreshSession(deps, 'at-1')));
-
-    expect(first).toMatchObject({ _tag: 'Failure', failure: { retryAfterMs: 60_000 } });
-    expect(second).toMatchObject({ _tag: 'Failure', failure: { _tag: 'ProviderRateLimitError' } });
-    expect(tokenCalls()).toHaveLength(1);
-    expect(slot.session).toEqual(STORED);
+    const limited = makeDeps(() => new Response('', { status: 429 }));
+    const limitedFirst = await Effect.runPromise(
+      Effect.result(coalescedRefreshSession(limited.deps, 'at-1')),
+    );
+    const limitedSecond = await Effect.runPromise(
+      Effect.result(coalescedRefreshSession(limited.deps, 'at-1')),
+    );
+    expect(limitedFirst).toMatchObject({ _tag: 'Failure', failure: { retryAfterMs: 60_000 } });
+    expect(limitedSecond).toMatchObject({
+      _tag: 'Failure',
+      failure: { _tag: 'ProviderRateLimitError' },
+    });
+    expect(limited.tokenCalls()).toHaveLength(1);
+    expect(limited.slot.session).toEqual(STORED);
   });
 });
 

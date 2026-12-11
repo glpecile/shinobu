@@ -65,8 +65,11 @@ function makeDeps(handler: (url: string, init?: RequestInit) => Response): {
 
 beforeEach(() => store.clear());
 
-describe('buildSimklAuthorizeUrl', () => {
-  test('carries challenge + S256 + state + the registered redirect', () => {
+const exchange = (deps: SimklDeps, state = 'state-1') =>
+  exchangeSimklCode(deps, { code: 'code-1', state, redirectUri: 'shinobu://redirect' });
+
+describe('Simkl authorize URL', () => {
+  test('carries challenge + S256 + state + redirect, and begin persists the verifier + state it embeds', async () => {
     const url = new URL(
       buildSimklAuthorizeUrl({
         clientId: 'cid-1',
@@ -86,18 +89,14 @@ describe('buildSimklAuthorizeUrl', () => {
     expect(url.searchParams.get('state')).toBe('state-1');
     expect(url.searchParams.get('app-name')).toBe('shinobu');
     expect(url.searchParams.get('app-version')).not.toBeNull();
-  });
-});
 
-describe('beginSimklAuthFlow', () => {
-  test('persists the verifier + state it embeds in the authorize URL', async () => {
-    const url = new URL(
+    const begun = new URL(
       await beginSimklAuthFlow({ clientId: 'cid-1', redirectUri: 'shinobu://redirect' }),
     );
     const flow = getSimklAuthFlow();
     expect(flow).not.toBeNull();
-    expect(url.searchParams.get('state')).toBe(flow!.state);
-    expect(url.searchParams.get('code_challenge')).toBe(
+    expect(begun.searchParams.get('state')).toBe(flow!.state);
+    expect(begun.searchParams.get('code_challenge')).toBe(
       await deriveCodeChallenge(flow!.verifier),
     );
   });
@@ -112,17 +111,11 @@ describe('exchangeSimklCode', () => {
     refresh_token: 'rt-1',
   };
 
-  test('POSTs code_verifier and never any secret field', async () => {
+  test('POSTs code_verifier and never any secret field, and stores the session', async () => {
     saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
     const { deps, calls, sessions } = makeDeps(() => Response.json(token));
 
-    const session = await Effect.runPromise(
-      exchangeSimklCode(deps, {
-        code: 'code-1',
-        state: 'state-1',
-        redirectUri: 'shinobu://redirect',
-      }),
-    );
+    const session = await Effect.runPromise(exchange(deps));
 
     expect(calls).toHaveLength(1);
     const { url, init } = calls[0]!;
@@ -141,71 +134,34 @@ describe('exchangeSimklCode', () => {
     expect(session.refreshToken).toBe('rt-1');
     expect(sessions).toEqual([session]);
     expect(getSimklAuthFlow()).toBeNull();
-  });
 
-  test('a mismatched state never POSTs', async () => {
     saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
-    const { deps, calls, sessions } = makeDeps(() => Response.json(token));
-
-    const error = await Effect.runPromise(
-      Effect.flip(
-        exchangeSimklCode(deps, {
-          code: 'code-1',
-          state: 'state-evil',
-          redirectUri: 'shinobu://redirect',
-        }),
-      ),
-    );
-
-    expect(error._tag).toBe('ProviderAuthError');
-    expect(calls).toHaveLength(0);
-    expect(sessions).toHaveLength(0);
+    const bare = makeDeps(() => Response.json({ access_token: 'tok-2', token_type: 'bearer' }));
+    await Effect.runPromise(exchange(bare.deps));
+    expect(bare.sessions[0]).toEqual({ accessToken: 'tok-2' });
   });
 
-  test('a missing stored flow never POSTs', async () => {
-    const { deps, calls } = makeDeps(() => Response.json(token));
-    const error = await Effect.runPromise(
-      Effect.flip(
-        exchangeSimklCode(deps, {
-          code: 'code-1',
-          state: 'state-1',
-          redirectUri: 'shinobu://redirect',
-        }),
-      ),
-    );
-    expect(error._tag).toBe('ProviderAuthError');
-    expect(calls).toHaveLength(0);
-  });
-
-  test('clears the stored verifier + state after a failed exchange too', async () => {
+  test('a mismatched state or missing flow never POSTs, and a failed exchange clears the flow', async () => {
     saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
-    const { deps, sessions } = makeDeps(() => new Response(null, { status: 503 }));
-    const error = await Effect.runPromise(
-      Effect.flip(
-        exchangeSimklCode(deps, {
-          code: 'code-1',
-          state: 'state-1',
-          redirectUri: 'shinobu://redirect',
-        }),
-      ),
+    const mismatched = makeDeps(() => Response.json(token));
+    const mismatchError = await Effect.runPromise(
+      Effect.flip(exchange(mismatched.deps, 'state-evil')),
     );
-    expect(error._tag).toBe('ProviderNetworkError');
+    expect(mismatchError._tag).toBe('ProviderAuthError');
+    expect(mismatched.calls).toHaveLength(0);
+    expect(mismatched.sessions).toHaveLength(0);
+
+    store.clear();
+    const missing = makeDeps(() => Response.json(token));
+    const missingError = await Effect.runPromise(Effect.flip(exchange(missing.deps)));
+    expect(missingError._tag).toBe('ProviderAuthError');
+    expect(missing.calls).toHaveLength(0);
+
+    saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
+    const failed = makeDeps(() => new Response(null, { status: 503 }));
+    const failedError = await Effect.runPromise(Effect.flip(exchange(failed.deps)));
+    expect(failedError._tag).toBe('ProviderNetworkError');
     expect(getSimklAuthFlow()).toBeNull();
-    expect(sessions).toHaveLength(0);
-  });
-
-  test('a token payload without expires_in yields a session without expiresAt', async () => {
-    saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
-    const { deps, sessions } = makeDeps(() =>
-      Response.json({ access_token: 'tok-2', token_type: 'bearer' }),
-    );
-    await Effect.runPromise(
-      exchangeSimklCode(deps, {
-        code: 'code-1',
-        state: 'state-1',
-        redirectUri: 'shinobu://redirect',
-      }),
-    );
-    expect(sessions[0]).toEqual({ accessToken: 'tok-2' });
+    expect(failed.sessions).toHaveLength(0);
   });
 });

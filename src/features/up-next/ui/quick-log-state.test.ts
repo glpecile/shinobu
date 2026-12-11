@@ -20,36 +20,22 @@ function result(overrides: Partial<LogMediaResult> = {}): LogMediaResult {
 const SOURCE: ProviderId = 'trakt';
 
 describe('resolveQuickLog', () => {
-  test('every provider succeeding settles quietly', () => {
-    expect(resolveQuickLog(result({ succeeded: ['trakt', 'serializd'] }), SOURCE)).toEqual({
-      phase: 'settling',
-      notice: null,
-    });
-  });
-
-  test('source ok + another provider failing still settles, and names the failure', () => {
-    expect(
-      resolveQuickLog(result({ succeeded: ['trakt'], failed: ['serializd'] }), SOURCE),
-    ).toEqual({ phase: 'settling', notice: 'Failed on Serializd.' });
-  });
-
-  test('source failing does not advance, even when another provider succeeded', () => {
-    expect(
-      resolveQuickLog(result({ succeeded: ['serializd'], failed: ['trakt'] }), SOURCE),
-    ).toEqual({ phase: 'failed', notice: 'Failed on Trakt.' });
-  });
-
-  test('a skipped source counts as ok — that provider already had the watch', () => {
-    expect(resolveQuickLog(result({ skipped: ['trakt'], succeeded: [] }), SOURCE)).toEqual({
-      phase: 'settling',
-      notice: null,
-    });
-  });
-
-  test('a source that reported nothing at all is blamed rather than advanced', () => {
-    expect(resolveQuickLog(result(), SOURCE)).toEqual({
-      phase: 'failed',
-      notice: 'Failed on Trakt.',
-    });
+  test('advances only when the source provider succeeded or skipped, and names any failure', () => {
+    const cases: [LogMediaResult, ReturnType<typeof resolveQuickLog>][] = [
+      [result({ succeeded: ['trakt', 'serializd'] }), { phase: 'settling', notice: null }],
+      [
+        result({ succeeded: ['trakt'], failed: ['serializd'] }),
+        { phase: 'settling', notice: 'Failed on Serializd.' },
+      ],
+      [
+        result({ succeeded: ['serializd'], failed: ['trakt'] }),
+        { phase: 'failed', notice: 'Failed on Trakt.' },
+      ],
+      [result({ skipped: ['trakt'], succeeded: [] }), { phase: 'settling', notice: null }],
+      [result(), { phase: 'failed', notice: 'Failed on Trakt.' }],
+    ];
+    for (const [row, [input, expected]] of cases.entries()) {
+      expect({ row, state: resolveQuickLog(input, SOURCE) }).toEqual({ row, state: expected });
+    }
   });
 });

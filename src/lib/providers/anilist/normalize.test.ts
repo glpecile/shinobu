@@ -43,12 +43,16 @@ const FILM: AniListMedia = {
 };
 
 describe('normalizeAniListMedia', () => {
-  test('normalizes a series with english title, stripped html, average score', () => {
+  test('normalizes series, films, romaji-only titles, manga and list entries', () => {
     const item = normalizeAniListMedia(SERIES, NOW_ISO);
     expect(item).toMatchObject({
       id: 'anilist-21',
       title: 'One Piece',
-      titles: { english: 'One Piece', romaji: 'ONE PIECE', native: 'ONE PIECE' },
+      titles: {
+        english: 'One Piece',
+        romaji: 'ONE PIECE',
+        native: 'ONE PIECE',
+      },
       titleAliases: ['OP'],
       coverImage: 'https://img/xl.png',
       backdropImage: 'https://img/banner.png',
@@ -65,38 +69,34 @@ describe('normalizeAniListMedia', () => {
     });
     expect(item.totalEpisodes).toBeUndefined();
     expect(item.isFilm).toBeUndefined();
-  });
 
-  test('a MOVIE-format entry is ANIME with isFilm (plan.md 1.3 edge case)', () => {
-    const item = normalizeAniListMedia(FILM, NOW_ISO);
-    expect(item.type).toBe('ANIME');
-    expect(item.isFilm).toBe(true);
-    expect(item.year).toBe(2001);
-    expect(item.totalEpisodes).toBe(1);
-  });
+    const film = normalizeAniListMedia(FILM, NOW_ISO);
+    expect(film.type).toBe('ANIME');
+    expect(film.isFilm).toBe(true);
+    expect(film.year).toBe(2001);
+    expect(film.totalEpisodes).toBe(1);
 
-  test('falls back to romaji when there is no english title', () => {
-    const item = normalizeAniListMedia(
+    const romaji = normalizeAniListMedia(
       { ...FILM, title: { romaji: 'Sen to Chihiro no Kamikakushi' } },
       NOW_ISO,
     );
-    expect(item.title).toBe('Sen to Chihiro no Kamikakushi');
-    expect(item.titles).toEqual({ romaji: 'Sen to Chihiro no Kamikakushi' });
-  });
+    expect(romaji.title).toBe('Sen to Chihiro no Kamikakushi');
+    expect(romaji.titles).toEqual({ romaji: 'Sen to Chihiro no Kamikakushi' });
 
-  test('manga counts chapters, not episodes', () => {
-    const item = normalizeAniListMedia(
-      { id: 30002, type: 'MANGA', format: 'MANGA', title: { romaji: 'Berserk' }, chapters: 380 },
+    const manga = normalizeAniListMedia(
+      {
+        id: 30002,
+        type: 'MANGA',
+        format: 'MANGA',
+        title: { romaji: 'Berserk' },
+        chapters: 380,
+      },
       NOW_ISO,
     );
-    expect(item.type).toBe('MANGA');
-    expect(item.progressUnit).toBe('chapter');
-    expect(item.totalEpisodes).toBe(380);
-  });
-});
+    expect(manga.type).toBe('MANGA');
+    expect(manga.progressUnit).toBe('chapter');
+    expect(manga.totalEpisodes).toBe(380);
 
-describe('normalizeAniListListEntry', () => {
-  test('carries the entry progress and updatedAt as an ISO instant', () => {
     const entry: AniListListEntry = {
       status: 'CURRENT',
       progress: 1090,
@@ -104,15 +104,12 @@ describe('normalizeAniListListEntry', () => {
       updatedAt: 1_752_400_000,
       media: SERIES,
     };
-    const item = normalizeAniListListEntry(entry, NOW_ISO);
-    expect(item.currentProgress).toBe(1090);
-    expect(item.lastUpdated).toBe(new Date(1_752_400_000 * 1000).toISOString());
-  });
-
-  test('missing updatedAt keeps the supplied now instant', () => {
-    const item = normalizeAniListListEntry({ media: SERIES }, NOW_ISO);
-    expect(item.lastUpdated).toBe(NOW_ISO);
-    expect(item.currentProgress).toBe(0);
+    const listed = normalizeAniListListEntry(entry, NOW_ISO);
+    expect(listed.currentProgress).toBe(1090);
+    expect(listed.lastUpdated).toBe(new Date(1_752_400_000 * 1000).toISOString());
+    const bare = normalizeAniListListEntry({ media: SERIES }, NOW_ISO);
+    expect(bare.lastUpdated).toBe(NOW_ISO);
+    expect(bare.currentProgress).toBe(0);
   });
 });
 
@@ -125,205 +122,198 @@ describe('normalizeListActivity', () => {
     chapters: 380,
   };
 
-  test('a watched-episode activity → ANIME entry with episode detail', () => {
-    const activity: AniListListActivity = {
+  test('turns watch and read activity into log entries with episode detail', () => {
+    const watched = normalizeListActivity({
       id: 5001,
       status: 'watched episode 3 - 5 of',
       progress: '3 - 5',
       createdAt: 1_752_000_000,
       media: SERIES,
-    };
-
-    const entry = normalizeListActivity(activity);
-    expect(entry).toMatchObject({
+    });
+    expect(watched).toMatchObject({
       id: 'anilist-5001',
       provider: 'anilist',
       episodes: [3, 4, 5],
     });
-    expect(entry?.item.type).toBe('ANIME');
-    expect(entry?.watchedAt).toBe(new Date(1_752_000_000 * 1000).toISOString());
-  });
+    expect(watched?.item.type).toBe('ANIME');
+    expect(watched?.watchedAt).toBe(new Date(1_752_000_000 * 1000).toISOString());
 
-  test('a rewatched activity is marked as a rewatch', () => {
-    const entry = normalizeListActivity({
-      id: 5009,
-      status: 'rewatched',
-      createdAt: 1_752_000_000,
-      media: SERIES,
-    });
-    expect(entry?.rewatch).toBe(true);
-  });
-
-  test('a completed film activity carries no episode detail', () => {
-    const activity: AniListListActivity = {
-      id: 5002,
-      status: 'completed',
-      progress: null,
-      createdAt: 1_752_000_100,
-      media: FILM,
-    };
-
-    const entry = normalizeListActivity(activity);
-    expect(entry?.item.isFilm).toBe(true);
-    expect(entry?.episodes).toBeUndefined();
-  });
-
-  test('a completed series activity carries its last episode', () => {
-    const entry = normalizeListActivity({
-      id: 5007,
-      status: 'completed',
-      progress: null,
-      createdAt: 1_752_000_150,
-      media: { ...SERIES, episodes: 12 },
-    });
-    expect(entry?.episodes).toEqual([12]);
-  });
-
-  test('a completed manga activity carries no chapter, since its total counts chapters', () => {
-    const entry = normalizeListActivity({
-      id: 5008,
-      status: 'completed',
-      progress: null,
-      createdAt: 1_752_000_150,
-      media: MANGA,
-    });
-    expect(entry?.item.type).toBe('MANGA');
-    expect(entry?.episodes).toBeUndefined();
-  });
-
-  test('a reread-chapter activity (a manga rewatch) is a log, not bookkeeping', () => {
-    const activity: AniListListActivity = {
-      id: 5006,
-      status: 'reread chapter 12 of',
-      progress: '12',
-      createdAt: 1_752_000_250,
-      media: MANGA,
-    };
-
-    const entry = normalizeListActivity(activity);
-    expect(entry?.item.type).toBe('MANGA');
-    expect(entry?.episodes).toEqual([12]);
-  });
-
-  test('absent or unparseable progress logs the watch without episode detail', () => {
-    for (const progress of [null, 'all of them']) {
-      const entry = normalizeListActivity({
-        id: 5003,
-        status: 'watched episode',
-        progress,
-        createdAt: 1_752_000_200,
+    expect(
+      normalizeListActivity({
+        id: 5009,
+        status: 'rewatched',
+        createdAt: 1_752_000_000,
         media: SERIES,
-      });
-      expect(entry?.item.type).toBe('ANIME');
-      expect(entry?.episodes).toBeUndefined();
+      })?.rewatch,
+    ).toBe(true);
+
+    const cases: {
+      activity: AniListListActivity;
+      type: 'ANIME' | 'MANGA';
+      episodes: number[] | undefined;
+    }[] = [
+      {
+        activity: {
+          id: 5002,
+          status: 'completed',
+          progress: null,
+          createdAt: 1,
+          media: FILM,
+        },
+        type: 'ANIME',
+        episodes: undefined,
+      },
+      {
+        activity: {
+          id: 5007,
+          status: 'completed',
+          progress: null,
+          createdAt: 1,
+          media: { ...SERIES, episodes: 12 },
+        },
+        type: 'ANIME',
+        episodes: [12],
+      },
+      {
+        activity: {
+          id: 5008,
+          status: 'completed',
+          progress: null,
+          createdAt: 1,
+          media: MANGA,
+        },
+        type: 'MANGA',
+        episodes: undefined,
+      },
+      {
+        activity: {
+          id: 5006,
+          status: 'reread chapter 12 of',
+          progress: '12',
+          createdAt: 1,
+          media: MANGA,
+        },
+        type: 'MANGA',
+        episodes: [12],
+      },
+      {
+        activity: {
+          id: 5003,
+          status: 'watched episode',
+          progress: null,
+          createdAt: 1,
+          media: SERIES,
+        },
+        type: 'ANIME',
+        episodes: undefined,
+      },
+      {
+        activity: {
+          id: 5003,
+          status: 'watched episode',
+          progress: 'all of them',
+          createdAt: 1,
+          media: SERIES,
+        },
+        type: 'ANIME',
+        episodes: undefined,
+      },
+    ];
+    for (const { activity, type, episodes } of cases) {
+      const entry = normalizeListActivity(activity);
+      expect(entry?.item.type).toBe(type);
+      expect(entry?.episodes).toEqual(episodes);
     }
+    expect(normalizeListActivity(cases[0].activity)?.item.isFilm).toBe(true);
   });
 
-  test('a plans-to-watch activity is filtered out', () => {
-    const activity: AniListListActivity = {
-      id: 5004,
-      status: 'plans to watch',
-      progress: null,
-      createdAt: 1_752_000_300,
-      media: SERIES,
-    };
-    expect(normalizeListActivity(activity)).toBeNull();
-  });
-
-  test('an activity with no media is filtered out', () => {
-    const activity: AniListListActivity = {
-      id: 5005,
-      status: 'watched episode 1 of',
-      progress: '1',
-      createdAt: 1_752_000_400,
-      media: null,
-    };
-    expect(normalizeListActivity(activity)).toBeNull();
+  test('drops plans-to-watch and media-less activity', () => {
+    expect(
+      normalizeListActivity({
+        id: 5004,
+        status: 'plans to watch',
+        progress: null,
+        createdAt: 1_752_000_300,
+        media: SERIES,
+      }),
+    ).toBeNull();
+    expect(
+      normalizeListActivity({
+        id: 5005,
+        status: 'watched episode 1 of',
+        progress: '1',
+        createdAt: 1_752_000_400,
+        media: null,
+      }),
+    ).toBeNull();
   });
 });
 
-describe('normalizeCurrentAnimeEntry (plan 0019 U2)', () => {
-  test('a releasing series carries the next episode as an ISO instant', () => {
-    const entry: AniListListEntry = {
-      status: 'CURRENT',
-      progress: 5,
-      updatedAt: 1_752_000_000,
-      media: {
-        ...SERIES,
-        episodes: 24,
-        nextAiringEpisode: { episode: 7, airingAt: 1_784_390_400 },
+describe('normalizeCurrentAnimeEntry and normalizeCurrentMangaEntry', () => {
+  test('carry the next airing, total, status and entry id', () => {
+    const releasing = normalizeCurrentAnimeEntry(
+      {
+        status: 'CURRENT',
+        progress: 5,
+        updatedAt: 1_752_000_000,
+        media: {
+          ...SERIES,
+          episodes: 24,
+          nextAiringEpisode: { episode: 7, airingAt: 1_784_390_400 },
+        },
       },
-    };
-    const normalized = normalizeCurrentAnimeEntry(entry, NOW_ISO);
-    expect(normalized.nextAiring).toEqual({
+      NOW_ISO,
+    );
+    expect(releasing.nextAiring).toEqual({
       episode: 7,
       airingAt: '2026-07-18T16:00:00.000Z',
     });
-    expect(normalized.totalEpisodes).toBe(24);
-    expect(normalized.item.currentProgress).toBe(5);
-  });
+    expect(releasing.totalEpisodes).toBe(24);
+    expect(releasing.item.currentProgress).toBe(5);
+    expect(releasing.entryId).toBeUndefined();
 
-  test('a hiatus/unannounced series reports neither pointer nor total', () => {
-    const entry: AniListListEntry = {
-      status: 'CURRENT',
-      progress: 3,
-      media: { ...SERIES, episodes: null, nextAiringEpisode: null },
-    };
-    const normalized = normalizeCurrentAnimeEntry(entry, NOW_ISO);
-    expect(normalized.nextAiring).toBeNull();
-    expect(normalized.totalEpisodes).toBeNull();
-  });
-
-  test('a PLANNING entry is marked planned rather than flattened to CURRENT', () => {
-    const entry: AniListListEntry = {
-      status: 'PLANNING',
-      progress: 0,
-      media: {
-        ...SERIES,
-        episodes: 12,
-        nextAiringEpisode: { episode: 5, airingAt: 1_784_390_400 },
-        airingSchedule: { nodes: [{ episode: 1, airingAt: 1_784_044_800 }] },
+    const hiatus = normalizeCurrentAnimeEntry(
+      {
+        status: 'CURRENT',
+        progress: 3,
+        media: { ...SERIES, episodes: null, nextAiringEpisode: null },
       },
-    };
-    const normalized = normalizeCurrentAnimeEntry(entry, NOW_ISO);
-    expect(normalized.status).toBe('PLANNING');
-    expect(normalized.nextAiring?.episode).toBe(5);
-    expect(normalized.firstAired).toBe('2026-07-14T16:00:00.000Z');
-  });
+      NOW_ISO,
+    );
+    expect(hiatus.nextAiring).toBeNull();
+    expect(hiatus.totalEpisodes).toBeNull();
 
-  test('the MediaList entry id is threaded through as entryId', () => {
-    const entry: AniListListEntry = {
-      id: 9001,
-      status: 'PLANNING',
-      progress: 0,
-      media: { ...SERIES, episodes: 12 },
-    };
-    const normalized = normalizeCurrentAnimeEntry(entry, NOW_ISO);
-    expect(normalized.entryId).toBe(9001);
-    expect(normalized.item.externalIds.anilist).toBe(21);
-  });
+    const planned = normalizeCurrentAnimeEntry(
+      {
+        id: 9001,
+        status: 'PLANNING',
+        progress: 0,
+        media: {
+          ...SERIES,
+          episodes: 12,
+          nextAiringEpisode: { episode: 5, airingAt: 1_784_390_400 },
+          airingSchedule: { nodes: [{ episode: 1, airingAt: 1_784_044_800 }] },
+        },
+      },
+      NOW_ISO,
+    );
+    expect(planned.status).toBe('PLANNING');
+    expect(planned.nextAiring?.episode).toBe(5);
+    expect(planned.firstAired).toBe('2026-07-14T16:00:00.000Z');
+    expect(planned.entryId).toBe(9001);
+    expect(planned.item.externalIds.anilist).toBe(21);
 
-  test('an entry read without the id field simply has no hint', () => {
-    const entry: AniListListEntry = {
-      status: 'PLANNING',
-      progress: 0,
-      media: { ...SERIES, episodes: 12 },
-    };
-    expect(normalizeCurrentAnimeEntry(entry, NOW_ISO).entryId).toBeUndefined();
-  });
+    expect(
+      normalizeCurrentAnimeEntry({ progress: 2, media: { ...SERIES, episodes: 12 } }, NOW_ISO)
+        .status,
+    ).toBe('CURRENT');
 
-  test('a missing status falls back to CURRENT, never to planned', () => {
-    const entry: AniListListEntry = {
-      progress: 2,
-      media: { ...SERIES, episodes: 12 },
+    const media: AniListMedia = {
+      ...SERIES,
+      type: 'MANGA',
+      format: 'MANGA',
+      chapters: 59,
     };
-    expect(normalizeCurrentAnimeEntry(entry, NOW_ISO).status).toBe('CURRENT');
-  });
-});
-
-describe('normalizeCurrentMangaEntry (plan 0117 M3)', () => {
-  test('REPEATING and PLANNING survive, anything else reads as CURRENT', () => {
-    const media: AniListMedia = { ...SERIES, type: 'MANGA', format: 'MANGA', chapters: 59 };
     const status = (raw?: string) =>
       normalizeCurrentMangaEntry({ status: raw, progress: 12, media }, NOW_ISO).status;
     expect(status('REPEATING')).toBe('REPEATING');
@@ -336,13 +326,8 @@ describe('normalizeCurrentMangaEntry (plan 0117 M3)', () => {
   });
 });
 
-describe('parseAniListItemId', () => {
-  test('reads the id an AniList-minted item id carries', () => {
-    expect(parseAniListItemId('anilist-190143')).toBe(190143);
-  });
-
-  test('is null for every other provider prefix', () => {
-    expect(parseAniListItemId('tmdb-tv-32905')).toBeNull();
-    expect(parseAniListItemId('anilist-')).toBeNull();
-  });
+test('parseAniListItemId reads only AniList-minted item ids', () => {
+  expect(parseAniListItemId('anilist-190143')).toBe(190143);
+  expect(parseAniListItemId('tmdb-tv-32905')).toBeNull();
+  expect(parseAniListItemId('anilist-')).toBeNull();
 });

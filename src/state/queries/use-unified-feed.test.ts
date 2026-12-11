@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, expect, mock, test } from 'bun:test';
 import { QueryClient } from '@tanstack/react-query';
 import type { HttpFetch } from '@/lib/http/types';
 
@@ -51,8 +51,22 @@ beforeEach(() => {
   fetchOverride = undefined;
 });
 
-describe('trending (plan 0034 R11/KTD-8)', () => {
-  test('cancelling a query aborts its provider transport', async () => {
+test('trending resolves via Simkl with no provider or Trakt creds, and cancelling aborts the transport', async () => {
+  {
+    routes = [
+      [
+        'data.simkl.in/discover/trending/movies',
+        [{ title: 'Dune: Part Three', ids: { simkl: 1, tmdb: 900 } }],
+      ],
+    ];
+
+    const movies = await new QueryClient().fetchQuery(feedOptions.trendingMovies());
+
+    expect(movies).toHaveLength(1);
+    expect(movies[0].title).toBe('Dune: Part Three');
+    expect(requestedUrls.some((url) => url.includes('api.trakt.tv'))).toBe(false);
+  }
+  {
     let notifyStarted!: () => void;
     const started = new Promise<void>((resolve) => {
       notifyStarted = resolve;
@@ -77,30 +91,10 @@ describe('trending (plan 0034 R11/KTD-8)', () => {
     await client.cancelQueries({ queryKey: options.queryKey });
     expect(await pending).toBeNull();
     expect(aborted).toBe(true);
-  });
-
-  test('resolves via Simkl with zero providers connected and no Trakt env creds', async () => {
-    routes = [
-      [
-        'data.simkl.in/discover/trending/movies',
-        [{ title: 'Dune: Part Three', ids: { simkl: 1, tmdb: 900 } }],
-      ],
-    ];
-
-    const movies = await new QueryClient().fetchQuery(feedOptions.trendingMovies());
-
-    expect(movies).toHaveLength(1);
-    expect(movies[0].title).toBe('Dune: Part Three');
-    expect(requestedUrls.some((url) => url.includes('api.trakt.tv'))).toBe(false);
-  });
+  }
 });
 
-describe('home section predicates', () => {
-  test('Simkl alone mounts Up Next', () => {
-    expect(hasUpNextSources(['simkl'])).toBe(true);
-  });
-
-  test('a Letterboxd-only user gets none', () => {
-    expect(hasUpNextSources(['letterboxd'])).toBe(false);
-  });
+test('Simkl alone mounts Up Next, Letterboxd alone does not', () => {
+  expect(hasUpNextSources(['simkl'])).toBe(true);
+  expect(hasUpNextSources(['letterboxd'])).toBe(false);
 });

@@ -90,7 +90,7 @@ const run = <A>(effect: Effect.Effect<A, unknown>) => Effect.runPromise(Effect.r
 const PAST = { date: '2024-03-09', at: '2024-03-10T01:30:00.000Z' };
 
 describe('logToHardcover — finished', () => {
-  test('a book in progress is set to Read on its own library entry', async () => {
+  test('a book in progress is set to Read on its own entry, and a Read book takes a second read only as a reread', async () => {
     const { deps, mutations } = library({
       id: 456,
       status_id: 2,
@@ -105,9 +105,7 @@ describe('logToHardcover — finished', () => {
         variables: { id: 456, object: { status_id: 3, user_date: '2026-11-12' } },
       },
     ]);
-  });
 
-  test('a Read book takes a second read only as a reread', async () => {
     const read: Entry = {
       id: 456,
       status_id: 3,
@@ -144,12 +142,12 @@ describe('logToHardcover — finished', () => {
 });
 
 describe('logToHardcover — page reached', () => {
-  test('a book that is not in the library starts a read, then takes the page on that read', async () => {
-    const { deps, mutations } = library(null);
-
-    await run(logToHardcover(deps, BOOK, { reading: { finished: false, page: 42 }, ...PAST }));
-
-    expect(mutations).toEqual([
+  test('a page starts a read when needed, lands on the open read, and page 0 on a Read book opens a reread', async () => {
+    const absent = library(null);
+    await run(
+      logToHardcover(absent.deps, BOOK, { reading: { finished: false, page: 42 }, ...PAST }),
+    );
+    expect(absent.mutations).toEqual([
       {
         name: 'insert_user_book',
         variables: {
@@ -161,26 +159,23 @@ describe('logToHardcover — page reached', () => {
         variables: { id: 77, object: { progress_pages: 42, action_at: PAST.at } },
       },
     ]);
-  });
 
-  test('a read in progress takes the page with no status change', async () => {
-    const { deps, mutations } = library({
+    const reading = library({
       id: 456,
       status_id: 2,
       user_book_reads: [{ id: 12, finished_at: null, progress_pages: 140 }],
     });
-
     await run(
-      logToHardcover(deps, BOOK, { reading: { finished: false, page: 142 }, date: '2026-11-12' }),
+      logToHardcover(reading.deps, BOOK, {
+        reading: { finished: false, page: 142 },
+        date: '2026-11-12',
+      }),
     );
-
-    expect(mutations).toEqual([
+    expect(reading.mutations).toEqual([
       { name: 'update_user_book_read', variables: { id: 12, object: { progress_pages: 142 } } },
     ]);
-  });
 
-  test('page 0 on a Read book opens a reread and sets no page, past an imported read with no end date', async () => {
-    const { deps, mutations } = library({
+    const finished = library({
       id: 456,
       status_id: 3,
       user_book_reads: [
@@ -188,12 +183,13 @@ describe('logToHardcover — page reached', () => {
         { id: 11, finished_at: null, progress_pages: null },
       ],
     });
-
     await run(
-      logToHardcover(deps, BOOK, { reading: { finished: false, page: 0 }, date: '2026-11-12' }),
+      logToHardcover(finished.deps, BOOK, {
+        reading: { finished: false, page: 0 },
+        date: '2026-11-12',
+      }),
     );
-
-    expect(mutations).toEqual([
+    expect(finished.mutations).toEqual([
       {
         name: 'update_user_book',
         variables: { id: 456, object: { status_id: 2, user_date: '2026-11-12' } },
@@ -202,32 +198,38 @@ describe('logToHardcover — page reached', () => {
   });
 });
 
-describe('logToHardcover — refusals', () => {
-  test('an error in the mutation body fails the write', async () => {
-    const { deps } = library(null, { mutationError: 'Book not found' });
-
-    const result = await run(logToHardcover(deps, BOOK, { reading: { finished: true }, ...PAST }));
-
+describe('refusals', () => {
+  test('a mutation error fails the write, and no Hardcover id or a failed library read sends nothing', async () => {
+    const errored = library(null, { mutationError: 'Book not found' });
+    const result = await run(
+      logToHardcover(errored.deps, BOOK, { reading: { finished: true }, ...PAST }),
+    );
     expect(result).toMatchObject({
       _tag: 'Failure',
       failure: { _tag: 'ProviderNetworkError', retryable: false },
     });
-  });
 
-  test('an item with no Hardcover id sends nothing', async () => {
-    const { deps, mutations } = library(null);
-
-    const result = await run(
-      logToHardcover(deps, { ...BOOK, externalIds: {} }, { reading: { finished: true }, ...PAST }),
+    const noId = library(null);
+    const unmapped = await run(
+      logToHardcover(
+        noId.deps,
+        { ...BOOK, externalIds: {} },
+        { reading: { finished: true }, ...PAST },
+      ),
     );
+    expect(unmapped._tag).toBe('Failure');
+    expect(noId.mutations).toEqual([]);
 
-    expect(result._tag).toBe('Failure');
-    expect(mutations).toEqual([]);
+    const unread = library(null, { readFails: true });
+    const added = await run(addToHardcoverReadingList(unread.deps, BOOK));
+    const removed = await run(removeFromHardcoverReadingList(unread.deps, BOOK));
+    expect([added._tag, removed._tag]).toEqual(['Failure', 'Failure']);
+    expect(unread.mutations).toEqual([]);
   });
 });
 
 describe('the reading list', () => {
-  test('Want to Read is written only for a book that is not in the library', async () => {
+  test('Want to Read is added only for a book not in the library, and removed only when bare', async () => {
     const absent = library(null);
     const reading = library({ id: 456, status_id: 2, user_book_reads: [] });
 
@@ -241,19 +243,7 @@ describe('the reading list', () => {
       success: { status: 'skipped', reason: 'Hardcover already tracks this as Currently Reading' },
     });
     expect(reading.mutations).toEqual([]);
-  });
 
-  test('a failed library read sends no mutation, on the add and on the removal', async () => {
-    const { deps, mutations } = library(null, { readFails: true });
-
-    const added = await run(addToHardcoverReadingList(deps, BOOK));
-    const removed = await run(removeFromHardcoverReadingList(deps, BOOK));
-
-    expect([added._tag, removed._tag]).toEqual(['Failure', 'Failure']);
-    expect(mutations).toEqual([]);
-  });
-
-  test('the removal deletes only a bare Want to Read entry', async () => {
     const bare = library({ id: 456, status_id: 1, user_book_reads: [] });
     const rated = library({ id: 456, status_id: 1, rating: 4.5, user_book_reads: [] });
     const read = library({

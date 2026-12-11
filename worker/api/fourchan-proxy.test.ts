@@ -4,7 +4,7 @@ import { handleFourchanProxy, isFourchanProxyRequest } from './fourchan-proxy';
 
 const ORIGIN = 'https://shinobu.glpecile.xyz';
 
-test('relays only the three public catalogs without client credentials or upstream headers', async () => {
+test('the 4chan proxy relays only the three public catalogs, rejects everything else before upstream, and maps bad upstream replies to clean errors', async () => {
   for (const board of ['a', 'tv', 'co']) {
     const response = await handleFourchanProxy(
       new Request(`${ORIGIN}/api/fourchan/${board}/catalog.json`, {
@@ -35,25 +35,21 @@ test('relays only the three public catalogs without client credentials or upstre
       "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     );
   }
-});
 
-test('routes only the /api/fourchan/ prefix to the proxy', () => {
   expect(isFourchanProxyRequest(new URL(`${ORIGIN}/api/fourchan/a/catalog.json`))).toBe(true);
   expect(isFourchanProxyRequest(new URL(`${ORIGIN}/api/fourchan`))).toBe(false);
   expect(isFourchanProxyRequest(new URL(`${ORIGIN}/x/api/fourchan/`))).toBe(false);
-});
 
-test('accepts a JSON content type with parameters', async () => {
-  const response = await handleFourchanProxy(
-    new Request(`${ORIGIN}/api/fourchan/a/catalog.json`),
-    async () =>
-      new Response('[]', { headers: { 'Content-Type': 'application/json ; charset=utf-8' } }),
-  );
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual([]);
-});
+  {
+    const response = await handleFourchanProxy(
+      new Request(`${ORIGIN}/api/fourchan/a/catalog.json`),
+      async () =>
+        new Response('[]', { headers: { 'Content-Type': 'application/json ; charset=utf-8' } }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([]);
+  }
 
-test('rejects other paths, queries and methods before contacting upstream', async () => {
   for (const [path, method, status] of [
     ['/api/fourchan/a/catalog.json', 'POST', 405],
     ['/api/fourchan/a/catalog.json', 'HEAD', 405],
@@ -84,9 +80,7 @@ test('rejects other paths, queries and methods before contacting upstream', asyn
     });
     expect(calls).toBe(0);
   }
-});
 
-test('upstream failures, redirects, HTML and invalid JSON are clean non-cacheable errors', async () => {
   for (const [upstream, status, error] of [
     [Response.json({ error: 'unavailable' }, { status: 503 }), 502, 'upstream error'],
     [

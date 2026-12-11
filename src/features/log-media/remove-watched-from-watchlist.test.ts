@@ -106,110 +106,113 @@ beforeEach(() => {
 });
 
 describe('removeWatchedFromWatchlist (plan 0033 U7)', () => {
-  test('a watched film is removed from every watchlist holding it', async () => {
-    const queryClient = client({
-      inputs: [
-        { item: film(), source: 'trakt' },
-        {
-          item: film({ id: 'letterboxd-a-film', externalIds: { letterboxd: 'a-film' } }),
-          source: 'letterboxd',
-        },
-      ],
-      errors: [],
-      incomplete: [],
-    });
+  test('a watched film, anime film included, leaves every watchlist holding it; a TV log never does', async () => {
+    {
+      const queryClient = client({
+        inputs: [
+          { item: film(), source: 'trakt' },
+          {
+            item: film({ id: 'letterboxd-a-film', externalIds: { letterboxd: 'a-film' } }),
+            source: 'letterboxd',
+          },
+        ],
+        errors: [],
+        incomplete: [],
+      });
 
-    await removeWatchedFromWatchlist(queryClient, film(), CONNECTED, fakeDeps());
-    expect(adapterCalls.sort()).toEqual(['letterboxd', 'trakt']);
+      await removeWatchedFromWatchlist(queryClient, film(), CONNECTED, fakeDeps());
+      expect(adapterCalls.sort()).toEqual(['letterboxd', 'trakt']);
+    }
+    {
+      adapterCalls.length = 0;
+      const animeFilm = film({
+        id: 'anilist-437',
+        type: 'ANIME',
+        isFilm: true,
+        externalIds: { anilist: 437, tmdb: 77 },
+      });
+      const queryClient = client({
+        inputs: [{ item: film(), source: 'trakt' }],
+        errors: [],
+        incomplete: [],
+      });
+
+      await removeWatchedFromWatchlist(queryClient, animeFilm, CONNECTED, fakeDeps());
+      expect(adapterCalls).toEqual(['trakt']);
+    }
+    {
+      adapterCalls.length = 0;
+      const show = film({ type: 'TV', externalIds: { trakt: 9, tmdb: 99 } });
+      const queryClient = client({
+        inputs: [{ item: show, source: 'trakt' }],
+        errors: [],
+        incomplete: [],
+      });
+
+      await removeWatchedFromWatchlist(queryClient, show, CONNECTED, fakeDeps());
+      expect(adapterCalls).toEqual([]);
+    }
   });
 
-  test('a TV log never touches the watchlist — shows are removed manually', async () => {
-    const show = film({ type: 'TV', externalIds: { trakt: 9, tmdb: 99 } });
-    const queryClient = client({
-      inputs: [{ item: show, source: 'trakt' }],
-      errors: [],
-      incomplete: [],
-    });
-
-    await removeWatchedFromWatchlist(queryClient, show, CONNECTED, fakeDeps());
-    expect(adapterCalls).toEqual([]);
-  });
-
-  test('an anime film routes as a film', async () => {
-    const animeFilm = film({
-      id: 'anilist-437',
-      type: 'ANIME',
-      isFilm: true,
-      externalIds: { anilist: 437, tmdb: 77 },
-    });
-    const queryClient = client({
-      inputs: [{ item: film(), source: 'trakt' }],
-      errors: [],
-      incomplete: [],
-    });
-
-    await removeWatchedFromWatchlist(queryClient, animeFilm, CONNECTED, fakeDeps());
-    expect(adapterCalls).toEqual(['trakt']);
-  });
-
-  test('a cold gathered cache is a no-op, never a fetch', async () => {
+  test('a cold cache or a removal nothing can act on resolves silently without a write', async () => {
     await removeWatchedFromWatchlist(client(), film(), CONNECTED, fakeDeps());
     expect(adapterCalls).toEqual([]);
+    {
+      const queryClient = client({
+        inputs: [
+          {
+            item: film({ id: 'letterboxd-a-film', externalIds: { letterboxd: 'a-film' } }),
+            source: 'letterboxd',
+          },
+        ],
+        errors: [],
+        incomplete: [],
+      });
+
+      await expect(
+        removeWatchedFromWatchlist(queryClient, film(), ['trakt'], fakeDeps()),
+      ).resolves.toBeUndefined();
+      expect(adapterCalls).toEqual([]);
+    }
   });
 
-  test('the derived removal never targets Simkl, even when Simkl holds the film (plan 0036)', async () => {
-    const queryClient = client({
-      inputs: [
-        { item: film(), source: 'trakt' },
-        {
-          item: film({ id: 'simkl-1', externalIds: { simkl: 1, tmdb: 42 } }),
-          source: 'simkl',
-        },
-      ],
-      errors: [],
-      incomplete: [],
-    });
+  test('the derived removal never targets Simkl (plan 0036)', async () => {
+    {
+      const queryClient = client({
+        inputs: [
+          { item: film(), source: 'trakt' },
+          {
+            item: film({ id: 'simkl-1', externalIds: { simkl: 1, tmdb: 42 } }),
+            source: 'simkl',
+          },
+        ],
+        errors: [],
+        incomplete: [],
+      });
 
-    await removeWatchedFromWatchlist(queryClient, film(), [...CONNECTED, 'simkl'], fakeDeps());
-    expect(adapterCalls).toEqual(['trakt']);
-  });
+      await removeWatchedFromWatchlist(queryClient, film(), [...CONNECTED, 'simkl'], fakeDeps());
+      expect(adapterCalls).toEqual(['trakt']);
+    }
+    {
+      adapterCalls.length = 0;
+      const queryClient = client({
+        inputs: [
+          {
+            item: film({ id: 'simkl-1', externalIds: { simkl: 1, tmdb: 42 } }),
+            source: 'simkl',
+          },
+        ],
+        errors: [],
+        incomplete: [],
+      });
 
-  test('a film held only by Simkl derives no removal at all', async () => {
-    const queryClient = client({
-      inputs: [
-        {
-          item: film({ id: 'simkl-1', externalIds: { simkl: 1, tmdb: 42 } }),
-          source: 'simkl',
-        },
-      ],
-      errors: [],
-      incomplete: [],
-    });
-
-    await removeWatchedFromWatchlist(
-      queryClient,
-      film({ externalIds: { tmdb: 42 } }),
-      [...CONNECTED, 'simkl'],
-      fakeDeps(),
-    );
-    expect(adapterCalls).toEqual([]);
-  });
-
-  test('a removal nothing can act on resolves silently — best-effort by contract', async () => {
-    const queryClient = client({
-      inputs: [
-        {
-          item: film({ id: 'letterboxd-a-film', externalIds: { letterboxd: 'a-film' } }),
-          source: 'letterboxd',
-        },
-      ],
-      errors: [],
-      incomplete: [],
-    });
-
-    await expect(
-      removeWatchedFromWatchlist(queryClient, film(), ['trakt'], fakeDeps()),
-    ).resolves.toBeUndefined();
-    expect(adapterCalls).toEqual([]);
+      await removeWatchedFromWatchlist(
+        queryClient,
+        film({ externalIds: { tmdb: 42 } }),
+        [...CONNECTED, 'simkl'],
+        fakeDeps(),
+      );
+      expect(adapterCalls).toEqual([]);
+    }
   });
 });

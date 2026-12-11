@@ -34,45 +34,34 @@ const REAL_PAGE = `<html><body>
 </body></html>`;
 
 describe('parseTagsPage', () => {
-  test('extracts every tag with its count, in the page order (frequency desc)', () => {
+  test('extracts tags with counts in page order and ignores non-tag markup', () => {
     expect(parseTagsPage(REAL_PAGE)).toEqual([
       { name: 'criterion collection', count: 11 },
       { name: 'nyff13', count: 9 },
       { name: "bill's & ted's", count: 2 },
       { name: 'no count', count: 0 },
     ]);
-  });
-
-  test('falls back to the link text when the title attribute is gone', () => {
-    const html = `<ul class="js-tags-section tags tags-columns">
+    expect(
+      parseTagsPage(`<ul class="js-tags-section tags tags-columns">
       <li><a href="/gian/tag/rewatch/films/">re<em>watch</em></a><span class="detail -has-count">4</span></li>
-    </ul>`;
-    expect(parseTagsPage(html)).toEqual([{ name: 'rewatch', count: 4 }]);
-  });
-
-  test('an empty tag section yields []', () => {
+    </ul>`),
+    ).toEqual([{ name: 'rewatch', count: 4 }]);
     expect(
-      parseTagsPage('<html><ul class="js-tags-section tags tags-columns"></ul></html>'),
-    ).toEqual([]);
-  });
-
-  test('completely unrelated HTML yields [] rather than throwing', () => {
-    expect(parseTagsPage('<html><body><p>nothing here</p></body></html>')).toEqual([]);
-    expect(parseTagsPage('')).toEqual([]);
-    // A tag *link* outside the section is not a tag entry.
-    expect(
-      parseTagsPage('<ul class="films"><li><a href="/gian/tag/x/films/">x</a></li></ul>'),
-    ).toEqual([]);
-  });
-
-  test('skips list rows that are not tag links, and de-dupes repeats', () => {
-    const html = `<ul class="js-tags-section tags">
+      parseTagsPage(`<ul class="js-tags-section tags">
       <li><span class="detail -has-count">3</span></li>
       <li><a href="/gian/films/">not a tag</a></li>
       <li><a href="/gian/tag/dupe/films/" title="dupe">dupe</a><span class="detail">5</span></li>
       <li><a href="/gian/tag/dupe/films/" title="dupe">dupe</a><span class="detail">5</span></li>
-    </ul>`;
-    expect(parseTagsPage(html)).toEqual([{ name: 'dupe', count: 5 }]);
+    </ul>`),
+    ).toEqual([{ name: 'dupe', count: 5 }]);
+    for (const html of [
+      '<html><ul class="js-tags-section tags tags-columns"></ul></html>',
+      '<html><body><p>nothing here</p></body></html>',
+      '',
+      '<ul class="films"><li><a href="/gian/tag/x/films/">x</a></li></ul>',
+    ]) {
+      expect(parseTagsPage(html)).toEqual([]);
+    }
   });
 });
 
@@ -91,7 +80,7 @@ function recordingDeps(
 }
 
 describe('getUserTags', () => {
-  test('reads /{username}/tags/ and returns the parsed vocabulary', async () => {
+  test('reads /{username}/tags/ and fails rather than resolving an empty vocabulary', async () => {
     const urls: string[] = [];
     const tags = await Effect.runPromise(
       getUserTags(recordingDeps(() => new Response(REAL_PAGE), urls, 'davidehrlich')),
@@ -99,9 +88,7 @@ describe('getUserTags', () => {
     expect(urls[0]).toBe('https://letterboxd.com/davidehrlich/tags/');
     expect(tags).toHaveLength(4);
     expect(tags[0]).toEqual({ name: 'criterion collection', count: 11 });
-  });
 
-  test('a failing page fails rather than resolving an empty vocabulary', async () => {
     const exit = await Effect.runPromiseExit(
       getUserTags(recordingDeps(() => new Response('', { status: 500 }), [])),
     );

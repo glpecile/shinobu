@@ -128,64 +128,34 @@ describe('getMediaDetails', () => {
     expect(result.catalogue?.totalEpisodes).toBeUndefined();
     expect(result.cast[0]?.name).toBe('Greg Cipes');
   });
-  test('serves from TMDB when a token and id are present', async () => {
-    const result = await Effect.runPromise(
-      getMediaDetails(deps([TMDB_MOVIE]), { type: 'MOVIE', tmdbId: 603, traktId: 1 }),
+  test('serves from TMDB, falls over to Trakt, and degrades to the empty result without either', async () => {
+    const matrix = { type: 'MOVIE' as const, tmdbId: 603, traktId: 1 };
+    const tmdb = await Effect.runPromise(getMediaDetails(deps([TMDB_MOVIE]), matrix));
+    expect(tmdb.source).toBe('tmdb');
+    expect(tmdb.catalogue?.id).toBe('tmdb-movie-603');
+    expect(tmdb.cast[0].tmdbId).toBe(6384);
+    expect(tmdb.studios[0].id).toBe('tmdb-studio-79');
+
+    const failover = await Effect.runPromise(
+      getMediaDetails(
+        deps([['/movie/603', { error: 'boom' }, 500], TRAKT_PEOPLE, TRAKT_STUDIOS]),
+        matrix,
+      ),
     );
+    expect(failover.source).toBe('trakt');
+    expect(failover.catalogue).toBeNull();
+    expect(failover.cast[0].name).toBe('Keanu Reeves');
+    expect(failover.studios[0].tmdbId).toBe(79);
 
-    expect(result.source).toBe('tmdb');
-    expect(result.catalogue?.id).toBe('tmdb-movie-603');
-    expect(result.cast[0].tmdbId).toBe(6384);
-    expect(result.studios[0].id).toBe('tmdb-studio-79');
-  });
-
-  test('falls over to Trakt when the TMDB request fails', async () => {
-    const result = await Effect.runPromise(
-      getMediaDetails(deps([['/movie/603', { error: 'boom' }, 500], TRAKT_PEOPLE, TRAKT_STUDIOS]), {
-        type: 'MOVIE',
-        tmdbId: 603,
-        traktId: 1,
-      }),
+    const tokenless = await Effect.runPromise(
+      getMediaDetails(deps([TRAKT_PEOPLE, TRAKT_STUDIOS], { tmdb: false }), matrix),
     );
+    expect(tokenless.source).toBe('trakt');
 
-    expect(result.source).toBe('trakt');
-    expect(result.catalogue).toBeNull();
-    expect(result.cast[0].name).toBe('Keanu Reeves');
-    expect(result.studios[0].tmdbId).toBe(79);
-  });
-
-  test('goes straight to the provider path without a TMDB token', async () => {
-    const result = await Effect.runPromise(
-      getMediaDetails(deps([TRAKT_PEOPLE, TRAKT_STUDIOS], { tmdb: false }), {
-        type: 'MOVIE',
-        tmdbId: 603,
-        traktId: 1,
-      }),
+    const none = await Effect.runPromise(
+      getMediaDetails(deps([], { tmdb: false, trakt: false }), matrix),
     );
-
-    expect(result.source).toBe('trakt');
-  });
-
-  // Plan 0034 KTD-8: `state/queries/media-details.ts` now passes `trakt: null`
-  // when Trakt has no usable client id (BYO-only, post-detachment) — the
-  // composer must tolerate that leg being absent exactly like it already
-  // tolerates `tmdb: null`, rather than throwing on `deps.trakt.fetch`.
-  test('degrades to the empty result when neither TMDB nor Trakt is available', async () => {
-    const result = await Effect.runPromise(
-      getMediaDetails(deps([], { tmdb: false, trakt: false }), {
-        type: 'MOVIE',
-        tmdbId: 603,
-        traktId: 1,
-      }),
-    );
-
-    expect(result).toEqual({
-      catalogue: null,
-      cast: [],
-      crew: [],
-      studios: [],
-      source: 'none',
-    });
+    expect(none).toEqual({ catalogue: null, cast: [], crew: [], studios: [], source: 'none' });
   });
 
   test('anime without a TMDB id uses AniList credits', async () => {
@@ -198,10 +168,9 @@ describe('getMediaDetails', () => {
     expect(result.studios[0].name).toBe('TOHO animation STUDIO');
   });
 
-  // Plan 0024 U8: manga details are AniList-sourced only. Nothing may reach
-  // for TMDB — there is no manga there, and a stray request would 404 the
-  // screen instead of degrading to the basic view.
-  test('manga performs no TMDB request and returns the empty credits shape', async () => {
+  // A stray TMDB request for a reading item would 404 the screen instead of
+  // degrading to the basic view.
+  test('manga and books never request TMDB; a book reads its Hardcover record', async () => {
     const requested: string[] = [];
     const trackingFetch = (input: RequestInfo | URL): Promise<Response> => {
       requested.push(String(input));
@@ -223,10 +192,8 @@ describe('getMediaDetails', () => {
     expect(requested.some((url) => url.includes('themoviedb'))).toBe(false);
     expect(result.source).toBe('none');
     expect(result.catalogue).toBeNull();
-  });
+    requested.length = 0;
 
-  test('a book reads its Hardcover record and performs no TMDB request', async () => {
-    const requested: string[] = [];
     const book = fakeFetch([
       [
         'api.hardcover.app',
@@ -259,7 +226,7 @@ describe('getMediaDetails', () => {
       return book(input);
     };
 
-    const result = await Effect.runPromise(
+    const bookResult = await Effect.runPromise(
       getMediaDetails(
         {
           tmdb: { fetch, token: 'test-token' },
@@ -277,13 +244,15 @@ describe('getMediaDetails', () => {
     );
 
     expect(requested.some((url) => url.includes('themoviedb'))).toBe(false);
-    expect(result.source).toBe('hardcover');
-    expect(result.catalogue?.totalEpisodes).toBe(400);
-    expect(result.crew.map((member) => [member.name, member.job])).toEqual([
+    expect(bookResult.source).toBe('hardcover');
+    expect(bookResult.catalogue?.totalEpisodes).toBe(400);
+    expect(bookResult.crew.map((member) => [member.name, member.job])).toEqual([
       ['Haruki Murakami', 'Author'],
       ['Alfred Birnbaum', 'Translator'],
     ]);
-    expect(result.characters?.map((character) => character.id)).toEqual(['hardcover-character-90']);
-    expect(result.series).toBeUndefined();
+    expect(bookResult.characters?.map((character) => character.id)).toEqual([
+      'hardcover-character-90',
+    ]);
+    expect(bookResult.series).toBeUndefined();
   });
 });

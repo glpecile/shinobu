@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { filterWatchlistEntries } from '@/features/watchlist/filter';
 import type { WatchlistEntry } from '@/features/watchlist/types';
@@ -24,7 +24,7 @@ function entry(id: string, overrides: Partial<NormalizedMediaItem> = {}): Watchl
   };
 }
 
-describe('sortMediaEntries', () => {
+test('sortMediaEntries orders by catalogue values, keeps invalid values last, breaks ties by identity and needs a valid episode count for series totals', async () => {
   const entries = Object.freeze([
     entry('film', { runtime: 100, year: 1995 }),
     entry('series', {
@@ -39,20 +39,17 @@ describe('sortMediaEntries', () => {
     entry('missing'),
   ]);
 
-  test.each([
+  for (const [sort, expected] of [
     ['title-asc', ['anime', 'anime-film', 'film', 'missing', 'series']],
     ['title-desc', ['series', 'missing', 'film', 'anime-film', 'anime']],
     ['year-asc', ['film', 'anime-film', 'series', 'anime', 'missing']],
     ['year-desc', ['anime', 'series', 'anime-film', 'film', 'missing']],
     ['default', ['film', 'series', 'anime-film', 'anime', 'missing']],
-  ] as [MediaSort, string[]][])(
-    '%s uses catalogue values without changing input order',
-    (sort, expected) => {
-      expect(sortMediaEntries(entries, sort).map((row) => row.id)).toEqual(expected);
-    },
-  );
+  ] as [MediaSort, string[]][]) {
+    expect(sortMediaEntries(entries, sort).map((row) => row.id)).toEqual(expected);
+  }
 
-  test('invalid years stay last in either direction; ties use title then entry identity', () => {
+  {
     const unknowns = [undefined, 0, -1, NaN, Infinity].map((value, index) =>
       entry(`unknown-${index}`, { year: value }),
     );
@@ -73,9 +70,9 @@ describe('sortMediaEntries', () => {
     expect(sortMediaEntries(rows.toReversed(), 'year-asc')).toEqual(
       sortMediaEntries(rows, 'year-asc'),
     );
-  });
+  }
 
-  test('alphabetical sorting ignores case, orders numbers naturally and breaks equal-title ties by identity', () => {
+  {
     const rows = [
       entry('b', { title: 'alien 2' }),
       entry('ten', { title: 'Alien 10' }),
@@ -83,9 +80,9 @@ describe('sortMediaEntries', () => {
     ];
     expect(sortMediaEntries(rows, 'title-asc').map((row) => row.id)).toEqual(['a', 'b', 'ten']);
     expect(sortMediaEntries(rows, 'title-desc').map((row) => row.id)).toEqual(['ten', 'a', 'b']);
-  });
+  }
 
-  test('composes with tracker filtering and sorts newly loaded entries without changing the reset order', () => {
+  {
     const hidden: WatchlistEntry = { ...entry('other'), sources: ['letterboxd'] };
     const loaded = [...entries, hidden];
     const filtered = filterWatchlistEntries(loaded, 'trakt');
@@ -106,9 +103,9 @@ describe('sortMediaEntries', () => {
       'missing',
       'zebra',
     ]);
-  });
+  }
 
-  test('series need a valid episode count for an estimated total, independent of watched progress', () => {
+  {
     const unknowns = [undefined, 0, -1, 2.5, Infinity].map((totalEpisodes, index) =>
       entry(`unknown-${index}`, { type: 'TV', runtime: 24, totalEpisodes }),
     );
@@ -128,5 +125,5 @@ describe('sortMediaEntries', () => {
       mediaRuntimeMinutes(entry('manga', { type: 'MANGA', runtime: 24 }).item),
     ).toBeUndefined();
     expect(mediaRuntimeMinutes(entry('invalid', { runtime: Infinity }).item)).toBeUndefined();
-  });
+  }
 });

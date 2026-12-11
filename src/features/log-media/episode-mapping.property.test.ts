@@ -193,7 +193,9 @@ const franchiseArb = fc
                 },
               ]),
             ),
-            ...(hasSpecial ? { S1: { seasonNumber: 0, episodeNumber: 1, airDate: airDate(0) } } : {}),
+            ...(hasSpecial
+              ? { S1: { seasonNumber: 0, episodeNumber: 1, airDate: airDate(0) } }
+              : {}),
           },
         };
       }),
@@ -293,37 +295,43 @@ describe('R1-R3: a real entry maps to a TMDB place, and both pages map it back',
       cour,
     })),
   );
-  test.each(entries)('$name $anilist', async ({ franchise, cour }) => {
-    const offset = cour.anilist === 146065 ? 1 : 0;
-    for (const n of range(1, cour.episodes)) {
-      const { variables: out, mappingSkips } = await plan(franchise, {
-        item: animeItem(cour),
-        entryEpisodes: [n],
-      });
-      const at = `${cour.anilist} e${n}`;
-      expect([at, out.item.externalIds.anilist, out.entryEpisodes]).toEqual([at, cour.anilist, [n]]);
-      if (n <= offset) {
-        expect([at, out.episodes, mappingSkips.has('serializd')]).toEqual([at, undefined, true]);
-        continue;
-      }
-      expect([at, out.episodes?.length]).toEqual([at, 1]);
-      const [p] = out.episodes!;
-      expect([at, inLayout(franchise, p)]).toEqual([at, true]);
-      const row = cour.zipEpisodes[n - offset]!;
-      const placed = placeInLayout(franchise.layout, {
-        season: row.seasonNumber!,
-        number: row.episodeNumber!,
-        ...(row.absoluteEpisodeNumber != null ? { absolute: row.absoluteEpisodeNumber } : {}),
-      });
-      expect([at, p]).toEqual([at, placed!]);
-      for (const item of [animeItem(cour), tvItem(franchise)]) {
-        const { variables: back } = await plan(franchise, { item, episodes: [p] });
-        const via = `${at} via ${item.type} ${p.season}x${p.number}`;
-        expect([via, back.item.externalIds.anilist, back.entryEpisodes]).toEqual([
-          via,
+  test('every fixture cour episode round-trips through its TMDB place', async () => {
+    for (const { franchise, cour } of entries) {
+      const offset = cour.anilist === 146065 ? 1 : 0;
+      for (const n of range(1, cour.episodes)) {
+        const { variables: out, mappingSkips } = await plan(franchise, {
+          item: animeItem(cour),
+          entryEpisodes: [n],
+        });
+        const at = `${cour.anilist} e${n}`;
+        expect([at, out.item.externalIds.anilist, out.entryEpisodes]).toEqual([
+          at,
           cour.anilist,
           [n],
         ]);
+        if (n <= offset) {
+          expect([at, out.episodes, mappingSkips.has('serializd')]).toEqual([at, undefined, true]);
+          continue;
+        }
+        expect([at, out.episodes?.length]).toEqual([at, 1]);
+        const [p] = out.episodes!;
+        expect([at, inLayout(franchise, p)]).toEqual([at, true]);
+        const row = cour.zipEpisodes[n - offset]!;
+        const placed = placeInLayout(franchise.layout, {
+          season: row.seasonNumber!,
+          number: row.episodeNumber!,
+          ...(row.absoluteEpisodeNumber != null ? { absolute: row.absoluteEpisodeNumber } : {}),
+        });
+        expect([at, p]).toEqual([at, placed!]);
+        for (const item of [animeItem(cour), tvItem(franchise)]) {
+          const { variables: back } = await plan(franchise, { item, episodes: [p] });
+          const via = `${at} via ${item.type} ${p.season}x${p.number}`;
+          expect([via, back.item.externalIds.anilist, back.entryEpisodes]).toEqual([
+            via,
+            cour.anilist,
+            [n],
+          ]);
+        }
       }
     }
   });
@@ -341,54 +349,54 @@ describe('R4: pinned real TMDB places', () => {
     ['Mushoku Tensei', 146065, 13, { season: 2, number: 12 }],
     ['Mushoku Tensei', 166873, 1, { season: 2, number: 13 }],
   ];
-  test.each(pins)('%s %d e%d forward', async (name, anilist, n, at) => {
-    const franchise = franchises.find((f) => f.name.startsWith(name))!;
-    const c = franchise.cours.find((x) => x.anilist === anilist)!;
-    const { variables: out } = await plan(franchise, { item: animeItem(c), entryEpisodes: [n] });
-    expect(out.episodes).toEqual([at]);
-  });
-
-  test.each(pins)('%s %d e%d reverse', async (name, anilist, n, at) => {
-    const franchise = franchises.find((f) => f.name.startsWith(name))!;
-    const c = franchise.cours.find((x) => x.anilist === anilist)!;
-    for (const item of [animeItem(c), tvItem(franchise)]) {
-      const { variables: back } = await plan(franchise, { item, episodes: [at] });
-      expect([back.item.externalIds.anilist, back.entryEpisodes]).toEqual([anilist, [n]]);
+  test('pinned entries map to their TMDB place and back from both pages', async () => {
+    for (const [name, anilist, n, at] of pins) {
+      const franchise = franchises.find((f) => f.name.startsWith(name))!;
+      const c = franchise.cours.find((x) => x.anilist === anilist)!;
+      const label = `${anilist} e${n}`;
+      const { variables: out } = await plan(franchise, { item: animeItem(c), entryEpisodes: [n] });
+      expect([label, out.episodes]).toEqual([label, [at]]);
+      for (const item of [animeItem(c), tvItem(franchise)]) {
+        const { variables: back } = await plan(franchise, { item, episodes: [at] });
+        expect([label, item.type, back.item.externalIds.anilist, back.entryEpisodes]).toEqual([
+          label,
+          item.type,
+          anilist,
+          [n],
+        ]);
+      }
     }
   });
 
   const mushoku = franchises.find((f) => f.cours.some((c) => c.anilist === 146065))!;
   const partOne = mushoku.cours.find((c) => c.anilist === 146065)!;
 
-  test('Mushoku Tensei 146065 e1 and TMDB S0E2 stay in their source numbering', async () => {
-    const out = await plan(mushoku, { item: animeItem(partOne), entryEpisodes: [1] });
-    expect(out.variables.episodes).toBeUndefined();
-    expect(out.mappingSkips.has('serializd')).toBe(true);
+  test('an unverifiable mapping skips the target instead of guessing a number', async () => {
+    const special = await plan(mushoku, { item: animeItem(partOne), entryEpisodes: [1] });
+    expect(special.variables.episodes).toBeUndefined();
+    expect(special.mappingSkips.has('serializd')).toBe(true);
     for (const item of [animeItem(partOne), tvItem(mushoku)]) {
       const back = await plan(mushoku, { item, episodes: [{ season: 0, number: 2 }] });
       expect(back.variables.entryEpisodes).toBeUndefined();
       expect(back.mappingSkips.has('anilist')).toBe(true);
     }
-  });
 
-  test('a short table does not extrapolate into the next cour', async () => {
-    const { S1: _special, ...zipEpisodes } = partOne.zipEpisodes;
-    const short = { ...partOne, zipEpisodes };
-    const franchise = { ...mushoku, cours: mushoku.cours.map((c) => (c === partOne ? short : c)) };
-    const out = await plan(franchise, { item: animeItem(short), entryEpisodes: [13] });
-    expect(out.variables.episodes).toBeUndefined();
-    expect(out.mappingSkips.has('serializd')).toBe(true);
-  });
+    const { S1: _special, ...shortTable } = partOne.zipEpisodes;
+    const short = { ...partOne, zipEpisodes: shortTable };
+    const empty = { ...mushoku.cours[0], zipEpisodes: {} };
+    for (const [replaced, cour, n] of [
+      [partOne, short, 13],
+      [mushoku.cours[0], empty, 1],
+    ] as const) {
+      const franchise = {
+        ...mushoku,
+        cours: mushoku.cours.map((c) => (c === replaced ? cour : c)),
+      };
+      const out = await plan(franchise, { item: animeItem(cour), entryEpisodes: [n] });
+      expect([cour.anilist, n, out.variables.episodes]).toEqual([cour.anilist, n, undefined]);
+      expect([cour.anilist, n, out.mappingSkips.has('serializd')]).toEqual([cour.anilist, n, true]);
+    }
 
-  test('an empty table with a later cour cannot supply guessed season numbers', async () => {
-    const first = { ...mushoku.cours[0], zipEpisodes: {} };
-    const franchise = { ...mushoku, cours: [first, ...mushoku.cours.slice(1)] };
-    const out = await plan(franchise, { item: animeItem(first), entryEpisodes: [1] });
-    expect(out.variables.episodes).toBeUndefined();
-    expect(out.mappingSkips.has('serializd')).toBe(true);
-  });
-
-  test('a possible leading special without an airing schedule skips both directions', async () => {
     const unscheduled = { ...partOne, airing: [], prequel: 'none' as const };
     const franchise = {
       ...mushoku,
@@ -497,11 +505,10 @@ describe('R4: pinned real TMDB places', () => {
       expect(withoutCanonicalTargets.simklEntryEpisodes).toEqual([4]);
     }
 
-    const legacy = await plan(
-      mushoku,
-      { ...anilistRequest, replay: 'saved-before-entry-source' },
-      ['anilist', 'simkl'],
-    );
+    const legacy = await plan(mushoku, { ...anilistRequest, replay: 'saved-before-entry-source' }, [
+      'anilist',
+      'simkl',
+    ]);
     expect([...legacy.mappingSkips.keys()]).toEqual(['anilist', 'simkl']);
 
     const unscheduled = { ...partOne, airing: [], prequel: 'none' as const };
@@ -518,11 +525,7 @@ describe('R4: pinned real TMDB places', () => {
     expect(anilistUnverified.mappingSkips.has('serializd')).toBe(true);
     expect(anilistUnverified.mappingSkips.has('simkl')).toBe(true);
 
-    const simklUnverified = await plan(
-      unverifiedFranchise,
-      simklRequest,
-      connected,
-    );
+    const simklUnverified = await plan(unverifiedFranchise, simklRequest, connected);
     expect(simklUnverified.mappingSkips.has('serializd')).toBe(true);
     expect(simklUnverified.mappingSkips.has('anilist')).toBe(true);
     expect(simklUnverified.mappingSkips.has('simkl')).toBe(false);
@@ -561,7 +564,10 @@ describe('R4: pinned real TMDB places', () => {
       cours: [cour],
     };
     const tv = tvItem(franchise);
-    for (const item of [animeItem(cour), { ...tv, externalIds: { ...tv.externalIds, simkl: 42 } }]) {
+    for (const item of [
+      animeItem(cour),
+      { ...tv, externalIds: { ...tv.externalIds, simkl: 42 } },
+    ]) {
       const out = await plan(franchise, { item, episodes: [{ season: 1, number: 2 }] }, [
         'anilist',
         'serializd',

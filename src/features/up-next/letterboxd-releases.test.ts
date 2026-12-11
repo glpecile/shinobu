@@ -57,7 +57,7 @@ function alwaysResolve(record: NormalizedMediaItem): ResolveWatchlistFilm {
 }
 
 describe('selectReleaseCandidates', () => {
-  test('keeps this year and later, and keeps a yearless film', () => {
+  test('keeps this year and later plus yearless films, up to the cap', () => {
     const films = [
       film('past', 2024),
       film('last-year', 2025),
@@ -73,17 +73,16 @@ describe('selectReleaseCandidates', () => {
       'letterboxd-next-year',
       'letterboxd-unscheduled',
     ]);
-  });
 
-  test('caps the candidate list', () => {
-    const films = Array.from({ length: 50 }, (_, index) => film(`upcoming-${index}`, 2026));
-
-    expect(selectReleaseCandidates([film('old', 1999), ...films], NOW)).toEqual(films.slice(0, 30));
+    const upcoming = Array.from({ length: 50 }, (_, index) => film(`upcoming-${index}`, 2026));
+    expect(selectReleaseCandidates([film('old', 1999), ...upcoming], NOW)).toEqual(
+      upcoming.slice(0, 30),
+    );
   });
 });
 
 describe('letterboxdReleaseInputs', () => {
-  test('one film yields one input per dated release kind, tagged letterboxd', async () => {
+  test('one film yields one input per dated theatrical or digital release, tagged letterboxd', async () => {
     const inputs = await letterboxdReleaseInputs(
       [film('the-drama', 2026)],
       NOW,
@@ -113,10 +112,8 @@ describe('letterboxdReleaseInputs', () => {
       },
     ]);
     expect(inputs[0]?.item.externalIds.tmdb).toBe(1234);
-  });
 
-  test('physical dates are carried but never surfaced (R3)', async () => {
-    const inputs = await letterboxdReleaseInputs(
+    const discOnly = await letterboxdReleaseInputs(
       [film('disc-only', 2026)],
       NOW,
       alwaysResolve(
@@ -128,11 +125,17 @@ describe('letterboxdReleaseInputs', () => {
         }),
       ),
     );
+    expect(discOnly).toEqual([]);
 
-    expect(inputs).toEqual([]);
+    const undated = await letterboxdReleaseInputs(
+      [film('undated', 2026)],
+      NOW,
+      alwaysResolve(catalogue({ title: 'Undated', year: 2026, tmdb: 9 })),
+    );
+    expect(undated).toEqual([]);
   });
 
-  test('never runs more than a handful of resolves at once', async () => {
+  test('runs at most four resolves at once, and a rejected one costs only that film (R7)', async () => {
     let inFlight = 0;
     let peak = 0;
     const films = Array.from({ length: 30 }, (_, index) => film(`upcoming-${index}`, 2026));
@@ -146,9 +149,7 @@ describe('letterboxdReleaseInputs', () => {
     });
 
     expect(peak).toBeLessThanOrEqual(4);
-  });
 
-  test('a rejected resolve costs that film’s entry, never the section (R7)', async () => {
     const dated = catalogue({
       title: 'Survivor',
       year: 2026,
@@ -156,7 +157,7 @@ describe('letterboxdReleaseInputs', () => {
       theatrical: '2026-08-01',
     });
 
-    const inputs = await letterboxdReleaseInputs(
+    const survived = await letterboxdReleaseInputs(
       [film('broken', 2026), film('survivor', 2026)],
       NOW,
       (candidate) =>
@@ -165,17 +166,7 @@ describe('letterboxdReleaseInputs', () => {
           : Promise.resolve(mergeCatalogueMetadata(candidate, dated)),
     );
 
-    expect(inputs).toHaveLength(1);
-    expect(inputs[0]?.item.id).toBe('letterboxd-survivor');
-  });
-
-  test('a film the catalogue has no dates for contributes nothing', async () => {
-    const inputs = await letterboxdReleaseInputs(
-      [film('undated', 2026)],
-      NOW,
-      alwaysResolve(catalogue({ title: 'Undated', year: 2026, tmdb: 9 })),
-    );
-
-    expect(inputs).toEqual([]);
+    expect(survived).toHaveLength(1);
+    expect(survived[0]?.item.id).toBe('letterboxd-survivor');
   });
 });

@@ -9,12 +9,10 @@ import { parseCaptureMessage, CAPTURE_MARKER } from './watchlist-capture';
  */
 
 describe('parseCaptureMessage', () => {
-  test('ignores anything without the marker — the page posts its own messages', () => {
+  test('ignores unmarked messages and redacts credential header values', () => {
     expect(parseCaptureMessage('not json')).toBeNull();
     expect(parseCaptureMessage(JSON.stringify({ id: 'lb-1', status: 200 }))).toBeNull();
-  });
 
-  test('credential headers never leave the page with their value', () => {
     const parsed = parseCaptureMessage(
       JSON.stringify({
         marker: CAPTURE_MARKER,
@@ -32,8 +30,6 @@ describe('parseCaptureMessage', () => {
         responseBody: '{"result":true}',
       }),
     );
-    // Presence is still recorded: whether the site sent a CSRF header at all
-    // is part of the finding.
     expect(parsed?.headers).toEqual({
       'X-CSRF-TOKEN': '«present, redacted»',
       Cookie: '«present, redacted»',

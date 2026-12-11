@@ -62,15 +62,14 @@ function Index({ username }: { username: string | null }) {
   return null;
 }
 
-test.each([
-  ['detail', null, null],
-  ['detail', 'other', null],
-  ['index', 'other', null],
-  ['detail', 'gian', 'Bearer tok'],
-  ['index', 'gian', 'Bearer tok'],
-] as const)(
-  '%s query for %s authenticates only its keyed account',
-  async (kind, username, expected) => {
+test('list detail and index reads authenticate only their keyed account', async () => {
+  for (const [kind, username, expected] of [
+    ['detail', null, null],
+    ['detail', 'other', null],
+    ['index', 'other', null],
+    ['detail', 'gian', 'Bearer tok'],
+    ['index', 'gian', 'Bearer tok'],
+  ] as const) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     setProviderSession('serializd', { accessToken: 'tok', username: 'gian' });
     authorization.length = 0;
@@ -98,10 +97,20 @@ test.each([
       client.clear();
       clearProviderSession('serializd');
     }
-  },
-);
+  }
+});
 
-test('details resolve cached list media only from the current Serializd account', () => {
+test('details resolve cached list media only from the current Serializd account, never on the server', () => {
+  const read = spyOn(store, 'get').mockImplementation(() => {
+    throw new Error('Storage is unavailable during server rendering');
+  });
+  try {
+    expect(findInSerializdListsCache(new QueryClient(), 'tmdb-tv-1396')).toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+  } finally {
+    read.mockRestore();
+  }
+
   const globals = globalThis as { window?: unknown };
   globals.window = {};
   try {
@@ -129,18 +138,6 @@ test('details resolve cached list media only from the current Serializd account'
     expect(findInSerializdListsCache(client, item.id)).toEqual(item);
   } finally {
     delete globals.window;
-  }
-});
-
-test('server-rendered media resolution does not read the local session', () => {
-  const read = spyOn(store, 'get').mockImplementation(() => {
-    throw new Error('Storage is unavailable during server rendering');
-  });
-  try {
-    expect(findInSerializdListsCache(new QueryClient(), 'tmdb-tv-1396')).toBeUndefined();
-    expect(read).not.toHaveBeenCalled();
-  } finally {
-    read.mockRestore();
   }
 });
 

@@ -71,79 +71,83 @@ function persist() {
   return timer.delay;
 }
 
-test('records successful foreground reads and persists them for the next start', async () => {
-  await read(tmdb(1));
-  await read(tmdb(2), undefined, async () => new Response('', { status: 500 }));
-  appState.currentState = 'background';
-  await read(tmdb(3));
-  appState.currentState = 'active';
-  await read('https://graphql.anilist.co', query);
+test('records successful foreground reads in the first ten seconds, persists them, and claims them only in the first minute', async () => {
+  {
+    await read(tmdb(1));
+    await read(tmdb(2), undefined, async () => new Response('', { status: 500 }));
+    appState.currentState = 'background';
+    await read(tmdb(3));
+    appState.currentState = 'active';
+    await read('https://graphql.anilist.co', query);
 
-  expect(persist()).toBe(10_000);
-  await settle();
-  const movie = replayFor(tmdb(1))!.key;
-  const viewer = replayFor('https://graphql.anilist.co', query)!.key;
-  expect(mmkvConfigs).toEqual([{ id: 'launch-replay' }]);
-  expect(storedKeys()).toEqual([movie, viewer]);
-  expect(removed).toEqual(['launch:stale']);
-  expect(saved.get(movie)).toMatchObject({ url: tmdb(1), prefetchCacheTtlMs: 60_000 });
-  expect(saved.get(viewer)).toMatchObject({ method: 'POST', bodyString: query.body });
-});
-
-test('records only within the first ten seconds and claims only within the first minute', async () => {
-  now = START + 10_000;
-  await read(tmdb(4));
-  now = START + 9_999;
-  await read(tmdb(5));
-  expect(persist()).toBe(1);
-  expect(storedKeys()).not.toContain(replayFor(tmdb(4))!.key);
-  expect(storedKeys()).toContain(replayFor(tmdb(5))!.key);
-
-  const sent: RequestInit[] = [];
-  const capture = async (_input: RequestInfo | URL, init?: RequestInit) => {
-    sent.push(init ?? {});
-    return new Response('{}');
-  };
-  now = START + 60_000;
-  await fetchWithLaunchReplay(capture, tmdb(6));
-  now = START + 60_001;
-  await fetchWithLaunchReplay(capture, tmdb(7));
-  expect(new Headers(sent[0].headers).get('prefetchKey')).toBe(replayFor(tmdb(6))!.key);
-  expect(new Headers(sent[1].headers).get('prefetchKey')).toBeNull();
-});
-
-test('keeps at most twenty launch reads, and a write keeps them for the next launch', async () => {
-  const cleared = spyOn(globalThis, 'clearTimeout').mockImplementation(() => {});
-  const sent: RequestInit[] = [];
-  const capture = async (_input: RequestInfo | URL, init?: RequestInit) => {
-    sent.push(init ?? {});
-    return new Response('{}');
-  };
-  try {
-    sessionChanged('settings.theme');
-    for (let id = 100; id < 125; id++) await read(tmdb(id));
-    removed.length = 0;
-    endLaunchReplay();
-    expect(cleared).toHaveBeenCalledWith(timers.length);
-
-    persist();
+    expect(persist()).toBe(10_000);
     await settle();
-    expect(storedKeys()).toHaveLength(20);
-    expect(removed).toEqual([]);
-    expect(storedKeys().every((key) => saved.has(key))).toBe(true);
+    const movie = replayFor(tmdb(1))!.key;
+    const viewer = replayFor('https://graphql.anilist.co', query)!.key;
+    expect(mmkvConfigs).toEqual([{ id: 'launch-replay' }]);
+    expect(storedKeys()).toEqual([movie, viewer]);
+    expect(removed).toEqual(['launch:stale']);
+    expect(saved.get(movie)).toMatchObject({ url: tmdb(1), prefetchCacheTtlMs: 60_000 });
+    expect(saved.get(viewer)).toMatchObject({ method: 'POST', bodyString: query.body });
+  }
 
-    await fetchWithLaunchReplay(capture, tmdb(200));
-    expect(new Headers(sent[0].headers).get('prefetchKey')).toBeNull();
-  } finally {
-    cleared.mockRestore();
+  {
+    now = START + 10_000;
+    await read(tmdb(4));
+    now = START + 9_999;
+    await read(tmdb(5));
+    expect(persist()).toBe(1);
+    expect(storedKeys()).not.toContain(replayFor(tmdb(4))!.key);
+    expect(storedKeys()).toContain(replayFor(tmdb(5))!.key);
+
+    const sent: RequestInit[] = [];
+    const capture = async (_input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push(init ?? {});
+      return new Response('{}');
+    };
+    now = START + 60_000;
+    await fetchWithLaunchReplay(capture, tmdb(6));
+    now = START + 60_001;
+    await fetchWithLaunchReplay(capture, tmdb(7));
+    expect(new Headers(sent[0].headers).get('prefetchKey')).toBe(replayFor(tmdb(6))!.key);
+    expect(new Headers(sent[1].headers).get('prefetchKey')).toBeNull();
   }
 });
 
-test('a token change forgets the recorded reads', async () => {
-  const keys = storedKeys();
-  removed.length = 0;
-  sessionChanged('session.trakt');
-  await settle();
-  expect(removed).toEqual(keys);
-  expect(storage.has('keys')).toBe(false);
+test('keeps at most twenty launch reads, a write keeps them for the next launch, and a token change forgets them', async () => {
+  {
+    const cleared = spyOn(globalThis, 'clearTimeout').mockImplementation(() => {});
+    const sent: RequestInit[] = [];
+    const capture = async (_input: RequestInfo | URL, init?: RequestInit) => {
+      sent.push(init ?? {});
+      return new Response('{}');
+    };
+    try {
+      sessionChanged('settings.theme');
+      for (let id = 100; id < 125; id++) await read(tmdb(id));
+      removed.length = 0;
+      endLaunchReplay();
+      expect(cleared).toHaveBeenCalledWith(timers.length);
+
+      persist();
+      await settle();
+      expect(storedKeys()).toHaveLength(20);
+      expect(removed).toEqual([]);
+      expect(storedKeys().every((key) => saved.has(key))).toBe(true);
+
+      await fetchWithLaunchReplay(capture, tmdb(200));
+      expect(new Headers(sent[0].headers).get('prefetchKey')).toBeNull();
+    } finally {
+      cleared.mockRestore();
+    }
+  }
+
+  {
+    const keys = storedKeys();
+    removed.length = 0;
+    sessionChanged('session.trakt');
+    await settle();
+    expect(removed).toEqual(keys);
+    expect(storage.has('keys')).toBe(false);
+  }
 });

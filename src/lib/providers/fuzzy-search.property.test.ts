@@ -69,12 +69,18 @@ const nonEmptyItemsArb = fc.uniqueArray(itemArb, {
   maxLength: 8,
   selector: (entry) => entry.id,
 });
-const itemsArb = fc.uniqueArray(itemArb, { maxLength: 8, selector: (entry) => entry.id });
+const itemsArb = fc.uniqueArray(itemArb, {
+  maxLength: 8,
+  selector: (entry) => entry.id,
+});
 const yearArb = fc.integer({ min: 1800, max: 2099 });
 
 const echo = (q: string) => Effect.succeed([item(`echo-${q.length}`, q)]);
 
-const literalError = new ProviderNetworkError({ provider: 'tmdb', cause: 'literal' });
+const literalError = new ProviderNetworkError({
+  provider: 'tmdb',
+  cause: 'literal',
+});
 
 interface World {
   literal?: NormalizedMediaItem[];
@@ -126,8 +132,8 @@ const queryAndYear = fc
 const ids = (list: NormalizedMediaItem[]) => list.map((entry) => entry.id);
 
 describe('searchFuzzy laws', () => {
-  test('every literal result stays in the output', () =>
-    check(
+  test('literal results always survive a fallback, once each, even when the fallbacks fail', async () => {
+    await check(
       fc.record({
         query: queryAndYear,
         literal: nonEmptyItemsArb,
@@ -139,10 +145,8 @@ describe('searchFuzzy laws', () => {
         const { out } = await run(query, world);
         for (const entry of world.literal) expect(out.find((e) => e.id === entry.id)).toBe(entry);
       },
-    ));
-
-  test('a fallback never replaces a literal item that has the same id', () =>
-    check(fc.record({ typo: typoWord, year: withYear }), async ({ typo, year }) => {
+    );
+    await check(fc.record({ typo: typoWord, year: withYear }), async ({ typo, year }) => {
       const query = year == null ? typo : `${typo} ${year}`;
       const mine = item('same', 'unrelated');
       const { out } = await run(query, {
@@ -151,19 +155,20 @@ describe('searchFuzzy laws', () => {
         byYear: [item('same', typo, year)],
       });
       expect(out.filter((entry) => entry.id === 'same')).toEqual([mine]);
-    }));
-
-  test('an item id appears at most once', () =>
-    check(
-      fc.record({ query: queryAndYear, literal: itemsArb, pool: itemsArb, byYear: itemsArb }),
+    });
+    await check(
+      fc.record({
+        query: queryAndYear,
+        literal: itemsArb,
+        pool: itemsArb,
+        byYear: itemsArb,
+      }),
       async ({ query, ...world }) => {
         const out = ids((await run(query, world)).out);
         expect(new Set(out).size).toBe(out.length);
       },
-    ));
-
-  test('a failing fallback or year search keeps every literal result', () =>
-    check(
+    );
+    await check(
       fc.record({
         title: titleArb,
         year: withYear,
@@ -172,26 +177,39 @@ describe('searchFuzzy laws', () => {
       }),
       async ({ title, year, literal, failYear }) => {
         const query = year == null ? title : `${title} ${year}`;
-        const { out } = await run(query, { literal, failOthers: [true], failYear });
+        const { out } = await run(query, {
+          literal,
+          failOthers: [true],
+          failYear,
+        });
         expect(new Set(ids(out))).toEqual(new Set(ids(literal)));
       },
-    ));
+    );
+  });
 
-  test('a failing literal search without a year fails with that same error', () =>
-    check(
-      fc.record({ query: mixedQuery, pool: itemsArb, failOthers: fc.array(fc.boolean()) }),
+  test('a failing literal search without a year fails with that same error', async () => {
+    await check(
+      fc.record({
+        query: mixedQuery,
+        pool: itemsArb,
+        failOthers: fc.array(fc.boolean()),
+      }),
       async ({ query, ...world }) => {
         const h = harness(query, world);
         const result = await Effect.runPromise(Effect.result(searchFuzzy(query, h.search)));
         expect(result._tag).toBe('Failure');
         if (result._tag === 'Failure') expect(result.failure).toBe(literalError);
       },
-    ));
+    );
+  });
 
-  test('a correctly spelled word is never replaced in a respelled query', () =>
-    check(
+  test('only misspelled words without digits are respelled', async () => {
+    await check(
       fc.record({
-        known: fc.array(fc.oneof(dictionaryWord, shortWord), { minLength: 1, maxLength: 3 }),
+        known: fc.array(fc.oneof(dictionaryWord, shortWord), {
+          minLength: 1,
+          maxLength: 3,
+        }),
         typo: typoWord,
         at: fc.nat(),
       }),
@@ -210,10 +228,8 @@ describe('searchFuzzy laws', () => {
           }
         }
       },
-    ));
-
-  test('a word with a digit is never respelled', () =>
-    check(
+    );
+    await check(
       fc.record({
         digit: digitWord,
         known: fc.array(fc.oneof(dictionaryWord, shortWord), { maxLength: 2 }),
@@ -229,10 +245,11 @@ describe('searchFuzzy laws', () => {
           else for (const word of call.split(' ')) expect(words).toContain(word);
         }
       },
-    ));
+    );
+  });
 
-  test('no fallback is shorter than 3 characters or repeats the query', () =>
-    check(fc.tuple(mixedQuery, fc.boolean()), async ([base, upper]) => {
+  test('fallbacks stay new, at least 3 characters, and within the search budget', async () => {
+    await check(fc.tuple(mixedQuery, fc.boolean()), async ([base, upper]) => {
       const query = upper ? base.charAt(0).toUpperCase() + base.slice(1) : base;
       const { calls } = await run(query, { literal: [] });
       for (const call of calls.filter((_, index) => index > 0)) {
@@ -240,10 +257,8 @@ describe('searchFuzzy laws', () => {
         expect(call).not.toBe(query);
         expect(call).not.toBe(titleKey(query));
       }
-    }));
-
-  test('without a year, at most 3 searches run, and 5 literal results run 1', () =>
-    check(
+    });
+    await check(
       fc.record({ query: mixedQuery, literal: itemsArb, pool: itemsArb }),
       async ({ query, literal, pool }) => {
         const { calls } = await run(query, { literal, pool });
@@ -251,10 +266,11 @@ describe('searchFuzzy laws', () => {
         expect(calls.length).toBeLessThanOrEqual(3);
         if (literal.length >= 5) expect(calls).toHaveLength(1);
       },
-    ));
+    );
+  });
 
-  test('an exact title comes first', () =>
-    check(
+  test('an exact title ranks first, even against a matching year', async () => {
+    await check(
       fc.record({
         title: fc.array(longWord, { minLength: 1, maxLength: 3 }).map((w) => w.join(' ')),
         before: itemsArb,
@@ -272,10 +288,8 @@ describe('searchFuzzy laws', () => {
           expect(titleKey(out[0].title)).toBe(titleKey(title));
         }
       },
-    ));
-
-  test('a year never lifts an unrelated title above an exact match', () =>
-    check(
+    );
+    await check(
       fc.record({
         title: fc.array(longWord, { minLength: 1, maxLength: 3 }).map((w) => w.join(' ')),
         year: yearArb,
@@ -297,15 +311,19 @@ describe('searchFuzzy laws', () => {
           ids(out).includes('other') ? ids(out).indexOf('other') : Infinity,
         );
       },
-    ));
+    );
+  });
 
-  test('any string finishes, and a string with no letters or digits sends no search', () =>
-    check(
+  test('any string finishes, and a string with no letters or digits sends no search', async () => {
+    await check(
       fc.oneof(
         fc.string({ unit: 'grapheme', maxLength: 300 }),
         fc.string({ unit: 'binary', maxLength: 300 }),
         fc.stringMatching(/^[\s!-/:-@[-`{-~]{0,300}$/u),
-        fc.string({ unit: fc.constantFrom(...'0123456789 ()[],-'), maxLength: 300 }),
+        fc.string({
+          unit: fc.constantFrom(...'0123456789 ()[],-'),
+          maxLength: 300,
+        }),
       ),
       async (query) => {
         const calls: string[] = [];
@@ -319,5 +337,6 @@ describe('searchFuzzy laws', () => {
         expect(Array.isArray(out)).toBe(true);
         if (titleKey(query.trim()) === '') expect(calls).toHaveLength(0);
       },
-    ));
+    );
+  });
 });

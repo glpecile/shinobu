@@ -22,40 +22,26 @@ const closed: CardActionsStep = {
 };
 
 describe('syncStep', () => {
-  test('opening resets to the actions view', () => {
-    const left: CardActionsStep = {
-      open: false,
-      itemId: 'a',
-      view: { kind: 'log', request },
-    };
+  test('opening or a new item resets to actions; closing keeps the view; no change is a no-op', () => {
+    const left: CardActionsStep = { open: false, itemId: 'a', view: { kind: 'log', request } };
     expect(syncStep(left, true, 'a').view).toEqual({ kind: 'actions' });
-  });
 
-  test('closing keeps the view and its payload', () => {
-    const open: CardActionsStep = {
+    const removing: CardActionsStep = {
       open: true,
       itemId: 'a',
       view: { kind: 'watchlist-remove', removal },
     };
-    const next = syncStep(open, false, 'a');
-    expect(next).toEqual({ ...open, open: false });
+    const next = syncStep(removing, false, 'a');
+    expect(next).toEqual({ ...removing, open: false });
     expect(next.view.kind === 'watchlist-remove' && next.view.removal).toBe(removal);
-  });
 
-  test('a new item resets to the actions view', () => {
-    const open: CardActionsStep = {
-      open: true,
-      itemId: 'a',
-      view: { kind: 'more' },
-    };
-    expect(syncStep(open, true, 'b')).toEqual({
+    const more: CardActionsStep = { open: true, itemId: 'a', view: { kind: 'more' } };
+    expect(syncStep(more, true, 'b')).toEqual({
       open: true,
       itemId: 'b',
       view: { kind: 'actions' },
     });
-  });
 
-  test('an unchanged sync returns the same state', () => {
     expect(syncStep(closed, false, 'a')).toBe(closed);
   });
 });

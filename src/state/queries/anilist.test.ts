@@ -122,112 +122,114 @@ const { useSuspenseContinueReadingQuery } = await import('./continue-reading');
 const { setProviderSession, clearProviderSession } = await import('@/state/session/tokens');
 const { createQueryClient } = await import('./query-client');
 
-test('the episode read does not multiply the combined query’s retry budget', async () => {
-  requests = 0;
-  failureStatus = 503;
-  const client = createQueryClient();
-  client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retryDelay: 0 } });
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client }, children);
-  const read = renderHook(() => useAniListEpisodesQuery({ mediaId: 1 }), { wrapper });
-  try {
-    await waitFor(() => expect(read.result.current.isError).toBe(true));
-    expect(requests).toBe(4);
-  } finally {
-    read.unmount();
+test('the episode read keeps the retry budget and seasonal pages reuse Home’s first page', async () => {
+  {
+    requests = 0;
+    failureStatus = 503;
+    const client = createQueryClient();
+    client.setDefaultOptions({ queries: { ...client.getDefaultOptions().queries, retryDelay: 0 } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
+    const read = renderHook(() => useAniListEpisodesQuery({ mediaId: 1 }), { wrapper });
+    try {
+      await waitFor(() => expect(read.result.current.isError).toBe(true));
+      expect(requests).toBe(4);
+    } finally {
+      read.unmount();
+      client.clear();
+      failureStatus = undefined;
+    }
+  }
+  {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const window = { season: 'WINTER' as const, year: 2027 };
+    client.setQueryData(anilistQueryKeys.seasonalAnime(window, 'TV'), {
+      items: [],
+      hasNextPage: true,
+    });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(Suspense, { fallback: null }, children),
+      );
+    requests = 0;
+    const pages = renderHook(() => useSuspenseSeasonalAnimePagesQuery(window, 'TV'), { wrapper });
+    await waitFor(() => expect(pages.result.current.hasNextPage).toBe(true));
+    expect(requests).toBe(0);
+    await pages.result.current.fetchNextPage();
+    await waitFor(() => expect(pages.result.current.hasNextPage).toBe(false));
+    expect(requests).toBe(1);
+    pages.unmount();
     client.clear();
-    failureStatus = undefined;
   }
 });
 
-test('metadata, progress, episodes and relations share a request and revalidate for a new account', async () => {
-  requests = 0;
-  setProviderSession('anilist', { accessToken: 'first' });
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(
-      QueryClientProvider,
-      { client },
-      createElement(Suspense, { fallback: null }, children),
+test('detail reads share a request, revalidate for a new account, and a sequel handoff sees fresh progress', async () => {
+  {
+    requests = 0;
+    setProviderSession('anilist', { accessToken: 'first' });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(
+        QueryClientProvider,
+        { client },
+        createElement(Suspense, { fallback: null }, children),
+      );
+    const episodes = renderHook(() => useAniListEpisodesQuery({ mediaId: 1 }).data, { wrapper });
+    const relations = renderHook(
+      () => useSuspenseAniListRelationsQuery({ mediaId: 1, type: 'ANIME' }).data,
+      { wrapper },
     );
-  const episodes = renderHook(() => useAniListEpisodesQuery({ mediaId: 1 }).data, { wrapper });
-  const relations = renderHook(
-    () => useSuspenseAniListRelationsQuery({ mediaId: 1, type: 'ANIME' }).data,
-    { wrapper },
-  );
-  const metadata = renderHook(() => useAnimeByIdQuery(1), { wrapper });
-  const progress = renderHook(() => useAniListEntryStateQuery({ mediaId: 1 }), { wrapper });
-  await waitFor(() => expect(episodes.result.current?.episodes).toHaveLength(1));
-  await waitFor(() => expect(relations.result.current?.relations[0].item.id).toBe('anilist-2'));
-  expect(requests).toBe(1);
-  await waitFor(() => expect(metadata.result.current.data?.overview).toBe('Full synopsis'));
-  await waitFor(() => expect(progress.result.current.data?.entry?.progress).toBe(1));
-  await act(async () => {
-    setProviderSession('anilist', { accessToken: 'second' });
-  });
-  await waitFor(() => expect(progress.result.current.data?.entry?.progress).toBe(2));
-  await waitFor(() => expect(relations.result.current?.entryState?.entry?.progress).toBe(2));
-  expect(requests).toBe(2);
-  progressOverride = 3;
-  await act(async () => {
-    await client.invalidateQueries({ queryKey: anilistQueryKeys.relations(1) });
-  });
-  await waitFor(() => expect(progress.result.current.data?.entry?.progress).toBe(3));
-  expect(
-    client.getQueryData<{ entry: { progress: number } }>(anilistQueryKeys.entryState(1))?.entry
-      .progress,
-  ).toBe(3);
-  expect(requests).toBe(3);
-  metadata.unmount();
-  progress.unmount();
-  episodes.unmount();
-  relations.unmount();
-  const revisit = renderHook(() => useAniListEpisodesQuery({ mediaId: 1 }).data, { wrapper });
-  await waitFor(() => expect(revisit.result.current?.episodes).toHaveLength(1));
-  expect(requests).toBe(3);
-  revisit.unmount();
-  client.clear();
-  clearProviderSession('anilist');
-  progressOverride = undefined;
-});
-
-test('sequel handoff sees progress recorded elsewhere while its details were still fresh', async () => {
-  setProviderSession('anilist', { accessToken: 'first' });
-  const client = createQueryClient();
-  try {
-    sequelProgress = 1;
-    await client.fetchQuery(anilistRelationsQuery(client, { mediaId: 2, type: 'ANIME' }));
-    sequelProgress = 2;
-    expect((await fetchAniListSequel(client, 1))?.entryState?.entry?.progress).toBe(2);
-  } finally {
+    const metadata = renderHook(() => useAnimeByIdQuery(1), { wrapper });
+    const progress = renderHook(() => useAniListEntryStateQuery({ mediaId: 1 }), { wrapper });
+    await waitFor(() => expect(episodes.result.current?.episodes).toHaveLength(1));
+    await waitFor(() => expect(relations.result.current?.relations[0].item.id).toBe('anilist-2'));
+    expect(requests).toBe(1);
+    await waitFor(() => expect(metadata.result.current.data?.overview).toBe('Full synopsis'));
+    await waitFor(() => expect(progress.result.current.data?.entry?.progress).toBe(1));
+    await act(async () => {
+      setProviderSession('anilist', { accessToken: 'second' });
+    });
+    await waitFor(() => expect(progress.result.current.data?.entry?.progress).toBe(2));
+    await waitFor(() => expect(relations.result.current?.entryState?.entry?.progress).toBe(2));
+    expect(requests).toBe(2);
+    progressOverride = 3;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: anilistQueryKeys.relations(1) });
+    });
+    await waitFor(() => expect(progress.result.current.data?.entry?.progress).toBe(3));
+    expect(
+      client.getQueryData<{ entry: { progress: number } }>(anilistQueryKeys.entryState(1))?.entry
+        .progress,
+    ).toBe(3);
+    expect(requests).toBe(3);
+    metadata.unmount();
+    progress.unmount();
+    episodes.unmount();
+    relations.unmount();
+    const revisit = renderHook(() => useAniListEpisodesQuery({ mediaId: 1 }).data, { wrapper });
+    await waitFor(() => expect(revisit.result.current?.episodes).toHaveLength(1));
+    expect(requests).toBe(3);
+    revisit.unmount();
     client.clear();
     clearProviderSession('anilist');
-    sequelProgress = undefined;
+    progressOverride = undefined;
   }
-});
-
-test('seasonal pagination uses the server flag and reuses Home’s cached first page', async () => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const window = { season: 'WINTER' as const, year: 2027 };
-  client.setQueryData(anilistQueryKeys.seasonalAnime(window, 'TV'), {
-    items: [],
-    hasNextPage: true,
-  });
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(
-      QueryClientProvider,
-      { client },
-      createElement(Suspense, { fallback: null }, children),
-    );
-  requests = 0;
-  const pages = renderHook(() => useSuspenseSeasonalAnimePagesQuery(window, 'TV'), { wrapper });
-  await waitFor(() => expect(pages.result.current.hasNextPage).toBe(true));
-  expect(requests).toBe(0);
-  await pages.result.current.fetchNextPage();
-  await waitFor(() => expect(pages.result.current.hasNextPage).toBe(false));
-  expect(requests).toBe(1);
-  pages.unmount();
-  client.clear();
+  {
+    setProviderSession('anilist', { accessToken: 'first' });
+    const client = createQueryClient();
+    try {
+      sequelProgress = 1;
+      await client.fetchQuery(anilistRelationsQuery(client, { mediaId: 2, type: 'ANIME' }));
+      sequelProgress = 2;
+      expect((await fetchAniListSequel(client, 1))?.entryState?.entry?.progress).toBe(2);
+    } finally {
+      client.clear();
+      clearProviderSession('anilist');
+      sequelProgress = undefined;
+    }
+  }
 });
 
 function entry(anilistId: number, status: AniListCurrentEntry['status']): AniListCurrentEntry {
@@ -261,72 +263,79 @@ function mangaMedia(id: number) {
  * Watching with the user's whole backlog. This test is what fails first.
  */
 describe('the PLANNING gate (anilist-shared-list-query-status-gate.md)', () => {
-  test('a mid-run PLANNING entry reaches the watchlist and nowhere in Up Next', async () => {
-    // Mid-run: five episodes have already aired, progress is 0, the next airing
-    // is in the past. Exactly the shape that classifies as `aired` and pours
-    // into Continue Watching without the gate.
-    const NOW = new Date(2026, 6, 23, 20, 0);
-    const planning: AniListCurrentEntry = {
-      ...entry(42, 'PLANNING'),
-      nextAiring: {
-        episode: 6,
-        airingAt: new Date(2026, 6, 22, 20, 0).toISOString(),
-      },
-    };
-    const client = new QueryClient();
-    client.setQueryData(anilistQueryKeys.currentAnimeEntries(), [planning]);
+  test('PLANNING anime and manga reach only the watchlist, and a Hardcover outage keeps the manga cards', async () => {
+    {
+      // Mid-run: five episodes have already aired, progress is 0, the next airing
+      // is in the past. Exactly the shape that classifies as `aired` and pours
+      // into Continue Watching without the gate.
+      const NOW = new Date(2026, 6, 23, 20, 0);
+      const planning: AniListCurrentEntry = {
+        ...entry(42, 'PLANNING'),
+        nextAiring: {
+          episode: 6,
+          airingAt: new Date(2026, 6, 22, 20, 0).toISOString(),
+        },
+      };
+      const client = new QueryClient();
+      client.setQueryData(anilistQueryKeys.currentAnimeEntries(), [planning]);
 
-    expect((await fetchWatchlistAnime(client)).map((e) => e.item.id)).toEqual(['anilist-42']);
+      expect((await fetchWatchlistAnime(client)).map((e) => e.item.id)).toEqual(['anilist-42']);
 
-    // 2. Neither Up Next section does — not Continue Watching (it is not
-    //    "aired, waiting, one tap away"; nothing has been started) and not
-    //    Calendar (episode 6 already aired, so there is no event this week).
-    const upNext = computeUpNext(
-      {
-        progress: [],
-        calendar: [],
-        releases: [],
-        anilist: [planning],
-        errors: [],
-      },
-      NOW,
-    );
-    expect(upNext.continueWatching).toEqual([]);
-    expect(upNext.calendar).toEqual([]);
-  });
-
-  test('one manga read feeds both surfaces, PLANNING reaches only the reading list, and a Hardcover outage keeps the manga cards', async () => {
-    setProviderSession('anilist', { accessToken: 'first' });
-    setProviderSession('hardcover', { accessToken: 'hc' });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    client.setQueryData(anilistQueryKeys.viewer(), { id: 1, name: 'Reader' });
-    mangaList = [
-      { id: 13, status: 'PLANNING', progress: 0, updatedAt: 1_752_000_300, media: mangaMedia(3) },
-      { id: 11, status: 'CURRENT', progress: 12, updatedAt: 1_752_000_100, media: mangaMedia(1) },
-      { id: 12, status: 'REPEATING', progress: 4, updatedAt: 1_752_000_200, media: mangaMedia(2) },
-    ];
-    requests = 0;
-    const wrapper = ({ children }: { children: ReactNode }) =>
-      createElement(
-        QueryClientProvider,
-        { client },
-        createElement(Suspense, { fallback: null }, children),
+      // 2. Neither Up Next section does — not Continue Watching (it is not
+      //    "aired, waiting, one tap away"; nothing has been started) and not
+      //    Calendar (episode 6 already aired, so there is no event this week).
+      const upNext = computeUpNext(
+        {
+          progress: [],
+          calendar: [],
+          releases: [],
+          anilist: [planning],
+          errors: [],
+        },
+        NOW,
       );
-    const rail = renderHook(() => useSuspenseContinueReadingQuery(), { wrapper });
+      expect(upNext.continueWatching).toEqual([]);
+      expect(upNext.calendar).toEqual([]);
+    }
+    {
+      setProviderSession('anilist', { accessToken: 'first' });
+      setProviderSession('hardcover', { accessToken: 'hc' });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      client.setQueryData(anilistQueryKeys.viewer(), { id: 1, name: 'Reader' });
+      mangaList = [
+        { id: 13, status: 'PLANNING', progress: 0, updatedAt: 1_752_000_300, media: mangaMedia(3) },
+        { id: 11, status: 'CURRENT', progress: 12, updatedAt: 1_752_000_100, media: mangaMedia(1) },
+        {
+          id: 12,
+          status: 'REPEATING',
+          progress: 4,
+          updatedAt: 1_752_000_200,
+          media: mangaMedia(2),
+        },
+      ];
+      requests = 0;
+      const wrapper = ({ children }: { children: ReactNode }) =>
+        createElement(
+          QueryClientProvider,
+          { client },
+          createElement(Suspense, { fallback: null }, children),
+        );
+      const rail = renderHook(() => useSuspenseContinueReadingQuery(), { wrapper });
 
-    // Newest update first. The planned manga is the newest update and still
-    // stays off a rail that means "you are partway through this".
-    await waitFor(() =>
-      expect(rail.result.current?.map((item) => item.id)).toEqual(['anilist-2', 'anilist-1']),
-    );
-    expect((await fetchWatchlistManga(client)).map((planned) => planned.item.id)).toEqual([
-      'anilist-3',
-    ]);
-    expect(requests).toBe(2);
-    rail.unmount();
-    client.clear();
-    clearProviderSession('anilist');
-    clearProviderSession('hardcover');
-    mangaList = undefined;
+      // Newest update first. The planned manga is the newest update and still
+      // stays off a rail that means "you are partway through this".
+      await waitFor(() =>
+        expect(rail.result.current?.map((item) => item.id)).toEqual(['anilist-2', 'anilist-1']),
+      );
+      expect((await fetchWatchlistManga(client)).map((planned) => planned.item.id)).toEqual([
+        'anilist-3',
+      ]);
+      expect(requests).toBe(2);
+      rail.unmount();
+      client.clear();
+      clearProviderSession('anilist');
+      clearProviderSession('hardcover');
+      mangaList = undefined;
+    }
   });
 });

@@ -50,163 +50,108 @@ function report(outcomes: readonly ProviderWriteOutcome[]): WatchlistReportLike 
   };
 }
 
-describe('watchlistCtaCopy (plan 0031 R14)', () => {
-  test('watch-intent items read "Add to watchlist" → "On your watchlist"', () => {
-    const copy = watchlistCtaCopy(FILM);
-    expect(copy.idle).toBe('Add to watchlist');
-    expect(copy.settled).toBe('On your watchlist');
-  });
+describe('watchlist copy follows the item’s intent (plan 0031 R14/R38, plan 0032 R3)', () => {
+  test('watch items say watchlist, read items say reading list, and only results name providers', () => {
+    expect(watchlistCtaCopy(FILM)).toMatchObject({
+      idle: 'Add to watchlist',
+      settled: 'On your watchlist',
+    });
+    expect(watchlistCtaCopy(MANGA)).toMatchObject({
+      idle: 'Add to reading list',
+      settled: 'On your reading list',
+    });
+    expect(unwatchlistCtaCopy(FILM)).toEqual({
+      idle: 'Remove from watchlist',
+      settled: 'Removed',
+      pending: 'Removing…',
+    });
+    expect(unwatchlistCtaCopy(MANGA).idle).toBe('Remove from reading list');
 
-  test('read-intent items say reading list instead', () => {
-    const copy = watchlistCtaCopy(MANGA);
-    expect(copy.idle).toBe('Add to reading list');
-    expect(copy.settled).toBe('On your reading list');
+    const film = { type: 'MOVIE' } as const;
+    const manga = { type: 'MANGA' } as const;
+    expect(watchlistConfirmLabel(film, 1)).toBe('Add to watchlist');
+    expect(watchlistConfirmLabel(film, 2)).toBe('Add to 2 watchlists');
+    expect(watchlistConfirmLabel(manga, 1)).toBe('Add to reading list');
+    expect(unwatchlistConfirmLabel(film, 1)).toBe('Remove from watchlist');
+    expect(unwatchlistConfirmLabel(manga, 2)).toBe('Remove from 2 reading lists');
+    expect(addedToastTitle(film)).toBe('Added to watchlist');
+    expect(addedToastTitle(manga)).toBe('Added to reading list');
+    expect(removedToastTitle(film)).toBe('Removed from watchlist');
+    expect(removedToastTitle(manga)).toBe('Removed from reading list');
+    expect(removedFromSentence(['trakt', 'anilist'])).toBe('Removed from Trakt, AniList.');
   });
 });
 
-describe('watchlistResultView report families (plan 0031 R14)', () => {
-  test('an all-ok report names what took it', () => {
-    const view = watchlistResultView(
+describe('watchlistResultView report families (plan 0031 R14, KTD-8/R17)', () => {
+  test('names what took it and what failed; each reasoned skip is its own line, reason-less ones none', () => {
+    const allOk = watchlistResultView(
       report([
         { provider: 'trakt', status: 'ok' },
         { provider: 'anilist', status: 'ok' },
       ]),
       FILM,
     );
-    expect(view.allSkip).toBe(false);
-    expect(addedToSentence(view.succeeded)).toBe('Added to Trakt, AniList.');
-  });
+    expect(allOk.allSkip).toBe(false);
+    expect(addedToSentence(allOk.succeeded)).toBe('Added to Trakt, AniList.');
 
-  test('a mixed report names the failure', () => {
-    const view = watchlistResultView(
+    const mixed = watchlistResultView(
       report([
         { provider: 'trakt', status: 'ok' },
         { provider: 'anilist', status: 'error', message: 'token expired' },
       ]),
       FILM,
     );
-    expect(failedOnSentence(view.failed)).toBe('Failed on AniList.');
-  });
+    expect(failedOnSentence(mixed.failed)).toBe('Failed on AniList.');
 
-  test('a reason-less skip contributes no line at all', () => {
-    const view = watchlistResultView(report([{ provider: 'trakt', status: 'skipped' }]), FILM);
-    expect(view.reasonedSkips).toEqual([]);
-    expect(view.allSkip).toBe(false);
-  });
-});
+    const silent = watchlistResultView(report([{ provider: 'trakt', status: 'skipped' }]), FILM);
+    expect(silent.reasonedSkips).toEqual([]);
+    expect(silent.allSkip).toBe(false);
 
-describe('isWatchlistCtaSettled (plan 0031 U15, R14, KTD-14)', () => {
-  test('a known-watchlisted item settles on first mount, with no report', () => {
-    expect(isWatchlistCtaSettled(true, null)).toBe(true);
-  });
-
-  test('a cold cache renders the unsettled label, never a claim of absence', () => {
-    expect(isWatchlistCtaSettled(undefined, null)).toBe(false);
-  });
-
-  test('a mixed report keeps the CTA actionable even once membership is known', () => {
-    const view = watchlistResultView(
-      report([
-        { provider: 'trakt', status: 'ok' },
-        { provider: 'anilist', status: 'error', message: 'token expired' },
-      ]),
-      FILM,
-    );
-    expect(isWatchlistCtaSettled(true, view)).toBe(false);
-  });
-
-  test('on one watchlist but missing from another is not settled', () => {
-    expect(isWatchlistCtaSettled(true, null, true)).toBe(false);
-  });
-});
-
-describe('the three result families (plan 0031 KTD-8/R17)', () => {
-  test('every reasoned skip is its own line, never lumped', () => {
-    const view = watchlistResultView(
+    const reasoned = watchlistResultView(
       report([
         { provider: 'trakt', status: 'skipped', reason: 'already on your watchlist' },
         { provider: 'anilist', status: 'skipped', reason: 'already watching' },
       ]),
       FILM,
     );
-    expect(view.reasonedSkips.map((skip) => skip.provider)).toEqual(['trakt', 'anilist']);
-    expect(view.reasonedSkips.map((skip) => skip.reason)).toEqual([
+    expect(reasoned.reasonedSkips.map((skip) => skip.provider)).toEqual(['trakt', 'anilist']);
+    expect(reasoned.reasonedSkips.map((skip) => skip.reason)).toEqual([
       'already on your watchlist',
       'already watching',
     ]);
-    expect(view.allSkip).toBe(true);
+    expect(reasoned.allSkip).toBe(true);
   });
 });
 
-describe('isUnwatchlistCtaSettled (plan 0031 U16, R35)', () => {
+describe('CTA settling (plan 0031 U15/U16, R14, R35, KTD-14)', () => {
   const clean = watchlistResultView(report([{ provider: 'trakt', status: 'ok' }]), FILM);
+  const mixed = watchlistResultView(
+    report([
+      { provider: 'trakt', status: 'ok' },
+      { provider: 'anilist', status: 'error', message: 'token expired' },
+    ]),
+    FILM,
+  );
 
-  test('a cold cache never renders "Removed" for something nobody removed', () => {
-    expect(isUnwatchlistCtaSettled(false, null, [])).toBe(false);
+  test('the add CTA settles on known membership, never on a cold cache, a failure or a missing list', () => {
+    expect(isWatchlistCtaSettled(true, null)).toBe(true);
+    expect(isWatchlistCtaSettled(undefined, null)).toBe(false);
+    expect(isWatchlistCtaSettled(true, mixed)).toBe(false);
+    expect(isWatchlistCtaSettled(true, null, true)).toBe(false);
   });
 
-  test('settles once the refetch lands and every membership was known', () => {
+  test('the remove CTA settles only on a clean report, a landed refetch and no unknown membership', () => {
+    expect(isUnwatchlistCtaSettled(false, null, [])).toBe(false);
     expect(isUnwatchlistCtaSettled(false, clean, [])).toBe(true);
     expect(isUnwatchlistCtaSettled(true, clean, [])).toBe(false);
     expect(isUnwatchlistCtaSettled(undefined, clean, [])).toBe(false);
-  });
-
-  test('one unknown membership withholds it, however clean the report', () => {
     expect(isUnwatchlistCtaSettled(false, clean, ['serializd'])).toBe(false);
-  });
-
-  test('a failure withholds it too — the CTA doubles as the retry', () => {
-    const mixed = watchlistResultView(
-      report([
-        { provider: 'trakt', status: 'ok' },
-        { provider: 'anilist', status: 'error', message: 'nope' },
-      ]),
-      FILM,
-    );
     expect(isUnwatchlistCtaSettled(false, mixed, [])).toBe(false);
   });
 });
 
-describe('unwatchlistCtaCopy and its result headline (R38)', () => {
-  test('"Remove from watchlist" morphs to "Removed", with no provider named', () => {
-    expect(unwatchlistCtaCopy(FILM)).toEqual({
-      idle: 'Remove from watchlist',
-      settled: 'Removed',
-      pending: 'Removing…',
-    });
-  });
-
-  test('read-intent items say reading list instead', () => {
-    expect(unwatchlistCtaCopy(MANGA).idle).toBe('Remove from reading list');
-  });
-
-  test('the success headline is the one place providers are named', () => {
-    expect(removedFromSentence(['trakt', 'anilist'])).toBe('Removed from Trakt, AniList.');
-  });
-});
-
-describe('picker confirm labels and toast titles (plan 0032 R3)', () => {
-  const film = { type: 'MOVIE' } as const;
-  const manga = { type: 'MANGA' } as const;
-
-  test('the confirm label counts lists, never names a provider', () => {
-    expect(watchlistConfirmLabel(film, 1)).toBe('Add to watchlist');
-    expect(watchlistConfirmLabel(film, 2)).toBe('Add to 2 watchlists');
-    expect(watchlistConfirmLabel(manga, 1)).toBe('Add to reading list');
-    expect(unwatchlistConfirmLabel(film, 1)).toBe('Remove from watchlist');
-    expect(unwatchlistConfirmLabel(manga, 2)).toBe('Remove from 2 reading lists');
-  });
-
-  test('the toast headline states the verb; providers go in the message', () => {
-    expect(addedToastTitle(film)).toBe('Added to watchlist');
-    expect(addedToastTitle(manga)).toBe('Added to reading list');
-    expect(removedToastTitle(film)).toBe('Removed from watchlist');
-    expect(removedToastTitle(manga)).toBe('Removed from reading list');
-  });
-});
-
-describe('removalLine (the remove sheet’s confirm step)', () => {
-  test('a Planning entry only leaves the list; an entry in progress is deleted whole', () => {
+describe('removalLine and destructiveProviders (the remove sheet’s confirm step)', () => {
+  test('a Planning entry or an unwatched Simkl row only leaves the list; one holding progress is deleted whole', () => {
     const book = { item: { bridgedAniList: { id: 143703, title: 'Nisemonogatari' } } };
     expect(removalLine('hardcover', book)).toEqual({
       text: 'Leaves Want to Read.',
@@ -217,21 +162,15 @@ describe('removalLine (the remove sheet’s confirm step)', () => {
       destructive: false,
     });
     expect(removalLine('anilist', { ...book, anilistStatus: 'CURRENT' }).destructive).toBe(true);
-  });
 
-  test('a Simkl row that still holds watch history is deleted whole', () => {
     const show = { item: {} };
     expect(removalLine('simkl', { ...show, simklWatchedCount: 0 })).toEqual({
       text: 'Leaves Plan to Watch.',
       destructive: false,
     });
     expect(removalLine('simkl', { ...show, simklWatchedCount: 12 }).destructive).toBe(true);
-  });
-});
 
-describe('destructiveProviders', () => {
-  test('only the provider whose line warned lifts its guard', () => {
-    const show = { item: {}, anilistStatus: 'PLANNING' as const, simklWatchedCount: 12 };
-    expect(destructiveProviders(['anilist', 'simkl', 'trakt'], show)).toEqual(['simkl']);
+    const mixedShow = { item: {}, anilistStatus: 'PLANNING' as const, simklWatchedCount: 12 };
+    expect(destructiveProviders(['anilist', 'simkl', 'trakt'], mixedShow)).toEqual(['simkl']);
   });
 });

@@ -100,17 +100,13 @@ function json(body: unknown): Response {
 }
 
 describe('searchMedia response decoding', () => {
-  test.each([
-    { shape: 'non-array', body: {} },
-    { shape: 'null row', body: [null] },
-    { shape: 'missing IDs', body: [{ type: 'movie', movie: { title: 'Missing IDs' } }] },
-  ])('rejects $shape as ProviderDecodeError', async ({ body }) => {
-    const deps = historyDeps(() => json(body), []);
-    const error = await Effect.runPromise(Effect.flip(searchMedia(deps, { query: 'test' })));
-    expect(error._tag).toBe('ProviderDecodeError');
-  });
+  test('rejects malformed rows as ProviderDecodeError, normalizes movies and shows, and ignores other types', async () => {
+    for (const body of [{}, [null], [{ type: 'movie', movie: { title: 'Missing IDs' } }]]) {
+      const malformed = historyDeps(() => json(body), []);
+      const error = await Effect.runPromise(Effect.flip(searchMedia(malformed, { query: 'test' })));
+      expect(error._tag).toBe('ProviderDecodeError');
+    }
 
-  test('normalizes movie and show results and ignores unsupported types', async () => {
     const deps = historyDeps(
       () =>
         json([
@@ -164,7 +160,7 @@ test('cold Trakt IDs look up the specified media type instead of guessing an ID 
 });
 
 describe('getHistory (diary source, plan 0016)', () => {
-  test('requests one page at extended=full and normalizes rows', async () => {
+  test('requests one page at extended=full, normalizes rows, and tags a malformed payload', async () => {
     const requested: string[] = [];
     const deps = historyDeps(
       () =>
@@ -184,20 +180,16 @@ describe('getHistory (diary source, plan 0016)', () => {
     expect(requested).toEqual(['/sync/history?extended=full&page=3&limit=50']);
     expect(entries).toHaveLength(1);
     expect(entries[0]?.id).toBe('trakt-1');
-  });
 
-  test('a malformed payload surfaces a tagged provider error, not a throw', async () => {
-    const requested: string[] = [];
-    const deps = historyDeps(
+    const malformed = historyDeps(
       () =>
         new Response('<html>nope</html>', {
           status: 200,
           headers: { 'Content-Type': 'text/html' },
         }),
-      requested,
+      [],
     );
-
-    const error = await Effect.runPromise(Effect.flip(getHistory(deps, { page: 1 })));
+    const error = await Effect.runPromise(Effect.flip(getHistory(malformed, { page: 1 })));
     expect(error._tag).toBe('ProviderDecodeError');
   });
 });
@@ -220,34 +212,26 @@ describe('traktCalendarRange', () => {
   // asserts the *local* day whatever timezone CI runs in.
   const NOW = new Date(2026, 6, 27, 22, 30);
 
-  test('defaults to the local calendar day and a 7-day window', () => {
+  test('defaults to the local day and 7 days, clamps the window to 1..33 whole days, and accepts only a bare date', () => {
     expect(traktCalendarRange({}, NOW)).toEqual({
       startDate: '2026-07-27',
       days: 7,
     });
-  });
-
-  test('pads single-digit months and days', () => {
     expect(traktCalendarRange({}, new Date(2026, 0, 5, 9, 0)).startDate).toBe('2026-01-05');
-  });
 
-  test('clamps to the 33-day range Trakt accepts', () => {
-    // 34+ would 4xx and take the whole section down — better 33 days of data.
-    expect(traktCalendarRange({ days: 34 }, NOW).days).toBe(33);
-    expect(traktCalendarRange({ days: 365 }, NOW).days).toBe(33);
-    expect(traktCalendarRange({ days: 33 }, NOW).days).toBe(33);
-  });
+    for (const [days, expected] of [
+      [34, 33],
+      [365, 33],
+      [33, 33],
+      [0, 1],
+      [-5, 1],
+      [7.9, 7],
+      [Number.NaN, 7],
+    ]) {
+      expect(traktCalendarRange({ days }, NOW).days).toBe(expected);
+    }
 
-  test('clamps a zero/negative/fractional window to at least one whole day', () => {
-    expect(traktCalendarRange({ days: 0 }, NOW).days).toBe(1);
-    expect(traktCalendarRange({ days: -5 }, NOW).days).toBe(1);
-    expect(traktCalendarRange({ days: 7.9 }, NOW).days).toBe(7);
-    expect(traktCalendarRange({ days: Number.NaN }, NOW).days).toBe(7);
-  });
-
-  test('honors an explicit bare date and falls back on anything else', () => {
     expect(traktCalendarRange({ startDate: '2026-12-01' }, NOW).startDate).toBe('2026-12-01');
-    // An instant (or junk) would 4xx the request — degrade to today instead.
     expect(traktCalendarRange({ startDate: '2026-12-01T00:00:00.000Z' }, NOW).startDate).toBe(
       '2026-07-27',
     );
@@ -255,8 +239,8 @@ describe('traktCalendarRange', () => {
   });
 });
 
-describe('getMyShowsCalendar', () => {
-  test('requests the range path and drops malformed rows', async () => {
+describe('the calendars', () => {
+  test('the show and movie calendars hit their own paths, drop malformed rows and tag the release kind', async () => {
     const requested: string[] = [];
     const deps = calendarDeps(
       [
@@ -281,11 +265,7 @@ describe('getMyShowsCalendar', () => {
     expect(entries).toHaveLength(1);
     expect(entries[0]?.item.id).toBe('trakt-300');
     expect(entries[0]?.episode.number).toBe(4);
-  });
-});
 
-describe('the movie calendars', () => {
-  test('each hits its own path and tags its own release kind', async () => {
     const row = [
       { released: '2026-07-31', movie: { title: 'Dune: Part Three', ids: { trakt: 400 } } },
     ];
@@ -301,9 +281,9 @@ describe('the movie calendars', () => {
       ],
       [getMyDvdCalendar, '/calendars/my/dvd/2026-07-27/7?extended=full,images', 'physical'],
     ] as const) {
-      const requested: string[] = [];
-      const releases = await Effect.runPromise(read(calendarDeps(row, requested), params));
-      expect(requested).toEqual([path]);
+      const moviePaths: string[] = [];
+      const releases = await Effect.runPromise(read(calendarDeps(row, moviePaths), params));
+      expect(moviePaths).toEqual([path]);
       expect(releases).toHaveLength(1);
       expect(releases[0]?.kind).toBe(kind);
       expect(releases[0]?.date).toBe('2026-07-31');
@@ -323,9 +303,8 @@ function watchlistMovie(traktId: number, listedAt: string) {
 }
 
 describe('getWatchlist (plan 0031 U11, discussion #681)', () => {
-  test('always sends page and limit, and stops on the short page', async () => {
+  test('pages at 250 until a short page, takes type/sort from the caller, drops season and episode rows, and keeps listed_at', async () => {
     const requested: string[] = [];
-    // A full page (the 250 max, cut from 1,000 on 2026-06-15) then a short one.
     const pages = [
       Array.from({ length: 250 }, (_, i) => watchlistMovie(i + 1, '2026-07-01T00:00:00.000Z')),
       Array.from({ length: 40 }, (_, i) => watchlistMovie(i + 251, '2026-07-01T00:00:00.000Z')),
@@ -338,56 +317,34 @@ describe('getWatchlist (plan 0031 U11, discussion #681)', () => {
       '/sync/watchlist/all/added/desc?extended=full,images&page=2&limit=250',
     ]);
     expect(items).toHaveLength(290);
-  });
 
-  test('type/sort segments come from the caller', async () => {
-    const requested: string[] = [];
+    const segmented: string[] = [];
     await Effect.runPromise(
-      getWatchlist(pagedDeps([[]], requested), {
+      getWatchlist(pagedDeps([[]], segmented), {
         type: 'shows',
         sortBy: 'rank',
         sortHow: 'asc',
       }),
     );
-    expect(requested[0]).toBe(
+    expect(segmented[0]).toBe(
       '/sync/watchlist/shows/rank/asc?extended=full,images&page=1&limit=250',
     );
-  });
 
-  test('season and episode rows drop instead of throwing', async () => {
-    const requested: string[] = [];
     const rows = [
-      watchlistMovie(1, '2026-07-01T00:00:00.000Z'),
+      watchlistMovie(1, '2026-07-20T12:00:00.000Z'),
       { type: 'season', listed_at: '2026-07-02T00:00:00.000Z', season: { number: 2 } },
       { type: 'episode', listed_at: '2026-07-03T00:00:00.000Z', episode: { number: 4 } },
       {
         type: 'show',
-        listed_at: '2026-07-04T00:00:00.000Z',
+        listed_at: '2026-06-01T09:00:00.000Z',
         show: { title: 'Show', ids: { trakt: 900 } },
       },
     ];
-
-    const items = await Effect.runPromise(getWatchlist(pagedDeps([rows], requested)));
-
-    expect(items.map((item) => item.id)).toEqual(['trakt-1', 'trakt-900']);
-  });
-
-  test('lastUpdated is listed_at, so add-time ordering survives', async () => {
-    const requested: string[] = [];
-    const rows = [
-      watchlistMovie(1, '2026-07-20T12:00:00.000Z'),
-      watchlistMovie(2, '2026-06-01T09:00:00.000Z'),
-    ];
-
-    const items = await Effect.runPromise(getWatchlist(pagedDeps([rows], requested)));
-
-    // Not the read's own clock: identical timestamps would destroy any ordering
-    // by add-time (KTD-11).
-    expect(items.map((item) => item.lastUpdated)).toEqual([
+    const mixed = await Effect.runPromise(getWatchlist(pagedDeps([rows], [])));
+    expect(mixed.map((item) => item.id)).toEqual(['trakt-1', 'trakt-900']);
+    expect(mixed.map((item) => item.lastUpdated)).toEqual([
       '2026-07-20T12:00:00.000Z',
       '2026-06-01T09:00:00.000Z',
     ]);
-    const sorted = [...items].sort((a, b) => a.lastUpdated.localeCompare(b.lastUpdated));
-    expect(sorted.map((item) => item.id)).toEqual(['trakt-2', 'trakt-1']);
   });
 });

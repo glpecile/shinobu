@@ -22,7 +22,7 @@ const item = {
   episodeLog: null,
 };
 
-test('reads with the session bearer and normalizes each airing onto its TMDB show', async () => {
+test('reads with the session bearer, normalizes each airing onto its TMDB show, and rejects a revoked session', async () => {
   const deps: SerializdDeps = {
     baseUrl: 'https://api.test',
     session: { accessToken: 'tok', username: 'gian' },
@@ -56,10 +56,8 @@ test('reads with the session bearer and normalizes each airing onto its TMDB sho
   expect(episode).not.toHaveProperty('runtime');
   // TMDB's placeholder name only repeats the episode code.
   expect(placeholder).not.toHaveProperty('title');
-});
 
-test('rejects a revoked session before the endpoint can return its editorial fallback', async () => {
-  const deps: SerializdDeps = {
+  const revoked: SerializdDeps = {
     baseUrl: 'https://api.test',
     session: { accessToken: 'revoked', username: 'gian' },
     fetch: async (url) =>
@@ -67,6 +65,6 @@ test('rejects a revoked session before the endpoint can return its editorial fal
         ? Response.json({ isValid: false })
         : Response.json({ items: [item] }),
   };
-  const error = await Effect.runPromise(Effect.flip(getSerializdUpcoming(deps)));
+  const error = await Effect.runPromise(Effect.flip(getSerializdUpcoming(revoked)));
   expect(error).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
 });

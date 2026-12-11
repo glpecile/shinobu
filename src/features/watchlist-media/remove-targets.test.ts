@@ -73,19 +73,10 @@ describe('a grouped book’s removal', () => {
     bridgedAniList: { id: 143703, title: 'Nisemonogatari' },
   });
 
-  test('a merged card removes the entry it holds, whatever the search said', () => {
-    const split = splitWatchlistRemoveTargets(
-      book,
-      ['anilist', 'hardcover'],
-      ['anilist', 'hardcover'],
-      'ios',
-      [],
-    );
-    expect(split.item.externalIds).toEqual({ hardcover: 61, anilist: 143703 });
-  });
-
-  test('a book alone on Hardcover never reaches AniList, unless AniList’s list couldn’t say', () => {
+  test('removes the AniList entry the card holds, and never reaches AniList for a Hardcover-only book', () => {
     const connected: ProviderId[] = ['anilist', 'hardcover'];
+    const split = splitWatchlistRemoveTargets(book, ['anilist', 'hardcover'], connected, 'ios', []);
+    expect(split.item.externalIds).toEqual({ hardcover: 61, anilist: 143703 });
     expect(splitWatchlistRemoveTargets(book, ['hardcover'], connected, 'ios', [])).toMatchObject({
       targets: ['hardcover'],
       unknown: [],
@@ -99,45 +90,35 @@ describe('a grouped book’s removal', () => {
 });
 
 describe('hasWatchlistReadLeg — who can prove absence (R35)', () => {
-  test('a leg that errored on this gather makes its provider unknown, not absent', () => {
+  test('only a connected leg that read the whole list without error proves absence', () => {
     expect(hasWatchlistReadLeg('trakt', CONNECTED, [])).toBe(true);
     expect(hasWatchlistReadLeg('trakt', CONNECTED, [{ provider: 'trakt', message: '502' }])).toBe(
       false,
     );
-  });
-
-  test('a provider that is not connected has no leg either', () => {
     expect(hasWatchlistReadLeg('letterboxd', ['trakt'], [])).toBe(false);
-  });
-
-  test('a leg that read only part of the list has not proven absence', () => {
     expect(hasWatchlistReadLeg('letterboxd', CONNECTED, [], [])).toBe(true);
     expect(hasWatchlistReadLeg('letterboxd', CONNECTED, [], ['letterboxd'])).toBe(false);
   });
 });
 
 describe('splitWatchlistRemoveTargets — writes follow `sources` (R35)', () => {
-  test('a Trakt-only series writes to Trakt alone, with Serializd unknown', () => {
-    const split = splitWatchlistRemoveTargets(series(), ['trakt'], CONNECTED, 'ios', []);
-    expect(split.targets).toEqual(['trakt']);
-    expect(split.manual).toEqual([]);
-    expect(split.unknown).toEqual(['serializd']);
-  });
+  test('writes only to sources, marks unread legs unknown, and skips proven-absent ones silently', () => {
+    const show = splitWatchlistRemoveTargets(series(), ['trakt'], CONNECTED, 'ios', []);
+    expect(show.targets).toEqual(['trakt']);
+    expect(show.manual).toEqual([]);
+    expect(show.unknown).toEqual(['serializd']);
 
-  test('a provider with a healthy leg that did not return the item is skipped silently', () => {
-    const split = splitWatchlistRemoveTargets(film(), ['trakt'], CONNECTED, 'ios', []);
-    expect(split.targets).toEqual(['trakt']);
-    expect(split.manual).toEqual([]);
-    expect(split.unknown).toEqual([]);
-  });
+    const absent = splitWatchlistRemoveTargets(film(), ['trakt'], CONNECTED, 'ios', []);
+    expect(absent.targets).toEqual(['trakt']);
+    expect(absent.manual).toEqual([]);
+    expect(absent.unknown).toEqual([]);
 
-  test('a Trakt leg failure renders as an unknown row rather than a claim of absence', () => {
-    const split = splitWatchlistRemoveTargets(film(), ['letterboxd'], CONNECTED, 'ios', [
+    const failed = splitWatchlistRemoveTargets(film(), ['letterboxd'], CONNECTED, 'ios', [
       { provider: 'trakt', message: '502' },
     ]);
-    expect(split.targets).toEqual(['letterboxd']);
-    expect(split.manual).toEqual([]);
-    expect(split.unknown).toEqual(['trakt']);
+    expect(failed.targets).toEqual(['letterboxd']);
+    expect(failed.manual).toEqual([]);
+    expect(failed.unknown).toEqual(['trakt']);
   });
 
   test('Letterboxd removes on native and with a supporting web userscript, otherwise stays manual', () => {
@@ -170,31 +151,17 @@ describe('splitWatchlistRemoveTargets — writes follow `sources` (R35)', () => 
 });
 
 describe('shouldOfferWatchlistAdd — R12 as amended for /watchlist', () => {
-  test('an item already on every applicable provider offers no add row', () => {
-    const entry = entryFor(film(), ['trakt', 'letterboxd']);
-    expect(shouldOfferWatchlistAdd(entry, ['trakt', 'letterboxd'], 'ios')).toBe(false);
-  });
+  test('offers an add row only when a provider with a healthy, complete leg lacks the item', () => {
+    const both = ['trakt', 'letterboxd'] as ProviderId[];
+    expect(shouldOfferWatchlistAdd(entryFor(film(), both), both, 'ios')).toBe(false);
+    expect(shouldOfferWatchlistAdd(entryFor(film(), ['letterboxd']), both, 'ios')).toBe(true);
+    expect(shouldOfferWatchlistAdd(entryFor(series(), ['trakt']), CONNECTED, 'ios')).toBe(false);
 
-  test('a film on Letterboxd but not on Trakt still offers one', () => {
-    const entry = entryFor(film(), ['letterboxd']);
-    expect(shouldOfferWatchlistAdd(entry, ['trakt', 'letterboxd'], 'ios')).toBe(true);
-  });
-
-  test('a provider with unknown membership is not "missing the item" (R35)', () => {
-    const entry = entryFor(series(), ['trakt']);
-    expect(shouldOfferWatchlistAdd(entry, CONNECTED, 'ios')).toBe(false);
-  });
-
-  test('an errored or partially-read leg suppresses the add row the same way', () => {
-    const entry = entryFor(film(), ['trakt']);
-    expect(shouldOfferWatchlistAdd(entry, ['trakt', 'letterboxd'], 'ios')).toBe(true);
+    const traktOnly = entryFor(film(), ['trakt']);
+    expect(shouldOfferWatchlistAdd(traktOnly, both, 'ios')).toBe(true);
     expect(
-      shouldOfferWatchlistAdd(entry, ['trakt', 'letterboxd'], 'ios', [
-        { provider: 'letterboxd', message: '502' },
-      ]),
+      shouldOfferWatchlistAdd(traktOnly, both, 'ios', [{ provider: 'letterboxd', message: '502' }]),
     ).toBe(false);
-    expect(shouldOfferWatchlistAdd(entry, ['trakt', 'letterboxd'], 'ios', [], ['letterboxd'])).toBe(
-      false,
-    );
+    expect(shouldOfferWatchlistAdd(traktOnly, both, 'ios', [], ['letterboxd'])).toBe(false);
   });
 });

@@ -53,14 +53,8 @@ test('a finished entry continues at its sequel’s next aired episode', () => {
   expect(sequelLogRequest(sequel)).toMatchObject({ item: sequel.item, entryEpisodes: [1] });
 });
 
-test('a sequel whose next episode has not aired has nothing to log', () => {
+test('an unaired next episode, a completed sequel or a public read has nothing to log', () => {
   expect(sequelLogRequest({ ...sequel, entryState: entry(1) })).toBeNull();
-});
-
-test('a completed sequel stays complete even when its progress is zero', () => {
   expect(sequelLogRequest({ ...sequel, entryState: entry(0, 'COMPLETED') })).toBeNull();
-});
-
-test('a public read cannot name the next episode', () => {
   expect(sequelLogRequest({ ...sequel, entryState: null })).toBeNull();
 });

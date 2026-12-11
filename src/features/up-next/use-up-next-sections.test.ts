@@ -84,7 +84,7 @@ const hide = (item: NormalizedMediaItem): HiddenItem => ({
 });
 
 describe('visibleEntries', () => {
-  test('a hidden film drops both of its release rows', () => {
+  test('hiding an item drops all its release rows and any entry it was folded into', () => {
     const dune = film('dune');
     const entries = [
       releaseEntry(dune, 'theatrical', '2026-07-29'),
@@ -95,11 +95,8 @@ describe('visibleEntries', () => {
     const visible = visibleEntries(entries, [hide(dune)]);
 
     expect(visible.map((entry) => entry.id)).toEqual(['trakt-severance-s1e1']);
-  });
 
-  test('hiding a copy a dedupe folded into an entry hides the entry', () => {
-    const entries = [{ ...episodeEntry('severance'), twinIds: ['simkl-severance'] }];
-
-    expect(visibleEntries(entries, [{ id: 'simkl-severance', title: 'severance' }])).toEqual([]);
+    const folded = [{ ...episodeEntry('severance'), twinIds: ['simkl-severance'] }];
+    expect(visibleEntries(folded, [{ id: 'simkl-severance', title: 'severance' }])).toEqual([]);
   });
 });

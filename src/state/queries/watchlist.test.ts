@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { describe, expect, mock, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 
 import type { AniListCurrentEntry, AniListMangaEntry } from '@/lib/providers/anilist/normalize';
 import type { HardcoverLibraryEntry } from '@/lib/providers/hardcover/normalize';
@@ -188,203 +188,139 @@ function fakeClient(scenario: Scenario) {
   };
 }
 
-describe('fetchWatchlistInputs', () => {
-  test('stamps the source on every row and asks Trakt exactly once', async () => {
-    const { client, requested } = fakeClient({
-      trakt: [traktFilm(1, 'Heat', '2026-07-01T00:00:00.000Z')],
-    });
+test('each watchlist leg stamps its source in one read, and only readable providers contribute', async () => {
+  expect(watchlistReadProviders(['trakt'])).toEqual(['trakt']);
+  expect(watchlistReadProviders(['anilist'])).toEqual(['anilist']);
+  expect(watchlistReadProviders(['serializd'])).toEqual([]);
 
-    const inputs = await fetchWatchlistInputs(client, ['trakt']);
+  const trakt = fakeClient({ trakt: [traktFilm(1, 'Heat', '2026-07-01T00:00:00.000Z')] });
+  const traktInputs = await fetchWatchlistInputs(trakt.client, ['trakt']);
+  expect(traktInputs.inputs).toEqual([
+    {
+      item: expect.objectContaining({ id: 'trakt-1' }),
+      source: 'trakt',
+      addedAt: '2026-07-01T00:00:00.000Z',
+    },
+  ]);
+  expect(traktInputs.errors).toEqual([]);
+  expect(trakt.requested).toEqual(['trakt/watchlist/all/added/desc']);
 
-    expect(inputs.inputs).toEqual([
-      {
-        item: expect.objectContaining({ id: 'trakt-1' }),
-        source: 'trakt',
-        addedAt: '2026-07-01T00:00:00.000Z',
-      },
-    ]);
-    expect(inputs.errors).toEqual([]);
-    // One leg, `type=all` — `/sync/watchlist` is a single endpoint, so a
-    // movies/shows split would only widen the mount-time burst (R26).
-    expect(requested).toEqual(['trakt/watchlist/all/added/desc']);
+  const anilist = fakeClient({
+    anime: [plannedAnime(1), { ...plannedAnime(2), status: 'CURRENT' }],
+    manga: [plannedManga(3)],
   });
+  expect((await fetchWatchlistInputs(anilist.client, ['anilist'])).inputs).toEqual([
+    {
+      item: expect.objectContaining({ id: 'anilist-1' }),
+      source: 'anilist',
+      anilistStatus: 'PLANNING',
+      entryId: 5001,
+    },
+    {
+      item: expect.objectContaining({ id: 'anilist-2' }),
+      source: 'anilist',
+      anilistStatus: 'CURRENT',
+      entryId: 5002,
+    },
+    {
+      item: expect.objectContaining({ id: 'anilist-3', type: 'MANGA' }),
+      source: 'anilist',
+      anilistStatus: 'PLANNING',
+      entryId: 5003,
+    },
+  ]);
+  expect(anilist.requested).toEqual([
+    'anilist/current-anime-entries',
+    'anilist/current-manga-entries',
+  ]);
 
-  test('the AniList leg is the anime and reading-list slices of the already-cached reads', async () => {
-    const { client, requested } = fakeClient({
-      anime: [plannedAnime(1), { ...plannedAnime(2), status: 'CURRENT' }],
-      manga: [plannedManga(3)],
-    });
-
-    const inputs = await fetchWatchlistInputs(client, ['anilist']);
-
-    // Plan 0035 R1: an anime you are watching is watchlisted. Both rows come
-    // through, each stamped with the status the picker warns off (R3), and so
-    // does a manga on the reading list (plan 0117 M3).
-    expect(inputs.inputs).toEqual([
-      {
-        item: expect.objectContaining({ id: 'anilist-1' }),
-        source: 'anilist',
-        anilistStatus: 'PLANNING',
-        entryId: 5001,
-      },
-      {
-        item: expect.objectContaining({ id: 'anilist-2' }),
-        source: 'anilist',
-        anilistStatus: 'CURRENT',
-        entryId: 5002,
-      },
-      {
-        item: expect.objectContaining({ id: 'anilist-3', type: 'MANGA' }),
-        source: 'anilist',
-        anilistStatus: 'PLANNING',
-        entryId: 5003,
-      },
-    ]);
-    expect(requested).toEqual(['anilist/current-anime-entries', 'anilist/current-manga-entries']);
+  const letterboxd = fakeClient({
+    letterboxdPages: [
+      [film('letterboxd-a', 'A', 2001)],
+      [film('letterboxd-b', 'B', 2002), film('letterboxd-c', 'C', 2003)],
+    ],
   });
+  const letterboxdInputs = await fetchWatchlistInputs(letterboxd.client, ['letterboxd']);
+  expect(letterboxdInputs.inputs.map((input) => input.item.id)).toEqual([
+    'letterboxd-a',
+    'letterboxd-b',
+    'letterboxd-c',
+  ]);
+  expect(letterboxdInputs.inputs.every((input) => input.source === 'letterboxd')).toBe(true);
 
-  test('the Letterboxd leg reads every loaded page, not just page 1', async () => {
-    const { client } = fakeClient({
-      letterboxdPages: [
-        [film('letterboxd-a', 'A', 2001)],
-        [film('letterboxd-b', 'B', 2002), film('letterboxd-c', 'C', 2003)],
-      ],
-    });
-
-    const inputs = await fetchWatchlistInputs(client, ['letterboxd']);
-
-    // Reading only the page-1 key would truncate a 600-film watchlist to 28 and
-    // make every page-2 film duplicate its Trakt twin instead of merging (R26).
-    expect(inputs.inputs.map((input) => input.item.id)).toEqual([
-      'letterboxd-a',
-      'letterboxd-b',
-      'letterboxd-c',
-    ]);
-    expect(inputs.inputs.every((input) => input.source === 'letterboxd')).toBe(true);
+  const simkl = fakeClient({
+    simkl: [simklEntry(1, 'Cowboy Bebop', '2026-07-05T00:00:00.000Z')],
   });
+  const simklInputs = await fetchWatchlistInputs(simkl.client, ['simkl']);
+  expect(simklInputs.inputs).toEqual([
+    {
+      item: expect.objectContaining({ id: 'simkl-1' }),
+      source: 'simkl',
+      addedAt: '2026-07-05T00:00:00.000Z',
+      simklWatchedCount: 0,
+    },
+  ]);
+  expect(simklInputs.errors).toEqual([]);
+  expect(simkl.requested).toEqual(['simkl/all-items/all/plantowatch']);
 
-  test('one leg failing keeps the others’ rows and names the provider', async () => {
-    const { client } = fakeClient({
-      trakt: [traktFilm(1, 'Heat', '2026-07-01T00:00:00.000Z')],
-      letterboxdPages: [[film('letterboxd-a', 'A', 2001)]],
-      failing: ['anilist'],
-    });
-
-    const inputs = await fetchWatchlistInputs(client, ['trakt', 'anilist', 'letterboxd']);
-
-    expect(inputs.inputs.map((input) => input.source)).toEqual(['trakt', 'letterboxd']);
-    expect(inputs.errors).toEqual([{ provider: 'anilist', message: 'anilist down' }]);
-  });
-
-  test('the Simkl leg stamps its source and addedAt, one call across every bucket', async () => {
-    const { client, requested } = fakeClient({
-      simkl: [simklEntry(1, 'Cowboy Bebop', '2026-07-05T00:00:00.000Z')],
-    });
-
-    const inputs = await fetchWatchlistInputs(client, ['simkl']);
-
-    expect(inputs.inputs).toEqual([
-      {
-        item: expect.objectContaining({ id: 'simkl-1' }),
-        source: 'simkl',
-        addedAt: '2026-07-05T00:00:00.000Z',
-        // The removal's destructive-warning hint (plan 0036) — stamped on every
-        // row, zero included, so "nothing to lose" is stated not inferred.
-        simklWatchedCount: 0,
-      },
-    ]);
-    expect(inputs.errors).toEqual([]);
-    // One `status=plantowatch` snapshot, not a per-type loop (plan 0034 U7).
-    expect(requested).toEqual(['simkl/all-items/all/plantowatch']);
-  });
-
-  test('the Hardcover leg is the Want to Read shelf, dated by when each book was added', async () => {
-    const { client } = fakeClient({ hardcover: [book(1, 1), book(2, 2), book(3, 3)] });
-
-    const inputs = await fetchWatchlistInputs(client, ['hardcover']);
-
-    expect(inputs.inputs).toEqual([
-      {
-        item: expect.objectContaining({ id: 'hardcover-1' }),
-        source: 'hardcover',
-        addedAt: '2026-11-01T00:00:00.000Z',
-      },
-    ]);
-  });
-
-  test('a full last Letterboxd page marks the leg incomplete (R35)', async () => {
-    // 28 films is exactly `WATCHLIST_PAGE_SIZE`, so `getNextPageParam` handed
-    // out another cursor: there are films this gather has not seen, and a film
-    // missing from `sources` is not evidence it is off the Letterboxd list.
-    const fullPage = Array.from({ length: 28 }, (_, index) =>
-      film(`lb-${index}`, `Film ${index}`, 2020),
-    );
-    const { client } = fakeClient({ letterboxdPages: [fullPage] });
-
-    const inputs = await fetchWatchlistInputs(client, ['letterboxd']);
-
-    expect(inputs.incomplete).toEqual(['letterboxd']);
-  });
-
-  test('a short last page means the whole list was read', async () => {
-    const { client } = fakeClient({
-      letterboxdPages: [[film('lb-1', 'Heat', 1995)]],
-    });
-
-    const inputs = await fetchWatchlistInputs(client, ['letterboxd']);
-
-    expect(inputs.incomplete).toEqual([]);
-  });
-
-  test('a failed leg is `errors` only, never also `incomplete`', async () => {
-    const { client } = fakeClient({ failing: ['letterboxd'] });
-
-    const inputs = await fetchWatchlistInputs(client, ['letterboxd']);
-
-    expect(inputs.errors.map((failure) => failure.provider)).toEqual(['letterboxd']);
-    expect(inputs.incomplete).toEqual([]);
-  });
+  const hardcover = fakeClient({ hardcover: [book(1, 1), book(2, 2), book(3, 3)] });
+  expect((await fetchWatchlistInputs(hardcover.client, ['hardcover'])).inputs).toEqual([
+    {
+      item: expect.objectContaining({ id: 'hardcover-1' }),
+      source: 'hardcover',
+      addedAt: '2026-11-01T00:00:00.000Z',
+    },
+  ]);
 });
 
-describe('watchlistReadProviders (plan 0031 R25/R32)', () => {
-  test("a Trakt-only user contributes a watchlist read — the row's new mount gate", () => {
-    expect(watchlistReadProviders(['trakt'])).toEqual(['trakt']);
-    expect(watchlistReadProviders(['anilist'])).toEqual(['anilist']);
+test('a failed leg is an error only, and a full last Letterboxd page marks the leg incomplete (R35)', async () => {
+  const mixed = fakeClient({
+    trakt: [traktFilm(1, 'Heat', '2026-07-01T00:00:00.000Z')],
+    letterboxdPages: [[film('letterboxd-a', 'A', 2001)]],
+    failing: ['anilist'],
   });
+  const mixedInputs = await fetchWatchlistInputs(mixed.client, ['trakt', 'anilist', 'letterboxd']);
+  expect(mixedInputs.inputs.map((input) => input.source)).toEqual(['trakt', 'letterboxd']);
+  expect(mixedInputs.errors).toEqual([{ provider: 'anilist', message: 'anilist down' }]);
+  expect(mixedInputs.incomplete).toEqual([]);
 
-  test('Serializd contributes nothing until its read lands (R32)', () => {
-    expect(watchlistReadProviders(['serializd'])).toEqual([]);
-  });
+  const fullPage = Array.from({ length: 28 }, (_, index) =>
+    film(`lb-${index}`, `Film ${index}`, 2020),
+  );
+  const full = fakeClient({ letterboxdPages: [fullPage] });
+  expect((await fetchWatchlistInputs(full.client, ['letterboxd'])).incomplete).toEqual([
+    'letterboxd',
+  ]);
+
+  const failed = fakeClient({ failing: ['letterboxd'] });
+  const failedInputs = await fetchWatchlistInputs(failed.client, ['letterboxd']);
+  expect(failedInputs.errors.map((failure) => failure.provider)).toEqual(['letterboxd']);
+  expect(failedInputs.incomplete).toEqual([]);
 });
 
-describe('refreshWatchlistInputs', () => {
-  test('marks every leg stale before refetching the gather', async () => {
-    const calls: string[] = [];
-    const client = {
-      invalidateQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
-        calls.push(`invalidate:${queryKey.join('/')}`);
-        return Promise.resolve();
-      },
-      refetchQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
-        calls.push(`refetch:${queryKey.join('/')}`);
-        return Promise.resolve();
-      },
-    } as unknown as QueryClient;
+test('refreshWatchlistInputs marks every leg stale before refetching the gather', async () => {
+  const calls: string[] = [];
+  const client = {
+    invalidateQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
+      calls.push(`invalidate:${queryKey.join('/')}`);
+      return Promise.resolve();
+    },
+    refetchQueries: ({ queryKey }: { queryKey: readonly unknown[] }) => {
+      calls.push(`refetch:${queryKey.join('/')}`);
+      return Promise.resolve();
+    },
+  } as unknown as QueryClient;
 
-    await refreshWatchlistInputs(client);
+  await refreshWatchlistInputs(client);
 
-    // Refetching the gather alone would re-serve the same provider payloads:
-    // every leg is read under a 15-minute staleTime, so pull-to-refresh would
-    // silently change nothing.
-    expect(calls).toEqual([
-      'invalidate:trakt/watchlist',
-      'invalidate:anilist/current-anime-entries',
-      'invalidate:anilist/current-manga-entries',
-      'invalidate:simkl/all-items',
-      'invalidate:hardcover/library',
-      'invalidate:letterboxd/watchlist/gian',
-      'invalidate:letterboxd/watchlist-pages/gian',
-      'refetch:watchlist/inputs',
-    ]);
-  });
+  expect(calls).toEqual([
+    'invalidate:trakt/watchlist',
+    'invalidate:anilist/current-anime-entries',
+    'invalidate:anilist/current-manga-entries',
+    'invalidate:simkl/all-items',
+    'invalidate:hardcover/library',
+    'invalidate:letterboxd/watchlist/gian',
+    'invalidate:letterboxd/watchlist-pages/gian',
+    'refetch:watchlist/inputs',
+  ]);
 });

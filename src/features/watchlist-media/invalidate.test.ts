@@ -60,42 +60,38 @@ function localDate(days: number): string {
 }
 
 describe('invalidateAfterWatchlist (plan 0031 KTD-5/R19)', () => {
-  test('Trakt invalidates the calendar and watchlist *prefixes*, never a per-window key', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterWatchlist(client, SHOW, ['trakt']);
-    expect(keys).toContain('trakt/my-calendar');
-    expect(keys.some((key) => key.startsWith('trakt/my-calendar/'))).toBe(false);
-    expect(keys).toContain('trakt/watchlist');
-    expect(keys.some((key) => key.startsWith('trakt/watchlist/'))).toBe(false);
-  });
+  test('each provider invalidates the prefixes of the reads its write changed, and none means nothing', () => {
+    const trakt = recordingClient();
+    invalidateAfterWatchlist(trakt.client, SHOW, ['trakt']);
+    expect(trakt.keys).toContain('trakt/my-calendar');
+    expect(trakt.keys.some((key) => key.startsWith('trakt/my-calendar/'))).toBe(false);
+    expect(trakt.keys).toContain('trakt/watchlist');
+    expect(trakt.keys.some((key) => key.startsWith('trakt/watchlist/'))).toBe(false);
 
-  test('AniList invalidates the entries read and the entry-state guard', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterWatchlist(client, SHOW, ['anilist']);
-    expect(keys).toContain('anilist/current-anime-entries');
-    expect(keys.some((key) => key.startsWith('anilist/entry-state/9/'))).toBe(true);
-    expect(keys).toContain('anilist/relations/9');
-  });
+    const anilist = recordingClient();
+    invalidateAfterWatchlist(anilist.client, SHOW, ['anilist']);
+    expect(anilist.keys).toContain('anilist/current-anime-entries');
+    expect(anilist.keys.some((key) => key.startsWith('anilist/entry-state/9/'))).toBe(true);
+    expect(anilist.keys).toContain('anilist/relations/9');
 
-  test('an AniList manga write refreshes the manga read instead', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterWatchlist(client, { ...SHOW, type: 'MANGA' }, ['anilist']);
-    expect(keys).toContain('anilist/current-manga-entries');
-    expect(keys).not.toContain('anilist/current-anime-entries');
-  });
+    const manga = recordingClient();
+    invalidateAfterWatchlist(manga.client, { ...SHOW, type: 'MANGA' }, ['anilist']);
+    expect(manga.keys).toContain('anilist/current-manga-entries');
+    expect(manga.keys).not.toContain('anilist/current-anime-entries');
 
-  test('Letterboxd invalidates both separately-keyed reads of one list', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterWatchlist(client, SHOW, ['letterboxd']);
-    expect(keys).toContain('letterboxd/watchlist/gian');
-    expect(keys).toContain('letterboxd/watchlist-pages/gian');
-  });
+    const letterboxd = recordingClient();
+    invalidateAfterWatchlist(letterboxd.client, SHOW, ['letterboxd']);
+    expect(letterboxd.keys).toContain('letterboxd/watchlist/gian');
+    expect(letterboxd.keys).toContain('letterboxd/watchlist-pages/gian');
 
-  test('Simkl invalidates the all-items prefix and the activities delta (plan 0034 U6)', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterWatchlist(client, SHOW, ['simkl']);
-    expect(keys).toContain('simkl/all-items');
-    expect(keys).toContain('simkl/activities');
+    const simkl = recordingClient();
+    invalidateAfterWatchlist(simkl.client, SHOW, ['simkl']);
+    expect(simkl.keys).toContain('simkl/all-items');
+    expect(simkl.keys).toContain('simkl/activities');
+
+    const none = recordingClient();
+    invalidateAfterWatchlist(none.client, SHOW, []);
+    expect(none.keys).toEqual([]);
   });
 
   test('the gatherers are invalidated after the provider keys, not before', () => {
@@ -105,57 +101,40 @@ describe('invalidateAfterWatchlist (plan 0031 KTD-5/R19)', () => {
     expect(keys.indexOf('up-next/inputs')).toBe(keys.length - 2);
     expect(keys.indexOf('trakt/my-calendar')).toBeLessThan(keys.indexOf('up-next/inputs'));
   });
-
-  test('a write that reached no provider invalidates nothing at all', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterWatchlist(client, SHOW, []);
-    expect(keys).toEqual([]);
-  });
 });
 
 describe('shouldRefreshNotifications (plan 0031 R19/R20)', () => {
-  test('a released 1997 film has no instant to place, so it pays nothing', () => {
-    const film: NormalizedMediaItem = {
-      ...SHOW,
-      type: 'MOVIE',
-      title: 'Perfect Blue',
-      year: 1997,
-      releaseDate: '1997-08-05',
-      releaseCalendar: { theatrical: '1997-08-05', physical: '1998-09-01' },
-    };
-    expect(shouldRefreshNotifications(film, 'ios')).toBe(false);
-  });
-
-  test('a film whose digital release lands in three days does', () => {
-    const film: NormalizedMediaItem = {
-      ...SHOW,
-      type: 'MOVIE',
-      title: 'Out theatrically, streaming Tuesday',
-      releaseDate: '2026-05-01',
-      releaseCalendar: { theatrical: '2026-05-01', digital: localDate(3) },
-    };
-    expect(shouldRefreshNotifications(film, 'ios')).toBe(true);
-  });
-
-  test('a release just past the seven-day window does not', () => {
-    const film: NormalizedMediaItem = {
-      ...SHOW,
-      type: 'MOVIE',
-      releaseCalendar: { digital: localDate(9) },
-    };
-    expect(shouldRefreshNotifications(film, 'ios')).toBe(false);
-  });
-
-  test('never on web — local notifications do not exist there', () => {
-    const film: NormalizedMediaItem = {
-      ...SHOW,
-      type: 'MOVIE',
-      releaseCalendar: { digital: localDate(3) },
-    };
-    expect(shouldRefreshNotifications(film, 'web')).toBe(false);
-  });
-
-  test('an item stating no date at all never triggers a regather', () => {
+  test('regathers only on native for a release inside the next seven days', () => {
+    const film: NormalizedMediaItem = { ...SHOW, type: 'MOVIE' };
+    expect(
+      shouldRefreshNotifications(
+        {
+          ...film,
+          title: 'Perfect Blue',
+          year: 1997,
+          releaseDate: '1997-08-05',
+          releaseCalendar: { theatrical: '1997-08-05', physical: '1998-09-01' },
+        },
+        'ios',
+      ),
+    ).toBe(false);
+    expect(
+      shouldRefreshNotifications(
+        {
+          ...film,
+          title: 'Out theatrically, streaming Tuesday',
+          releaseDate: '2026-05-01',
+          releaseCalendar: { theatrical: '2026-05-01', digital: localDate(3) },
+        },
+        'ios',
+      ),
+    ).toBe(true);
+    expect(
+      shouldRefreshNotifications({ ...film, releaseCalendar: { digital: localDate(9) } }, 'ios'),
+    ).toBe(false);
+    expect(
+      shouldRefreshNotifications({ ...film, releaseCalendar: { digital: localDate(3) } }, 'web'),
+    ).toBe(false);
     expect(shouldRefreshNotifications(SHOW, 'ios')).toBe(false);
   });
 });

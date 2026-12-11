@@ -19,173 +19,180 @@ const ALL5: readonly ProviderId[] = ['trakt', 'anilist', 'letterboxd', 'serializ
 
 const ids = (externalIds: Record<string, number | string> = {}) => ({ externalIds });
 
-// Letterboxd writes movies as diary entries (registry canWrite: true, plan
-// 0012 session-capture path), so it is a log target for movies and anime films
-// alongside Trakt.
-describe("providersForWrite('log')", () => {
-  it('a Letterboxd TV entry cannot become a movie write on another provider', () => {
-    expect(
-      providersForWrite(
+type Item = Parameters<typeof providersForWrite>[0];
+
+describe('providersForWrite', () => {
+  it('a log fans out to every connected provider the item type and ids reach', () => {
+    const cases: [string, Item, readonly ProviderId[], ProviderId[]][] = [
+      [
+        'Letterboxd TV variant stays Letterboxd-only',
         { type: 'MOVIE', tmdbTvVariant: 228880, ...ids({ letterboxd: 'beast-boy-lone-wolf' }) },
         ALL5,
-        'log',
-      ),
-    ).toEqual(['letterboxd']);
-  });
-  it('an unmapped anime film stays AniList-only (no movie-side id)', () => {
-    expect(
-      providersForWrite({ type: 'ANIME', isFilm: true, ...ids({ anilist: 1 }) }, ALL, 'log'),
-    ).toEqual(['anilist']);
-  });
-
-  it('a TV show reverse-mapped to AniList also routes there', () => {
-    expect(providersForWrite({ type: 'TV', ...ids({ trakt: 1, anilist: 2 }) }, ALL, 'log')).toEqual(
-      ['trakt', 'anilist'],
-    );
-  });
-
-  it('a movie with isFilm set routes the same as a plain movie', () => {
-    expect(
-      providersForWrite({ type: 'MOVIE', isFilm: true, ...ids({ trakt: 1 }) }, ALL, 'log'),
-    ).toEqual(['trakt', 'letterboxd']);
-  });
-
-  // The ChaO (2025) shape: a TMDB/Trakt-first anime film whose AniList id the
-  // enrichment fallback discovered (plan 0024 U6). No routing change was
-  // needed — `effectiveTypes` already widens a MOVIE on `externalIds.anilist`.
-  it('routes an anime film discovered from the movie side to all three movie targets, never Serializd', () => {
-    expect(
-      providersForWrite(
+        ['letterboxd'],
+      ],
+      [
+        'unmapped anime film',
+        { type: 'ANIME', isFilm: true, ...ids({ anilist: 1 }) },
+        ALL,
+        ['anilist'],
+      ],
+      [
+        'TV reverse-mapped to AniList',
+        { type: 'TV', ...ids({ trakt: 1, anilist: 2 }) },
+        ALL,
+        ['trakt', 'anilist'],
+      ],
+      [
+        'movie with isFilm',
+        { type: 'MOVIE', isFilm: true, ...ids({ trakt: 1 }) },
+        ALL,
+        ['trakt', 'letterboxd'],
+      ],
+      [
+        'movie-side anime film never reaches Serializd',
         { type: 'MOVIE', ...ids({ trakt: 1, tmdb: 2, anilist: 3 }) },
-        ['trakt', 'anilist', 'letterboxd', 'serializd'],
-        'log',
-      ),
-    ).toEqual(['trakt', 'anilist', 'letterboxd']);
+        ALL4,
+        ['trakt', 'anilist', 'letterboxd'],
+      ],
+      ['TV', { type: 'TV', ...ids({ trakt: 1 }) }, ALL5, ['trakt', 'serializd', 'simkl']],
+      ['movie', { type: 'MOVIE', ...ids({ trakt: 1 }) }, ALL5, ['trakt', 'letterboxd', 'simkl']],
+      [
+        'unmapped anime series',
+        { type: 'ANIME', ...ids({ anilist: 1 }) },
+        ALL5,
+        ['anilist', 'simkl'],
+      ],
+      [
+        'mapped anime series',
+        { type: 'ANIME', ...ids({ anilist: 1, tmdb: 2 }) },
+        ALL5,
+        ['trakt', 'anilist', 'serializd', 'simkl'],
+      ],
+      [
+        'mapped anime film',
+        { type: 'ANIME', isFilm: true, ...ids({ anilist: 1, tmdb: 2 }) },
+        ALL5,
+        ['trakt', 'anilist', 'letterboxd', 'simkl'],
+      ],
+      ['manga', { type: 'MANGA', ...ids({ anilist: 1 }) }, ALL5, ['anilist']],
+    ];
+    for (const [name, item, connected, expected] of cases) {
+      expect({ name, targets: providersForWrite(item, connected, 'log') }).toEqual({
+        name,
+        targets: expected,
+      });
+    }
   });
-});
 
-// Plan 0117 KTD-4: a reading item routes to every provider whose id it carries.
-describe('reading items route by the id they carry', () => {
-  const connected: readonly ProviderId[] = [...ALL5, 'hardcover'];
-
-  it('a book with a Hardcover id routes to Hardcover only', () => {
+  it('a reading item routes to every provider whose id it carries', () => {
+    const connected: readonly ProviderId[] = [...ALL5, 'hardcover'];
     expect(providersForWrite({ type: 'BOOK', ...ids({ hardcover: 1 }) }, connected, 'log')).toEqual(
       ['hardcover'],
     );
-  });
-
-  it('a bridged book with its volume number also routes to AniList', () => {
-    const book = { type: 'BOOK' as const, ...ids({ hardcover: 1, anilist: 2 }), anilistVolume: 1 };
-    expect(providersForWrite(book, connected, 'log')).toEqual(['anilist', 'hardcover']);
-  });
-
-  it('a bridged book without a volume number offers AniList as a manual row', () => {
-    const book = { type: 'BOOK' as const, ...ids({ hardcover: 1, anilist: 2 }) };
-    expect(providersForWrite(book, connected, 'log')).toEqual(['hardcover']);
-    expect(unmatchedWriteTargets(book, connected)).toEqual(['anilist']);
-  });
-
-  it('a book’s removal reaches only the AniList entry its card holds, never a searched one', () => {
-    const searched = { type: 'BOOK' as const, ...ids({ hardcover: 1, anilist: 2 }) };
-    expect(providersForWrite(searched, connected, 'watchlist-remove')).toEqual(['hardcover']);
-    const card = { ...searched, bridgedAniList: { id: 2, title: 'Nisemonogatari' } };
+    const bridged = { type: 'BOOK' as const, ...ids({ hardcover: 1, anilist: 2 }) };
+    expect(providersForWrite({ ...bridged, anilistVolume: 1 }, connected, 'log')).toEqual([
+      'anilist',
+      'hardcover',
+    ]);
+    expect(providersForWrite(bridged, connected, 'log')).toEqual(['hardcover']);
+    expect(unmatchedWriteTargets(bridged, connected)).toEqual(['anilist']);
+    expect(providersForWrite(bridged, connected, 'watchlist-remove')).toEqual(['hardcover']);
+    const card = { ...bridged, bridgedAniList: { id: 2, title: 'Nisemonogatari' } };
     expect(providersForWrite(card, connected, 'watchlist-remove')).toEqual([
       'anilist',
       'hardcover',
     ]);
-  });
-
-  it('a book without a Hardcover id routes nowhere', () => {
     expect(providersForWrite({ type: 'BOOK', ...ids() }, connected, 'log')).toEqual([]);
+    expect(providersForWrite({ type: 'MANGA', ...ids() }, connected, 'log')).toEqual([]);
   });
 
-  it('a manga without an AniList id routes nowhere', () => {
-    expect(providersForWrite({ type: 'MANGA', ...ids() }, connected, 'log')).toEqual([]);
+  it('tracking: a series writes to AniList, Serializd and Simkl; films and manga have nothing to pause', () => {
+    expect(
+      splitWriteTargets({ type: 'TV', ...ids({ trakt: 1, anilist: 2 }) }, ALL5, 'ios', 'tracking'),
+    ).toEqual({ writable: ['anilist', 'serializd', 'simkl'], manual: ['trakt'] });
+    expect(
+      providersForWrite(
+        { type: 'ANIME', isFilm: true, ...ids({ anilist: 1, tmdb: 2 }) },
+        ALL5,
+        'tracking',
+      ),
+    ).toEqual([]);
+    expect(providersForWrite({ type: 'MANGA', ...ids({ anilist: 1 }) }, ALL5, 'tracking')).toEqual(
+      [],
+    );
   });
 });
 
-describe("splitWriteTargets('log')", () => {
-  it('allows supported userscript-backed web logs and watchlist writes', () => {
-    const item = { type: 'MOVIE' as const, ...ids({ tmdb: 348 }) };
-    expect(splitWriteTargets(item, ['letterboxd'], 'web', 'log', true)).toEqual({
-      writable: ['letterboxd'],
-      manual: [],
-    });
-    expect(
-      resolveWriteTargets(item, ['letterboxd'], {
-        platform: 'web',
-        capability: 'log',
-        letterboxdUserscript: true,
-      }),
-    ).toEqual(['letterboxd']);
-    expect(splitWriteTargets(item, ['letterboxd'], 'web', 'watchlist', true)).toEqual({
-      writable: ['letterboxd'],
-      manual: [],
-    });
-    expect(
-      resolveWriteTargets(item, ['letterboxd'], {
-        platform: 'web',
-        capability: 'watchlist',
-        letterboxdUserscript: true,
-      }),
-    ).toEqual(['letterboxd']);
-    expect(splitWriteTargets(item, ['letterboxd'], 'web', 'watchlist-remove', true)).toEqual({
-      writable: ['letterboxd'],
-      manual: [],
-    });
-    expect(
-      resolveWriteTargets(item, ['letterboxd'], {
-        platform: 'web',
-        capability: 'watchlist-remove',
-        letterboxdUserscript: true,
-      }),
-    ).toEqual(['letterboxd']);
-  });
-  it('routes Letterboxd to manual on web, Trakt stays writable', () => {
-    expect(
-      splitWriteTargets(
-        { type: 'MOVIE', ...ids({ trakt: 1 }) },
+describe('splitWriteTargets', () => {
+  it('splits writable and manual targets by platform, verb and the Letterboxd userscript', () => {
+    const movie = { type: 'MOVIE' as const, ...ids({ trakt: 1 }) };
+    const tv = { type: 'TV' as const, ...ids({ trakt: 1 }) };
+    const cases: [
+      Item,
+      readonly ProviderId[],
+      string,
+      WriteCapability,
+      boolean,
+      { writable: ProviderId[]; manual: ProviderId[] },
+    ][] = [
+      [
+        movie,
         ['trakt', 'letterboxd'],
         'web',
         'log',
-      ),
-    ).toEqual({ writable: ['trakt'], manual: ['letterboxd'] });
-  });
-
-  it('both are writable on ios (no unsupportedWritePlatforms match)', () => {
-    expect(
-      splitWriteTargets(
-        { type: 'MOVIE', ...ids({ trakt: 1 }) },
+        false,
+        { writable: ['trakt'], manual: ['letterboxd'] },
+      ],
+      [
+        movie,
         ['trakt', 'letterboxd'],
         'ios',
         'log',
-      ),
-    ).toEqual({ writable: ['trakt', 'letterboxd'], manual: [] });
-  });
-});
-
-describe("splitWriteTargets('watchlist')", () => {
-  it('a movie with all four connected: Trakt + Letterboxd writable (ios)', () => {
-    expect(
-      splitWriteTargets({ type: 'MOVIE', ...ids({ trakt: 1 }) }, ALL4, 'ios', 'watchlist'),
-    ).toEqual({ writable: ['trakt', 'letterboxd'], manual: [] });
-  });
-
-  it('the same movie on web: Letterboxd manual per the platform ban', () => {
-    expect(
-      splitWriteTargets({ type: 'MOVIE', ...ids({ trakt: 1 }) }, ALL4, 'web', 'watchlist'),
-    ).toEqual({ writable: ['trakt'], manual: ['letterboxd'] });
-  });
-
-  it('a mapped anime film: all three movie targets writable, Serializd absent (TV-only)', () => {
-    expect(
-      splitWriteTargets(
+        false,
+        { writable: ['trakt', 'letterboxd'], manual: [] },
+      ],
+      [movie, ALL4, 'ios', 'watchlist', false, { writable: ['trakt', 'letterboxd'], manual: [] }],
+      [movie, ALL4, 'web', 'watchlist', false, { writable: ['trakt'], manual: ['letterboxd'] }],
+      [
         { type: 'ANIME', isFilm: true, ...ids({ anilist: 1, tmdb: 2 }) },
         ALL4,
         'ios',
         'watchlist',
-      ),
-    ).toEqual({ writable: ['trakt', 'anilist', 'letterboxd'], manual: [] });
+        false,
+        { writable: ['trakt', 'anilist', 'letterboxd'], manual: [] },
+      ],
+      [
+        tv,
+        ALL5,
+        'ios',
+        'watchlist',
+        false,
+        { writable: ['trakt', 'serializd', 'simkl'], manual: [] },
+      ],
+      [
+        tv,
+        ALL5,
+        'ios',
+        'watchlist-remove',
+        false,
+        { writable: ['trakt', 'simkl'], manual: ['serializd'] },
+      ],
+    ];
+    for (const capability of ['log', 'watchlist', 'watchlist-remove'] as const) {
+      cases.push([
+        { type: 'MOVIE', ...ids({ tmdb: 348 }) },
+        ['letterboxd'],
+        'web',
+        capability,
+        true,
+        { writable: ['letterboxd'], manual: [] },
+      ]);
+    }
+    for (const [item, connected, platform, capability, userscript, expected] of cases) {
+      expect(splitWriteTargets(item, connected, platform, capability, userscript)).toEqual(
+        expected,
+      );
+    }
   });
 
   it("'none' is the only way out of both buckets", () => {
@@ -204,38 +211,10 @@ describe("splitWriteTargets('watchlist')", () => {
       serializd.watchlistWrite = original;
     }
   });
-});
 
-describe("splitWriteTargets('tracking')", () => {
-  it('a series: AniList, Serializd and Simkl write, Trakt is a manual link', () => {
-    expect(
-      splitWriteTargets({ type: 'TV', ...ids({ trakt: 1, anilist: 2 }) }, ALL5, 'ios', 'tracking'),
-    ).toEqual({ writable: ['anilist', 'serializd', 'simkl'], manual: ['trakt'] });
-  });
-
-  it('a film and a standalone manga have nothing to pause', () => {
-    expect(
-      providersForWrite(
-        { type: 'ANIME', isFilm: true, ...ids({ anilist: 1, tmdb: 2 }) },
-        ALL5,
-        'tracking',
-      ),
-    ).toEqual([]);
-    expect(providersForWrite({ type: 'MANGA', ...ids({ anilist: 1 }) }, ALL5, 'tracking')).toEqual(
-      [],
-    );
-  });
-});
-
-// Plan 0031 R33/KTD-15: remove is a second verb on the same axis, read from its
-// own field — deriving it from `watchlistWrite` is the symmetry assumption the
-// registry's docblock forbids.
-describe("splitWriteTargets('watchlist-remove')", () => {
-  it('resolves from watchlistRemove independently of watchlistWrite', () => {
+  it('resolves watchlist-remove from watchlistRemove independently of watchlistWrite', () => {
     const letterboxd = PROVIDERS.letterboxd;
     const original = letterboxd.watchlistRemove;
-    // Degrade one verb only: the remove going manual must not drag the add
-    // with it — symmetry is the assumption the registry's docblock forbids.
     letterboxd.watchlistRemove = 'manual';
     try {
       const item = { type: 'MOVIE' as const, ...ids({ trakt: 1 }) };
@@ -251,198 +230,98 @@ describe("splitWriteTargets('watchlist-remove')", () => {
       letterboxd.watchlistRemove = original;
     }
   });
-});
 
-// The load-bearing invariant behind the three-state declaration: an applicable
-// provider is always in exactly one bucket. A provider in neither is the silent
-// drop AGENTS.md's no-dead-end rule forbids.
-describe('every applicable provider lands in exactly one bucket', () => {
-  const fixtures: {
-    name: string;
-    item: Parameters<typeof splitWriteTargets>[0];
-    types: MediaType[];
-  }[] = [
-    { name: 'movie', item: { type: 'MOVIE', ...ids({ trakt: 1 }) }, types: ['MOVIE'] },
-    { name: 'tv', item: { type: 'TV', ...ids({ trakt: 1 }) }, types: ['TV'] },
-    { name: 'manga', item: { type: 'MANGA', ...ids({ anilist: 1 }) }, types: ['MANGA'] },
-    {
-      name: 'unmapped anime series',
-      item: { type: 'ANIME', ...ids({ anilist: 1 }) },
-      types: ['ANIME'],
-    },
-    {
-      name: 'mapped anime series',
-      item: { type: 'ANIME', ...ids({ anilist: 1, tvdb: 2 }) },
-      types: ['ANIME', 'TV'],
-    },
-    {
-      name: 'mapped anime film',
-      item: { type: 'ANIME', isFilm: true, ...ids({ anilist: 1, tmdb: 2 }) },
-      types: ['ANIME', 'MOVIE'],
-    },
-    {
-      name: 'movie reverse-mapped to AniList',
-      item: { type: 'MOVIE', ...ids({ trakt: 1, anilist: 2 }) },
-      types: ['MOVIE', 'ANIME'],
-    },
-  ];
-
-  const capabilities: WriteCapability[] = ['log', 'watchlist', 'watchlist-remove'];
-
-  for (const { name, item, types } of fixtures) {
-    for (const capability of capabilities) {
-      it(`${name} / ${capability}`, () => {
+  it('puts every applicable provider in exactly one bucket', () => {
+    const fixtures: [Item, MediaType[]][] = [
+      [{ type: 'MOVIE', ...ids({ trakt: 1 }) }, ['MOVIE']],
+      [{ type: 'TV', ...ids({ trakt: 1 }) }, ['TV']],
+      [{ type: 'MANGA', ...ids({ anilist: 1 }) }, ['MANGA']],
+      [{ type: 'ANIME', ...ids({ anilist: 1 }) }, ['ANIME']],
+      [{ type: 'ANIME', ...ids({ anilist: 1, tvdb: 2 }) }, ['ANIME', 'TV']],
+      [{ type: 'ANIME', isFilm: true, ...ids({ anilist: 1, tmdb: 2 }) }, ['ANIME', 'MOVIE']],
+      [{ type: 'MOVIE', ...ids({ trakt: 1, anilist: 2 }) }, ['MOVIE', 'ANIME']],
+    ];
+    for (const [item, types] of fixtures) {
+      for (const capability of ['log', 'watchlist', 'watchlist-remove'] as const) {
         const { writable, manual } = splitWriteTargets(item, ALL5, 'web', capability);
         const applicable = ALL5.filter((id) =>
           types.some((type) => PROVIDERS[id].mediaTypes.includes(type)),
         );
-
         expect([...writable, ...manual].toSorted()).toEqual(applicable.toSorted());
         expect(writable.filter((id) => manual.includes(id))).toEqual([]);
-      });
+      }
     }
-  }
+  });
 });
 
-describe('Simkl write + read fan-out (plan 0034 U6/U7)', () => {
-  it('TV logs fan out to Trakt + Serializd + Simkl', () => {
-    expect(providersForWrite({ type: 'TV', ...ids({ trakt: 1 }) }, ALL5, 'log')).toEqual([
-      'trakt',
-      'serializd',
-      'simkl',
-    ]);
-  });
-
-  it('movie logs fan out to Trakt + Letterboxd + Simkl', () => {
-    expect(providersForWrite({ type: 'MOVIE', ...ids({ trakt: 1 }) }, ALL5, 'log')).toEqual([
-      'trakt',
-      'letterboxd',
-      'simkl',
-    ]);
-  });
-
-  it('an unmapped anime series reaches AniList + Simkl (direct ANIME match, no TV-side ids)', () => {
-    expect(providersForWrite({ type: 'ANIME', ...ids({ anilist: 1 }) }, ALL5, 'log')).toEqual([
-      'anilist',
-      'simkl',
-    ]);
-  });
-
-  it('a mapped anime series adds the TV-side targets, exactly as the existing anime tests do', () => {
-    expect(
-      providersForWrite({ type: 'ANIME', ...ids({ anilist: 1, tmdb: 2 }) }, ALL5, 'log'),
-    ).toEqual(['trakt', 'anilist', 'serializd', 'simkl']);
-  });
-
-  it('an anime film fans out to every movie target + Simkl, never Serializd', () => {
-    expect(
-      providersForWrite(
-        { type: 'ANIME', isFilm: true, ...ids({ anilist: 1, tmdb: 2 }) },
-        ALL5,
-        'log',
-      ),
-    ).toEqual(['trakt', 'anilist', 'letterboxd', 'simkl']);
-  });
-
-  it('MANGA never routes to Simkl (mediaTypes axis, independent of the flip)', () => {
-    expect(providersForWrite({ type: 'MANGA', ...ids({ anilist: 1 }) }, ALL5, 'log')).toEqual([
-      'anilist',
-    ]);
-  });
-
-  it('joins feed aggregation through canRead, and drops out without it', () => {
+describe('registry flags', () => {
+  it('Simkl canRead gates the feed and canWrite gates the log fan-out', () => {
     const simkl = PROVIDERS.simkl;
-    const original = simkl.canRead;
-    simkl.canRead = false;
+    const { canRead, canWrite } = simkl;
     try {
+      simkl.canRead = false;
       expect(providersForFeed(ALL5)).toEqual(['trakt', 'anilist', 'letterboxd', 'serializd']);
-    } finally {
-      simkl.canRead = original;
-    }
-  });
-
-  it('both watchlist verbs are real write targets (remove flipped in plan 0036)', () => {
-    expect(
-      splitWriteTargets({ type: 'TV', ...ids({ trakt: 1 }) }, ALL5, 'ios', 'watchlist'),
-    ).toEqual({ writable: ['trakt', 'serializd', 'simkl'], manual: [] });
-    // Serializd stays manual on the remove — no watchlist read leg (R32) — so
-    // the two verbs still split differently.
-    expect(
-      splitWriteTargets({ type: 'TV', ...ids({ trakt: 1 }) }, ALL5, 'ios', 'watchlist-remove'),
-    ).toEqual({ writable: ['trakt', 'simkl'], manual: ['serializd'] });
-  });
-
-  it('reverting canWrite is the standing rollback — the gated state comes straight back', () => {
-    const simkl = PROVIDERS.simkl;
-    const original = simkl.canWrite;
-    simkl.canWrite = false;
-    try {
+      simkl.canRead = canRead;
+      simkl.canWrite = false;
       expect(providersForWrite({ type: 'TV', ...ids({ trakt: 1 }) }, ALL5, 'log')).toEqual([
         'trakt',
         'serializd',
       ]);
     } finally {
-      simkl.canWrite = original;
+      simkl.canRead = canRead;
+      simkl.canWrite = canWrite;
     }
   });
 });
 
-// Plan 0022 U3 scenario 5: useLogMedia's own defensive re-check must exclude a
-// manual-only provider even if a caller forces it via variables.providers —
-// this is the second (and last) line of defense against a banned write.
 describe('resolveWriteTargets', () => {
-  it('excludes a manual-only provider even when forced via onlyProviders (web)', () => {
+  it('never resolves a manual target, even when a caller forces it', () => {
+    const heat = { type: 'MOVIE' as const, ...ids({ trakt: 1, letterboxd: 'heat' }) };
     expect(
-      resolveWriteTargets(
-        { type: 'MOVIE', ...ids({ trakt: 1, letterboxd: 'heat' }) },
-        ['trakt', 'letterboxd'],
-        { capability: 'log', onlyProviders: ['letterboxd'], platform: 'web' },
-      ),
+      resolveWriteTargets(heat, ['trakt', 'letterboxd'], {
+        capability: 'log',
+        onlyProviders: ['letterboxd'],
+        platform: 'web',
+      }),
     ).toEqual([]);
-  });
-
-  it('keeps the manual-only provider on ios (write is supported there)', () => {
     expect(
-      resolveWriteTargets(
-        { type: 'MOVIE', ...ids({ trakt: 1, letterboxd: 'heat' }) },
-        ['trakt', 'letterboxd'],
-        { capability: 'log', onlyProviders: ['letterboxd'], platform: 'ios' },
-      ),
-    ).toEqual(['letterboxd']);
-  });
-
-  // A declared-manual provider has no adapter behind it, so it must never
-  // reach the fan-out on any platform — including native, where the platform
-  // filter alone would let it through. Serializd's *remove* is the standing
-  // manual declaration since the add flipped to 'write' with U10's probe.
-  it('excludes a declared-manual watchlist-remove target on native, forced or not', () => {
-    expect(
-      resolveWriteTargets({ type: 'TV', ...ids({ trakt: 1 }) }, ALL4, {
-        capability: 'watchlist-remove',
+      resolveWriteTargets(heat, ['trakt', 'letterboxd'], {
+        capability: 'log',
+        onlyProviders: ['letterboxd'],
         platform: 'ios',
       }),
+    ).toEqual(['letterboxd']);
+    const tv = { type: 'TV' as const, ...ids({ trakt: 1 }) };
+    expect(
+      resolveWriteTargets(tv, ALL4, { capability: 'watchlist-remove', platform: 'ios' }),
     ).toEqual(['trakt']);
     expect(
-      resolveWriteTargets({ type: 'TV', ...ids({ trakt: 1 }) }, ALL4, {
+      resolveWriteTargets(tv, ALL4, {
         capability: 'watchlist-remove',
         onlyProviders: ['serializd'],
         platform: 'ios',
       }),
     ).toEqual([]);
+    for (const capability of ['log', 'watchlist', 'watchlist-remove'] as const) {
+      expect(
+        resolveWriteTargets({ type: 'MOVIE', ...ids({ tmdb: 348 }) }, ['letterboxd'], {
+          platform: 'web',
+          capability,
+          letterboxdUserscript: true,
+        }),
+      ).toEqual(['letterboxd']);
+    }
   });
 });
 
 describe('listProviderFor', () => {
-  it('sends films to Letterboxd and shows to Serializd, only when connected', () => {
+  it('sends films to Letterboxd, shows to Serializd and books to Hardcover, only when connected', () => {
     expect(listProviderFor({ type: 'MOVIE' }, ALL4)).toBe('letterboxd');
     expect(listProviderFor({ type: 'ANIME', isFilm: true }, ALL4)).toBe('letterboxd');
     expect(listProviderFor({ type: 'ANIME' }, ALL4)).toBe('serializd');
     expect(listProviderFor({ type: 'TV' }, ALL4)).toBe('serializd');
     expect(listProviderFor({ type: 'TV' }, ALL)).toBeNull();
     expect(listProviderFor({ type: 'MANGA' }, ALL4)).toBeNull();
-  });
-
-  it('sends a book to Hardcover only when it carries a Hardcover id', () => {
     expect(listProviderFor({ type: 'BOOK', ...ids({ hardcover: 1 }) }, ['hardcover'])).toBe(
       'hardcover',
     );
@@ -452,13 +331,10 @@ describe('listProviderFor', () => {
 });
 
 describe('unmatchedWriteTargets', () => {
-  it('lists the movie trackers for an anime film no id reaches', () => {
+  it('lists the movie trackers for an anime film until a movie or TV id is known', () => {
     expect(
       unmatchedWriteTargets({ type: 'ANIME', isFilm: true, ...ids({ anilist: 1 }) }, ALL5),
     ).toEqual(['trakt', 'letterboxd']);
-  });
-
-  it('is empty once a movie or TV id is known', () => {
     expect(
       unmatchedWriteTargets({ type: 'ANIME', isFilm: true, ...ids({ anilist: 1, tmdb: 2 }) }, ALL5),
     ).toEqual([]);

@@ -1,6 +1,7 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { describe, expect, mock, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 
+import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 const store = new Map<string, string>();
@@ -63,170 +64,166 @@ function recordingClient(): { client: QueryClient; keys: string[] } {
   return { client, keys };
 }
 
-describe('invalidateAfterLog (plan 0019 U4)', () => {
-  test('a successful Trakt log recomputes Up Next and refreshes the watchlist', () => {
+test('invalidateAfterLog refreshes the caches each provider and media type owns', () => {
+  const cases: {
+    item: NormalizedMediaItem;
+    logged: ProviderId[];
+    skipped?: ProviderId[];
+    has: string[];
+    lacks: string[];
+  }[] = [
+    {
+      item: ITEM,
+      logged: ['trakt'],
+      has: [
+        'up-next/inputs',
+        'trakt/show-progress/1',
+        'trakt/watchlist',
+        'watchlist/inputs',
+        'trakt/watched-shows',
+      ],
+      lacks: ['trakt/watched-movies'],
+    },
+    {
+      item: { ...ITEM, type: 'MOVIE' },
+      logged: ['trakt'],
+      has: ['trakt/watched-movies'],
+      lacks: ['trakt/watched-shows', 'trakt/show-progress/1'],
+    },
+    {
+      item: ITEM,
+      logged: ['anilist'],
+      has: ['up-next/inputs', 'anilist/current-anime-entries', 'watchlist/inputs'],
+      lacks: [],
+    },
+    {
+      item: { ...ITEM, type: 'MANGA' },
+      logged: ['anilist'],
+      has: ['anilist/current-manga-entries'],
+      lacks: ['anilist/current-anime-entries'],
+    },
+    {
+      item: ITEM,
+      logged: ['letterboxd'],
+      has: [],
+      lacks: ['up-next/inputs', 'watchlist/inputs'],
+    },
+    {
+      item: ITEM,
+      logged: [],
+      skipped: ['trakt'],
+      has: ['up-next/inputs'],
+      lacks: ['trakt/show-progress/1', 'watchlist/inputs'],
+    },
+  ];
+  for (const { item, logged, skipped, has, lacks } of cases) {
     const { client, keys } = recordingClient();
-    invalidateAfterLog(client, ITEM, ['trakt']);
-    expect(keys).toContain('up-next/inputs');
-    expect(keys).toContain('trakt/show-progress/1');
-    expect(keys).toContain('trakt/watchlist');
-    expect(keys).toContain('watchlist/inputs');
-    expect(keys).toContain('trakt/watched-shows');
-    expect(keys).not.toContain('trakt/watched-movies');
-  });
+    invalidateAfterLog(client, item, logged, skipped);
+    for (const key of has) expect(keys).toContain(key);
+    for (const key of lacks) expect(keys).not.toContain(key);
+  }
+});
 
-  test('a successful Trakt film log refreshes watched movies only', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterLog(client, { ...ITEM, type: 'MOVIE' }, ['trakt']);
-    expect(keys).toContain('trakt/watched-movies');
-    expect(keys).not.toContain('trakt/watched-shows');
-    expect(keys).not.toContain('trakt/show-progress/1');
-  });
+test('recomputes Up Next last, after every provider cache it reads', () => {
+  const { client, keys } = recordingClient();
+  invalidateAfterLog(client, ITEM, ['trakt', 'anilist', 'simkl', 'serializd']);
+  const watchlistIndex = keys.indexOf('watchlist/inputs');
+  expect(watchlistIndex).toBeGreaterThan(keys.indexOf('trakt/watchlist'));
+  expect(watchlistIndex).toBeGreaterThan(keys.indexOf('anilist/current-anime-entries'));
+  expect(watchlistIndex).toBeGreaterThan(keys.indexOf('simkl/all-items'));
+  expect(keys.indexOf('up-next/inputs')).toBe(keys.length - 1);
+});
 
-  test('a successful AniList log recomputes them, and the entries read behind them', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterLog(client, ITEM, ['anilist']);
-    expect(keys).toContain('up-next/inputs');
-    expect(keys).toContain('anilist/current-anime-entries');
-    expect(keys).toContain('watchlist/inputs');
-  });
-
-  test('an AniList manga log refreshes the manga read only', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterLog(client, { ...ITEM, type: 'MANGA' }, ['anilist']);
-    expect(keys).toContain('anilist/current-manga-entries');
-    expect(keys).not.toContain('anilist/current-anime-entries');
-  });
-
-  test('a log that reached neither provider leaves the slot alone', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterLog(client, ITEM, ['letterboxd']);
-    expect(keys).not.toContain('up-next/inputs');
-    expect(keys).not.toContain('watchlist/inputs');
-  });
-
-  test('logs that share a Simkl POST share one library download', async () => {
-    const client = new QueryClient();
-    let downloads = 0;
-    client.setQueryData(simklQueryKeys.allItems(), {});
-    const stop = new QueryObserver(client, {
-      queryKey: simklQueryKeys.allItems(),
+test('logs that share a Simkl POST share one library download', async () => {
+  const client = new QueryClient();
+  let downloads = 0;
+  client.setQueryData(simklQueryKeys.allItems(), {});
+  const stop = new QueryObserver(client, {
+    queryKey: simklQueryKeys.allItems(),
+    staleTime: Infinity,
+    queryFn: () => {
+      downloads += 1;
+      return new Promise(() => {});
+    },
+  }).subscribe(() => {});
+  const watching = simklQueryKeys.allItems(undefined, 'watching');
+  let gathers = 0;
+  const gather = () =>
+    void client.prefetchQuery({
+      queryKey: watching,
       staleTime: Infinity,
       queryFn: () => {
-        downloads += 1;
+        gathers += 1;
         return new Promise(() => {});
       },
-    }).subscribe(() => {});
-    const watching = simklQueryKeys.allItems(undefined, 'watching');
-    let gathers = 0;
-    const gather = () =>
-      void client.prefetchQuery({
-        queryKey: watching,
-        staleTime: Infinity,
-        queryFn: () => {
-          gathers += 1;
-          return new Promise(() => {});
-        },
-      });
-    const logged = film({ simkl: 1 });
-    let settled = 0;
-    const settle = () =>
-      void invalidateAfterLog(client, logged, ['simkl']).then(() => {
-        settled += 1;
-      });
-
-    settle();
-    settle();
-    settle();
-    gather();
-    gather();
-    expect([downloads, gathers]).toEqual([1, 1]);
-
-    setProviderSession('simkl', { accessToken: 'token', refreshToken: 'refresh' });
-    await logAdapters(client).simkl!({ item: logged });
-    settle();
-    gather();
-    settle();
-    gather();
-    await Bun.sleep(0);
-    expect([downloads, gathers, settled]).toEqual([2, 2, 0]);
-    stop();
-    client.clear();
-  });
-
-  test('a Simkl-only film log makes provider and gathered caches stale without a derived removal', () => {
-    const client = new QueryClient();
-    const keys = [
-      ['simkl', 'all-items', 'all', 'plantowatch'],
-      ['simkl', 'activities'],
-      ['up-next', 'inputs'],
-      watchlistQueryKeys.inputs(),
-    ];
-    for (const queryKey of keys) client.setQueryData(queryKey, {});
-
-    invalidateAfterLog(client, { ...ITEM, type: 'MOVIE' }, ['simkl']);
-
-    for (const queryKey of keys) {
-      expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
-    }
-    client.clear();
-  });
-
-  test('a book log refreshes only the cached lists that hold the book', () => {
-    const client = new QueryClient();
-    client.setQueryData(hardcoverQueryKeys.list(42), {
-      pages: [{ entries: [{ item: { externalIds: { hardcover: 7 } } }] }],
-      pageParams: [1],
     });
-    client.setQueryData(hardcoverQueryKeys.list(43), {
-      pages: [{ entries: [{ item: { externalIds: { hardcover: 8 } } }] }],
-      pageParams: [1],
+  const logged = film({ simkl: 1 });
+  let settled = 0;
+  const settle = () =>
+    void invalidateAfterLog(client, logged, ['simkl']).then(() => {
+      settled += 1;
     });
-    invalidateAfterLog(
-      client,
-      { ...ITEM, type: 'BOOK', externalIds: { hardcover: 7 } },
-      ['hardcover'],
-    );
-    expect(client.getQueryState(hardcoverQueryKeys.list(42))?.isInvalidated).toBe(true);
-    expect(client.getQueryState(hardcoverQueryKeys.list(43))?.isInvalidated).toBe(false);
-    client.clear();
-  });
 
-  test('a Letterboxd log invalidates only the logged film’s watch reads', () => {
-    const client = new QueryClient();
-    const bySlug = letterboxdQueryKeys.filmWatch('u', film({ letterboxd: 'inception' }));
-    const byTmdb = letterboxdQueryKeys.filmWatch('u', film({ tmdb: 27205 }));
-    const otherFilm = letterboxdQueryKeys.filmWatch('u', film({ letterboxd: 'heat' }));
+  settle();
+  settle();
+  settle();
+  gather();
+  gather();
+  expect([downloads, gathers]).toEqual([1, 1]);
+
+  setProviderSession('simkl', {
+    accessToken: 'token',
+    refreshToken: 'refresh',
+  });
+  await logAdapters(client).simkl!({ item: logged });
+  settle();
+  gather();
+  settle();
+  gather();
+  await Bun.sleep(0);
+  expect([downloads, gathers, settled]).toEqual([2, 2, 0]);
+  stop();
+  client.clear();
+});
+
+test('Simkl, Hardcover and Letterboxd logs mark only the caches that hold the item stale', () => {
+  const client = new QueryClient();
+  const simklKeys = [
+    ['simkl', 'all-items', 'all', 'plantowatch'],
+    ['simkl', 'activities'],
+    ['up-next', 'inputs'],
+    watchlistQueryKeys.inputs(),
+  ];
+  for (const queryKey of simklKeys) client.setQueryData(queryKey, {});
+  invalidateAfterLog(client, { ...ITEM, type: 'MOVIE' }, ['simkl']);
+  for (const queryKey of simklKeys) {
+    expect(client.getQueryState(queryKey)?.isInvalidated).toBe(true);
+  }
+
+  client.setQueryData(hardcoverQueryKeys.list(42), {
+    pages: [{ entries: [{ item: { externalIds: { hardcover: 7 } } }] }],
+    pageParams: [1],
+  });
+  client.setQueryData(hardcoverQueryKeys.list(43), {
+    pages: [{ entries: [{ item: { externalIds: { hardcover: 8 } } }] }],
+    pageParams: [1],
+  });
+  invalidateAfterLog(client, { ...ITEM, type: 'BOOK', externalIds: { hardcover: 7 } }, [
+    'hardcover',
+  ]);
+  expect(client.getQueryState(hardcoverQueryKeys.list(42))?.isInvalidated).toBe(true);
+  expect(client.getQueryState(hardcoverQueryKeys.list(43))?.isInvalidated).toBe(false);
+
+  const bySlug = letterboxdQueryKeys.filmWatch('u', film({ letterboxd: 'inception' }));
+  const byTmdb = letterboxdQueryKeys.filmWatch('u', film({ tmdb: 27205 }));
+  const otherFilm = letterboxdQueryKeys.filmWatch('u', film({ letterboxd: 'heat' }));
+  client.setQueryData(letterboxdQueryKeys.slug(27205), 'inception');
+  for (const externalIds of [{ letterboxd: 'inception' }, { tmdb: 27205 }]) {
     for (const queryKey of [bySlug, byTmdb, otherFilm]) client.setQueryData(queryKey, {});
-    client.setQueryData(letterboxdQueryKeys.slug(27205), 'inception');
-
-    for (const externalIds of [{ letterboxd: 'inception' }, { tmdb: 27205 }]) {
-      for (const queryKey of [bySlug, byTmdb, otherFilm]) client.setQueryData(queryKey, {});
-      invalidateAfterLog(client, film(externalIds), ['letterboxd']);
-      expect(client.getQueryState(bySlug)?.isInvalidated).toBe(true);
-      expect(client.getQueryState(byTmdb)?.isInvalidated).toBe(true);
-      expect(client.getQueryState(otherFilm)?.isInvalidated).toBe(false);
-    }
-    client.clear();
-  });
-
-  test('recomputes Up Next last, after every provider cache it reads', () => {
-    const { client, keys } = recordingClient();
-    // `invalidateQueries` triggers active refetches synchronously, so Up Next
-    // reads stale provider caches if invalidated before them.
-    invalidateAfterLog(client, ITEM, ['trakt', 'anilist', 'simkl', 'serializd']);
-    const watchlistIndex = keys.indexOf('watchlist/inputs');
-    expect(watchlistIndex).toBeGreaterThan(keys.indexOf('trakt/watchlist'));
-    expect(watchlistIndex).toBeGreaterThan(keys.indexOf('anilist/current-anime-entries'));
-    expect(watchlistIndex).toBeGreaterThan(keys.indexOf('simkl/all-items'));
-    expect(keys.indexOf('up-next/inputs')).toBe(keys.length - 1);
-  });
-
-  test('an all-skip log still recomputes Up Next — the provider is ahead of the sections', () => {
-    const { client, keys } = recordingClient();
-    invalidateAfterLog(client, ITEM, [], ['trakt']);
-    expect(keys).toContain('up-next/inputs');
-    expect(keys).not.toContain('trakt/show-progress/1');
-    expect(keys).not.toContain('watchlist/inputs');
-  });
+    invalidateAfterLog(client, film(externalIds), ['letterboxd']);
+    expect(client.getQueryState(bySlug)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(byTmdb)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(otherFilm)?.isInvalidated).toBe(false);
+  }
+  client.clear();
 });

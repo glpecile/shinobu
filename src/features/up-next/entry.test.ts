@@ -50,33 +50,20 @@ function releaseEntry(release: Partial<UpNextRelease> = {}): UpNextEntry {
 }
 
 describe('entryLabel', () => {
-  test('an episode with a canonical season reads S1E4 · Title', () => {
+  test('reads the code, then the title when there is one, with no fabricated season', () => {
     expect(entryLabel(episodeEntry({ title: 'The Fourth' }))).toBe('S1E4 · The Fourth');
-  });
-
-  test('an untitled episode is just its code', () => {
     expect(entryLabel(episodeEntry())).toBe('S1E4');
     expect(entryLabel(episodeEntry({ title: '   ' }))).toBe('S1E4');
-  });
-
-  test('a seasonless AniList entry reads E7, never a fabricated S1E7', () => {
     expect(entryLabel(episodeEntry({ season: undefined, number: 7 }))).toBe('E7');
   });
 });
 
 describe('episodeHref', () => {
-  test('a tracker episode opens the episode by season and number', () => {
+  test('opens tracker episodes by season and AniList ones by number; seasonless Simkl and releases have none', () => {
     expect(episodeHref(episodeEntry())).toBe('/episode/trakt/1/1/4');
-  });
-
-  test('an AniList entry opens the anime episode by its own number', () => {
     expect(
       episodeHref({ ...episodeEntry({ season: undefined, number: 7 }), source: 'anilist' }),
     ).toBe('/episode/trakt/1/7');
-  });
-
-  test('a seasonless tracker entry and a release have no episode to open', () => {
-    // Simkl numbers anime absolutely; the anime route places entry numbers.
     expect(
       episodeHref({ ...episodeEntry({ season: undefined, number: 40 }), source: 'simkl' }),
     ).toBeUndefined();

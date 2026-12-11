@@ -7,9 +7,9 @@ function report(partial: Partial<WriteReportLike>): WriteReportLike {
 }
 
 describe('isCleanWriteReport (plan 0032 KTD-3)', () => {
-  test('every target ok, nothing leftover → clean', () => {
-    expect(
-      isCleanWriteReport(
+  test('clean only when something landed and nothing is left to read or act on', () => {
+    const cases: [WriteReportLike, boolean][] = [
+      [
         report({
           succeeded: ['trakt', 'anilist'],
           outcomes: [
@@ -17,13 +17,9 @@ describe('isCleanWriteReport (plan 0032 KTD-3)', () => {
             { provider: 'anilist', status: 'ok' },
           ],
         }),
-      ),
-    ).toBe(true);
-  });
-
-  test('a failure keeps the sheet open — the link has to land somewhere', () => {
-    expect(
-      isCleanWriteReport(
+        true,
+      ],
+      [
         report({
           succeeded: ['trakt'],
           failed: ['letterboxd'],
@@ -32,39 +28,20 @@ describe('isCleanWriteReport (plan 0032 KTD-3)', () => {
             { provider: 'letterboxd', status: 'error', message: 'session expired' },
           ],
         }),
-      ),
-    ).toBe(false);
-  });
-
-  test('a reasoned skip is something left to read', () => {
-    expect(
-      isCleanWriteReport(
+        false,
+      ],
+      [
         report({
           succeeded: ['trakt'],
           outcomes: [
             { provider: 'trakt', status: 'ok' },
-            {
-              provider: 'anilist',
-              status: 'skipped',
-              reason: 'already on your watchlist',
-            },
+            { provider: 'anilist', status: 'skipped', reason: 'already on your watchlist' },
           ],
         }),
-      ),
-    ).toBe(false);
-  });
-
-  test('a log saved for later closes the sheet: nothing is left to act on', () => {
-    expect(
-      isCleanWriteReport(
-        report({ queued: ['trakt'], outcomes: [{ provider: 'trakt', status: 'queued' }] }),
-      ),
-    ).toBe(true);
-  });
-
-  test('a reconcile skip (no reason) is a footnote, not a recourse', () => {
-    expect(
-      isCleanWriteReport(
+        false,
+      ],
+      [report({ queued: ['trakt'], outcomes: [{ provider: 'trakt', status: 'queued' }] }), true],
+      [
         report({
           succeeded: ['trakt'],
           outcomes: [
@@ -72,17 +49,10 @@ describe('isCleanWriteReport (plan 0032 KTD-3)', () => {
             { provider: 'anilist', status: 'skipped' },
           ],
         }),
-      ),
-    ).toBe(true);
-  });
-
-  test('nothing succeeded → never clean, even with no failures', () => {
-    expect(isCleanWriteReport(report({}))).toBe(false);
-  });
-
-  test('a partial success (ok with a reason) is news the toast cannot carry (plan 0031 R16)', () => {
-    expect(
-      isCleanWriteReport(
+        true,
+      ],
+      [report({}), false],
+      [
         report({
           succeeded: ['trakt', 'serializd'],
           outcomes: [
@@ -94,7 +64,11 @@ describe('isCleanWriteReport (plan 0032 KTD-3)', () => {
             },
           ],
         }),
-      ),
-    ).toBe(false);
+        false,
+      ],
+    ];
+    for (const [row, [input, clean]] of cases.entries()) {
+      expect({ row, clean: isCleanWriteReport(input) }).toEqual({ row, clean });
+    }
   });
 });

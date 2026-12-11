@@ -13,7 +13,7 @@ import {
 const NOW = '2026-11-12T12:00:00.000Z';
 
 describe('normalizeHardcoverBook', () => {
-  test('a full book carries its cover, pages, description and rating', () => {
+  test('a full book carries its cover, pages, description and rating, and missing ones leave no field', () => {
     expect(
       normalizeHardcoverBook(
         {
@@ -42,10 +42,7 @@ describe('normalizeHardcoverBook', () => {
       lastUpdated: NOW,
       externalIds: { hardcover: 1203 },
     });
-  });
 
-  // An audiobook-only book has no pages; Hardcover also stores 0 and blank text.
-  test('missing cover, pages, description and rating leave no field behind', () => {
     const item = normalizeHardcoverBook(
       { id: 77, title: 'No Longer Human', description: '  ', pages: 0, rating: 0, image: {} },
       NOW,
@@ -53,11 +50,7 @@ describe('normalizeHardcoverBook', () => {
 
     expect(item.coverImage).toBe('');
     expect(item).not.toContainKeys(['overview', 'totalEpisodes', 'ratings', 'year']);
-  });
-});
 
-describe('a book’s reading credits (plan 0117 B6)', () => {
-  test('a null author or series name drops that name, not the book', () => {
     const book = Schema.decodeUnknownSync(HardcoverBook)({
       id: 61,
       title: 'NISEMONOGATARI, Part 1: Fake Tale (Light Novel)',
@@ -76,7 +69,7 @@ describe('normalizeHardcoverLibraryRow', () => {
     book: { id: 61, title: 'No Longer Human', pages: 176 },
   };
 
-  test('a read in progress carries its pages and its edition total', () => {
+  test('progress and page totals come from the open read, then the entry edition, and an audiobook shows none', () => {
     const entry = normalizeHardcoverLibraryRow({
       ...row,
       edition: { pages: 200 },
@@ -88,20 +81,16 @@ describe('normalizeHardcoverLibraryRow', () => {
       addedAt: '2026-11-01T10:00:00.123Z',
       item: { currentProgress: 142, totalEpisodes: 380, lastUpdated: '2026-11-10T21:30:00.654Z' },
     });
-  });
 
-  test('an audiobook read shows no page progress and no page total', () => {
-    const entry = normalizeHardcoverLibraryRow({
+    const audiobook = normalizeHardcoverLibraryRow({
       ...row,
       user_book_reads: [{ progress_seconds: 5400, edition: {} }],
     });
 
-    expect(entry?.item.currentProgress).toBe(0);
-    expect(entry?.item).not.toContainKey('totalEpisodes');
-  });
+    expect(audiobook?.item.currentProgress).toBe(0);
+    expect(audiobook?.item).not.toContainKey('totalEpisodes');
 
-  test('a Want to Read book takes the entry edition total', () => {
-    const entry = normalizeHardcoverLibraryRow({
+    const wanted = normalizeHardcoverLibraryRow({
       ...row,
       status_id: 1,
       updated_at: undefined,
@@ -109,7 +98,7 @@ describe('normalizeHardcoverLibraryRow', () => {
       user_book_reads: [],
     });
 
-    expect(entry).toMatchObject({
+    expect(wanted).toMatchObject({
       statusId: 1,
       item: { currentProgress: 0, totalEpisodes: 200, lastUpdated: '2026-11-01T10:00:00.123Z' },
     });
@@ -119,7 +108,7 @@ describe('normalizeHardcoverLibraryRow', () => {
 describe('normalizeHardcoverJournal', () => {
   const book = { id: 61, title: 'No Longer Human' };
 
-  test('a journal date stays the reader day in every time zone', () => {
+  test('a journal entry keeps the reader day, falls back to the event instant, and bounds its progress', () => {
     const entry = normalizeHardcoverJournal({
       id: '501',
       event: 'status_read',
@@ -132,22 +121,21 @@ describe('normalizeHardcoverJournal', () => {
     for (const zone of ['America/Argentina/Buenos_Aires', 'Asia/Tokyo']) {
       expect(localDayKey(entry!, zone)).toBe('2026-03-09');
     }
-  });
 
-  test('without a journal date the event instant places the entry', () => {
-    const entry = normalizeHardcoverJournal({
+    const undated = normalizeHardcoverJournal({
       id: 502,
       event: 'status_currently_reading',
       action_at: '2026-03-09T00:00:00+00:00',
       book,
     });
 
-    expect(entry).toMatchObject({ watchedAt: '2026-03-09T00:00:00.000Z', readingEvent: 'started' });
-    expect(entry).not.toContainKey('dateOnly');
-  });
+    expect(undated).toMatchObject({
+      watchedAt: '2026-03-09T00:00:00.000Z',
+      readingEvent: 'started',
+    });
+    expect(undated).not.toContainKey('dateOnly');
 
-  test('a first progress update covers the pages from page 1 and the percent from 0', () => {
-    const entry = normalizeHardcoverJournal({
+    const first = normalizeHardcoverJournal({
       id: 503,
       event: 'progress_updated',
       action_at: '2026-11-19T20:09:37+00:00',
@@ -155,15 +143,13 @@ describe('normalizeHardcoverJournal', () => {
       metadata: { progress: 12.4, progress_pages: 26 },
     });
 
-    expect(entry).toMatchObject({
+    expect(first).toMatchObject({
       readingEvent: 'progressed',
       pages: { from: 1, to: 26 },
       percent: { from: 0, to: 12 },
     });
-  });
 
-  test('an unfinished update rounds its percent inside 1–99', () => {
-    const entry = normalizeHardcoverJournal({
+    const unfinished = normalizeHardcoverJournal({
       id: 504,
       event: 'progress_updated',
       action_at: '2026-11-19T20:09:37+00:00',
@@ -171,6 +157,6 @@ describe('normalizeHardcoverJournal', () => {
       metadata: { progress: 99.7, progress_was: 0.3 },
     });
 
-    expect(entry).toMatchObject({ percent: { from: 1, to: 99 } });
+    expect(unfinished).toMatchObject({ percent: { from: 1, to: 99 } });
   });
 });

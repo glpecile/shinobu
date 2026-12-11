@@ -49,74 +49,46 @@ function release(itemId: string, kind: 'theatrical' | 'digital' | 'physical'): U
 }
 
 describe('groupDayEntries', () => {
-  test('collapses a season drop into one group', () => {
+  test('collapses one show’s episodes into a group keyed by the show, never a film’s release rows', () => {
     const entries = Array.from({ length: 10 }, (_, index) => episode('trakt-1', 2, index + 1));
+    const drop = groupDayEntries(entries);
+    expect(drop).toHaveLength(1);
+    expect(drop[0]?.entries).toHaveLength(10);
+    expect(drop[0]?.lead).toBe(entries[0]!);
+    expect(drop[0]?.id).toBe('episode:trakt-1');
 
-    const groups = groupDayEntries(entries);
-
-    expect(groups).toHaveLength(1);
-    expect(groups[0]?.entries).toHaveLength(10);
-    // The lead is the first of the day's order, so the card badges from the
-    // episode that actually leads the batch; the key is the show's, so a
-    // quick-log advancing it updates the card in place.
-    expect(groups[0]?.lead).toBe(entries[0]!);
-    expect(groups[0]?.id).toBe('episode:trakt-1');
-  });
-
-  test('keeps different shows apart', () => {
-    const groups = groupDayEntries([
+    const mixed = groupDayEntries([
       episode('trakt-1', 2, 1),
       episode('trakt-2', 1, 4),
       episode('trakt-1', 2, 2),
     ]);
+    expect(mixed).toHaveLength(2);
+    expect(mixed.map((group) => group.entries.length)).toEqual([2, 1]);
 
-    expect(groups).toHaveLength(2);
-    expect(groups.map((group) => group.entries.length)).toEqual([2, 1]);
-  });
-
-  test('never merges a film’s release rows', () => {
-    // One film, one item id, two dates that say different things — collapsing
-    // them would hide the fact each row exists to carry (plan 0030 R3).
-    const groups = groupDayEntries([
+    const releases = groupDayEntries([
       release('trakt-9', 'theatrical'),
       release('trakt-9', 'digital'),
     ]);
-
-    expect(groups).toHaveLength(2);
-    expect(groups.every((group) => group.entries.length === 1)).toBe(true);
+    expect(releases).toHaveLength(2);
+    expect(releases.every((group) => group.entries.length === 1)).toBe(true);
   });
 });
 
 describe('groupLabel', () => {
-  test('a single episode keeps its entry label', () => {
-    const entry = episode('trakt-1', 2, 1);
-    expect(groupLabel(soloGroup(entry))).toBe('S2E1');
-  });
-
-  test('a batch names the shared season and the count', () => {
-    const groups = groupDayEntries([
+  test('a single entry keeps its label; a batch names one shared, stated season and the count', () => {
+    expect(groupLabel(soloGroup(episode('trakt-1', 2, 1)))).toBe('S2E1');
+    const [sameSeason] = groupDayEntries([
       episode('trakt-1', 2, 1),
       episode('trakt-1', 2, 2),
       episode('trakt-1', 2, 3),
     ]);
-
-    expect(groupLabel(groups[0]!)).toBe('Season 2 · 3 episodes');
-  });
-
-  test('drops the season when the batch spans more than one', () => {
-    const groups = groupDayEntries([episode('trakt-1', 1, 12), episode('trakt-1', 2, 1)]);
-
-    expect(groupLabel(groups[0]!)).toBe('2 episodes');
-  });
-
-  test('drops the season when the source states none', () => {
-    // AniList entries carry no canonical season (plan 0027) — naming one here
-    // is the fabrication that wrote phantom season-1 history.
-    const groups = groupDayEntries([
+    expect(groupLabel(sameSeason!)).toBe('Season 2 · 3 episodes');
+    const [twoSeasons] = groupDayEntries([episode('trakt-1', 1, 12), episode('trakt-1', 2, 1)]);
+    expect(groupLabel(twoSeasons!)).toBe('2 episodes');
+    const [seasonless] = groupDayEntries([
       episode('anilist-1', undefined, 1),
       episode('anilist-1', undefined, 2),
     ]);
-
-    expect(groupLabel(groups[0]!)).toBe('2 episodes');
+    expect(groupLabel(seasonless!)).toBe('2 episodes');
   });
 });

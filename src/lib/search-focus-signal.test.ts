@@ -1,9 +1,9 @@
-import { describe, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import { emitSearchFocusRequest, onSearchFocusRequest } from './search-focus-signal';
 
-describe('search focus signal', () => {
-  test('a live emission reaches the subscriber without replaying on remount', () => {
+test('a search focus request reaches live subscribers once and a pending one fires only on the first subscribe', async () => {
+  {
     let calls = 0;
     const unsubscribe = onSearchFocusRequest(() => {
       calls += 1;
@@ -17,9 +17,9 @@ describe('search focus signal', () => {
     unsubscribeAgain();
 
     expect(calls).toBe(1);
-  });
+  }
 
-  test('an emission before subscribing fires once, on the first subscribe', () => {
+  {
     emitSearchFocusRequest();
 
     let first = 0;
@@ -35,9 +35,9 @@ describe('search focus signal', () => {
 
     expect(first).toBe(1);
     expect(second).toBe(0);
-  });
+  }
 
-  test('unsubscribing stops live emissions', () => {
+  {
     let calls = 0;
     const unsubscribe = onSearchFocusRequest(() => {
       calls += 1;
@@ -47,5 +47,5 @@ describe('search focus signal', () => {
     emitSearchFocusRequest();
 
     expect(calls).toBe(0);
-  });
+  }
 });

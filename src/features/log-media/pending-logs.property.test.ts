@@ -630,172 +630,177 @@ const external = (kind: number, key: number): Step => ({ t: 'external', kind, ra
 describe('B1: a leg that may have landed keeps its mark unless ok, an in-sync skip, or a network error on a provider whose read proves absence', () => {
   test('generated histories', () => expectLaw(checkB1));
 
-  test('an uncertain log is taken as may have landed', () => {
+  test('each replay outcome moves the leg to the state that keeps its mark', () => {
+    const cases: [string, Step[], string][] = [
+      [
+        'replay stopped by a missing outcome keeps an uncertain leg marked',
+        [...replayUncertain, settle('missing')],
+        'trakt failed sent',
+      ],
+      [
+        'replay stopped by a skip with a reason keeps an uncertain leg marked',
+        [...replayUncertain, settle('skipReason')],
+        'trakt failed sent',
+      ],
+      [
+        'replay stopped by a permanent error keeps an uncertain leg marked',
+        [...replayUncertain, settle('errPerm')],
+        'trakt failed sent',
+      ],
+      [
+        'a queued outcome leaves an uncertain leg uncertain',
+        [...replayUncertain, settle('queued')],
+        'trakt uncertain',
+      ],
+      [
+        'a rate limit leaves an uncertain leg uncertain',
+        [...replayUncertain, settle('errRate')],
+        'trakt uncertain',
+      ],
+      [
+        'a network error where the read proves absence returns the leg to uncertain',
+        [...replayUncertain, settle('errNet')],
+        'trakt uncertain',
+      ],
+      [
+        'a network error where the read proves nothing fails the leg as sent',
+        [q(1, SIMKL, 'uncertain'), begin(1, 1), simklNet],
+        'simkl failed sent',
+      ],
+      ['an in-sync skip removes an uncertain leg', [...replayUncertain, settle('skipInSync')], ''],
+      ['ok removes an unsent leg', [...replayUnsent, settle('ok')], ''],
+      [
+        'a queued outcome returns an unsent leg to unsent',
+        [...replayUnsent, settle('queued')],
+        'trakt unsent',
+      ],
+      [
+        'a permanent error fails an unsent leg as not sent',
+        [...replayUnsent, settle('errPerm')],
+        'trakt failed unsent',
+      ],
+      [
+        'a network error marks an unsent leg may have landed',
+        [q(1, SIMKL, 'unsent'), begin(1, 1), simklNet],
+        'simkl failed sent',
+      ],
+      [
+        'a stopped leg is retried as uncertain',
+        stops({ t: 'epoch', p: 0 }, sendable(1), { t: 'retry', w: 1, p: 0 }),
+        'trakt uncertain',
+      ],
+      [
+        'begin finds nothing waiting on a stopped leg',
+        stops(afterWeek, sendable(1), begin(1, 0)),
+        'trakt failed sent',
+      ],
+    ];
+    for (const [name, steps, expected] of cases) {
+      play(steps);
+      expect([name, brief()]).toEqual([name, expected]);
+    }
+
     const { steps } = play(stops({ t: 'take', w: 1, mask: TRAKT }));
     expect(steps[1]!.result).toEqual({ maybeLanded: ['trakt'] });
     expect(snapshot()).toEqual([]);
-  });
-
-  test.each<[string, Step[], string]>([
-    [
-      'replay stopped by a missing outcome keeps an uncertain leg marked',
-      [...replayUncertain, settle('missing')],
-      'trakt failed sent',
-    ],
-    [
-      'replay stopped by a skip with a reason keeps an uncertain leg marked',
-      [...replayUncertain, settle('skipReason')],
-      'trakt failed sent',
-    ],
-    [
-      'replay stopped by a permanent error keeps an uncertain leg marked',
-      [...replayUncertain, settle('errPerm')],
-      'trakt failed sent',
-    ],
-    [
-      'a queued outcome leaves an uncertain leg uncertain',
-      [...replayUncertain, settle('queued')],
-      'trakt uncertain',
-    ],
-    [
-      'a rate limit leaves an uncertain leg uncertain',
-      [...replayUncertain, settle('errRate')],
-      'trakt uncertain',
-    ],
-    [
-      'a network error where the read proves absence returns the leg to uncertain',
-      [...replayUncertain, settle('errNet')],
-      'trakt uncertain',
-    ],
-    [
-      'a network error where the read proves nothing fails the leg as sent',
-      [q(1, SIMKL, 'uncertain'), begin(1, 1), simklNet],
-      'simkl failed sent',
-    ],
-    ['an in-sync skip removes an uncertain leg', [...replayUncertain, settle('skipInSync')], ''],
-    ['ok removes an unsent leg', [...replayUnsent, settle('ok')], ''],
-    [
-      'a queued outcome returns an unsent leg to unsent',
-      [...replayUnsent, settle('queued')],
-      'trakt unsent',
-    ],
-    [
-      'a permanent error fails an unsent leg as not sent',
-      [...replayUnsent, settle('errPerm')],
-      'trakt failed unsent',
-    ],
-    [
-      'a network error marks an unsent leg may have landed',
-      [q(1, SIMKL, 'unsent'), begin(1, 1), simklNet],
-      'simkl failed sent',
-    ],
-    [
-      'a stopped leg is retried as uncertain',
-      stops({ t: 'epoch', p: 0 }, sendable(1), { t: 'retry', w: 1, p: 0 }),
-      'trakt uncertain',
-    ],
-    [
-      'begin finds nothing waiting on a stopped leg',
-      stops(afterWeek, sendable(1), begin(1, 0)),
-      'trakt failed sent',
-    ],
-  ])('%s', (_, steps, expected) => {
-    play(steps);
-    expect(brief()).toBe(expected);
   });
 });
 
 describe('B2: a queue call that returns false leaves the saved queue unchanged', () => {
   test('generated histories', () => expectLaw(checkB2));
 
-  test.each<[string, Step[]]>([
-    [
-      'cap refusal with takeover',
-      [q(0, TRAKT | SIMKL, 'unsent'), ...fill(CAP - 1, 1), q(0, TRAKT, 'uncertain')],
-    ],
-    ['cap refusal without takeover', [...fill(CAP, 0), q(CAP, TRAKT, 'unsent')]],
-    ['a burst that fills the queue', [{ t: 'fill', n: CAP }, q(0, TRAKT, 'unsent')]],
-  ])('%s leaves the queue unchanged', (_, steps) => {
-    const last = play(steps).steps.at(-1)!;
-    expect(last.result).toEqual({ ok: false });
-    expect(last.postRaw).toBe(last.preRaw);
-    expect(snapshot()).toHaveLength(CAP);
+  test('a refusal at the cap leaves the queue unchanged', () => {
+    const cases: [string, Step[]][] = [
+      [
+        'cap refusal with takeover',
+        [q(0, TRAKT | SIMKL, 'unsent'), ...fill(CAP - 1, 1), q(0, TRAKT, 'uncertain')],
+      ],
+      ['cap refusal without takeover', [...fill(CAP, 0), q(CAP, TRAKT, 'unsent')]],
+      ['a burst that fills the queue', [{ t: 'fill', n: CAP }, q(0, TRAKT, 'unsent')]],
+    ];
+    for (const [name, steps] of cases) {
+      const last = play(steps).steps.at(-1)!;
+      expect([name, last.result]).toEqual([name, { ok: false }]);
+      expect(last.postRaw).toBe(last.preRaw);
+      expect(snapshot()).toHaveLength(CAP);
+    }
   });
 });
 
 describe('B3: a stopped leg says what happened, and a sent leg never says it was not sent', () => {
   test('generated histories', () => expectLaw(checkB3));
 
-  test.each<[string, Step[], string, RegExp]>([
-    [
-      'an expired uncertain leg says it may have been sent',
-      stops(afterWeek, sendable(1)),
-      'trakt failed sent',
-      /may have been sent/,
-    ],
-    [
-      'an expired unsent leg says it was not sent',
-      [q(1, TRAKT, 'unsent'), afterWeek, sendable(1)],
-      'trakt failed unsent',
-      /so it was not sent/,
-    ],
-    [
-      'an uncertain leg stopped by a new session names the session',
-      stops({ t: 'epoch', p: 0 }, sendable(1)),
-      'trakt failed sent',
-      /disconnected or connected again/,
-    ],
-  ])('%s', (_, steps, state, text) => {
-    play(steps);
-    expect(brief()).toBe(state);
-    expect(snapshot()[0]!.legs.trakt!.message).toMatch(text);
+  test('a stopped leg names its cause and whether it may have been sent', () => {
+    const cases: [string, Step[], string, RegExp][] = [
+      [
+        'an expired uncertain leg says it may have been sent',
+        stops(afterWeek, sendable(1)),
+        'trakt failed sent',
+        /may have been sent/,
+      ],
+      [
+        'an expired unsent leg says it was not sent',
+        [q(1, TRAKT, 'unsent'), afterWeek, sendable(1)],
+        'trakt failed unsent',
+        /so it was not sent/,
+      ],
+      [
+        'an uncertain leg stopped by a new session names the session',
+        stops({ t: 'epoch', p: 0 }, sendable(1)),
+        'trakt failed sent',
+        /disconnected or connected again/,
+      ],
+    ];
+    for (const [name, steps, state, text] of cases) {
+      play(steps);
+      expect([name, brief()]).toEqual([name, state]);
+      expect(snapshot()[0]!.legs.trakt!.message).toMatch(text);
+    }
   });
 });
 
 describe('B4: stored JSON never makes the queue calls throw', () => {
   test('generated histories', () => expectLaw(checkB4));
 
-  test('external junk with the store key reads as an empty queue', () => {
+  test('every corrupt store shape reads without throwing, and external junk reads as empty', () => {
+    for (const [name, raw] of Object.entries(CORRUPT)) {
+      const errors = corruptPhase(raw);
+      reset();
+      expect([name, Object.values(errors).filter((error) => error != null)]).toEqual([name, []]);
+    }
+
     play([q(1, TRAKT, 'unsent'), external(2, 1)]);
     expect(snapshot()).toEqual([]);
-  });
-
-  test.each(Object.keys(CORRUPT))('stored %s', (name) => {
-    const errors = corruptPhase(CORRUPT[name]!);
-    reset();
-    expect(Object.values(errors).filter((error) => error != null)).toEqual([]);
   });
 });
 
 describe('B5: the queue stays coherent', () => {
   test('generated histories', () => expectLaw(checkB5));
 
-  test('an uncertain leg is offered', () => {
+  test('a leg is offered through exactly 7 days, and a stopped leg stays stopped', () => {
     const { steps } = play(stops(sendable(1)));
     expect(steps[1]!.result).toMatchObject({ offered: { uncertain: ['trakt'] } });
-  });
 
-  test('a failed leg is checked again', () => {
+    for (const st of ['uncertain', 'unsent'] as const) {
+      const week = play([q(1, TRAKT, st), { t: 'time', ms: WEEK }, sendable(1)]);
+      expect(week.steps[2]!.result).toMatchObject({ offered: { [st]: ['trakt'] } });
+    }
+
     play(stops(afterWeek, sendable(1), sendable(1)));
     expect(brief()).toBe('trakt failed sent');
   });
 
-  test.each(['uncertain', 'unsent'] as const)('a %s leg is offered at exactly 7 days', (st) => {
-    const { steps } = play([q(1, TRAKT, st), { t: 'time', ms: WEEK }, sendable(1)]);
-    expect(steps[2]!.result).toMatchObject({ offered: { [st]: ['trakt'] } });
-  });
+  test('another tab’s change reloads the queue and notifies once', () => {
+    const cases: [string, Step, string][] = [
+      ['an external removal without a key reloads the queue', external(0, 0), 'trakt unsent'],
+      ['an external removal with the store key reloads the queue', external(0, 1), 'trakt unsent'],
+      ['an external clear with the store key empties the queue', external(1, 1), ''],
+    ];
+    for (const [name, event, expected] of cases) {
+      const { steps } = play([q(1, TRAKT, 'uncertain'), q(2, TRAKT, 'unsent'), event]);
+      expect([name, brief(), steps[2]!.calls]).toEqual([name, expected, 1]);
+    }
 
-  test.each<[string, Step, string]>([
-    ['an external removal without a key reloads the queue', external(0, 0), 'trakt unsent'],
-    ['an external removal with the store key reloads the queue', external(0, 1), 'trakt unsent'],
-    ['an external clear with the store key empties the queue', external(1, 1), ''],
-  ])('%s', (_, event, expected) => {
-    const { steps } = play([q(1, TRAKT, 'uncertain'), q(2, TRAKT, 'unsent'), event]);
-    expect(brief()).toBe(expected);
-    expect(steps[2]!.calls).toBe(1);
-  });
-
-  test('an external clear with the store key removes one unsent log', () => {
     const { steps } = play([q(1, TRAKT, 'unsent'), external(1, 1)]);
     expect(snapshot()).toEqual([]);
     expect(steps[1]!.calls).toBe(1);
@@ -820,11 +825,11 @@ const editLegs = (o: Obs, edit: (leg: Leg) => Leg) => {
   o.post = JSON.stringify(recs);
 };
 
-describe('calibration: each law check fails on a corrupted run', () => {
+test('calibration: each law check fails on a corrupted run', () => {
   const take: Step = { t: 'take', w: 1, mask: TRAKT };
   const epoch: Step = { t: 'epoch', p: 0 };
   const offers = [q(1, TRAKT, 'uncertain'), sendable(1)];
-  test.each<[string, (r: Run) => string | undefined, Plan, (r: Run) => void]>([
+  const cases: [string, (r: Run) => string | undefined, Plan, (r: Run) => void][] = [
     [
       'take omits a provider that may have landed',
       checkB1,
@@ -889,11 +894,11 @@ describe('calibration: each law check fails on a corrupted run', () => {
         o.result = { offered: { ...(o.result!.offered as object), epochs: { trakt: -1 } } };
       },
     ],
-  ])('%s', (_name, check, plan, corrupt) => {
+  ];
+  for (const [name, check, plan, corrupt] of cases) {
     const result = run(plan);
-    expect(result.crash).toBeNull();
-    expect(check(result)).toBeUndefined();
+    expect([name, result.crash, check(result)]).toEqual([name, null, undefined]);
     corrupt(result);
-    expect(check(result)).toBeString();
-  });
+    expect([name, typeof check(result)]).toEqual([name, 'string']);
+  }
 });

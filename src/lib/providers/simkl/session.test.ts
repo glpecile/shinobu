@@ -76,9 +76,8 @@ describe('simklAuthedHttp', () => {
     expect(retried.map(({ url }) => url.pathname).sort()).toEqual(['/a', '/b']);
   });
 
-  test.each(['disconnect', 'reconnect'] as const)(
-    'a late refresh cannot restore the old grant after %s',
-    async (change) => {
+  test('an account switch mid-request never lets the old grant refresh, retry or restore', async () => {
+    for (const change of ['disconnect', 'reconnect'] as const) {
       const started = Promise.withResolvers<void>();
       const response = Promise.withResolvers<Response>();
       const { deps, calls, stored } = makeDeps({ ...LIVE, expiresAt: 0 }, (url) => {
@@ -98,31 +97,34 @@ describe('simklAuthedHttp', () => {
       expect(await request).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
       expect(stored()).toEqual(change === 'disconnect' ? null : replacement);
       expect(calls.map(({ url }) => url.pathname)).toEqual(['/oauth2/token']);
-    },
-  );
+    }
 
-  test('a delayed 401 never retries an old write under a newly connected grant', async () => {
-    const started = Promise.withResolvers<void>();
-    const response = Promise.withResolvers<Response>();
-    const { deps, calls, stored } = makeDeps(LIVE, () => {
-      started.resolve();
-      return response.promise;
-    });
-    const request = Effect.runPromise(Effect.flip(simklAuthedHttp(deps, '/sync/history', {
-      method: 'POST', body: { movies: [] },
-    })));
-    await started.promise;
-    const replacement = { accessToken: 'other-account', refreshToken: 'other-refresh' };
-    deps.tokens.set(replacement);
-    response.resolve(new Response(null, { status: 401 }));
+    {
+      const started = Promise.withResolvers<void>();
+      const response = Promise.withResolvers<Response>();
+      const { deps, calls, stored } = makeDeps(LIVE, () => {
+        started.resolve();
+        return response.promise;
+      });
+      const request = Effect.runPromise(
+        Effect.flip(
+          simklAuthedHttp(deps, '/sync/history', {
+            method: 'POST',
+            body: { movies: [] },
+          }),
+        ),
+      );
+      await started.promise;
+      const replacement = { accessToken: 'other-account', refreshToken: 'other-refresh' };
+      deps.tokens.set(replacement);
+      response.resolve(new Response(null, { status: 401 }));
 
-    expect(await request).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
-    expect(stored()).toEqual(replacement);
-    expect(calls).toHaveLength(1);
-    expect(bearer(calls[0]!.init)).toBe('Bearer at-old');
-  });
+      expect(await request).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
+      expect(stored()).toEqual(replacement);
+      expect(calls).toHaveLength(1);
+      expect(bearer(calls[0]!.init)).toBe('Bearer at-old');
+    }
 
-  test('a newly connected grant refreshes independently of an old pending refresh', async () => {
     const started = Promise.withResolvers<void>();
     const oldResponse = Promise.withResolvers<Response>();
     const { deps, calls, stored } = makeDeps({ ...LIVE, expiresAt: 0 }, (url, init) => {
@@ -131,7 +133,11 @@ describe('simklAuthedHttp', () => {
         started.resolve();
         return oldResponse.promise;
       }
-      return Response.json({ access_token: 'other-fresh', refresh_token: 'other-refresh', expires_in: 604800 });
+      return Response.json({
+        access_token: 'other-fresh',
+        refresh_token: 'other-refresh',
+        expires_in: 604800,
+      });
     });
     const oldRequest = Effect.runPromise(Effect.flip(simklAuthedHttp(deps, '/old')));
     await started.promise;
@@ -142,40 +148,43 @@ describe('simklAuthedHttp', () => {
 
     expect(await oldRequest).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
     expect(stored()).toMatchObject({ accessToken: 'other-fresh', refreshToken: 'other-refresh' });
-    expect(calls.map(({ url }) => url.pathname)).toEqual(['/oauth2/token', '/oauth2/token', '/new']);
+    expect(calls.map(({ url }) => url.pathname)).toEqual([
+      '/oauth2/token',
+      '/oauth2/token',
+      '/new',
+    ]);
     expect(bearer(calls[2]!.init)).toBe('Bearer other-fresh');
   });
 
-  test('a refused refresh keeps the session, marks it for reconnect and fails as dead', async () => {
-    const { deps, stored } = makeDeps(LIVE, (url) =>
+  test('a refused refresh marks reconnect, a network failure keeps the session usable, a V1 session never sends', async () => {
+    const refused = makeDeps(LIVE, (url) =>
       url.pathname === '/oauth2/token'
         ? Response.json({ error: 'invalid_grant' }, { status: 400 })
         : new Response(null, { status: 401 }),
     );
-    const error = await Effect.runPromise(Effect.flip(simklAuthedHttp(deps, '/sync/activities')));
-    expect(error).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
-    expect(stored()).toMatchObject({ accessToken: 'at-old', reconnectNeeded: true });
-  });
+    const refusedError = await Effect.runPromise(
+      Effect.flip(simklAuthedHttp(refused.deps, '/sync/activities')),
+    );
+    expect(refusedError).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
+    expect(refused.stored()).toMatchObject({ accessToken: 'at-old', reconnectNeeded: true });
 
-  test('a refresh that fails on the network leaves the session usable', async () => {
-    const { deps, stored } = makeDeps(LIVE, (url) =>
+    const offline = makeDeps(LIVE, (url) =>
       url.pathname === '/oauth2/token'
         ? new Response(null, { status: 503 })
         : new Response(null, { status: 401 }),
     );
-    const error = await Effect.runPromise(Effect.flip(simklAuthedHttp(deps, '/sync/activities')));
-    expect(error._tag).toBe('ProviderNetworkError');
-    expect(stored()?.reconnectNeeded).toBeUndefined();
-  });
-
-  test('a V1 session is never sent with the V2 client id', async () => {
-    const v1 = { accessToken: 'v1-token' };
-    const authed = makeDeps(v1, () => Response.json({}));
-    const error = await Effect.runPromise(
-      Effect.flip(simklAuthedHttp(authed.deps, '/sync/activities')),
+    const offlineError = await Effect.runPromise(
+      Effect.flip(simklAuthedHttp(offline.deps, '/sync/activities')),
     );
-    expect(error).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
-    expect(authed.calls).toHaveLength(0);
+    expect(offlineError._tag).toBe('ProviderNetworkError');
+    expect(offline.stored()?.reconnectNeeded).toBeUndefined();
+
+    const v1 = makeDeps({ accessToken: 'v1-token' }, () => Response.json({}));
+    const v1Error = await Effect.runPromise(
+      Effect.flip(simklAuthedHttp(v1.deps, '/sync/activities')),
+    );
+    expect(v1Error).toMatchObject({ _tag: 'ProviderAuthError', refreshFailed: true });
+    expect(v1.calls).toHaveLength(0);
   });
 });
 

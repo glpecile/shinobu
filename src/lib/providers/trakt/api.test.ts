@@ -79,93 +79,65 @@ function run(deps: TraktDeps, signal?: AbortSignal) {
   });
 }
 
-test.each(['trakt', 'tmdb'] as const)(
-  '%s does not retry before a long Retry-After expires',
-  async (provider) => {
+test('trakt and tmdb surface a long Retry-After without retrying, and attach the HTTP status', async () => {
+  for (const provider of ['trakt', 'tmdb'] as const) {
     let calls = 0;
     const { deps } = raceDeps();
+    const request = (path: string) =>
+      provider === 'trakt'
+        ? traktAuthedRequest(deps, path)
+        : tmdbRequest({ fetch: deps.fetch, token: 'test' }, path);
+
     deps.fetch = async () => {
       calls += 1;
       return new Response(null, { status: 429, headers: { 'Retry-After': '60' } });
     };
-    const error = await Effect.runPromise(
-      Effect.flip(
-        provider === 'trakt'
-          ? traktAuthedRequest(deps, '/data')
-          : tmdbRequest({ fetch: deps.fetch, token: 'test' }, '/data'),
-      ),
-    );
+    const rateLimit = await Effect.runPromise(Effect.flip(request('/data')));
     expect(calls).toBe(1);
-    expect(error._tag).toBe('ProviderRateLimitError');
-    if (error._tag === 'ProviderRateLimitError') expect(error.retryAfterMs).toBe(60_000);
-  },
-  10_000,
-);
+    expect(rateLimit._tag).toBe('ProviderRateLimitError');
+    if (rateLimit._tag === 'ProviderRateLimitError') expect(rateLimit.retryAfterMs).toBe(60_000);
 
-test.each(['trakt', 'tmdb'] as const)(
-  '%s attaches the HTTP status on non-ok ProviderNetworkError responses',
-  async (provider) => {
-    const { deps } = raceDeps();
     deps.fetch = async () => new Response(null, { status: 404 });
-    const error = await Effect.runPromise(
-      Effect.flip(
-        provider === 'trakt'
-          ? traktAuthedRequest(deps, '/missing')
-          : tmdbRequest({ fetch: deps.fetch, token: 'test' }, '/missing'),
-      ),
-    );
-    expect(error._tag).toBe('ProviderNetworkError');
-    if (error._tag === 'ProviderNetworkError') expect(error.status).toBe(404);
-  },
-);
+    const network = await Effect.runPromise(Effect.flip(request('/missing')));
+    expect(network._tag).toBe('ProviderNetworkError');
+    if (network._tag === 'ProviderNetworkError') expect(network.status).toBe(404);
+  }
+});
 
 describe('traktAuthedRequest refresh coalescing', () => {
-  test('cancelling one waiter does not cancel the shared token grant', async () => {
-    const { deps, tokens, refreshCalls } = raceDeps();
-    const fetch = deps.fetch;
-    let grantStarted!: () => void;
-    const started = new Promise<void>((resolve) => {
-      grantStarted = resolve;
-    });
-    deps.fetch = (input, init) => {
-      if (String(input).includes('/oauth/token')) grantStarted();
-      return fetch(input, init);
-    };
-    const controller = new AbortController();
-    const cancelled = run(deps, controller.signal).catch(() => null);
-    const surviving = run(deps);
-    await started;
-    controller.abort();
-    expect(await cancelled).toBeNull();
-    expect(Result.isSuccess(await surviving)).toBe(true);
-    expect(refreshCalls()).toBe(1);
-    expect(tokens.get()?.accessToken).toBe('fresh-1');
-  });
-
-  test('concurrent 401s share one token grant and all succeed', async () => {
+  test('concurrent 401s share one token grant, a cancelled waiter does not cancel it, and a later expiry refreshes again', async () => {
     const { deps, tokens, refreshCalls } = raceDeps();
 
     const results = await Promise.all([run(deps), run(deps), run(deps)]);
-
     expect(refreshCalls()).toBe(1);
     for (const result of results) {
       expect(Result.isSuccess(result)).toBe(true);
     }
-    // The rotated session survives — no loser wiped it.
     expect(tokens.get()?.accessToken).toBe('fresh-1');
-  });
 
-  test('a later expiry triggers a new refresh (coalescing window closes)', async () => {
-    const { deps, tokens, refreshCalls } = raceDeps();
-
-    await run(deps);
-    expect(refreshCalls()).toBe(1);
-
-    tokens.set(STALE); // token expired again
-    const result = await run(deps);
-
+    tokens.set(STALE);
+    expect(Result.isSuccess(await run(deps))).toBe(true);
     expect(refreshCalls()).toBe(2);
-    expect(Result.isSuccess(result)).toBe(true);
+
+    const cancelCase = raceDeps();
+    const fetch = cancelCase.deps.fetch;
+    let grantStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      grantStarted = resolve;
+    });
+    cancelCase.deps.fetch = (input, init) => {
+      if (String(input).includes('/oauth/token')) grantStarted();
+      return fetch(input, init);
+    };
+    const controller = new AbortController();
+    const cancelled = run(cancelCase.deps, controller.signal).catch(() => null);
+    const surviving = run(cancelCase.deps);
+    await started;
+    controller.abort();
+    expect(await cancelled).toBeNull();
+    expect(Result.isSuccess(await surviving)).toBe(true);
+    expect(cancelCase.refreshCalls()).toBe(1);
+    expect(cancelCase.tokens.get()?.accessToken).toBe('fresh-1');
   });
 
   test('a definitively rejected refresh fails every waiter and clears once', async () => {

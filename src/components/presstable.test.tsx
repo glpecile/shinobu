@@ -72,8 +72,8 @@ mock.module('react-native', () => require('react-native-web'));
 const { PresstableOpacity, PresstableScale } = await import('./presstable');
 const web = await import('./presstable/index.web');
 
-for (const Pressable of [PresstableOpacity, PresstableScale]) {
-  test(`${Pressable.name} allows immediate repeats and keeps default repeat protection`, () => {
+test('both pressables allow immediate repeats and keep default repeat protection', () => {
+  for (const Pressable of [PresstableOpacity, PresstableScale]) {
     let now = 1000;
     const clock = spyOn(Date, 'now').mockImplementation(() => now);
     const onPress = mock(() => {});
@@ -97,41 +97,43 @@ for (const Pressable of [PresstableOpacity, PresstableScale]) {
       view.unmount();
       clock.mockRestore();
     }
-  });
-}
-
-test('card presses keep feedback without scaling under reduced motion', () => {
-  const view = render(<PresstableScale minScale={0.98} />);
-  try {
-    const button = view.getByRole('button');
-    expect(button.style.transform).toBe('scale(0.98)');
-    reduceMotion = true;
-    view.rerender(<PresstableScale minScale={0.98} />);
-    expect(button.style.transform).toBe('');
-    expect(button.style.opacity).toBe('0.6');
-  } finally {
-    reduceMotion = false;
-    view.unmount();
   }
 });
 
-test('a long press is offered to screen readers as an action', () => {
-  const onLongPress = mock(() => {});
-  const view = render(<PresstableOpacity onLongPress={onLongPress} />);
-  try {
-    fireEvent.click(view.getByRole('button', { name: 'Show options' }));
-    expect(onLongPress).toHaveBeenCalledTimes(1);
-  } finally {
-    view.unmount();
+test('card presses keep feedback under reduced motion, a long press is a screen reader action, and web pressables are buttons', async () => {
+  {
+    const view = render(<PresstableScale minScale={0.98} />);
+    try {
+      const button = view.getByRole('button');
+      expect(button.style.transform).toBe('scale(0.98)');
+      reduceMotion = true;
+      view.rerender(<PresstableScale minScale={0.98} />);
+      expect(button.style.transform).toBe('');
+      expect(button.style.opacity).toBe('0.6');
+    } finally {
+      reduceMotion = false;
+      view.unmount();
+    }
   }
-});
 
-// A link-role div gets no Enter press from react-native-web; a <button> gets the browser's click.
-test('a web pressable renders as a button whatever role it is given', () => {
-  const view = render(<web.PresstableOpacity accessibilityRole="link" />);
-  try {
-    expect(view.getByRole('button').tagName).toBe('BUTTON');
-  } finally {
-    view.unmount();
+  {
+    const onLongPress = mock(() => {});
+    const view = render(<PresstableOpacity onLongPress={onLongPress} />);
+    try {
+      fireEvent.click(view.getByRole('button', { name: 'Show options' }));
+      expect(onLongPress).toHaveBeenCalledTimes(1);
+    } finally {
+      view.unmount();
+    }
+  }
+
+  // A link-role div gets no Enter press from react-native-web; a <button> gets the browser's click.
+  {
+    const view = render(<web.PresstableOpacity accessibilityRole="link" />);
+    try {
+      expect(view.getByRole('button').tagName).toBe('BUTTON');
+    } finally {
+      view.unmount();
+    }
   }
 });

@@ -67,34 +67,22 @@ async function run(deps: TraktDeps) {
 }
 
 describe('refreshSession credential short-circuit (plan 0034 U9)', () => {
-  test('empty clientId fails fast: ProviderAuthError, no network call, session kept', async () => {
-    const { deps, store, fetchCalls } = makeDeps({
-      clientId: '',
-      clientSecret: 'secret',
-    });
+  test('an empty clientId or clientSecret fails fast: ProviderAuthError, no network call, session kept', async () => {
+    for (const credentials of [
+      { clientId: '', clientSecret: 'secret' },
+      { clientId: 'cid', clientSecret: '' },
+    ]) {
+      const { deps, store, fetchCalls } = makeDeps(credentials);
 
-    const outcome = await run(deps);
+      const outcome = await run(deps);
 
-    expect(outcome._tag).toBe('Failure');
-    if (outcome._tag === 'Failure') {
-      expect(outcome.failure._tag).toBe('ProviderAuthError');
+      expect(outcome._tag).toBe('Failure');
+      if (outcome._tag === 'Failure') {
+        expect(outcome.failure._tag).toBe('ProviderAuthError');
+      }
+      expect(fetchCalls).toHaveLength(0);
+      expect(store.clearCalls).toBe(0);
+      expect(store.session).toEqual(STORED_SESSION);
     }
-    expect(fetchCalls).toHaveLength(0);
-    // The stored token is migration evidence (R13) — it must survive.
-    expect(store.clearCalls).toBe(0);
-    expect(store.session).toEqual(STORED_SESSION);
-  });
-
-  test('empty clientSecret fails fast the same way', async () => {
-    const { deps, store, fetchCalls } = makeDeps({
-      clientId: 'cid',
-      clientSecret: '',
-    });
-
-    const outcome = await run(deps);
-
-    expect(outcome._tag).toBe('Failure');
-    expect(fetchCalls).toHaveLength(0);
-    expect(store.session).toEqual(STORED_SESSION);
   });
 });

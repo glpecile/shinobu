@@ -13,7 +13,7 @@ const show = {
   bannerImage: '/show.jpg',
 };
 
-test('series history includes later pages and preserves TMDB identity without inventing episode progress', async () => {
+test('series history includes later pages, stops at an empty first page, and preserves TMDB identity without inventing episode progress', async () => {
   const calls: string[] = [];
   const deps: SerializdDeps = {
     session,
@@ -49,31 +49,28 @@ test('series history includes later pages and preserves TMDB identity without in
       },
     },
   ]);
-});
 
-test('an empty watched library stops after its first page', async () => {
-  let calls = 0;
+  let emptyCalls = 0;
   expect(
     await Effect.runPromise(
       getSerializdWatchedShows({
         session,
         baseUrl: 'https://api.test',
         fetch: async () => {
-          calls++;
+          emptyCalls++;
           return Response.json({ items: [], totalPages: 0 });
         },
       }),
     ),
   ).toEqual([]);
-  expect(calls).toBe(1);
+  expect(emptyCalls).toBe(1);
 });
 
-test.each([
-  [new Response('', { status: 500 }), 'ProviderNetworkError'],
-  [Response.json({ message: 'not a watched page' }), 'ProviderDecodeError'],
-] as const)(
-  'a failed later page never becomes a successful partial watched snapshot (%s)',
-  async (response, tag) => {
+test('a failed later page or a missing account never yields a partial watched snapshot', async () => {
+  for (const [response, tag] of [
+    [new Response('', { status: 500 }), 'ProviderNetworkError'],
+    [Response.json({ message: 'not a watched page' }), 'ProviderDecodeError'],
+  ] as const) {
     let calls = 0;
     const error = await Effect.runPromise(
       Effect.flip(
@@ -86,10 +83,8 @@ test.each([
       ),
     );
     expect(error._tag).toBe(tag);
-  },
-);
+  }
 
-test('missing or unsafe account identity cannot start watched reads', async () => {
   for (const username of [null, '../other']) {
     const error = await Effect.runPromise(
       Effect.flip(

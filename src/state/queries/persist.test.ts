@@ -1,6 +1,6 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import type { PersistedClient } from '@tanstack/react-query-persist-client';
-import { afterAll, describe, expect, jest, mock, spyOn, test } from 'bun:test';
+import { afterAll, expect, jest, mock, spyOn, test } from 'bun:test';
 import { createElement, type ReactNode } from 'react';
 
 GlobalRegistrator.register();
@@ -186,121 +186,92 @@ test('batches completed refetches into one current snapshot and flushes pending 
   }
 });
 
-describe('serialize / deserialize', () => {
-  // `show-progress` carries `watchedKeys: Set<string>`, and a plain
-  // JSON round-trip turns a Set into `{}` — silently, so the corruption would
-  // only surface as a crash on the first `.has()` after a cold start.
-  test('round-trips a Set instead of flattening it to {}', () => {
-    const data = { watchedKeys: new Set(['1-1', '1-2']) };
-    const restored = restoredData(clientWith(traktQueryKeys.showProgress(7), data)) as {
-      watchedKeys: Set<string>;
-    };
+test('serialize round-trips Sets and Maps, and writes only an infinite query’s first page', () => {
+  const progress = restoredData(
+    clientWith(traktQueryKeys.showProgress(7), { watchedKeys: new Set(['1-1', '1-2']) }),
+  ) as { watchedKeys: Set<string> };
+  expect(progress.watchedKeys).toBeInstanceOf(Set);
+  expect(progress.watchedKeys.has('1-2')).toBe(true);
+  expect(progress.watchedKeys.size).toBe(2);
 
-    expect(restored.watchedKeys).toBeInstanceOf(Set);
-    expect(restored.watchedKeys.has('1-2')).toBe(true);
-    expect(restored.watchedKeys.size).toBe(2);
-  });
+  const plain = { trakt: [{ item: { id: 'trakt-1' } }], anilist: [], errors: [] };
+  expect(restoredData(clientWith(upNextQueryKeys.inputs(), plain))).toEqual(plain);
 
-  test('leaves ordinary JSON payloads untouched', () => {
-    const data = { trakt: [{ item: { id: 'trakt-1' } }], anilist: [], errors: [] };
-    expect(restoredData(clientWith(upNextQueryKeys.inputs(), data))).toEqual(data);
-  });
+  expect(
+    restoredData(
+      clientWith(diaryQueryKeys.feed(['simkl'], '', ''), {
+        pages: [{ slices: {} }, { slices: {} }],
+        pageParams: [{ simkl: 1 }, { simkl: 2 }],
+      }),
+    ),
+  ).toEqual({ pages: [{ slices: {} }], pageParams: [{ simkl: 1 }] });
 
-  // A persisted ani.zip map used to restore as an object and crash episode placement.
-  test("writes only an infinite query's first page", () => {
-    const data = {
-      pages: [{ slices: {} }, { slices: {} }],
-      pageParams: [{ simkl: 1 }, { simkl: 2 }],
-    };
-    expect(restoredData(clientWith(diaryQueryKeys.feed(['simkl'], '', ''), data))).toEqual({
-      pages: [{ slices: {} }],
-      pageParams: [{ simkl: 1 }],
-    });
-  });
+  const episodes = restoredData(
+    clientWith(
+      ['mapping', 'anilist-episodes', 154587],
+      new Map([
+        [1, { season: 1, number: 1 }],
+        [2, { season: 1, number: 2 }],
+      ]),
+    ),
+  ) as Map<number, { season: number; number: number }>;
+  expect(episodes).toBeInstanceOf(Map);
+  expect(episodes.size).toBe(2);
+  expect(episodes.get(2)).toEqual({ season: 1, number: 2 });
+  expect([...episodes.values()].map((episode) => episode.season)).toEqual([1, 1]);
 
-  test('round-trips a Map instead of flattening it to {}', () => {
-    const data = new Map([
-      [1, { season: 1, number: 1 }],
-      [2, { season: 1, number: 2 }],
-    ]);
-    const restored = restoredData(clientWith(['mapping', 'anilist-episodes', 154587], data)) as Map<
-      number,
-      { season: number; number: number }
-    >;
-
-    expect(restored).toBeInstanceOf(Map);
-    expect(restored.size).toBe(2);
-    expect(restored.get(2)).toEqual({ season: 1, number: 2 });
-    expect([...restored.values()].map((episode) => episode.season)).toEqual([1, 1]);
-  });
-
-  test('survives a nested and an empty Map, and a Map beside a Set', () => {
-    const data = {
+  const nested = restoredData(
+    clientWith(['mapping', 'anilist-episodes', 1], {
       a: { b: new Map([['k', 1]]) },
       c: new Map<string, number>(),
       d: new Set(['x']),
-    };
-    const restored = restoredData(clientWith(['mapping', 'anilist-episodes', 1], data)) as {
-      a: { b: Map<string, number> };
-      c: Map<string, number>;
-      d: Set<string>;
-    };
-
-    expect(restored.a.b.get('k')).toBe(1);
-    expect(restored.c.size).toBe(0);
-    expect(restored.d.has('x')).toBe(true);
-  });
+    }),
+  ) as { a: { b: Map<string, number> }; c: Map<string, number>; d: Set<string> };
+  expect(nested.a.b.get('k')).toBe(1);
+  expect(nested.c.size).toBe(0);
+  expect(nested.d.has('x')).toBe(true);
 });
 
-describe('isPersistedQueryKey', () => {
-  test('accepts the home critical path, parameterized keys included', () => {
-    expect(isPersistedQueryKey(upNextQueryKeys.inputs())).toBe(true);
-    expect(isPersistedQueryKey(traktQueryKeys.watchedShows())).toBe(true);
-    expect(isPersistedQueryKey(traktQueryKeys.showProgress(1234))).toBe(true);
-    expect(isPersistedQueryKey(anilistQueryKeys.currentAnimeEntries())).toBe(true);
-    expect(isPersistedQueryKey(hardcoverQueryKeys.reading())).toBe(true);
-    expect(isPersistedQueryKey(anilistQueryKeys.viewer())).toBe(true);
-    expect(
-      isPersistedQueryKey(anilistQueryKeys.seasonalAnime({ season: 'SUMMER', year: 2026 })),
-    ).toBe(true);
-    expect(isPersistedQueryKey(['mapping', 'anizip', { anilistId: 1 }])).toBe(true);
-    expect(isPersistedQueryKey(['mapping', 'anilist-episodes', 1])).toBe(true);
-    expect(isPersistedQueryKey(['mapping', 'anizip-episodes', 1])).toBe(false);
-    expect(isPersistedQueryKey(letterboxdQueryKeys.watchlist('gian'))).toBe(true);
-    expect(isPersistedQueryKey(simklQueryKeys.trending('movies'))).toBe(true);
-    expect(isPersistedQueryKey(simklQueryKeys.trending('tv'))).toBe(true);
-    expect(isPersistedQueryKey(watchlistQueryKeys.inputs())).toBe(true);
-    expect(isPersistedQueryKey(diaryQueryKeys.feed(['simkl'], '', ''))).toBe(true);
-    expect(isPersistedQueryKey(letterboxdQueryKeys.lists('gian', 'liked'))).toBe(true);
-    expect(isPersistedQueryKey(letterboxdQueryKeys.slug(27205))).toBe(true);
-    expect(isPersistedQueryKey([...letterboxdQueryKeys.film('inception'), true])).toBe(true);
-    expect(
-      isPersistedQueryKey([...letterboxdQueryKeys.filmWatchesRoot(), 'gian', 'inception', null]),
-    ).toBe(true);
-  });
+test('only the home critical path persists, and streamed gathers wait for their last provider', () => {
+  for (const key of [
+    upNextQueryKeys.inputs(),
+    traktQueryKeys.watchedShows(),
+    traktQueryKeys.showProgress(1234),
+    anilistQueryKeys.currentAnimeEntries(),
+    hardcoverQueryKeys.reading(),
+    anilistQueryKeys.viewer(),
+    anilistQueryKeys.seasonalAnime({ season: 'SUMMER', year: 2026 }),
+    ['mapping', 'anizip', { anilistId: 1 }],
+    ['mapping', 'anilist-episodes', 1],
+    letterboxdQueryKeys.watchlist('gian'),
+    simklQueryKeys.trending('movies'),
+    simklQueryKeys.trending('tv'),
+    watchlistQueryKeys.inputs(),
+    diaryQueryKeys.feed(['simkl'], '', ''),
+    letterboxdQueryKeys.lists('gian', 'liked'),
+    letterboxdQueryKeys.slug(27205),
+    [...letterboxdQueryKeys.film('inception'), true],
+    [...letterboxdQueryKeys.filmWatchesRoot(), 'gian', 'inception', null],
+  ])
+    expect({ key, persisted: isPersistedQueryKey(key) }).toEqual({ key, persisted: true });
 
-  // The allowlist exists to keep the unbounded caches off disk — web's
-  // localStorage fallback has a few MB, and none of these help a cold start.
-  test('rejects the unbounded per-item and per-query caches', () => {
-    expect(isPersistedQueryKey(traktQueryKeys.search('cowboy bebop', 20))).toBe(false);
-    expect(isPersistedQueryKey(anilistQueryKeys.search('bebop', 20, 'ANIME'))).toBe(false);
-    expect(isPersistedQueryKey(traktQueryKeys.images('TV', 1))).toBe(false);
-    expect(isPersistedQueryKey(traktQueryKeys.seasons(1))).toBe(false);
-    expect(isPersistedQueryKey(['media-details', 'trakt-1'])).toBe(false);
-    expect(isPersistedQueryKey(['tmdb', 'person', 1])).toBe(false);
-    expect(isPersistedQueryKey(['mapping', 'trakt-search', 'bebop', 1998])).toBe(false);
-    expect(isPersistedQueryKey(['mapping', 'season-layout', 1, 2])).toBe(false);
-    expect(isPersistedQueryKey(diaryQueryKeys.filmPlays(['simkl'], { tmdb: 1 }))).toBe(false);
-  });
+  for (const key of [
+    ['mapping', 'anizip-episodes', 1],
+    traktQueryKeys.search('cowboy bebop', 20),
+    anilistQueryKeys.search('bebop', 20, 'ANIME'),
+    traktQueryKeys.images('TV', 1),
+    traktQueryKeys.seasons(1),
+    ['media-details', 'trakt-1'],
+    ['tmdb', 'person', 1],
+    ['mapping', 'trakt-search', 'bebop', 1998],
+    ['mapping', 'season-layout', 1, 2],
+    diaryQueryKeys.filmPlays(['simkl'], { tmdb: 1 }),
+    ['trakt', 'watched-shows-elsewhere'],
+    ['up-next'],
+    ['watchlist-elsewhere', 'inputs'],
+  ])
+    expect({ key, persisted: isPersistedQueryKey(key) }).toEqual({ key, persisted: false });
 
-  test('matches on whole segments, not string prefixes', () => {
-    expect(isPersistedQueryKey(['trakt', 'watched-shows-elsewhere'])).toBe(false);
-    expect(isPersistedQueryKey(['up-next'])).toBe(false);
-    expect(isPersistedQueryKey(['watchlist-elsewhere', 'inputs'])).toBe(false);
-  });
-});
-
-test('partial streamed gathers persist only after their final provider settles', async () => {
   const client = new QueryClient();
   for (const queryKey of [upNextQueryKeys.inputs(), watchlistQueryKeys.inputs()]) {
     const query = client

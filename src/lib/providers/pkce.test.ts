@@ -14,12 +14,9 @@ mock.module('expo-crypto', () => ({
 const { createPkcePair, deriveCodeChallenge } = await import('./pkce');
 
 describe('createPkcePair / deriveCodeChallenge', () => {
-  test('matches the RFC 7636 appendix B test vector', async () => {
+  test('derives the RFC 7636 appendix B challenge and an unreserved 43-128 char verifier', async () => {
     const challenge = await deriveCodeChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk');
     expect(challenge).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
-  });
-
-  test('generates an unreserved verifier in the 43-128 length window', async () => {
     const { verifier } = await createPkcePair();
     expect(verifier.length).toBeGreaterThanOrEqual(43);
     expect(verifier.length).toBeLessThanOrEqual(128);

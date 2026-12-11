@@ -67,7 +67,7 @@ describe('getPersonByName', () => {
     expect(details?.rows[0]?.details['anilist-1']).toBe('2026 · Theme Song Performance (OP)');
   });
 
-  test('prefers TMDB when it has a match, without touching AniList', async () => {
+  test('prefers TMDB without touching AniList, and is null when neither knows the name', async () => {
     let anilistCalls = 0;
     const details = await Effect.runPromise(
       getPersonByName(
@@ -86,10 +86,8 @@ describe('getPersonByName', () => {
 
     expect(details?.person.tmdbId).toBe(42);
     expect(anilistCalls).toBe(0);
-  });
 
-  test('is null when neither provider knows the name', async () => {
-    const details = await Effect.runPromise(
+    const nobody = await Effect.runPromise(
       getPersonByName(
         deps((url) =>
           url.includes('themoviedb') ? { results: [] } : { data: { Page: { staff: [] } } },
@@ -98,6 +96,6 @@ describe('getPersonByName', () => {
       ),
     );
 
-    expect(details).toBeNull();
+    expect(nobody).toBeNull();
   });
 });

@@ -163,19 +163,25 @@ function upcomingAt(id: number, instant: string): UpNextEntry[] {
   ).calendar;
 }
 
-describe('selectUpNextPool', () => {
-  test('does not mutate its input', () => {
-    const shows = [
-      show(1, { lastUpdated: '2026-07-01T00:00:00.000Z' }),
-      show(2, { lastUpdated: '2026-07-09T00:00:00.000Z' }),
-    ];
-    selectUpNextPool(shows);
-    expect(shows[0].externalIds.trakt).toBe(1);
-  });
-});
+function simklShow(
+  simklId: number,
+  overrides: Partial<NormalizedMediaItem> = {},
+): NormalizedMediaItem {
+  return {
+    id: `simkl-${simklId}`,
+    title: `Simkl Show ${simklId}`,
+    coverImage: '',
+    type: 'TV',
+    currentProgress: 4,
+    progressUnit: 'episode',
+    lastUpdated: '2026-07-21T12:00:00.000Z',
+    externalIds: { simkl: simklId },
+    ...overrides,
+  };
+}
 
 describe('computeUpNext — Trakt shows', () => {
-  test('a show behind by three episodes yields one entry, for the next one', () => {
+  test('a progress pointer yields one Continue Watching entry only once its episode has aired', () => {
     const data = computeUpNext(
       inputs({
         progress: [
@@ -197,40 +203,52 @@ describe('computeUpNext — Trakt shows', () => {
       status: 'aired',
       episode: { season: 2, number: 3, title: 'The Third', runtime: 48 },
     });
-  });
 
-  test('an unaired pooled pointer no longer contributes a Calendar entry', () => {
-    const data = computeUpNext(
+    for (const progress of [
+      progressInput(show(2), {
+        season: 3,
+        number: 1,
+        firstAired: localInstant(2026, 7, 25, 21, 0),
+      }),
+      progressInput(show(3)),
+      progressInput(show(4), { season: 1, number: 9, firstAired: null }),
+    ]) {
+      const excluded = computeUpNext(inputs({ progress: [progress] }), NOW);
+      expect(excluded.continueWatching).toHaveLength(0);
+      expect(excluded.calendar).toHaveLength(0);
+    }
+
+    expect(
+      computeUpNext(
+        inputs({ calendar: [calendarInput(show(7), { season: 1, number: 2, firstAired: null })] }),
+        NOW,
+      ).calendar,
+    ).toEqual([]);
+
+    const behind = computeUpNext(
       inputs({
         progress: [
-          progressInput(show(2), {
-            season: 3,
-            number: 1,
-            firstAired: localInstant(2026, 7, 25, 21, 0),
-          }),
+          progressInput(
+            show(70),
+            { season: 1, number: 5, firstAired: localInstant(2026, 7, 20) },
+            { episodesBehind: 3 },
+          ),
+          progressInput(
+            show(71),
+            { season: 1, number: 5, firstAired: localInstant(2026, 7, 20) },
+            { episodesBehind: 0 },
+          ),
         ],
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(0);
-  });
-
-  test('an ended or unscheduled show (no next_episode) is excluded', () => {
-    const data = computeUpNext(inputs({ progress: [progressInput(show(3))] }), NOW);
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(0);
-  });
-
-  test('a next episode with no air date at all is excluded from both', () => {
-    const data = computeUpNext(
-      inputs({
-        progress: [progressInput(show(4), { season: 1, number: 9, firstAired: null })],
-      }),
-      NOW,
+    const byTrakt = new Map(
+      behind.continueWatching.map((entry) => [entry.item.externalIds.trakt, entry]),
     );
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(0);
+    expect(byTrakt.get(70)).toMatchObject({ episodesBehind: 3 });
+    const zero = byTrakt.get(71);
+    expect(zero?.kind).toBe('episode');
+    expect(zero?.kind === 'episode' ? zero.episodesBehind : null).toBeUndefined();
   });
 
   test('Continue Watching leads with new episodes, then most recently watched', () => {
@@ -269,8 +287,8 @@ describe('computeUpNext — Trakt shows', () => {
 });
 
 describe('computeUpNext — the Trakt my-calendars source (U4/KTD-2)', () => {
-  test('an airing the calendar reports for earlier today is not Continue Watching', () => {
-    const data = computeUpNext(
+  test('Calendar holds airings from now through six days out, never earlier today or beyond', () => {
+    const earlier = computeUpNext(
       inputs({
         calendar: [
           calendarInput(show(102, { currentProgress: 0 }), {
@@ -282,45 +300,15 @@ describe('computeUpNext — the Trakt my-calendars source (U4/KTD-2)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(0);
-  });
-
-  test('an episode further out than the window is not in Calendar', () => {
-    const data = computeUpNext(
-      inputs({
-        calendar: [
-          calendarInput(show(103), {
-            season: 1,
-            number: 2,
-            firstAired: localInstant(2026, 7, 30, 12, 0),
-          }),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.calendar).toHaveLength(0);
-  });
-
-  test('the window includes six days out, its documented maximum', () => {
-    const data = computeUpNext(
-      inputs({
-        calendar: [
-          calendarInput(show(104), {
-            season: 1,
-            number: 2,
-            firstAired: localInstant(2026, 7, 29, 12, 0),
-          }),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.calendar).toHaveLength(1);
+    expect(earlier.continueWatching).toHaveLength(0);
+    expect(earlier.calendar).toHaveLength(0);
+    expect(upcoming(103, 7, 30)).toHaveLength(0);
+    expect(upcoming(104, 7, 29)).toHaveLength(1);
   });
 });
 
 describe('computeUpNext — film releases (U5/R3)', () => {
-  test('one film yields one entry per release kind, labelled distinctly', () => {
+  test('a film yields one labelled entry per release kind from today on, uncollapsed without a TMDB id', () => {
     const item = film(300, { externalIds: { trakt: 300, tmdb: 5000 } });
     const data = computeUpNext(
       inputs({
@@ -341,11 +329,41 @@ describe('computeUpNext — film releases (U5/R3)', () => {
       'trakt-300-digital',
     ]);
     expect(data.calendar.map(entryLabel)).toEqual(['In theaters', 'Streaming']);
+
+    const noTmdb = computeUpNext(
+      inputs({
+        releases: [
+          releaseInput(film(302), 'theatrical', '2026-07-24'),
+          releaseInput(film(303), 'theatrical', '2026-07-24'),
+        ],
+      }),
+      NOW,
+    );
+    expect(noTmdb.calendar).toHaveLength(2);
+
+    const past = computeUpNext(
+      inputs({
+        releases: [
+          releaseInput(film(304), 'theatrical', '2026-07-22'),
+          releaseInput(film(305), 'digital', '2026-07-01'),
+        ],
+      }),
+      NOW,
+    );
+    expect(past.calendar).toEqual([]);
+    expect(past.continueWatching).toEqual([]);
+
+    const today = computeUpNext(
+      inputs({ releases: [releaseInput(film(306), 'theatrical', '2026-07-23')] }),
+      NOW,
+    );
+    expect(today.calendar).toHaveLength(1);
+    expect(today.continueWatching).toEqual([]);
   });
 
-  test('a duplicate theatrical row across sources collapses, the digital one survives', () => {
+  test('duplicate releases collapse per kind, never into episodes, and Calendar sorts by instant', () => {
     const ids = { trakt: 301, tmdb: 5001 };
-    const data = computeUpNext(
+    const collapsed = computeUpNext(
       inputs({
         releases: [
           releaseInput(
@@ -364,55 +382,17 @@ describe('computeUpNext — film releases (U5/R3)', () => {
       }),
       NOW,
     );
-    expect(data.calendar.map(releaseOf).map((release) => release.kind)).toEqual([
+    expect(collapsed.calendar.map(releaseOf).map((release) => release.kind)).toEqual([
       'theatrical',
       'digital',
     ]);
-    expect(data.calendar[0].source).toBe('letterboxd');
-    expect(data.calendar.map((entry) => entry.twinIds)).toEqual([
+    expect(collapsed.calendar[0].source).toBe('letterboxd');
+    expect(collapsed.calendar.map((entry) => entry.twinIds)).toEqual([
       ['trakt-301'],
       ['letterboxd-film-301'],
     ]);
-  });
 
-  test('a film with no TMDB id is never collapsed against another', () => {
-    const data = computeUpNext(
-      inputs({
-        releases: [
-          releaseInput(film(302), 'theatrical', '2026-07-24'),
-          releaseInput(film(303), 'theatrical', '2026-07-24'),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.calendar).toHaveLength(2);
-  });
-
-  test('a film released before today contributes nothing', () => {
-    const data = computeUpNext(
-      inputs({
-        releases: [
-          releaseInput(film(304), 'theatrical', '2026-07-22'),
-          releaseInput(film(305), 'digital', '2026-07-01'),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.calendar).toEqual([]);
-    expect(data.continueWatching).toEqual([]);
-  });
-
-  test('a film released today still shows on the today cell', () => {
-    const data = computeUpNext(
-      inputs({ releases: [releaseInput(film(306), 'theatrical', '2026-07-23')] }),
-      NOW,
-    );
-    expect(data.calendar).toHaveLength(1);
-    expect(data.continueWatching).toEqual([]);
-  });
-
-  test('Calendar interleaves releases and episodes strictly by instant', () => {
-    const data = computeUpNext(
+    const interleaved = computeUpNext(
       inputs({
         calendar: [
           calendarInput(show(310), {
@@ -433,16 +413,92 @@ describe('computeUpNext — film releases (U5/R3)', () => {
       }),
       NOW,
     );
-    expect(data.calendar.map((entry) => entry.item.externalIds.trakt)).toEqual([
+    expect(interleaved.calendar.map((entry) => entry.item.externalIds.trakt)).toEqual([
       313, 310, 312, 311,
+    ]);
+
+    const sharedTmdb = computeUpNext(
+      inputs({
+        calendar: [
+          calendarInput(
+            simklShow(1, { externalIds: { simkl: 1, tmdb: 700 } }),
+            { season: 1, number: 2, firstAired: localInstant(2026, 7, 25, 12) },
+            { source: 'simkl' },
+          ),
+          calendarInput(show(2, { externalIds: { trakt: 2, tmdb: 701 } }), {
+            season: 1,
+            number: 2,
+            firstAired: localInstant(2026, 7, 25, 12),
+          }),
+        ],
+        releases: [
+          releaseInput(
+            film(10, { externalIds: { trakt: 10, tmdb: 700 } }),
+            'digital',
+            '2026-07-26',
+          ),
+          releaseInput(
+            film(11, { id: 'simkl-11', externalIds: { simkl: 11, tmdb: 701 } }),
+            'digital',
+            '2026-07-27',
+            'simkl',
+          ),
+          releaseInput(
+            film(12, { externalIds: { trakt: 12, tmdb: 702 } }),
+            'theatrical',
+            '2026-07-28',
+          ),
+        ],
+        anilist: [
+          anilistInput(anime(3), {
+            nextAiring: { episode: 6, airingAt: localInstant(2026, 7, 25, 9) },
+            tmdbId: 702,
+          }),
+        ],
+      }),
+      NOW,
+    );
+    expect(sharedTmdb.calendar.map((entry) => entry.id)).toEqual([
+      'anilist-3-e6',
+      'simkl-1-s1e2',
+      'trakt-2-s1e2',
+      'trakt-10-digital',
+      'simkl-11-digital',
+      'trakt-12-theatrical',
+    ]);
+
+    const untouched = computeUpNext(
+      inputs({
+        calendar: [
+          calendarInput(show(20), { season: 1, number: 2, firstAired: localInstant(2026, 7, 25) }),
+        ],
+        releases: [
+          releaseInput(
+            film(21, { externalIds: { trakt: 21, tmdb: 900 } }),
+            'theatrical',
+            '2026-07-26',
+          ),
+          releaseInput(
+            film(22, { id: 'simkl-22', externalIds: { simkl: 22, tmdb: 900 } }),
+            'theatrical',
+            '2026-07-26',
+            'simkl',
+          ),
+        ],
+      }),
+      NOW,
+    );
+    expect(untouched.calendar.map((entry) => [entry.id, entry.twinIds])).toEqual([
+      ['trakt-20-s1e2', undefined],
+      ['trakt-21-theatrical', ['simkl-22']],
     ]);
   });
 });
 
 describe('computeUpNext — timezone boundaries (todos/006)', () => {
-  test('aired in the origin timezone but not locally stays upcoming', () => {
+  test('aired means the instant passed locally; a date-only air date is local midnight', () => {
     const now = new Date('2026-07-23T23:00:00.000Z');
-    const data = computeUpNext(
+    const origin = computeUpNext(
       inputs({
         progress: [
           progressInput(show(11), {
@@ -461,12 +517,10 @@ describe('computeUpNext — timezone boundaries (todos/006)', () => {
       }),
       now,
     );
-    expect(data.continueWatching.map((entry) => entry.item.externalIds.trakt)).toEqual([11]);
-    expect(data.calendar.map((entry) => entry.item.externalIds.trakt)).toEqual([12]);
-  });
+    expect(origin.continueWatching.map((entry) => entry.item.externalIds.trakt)).toEqual([11]);
+    expect(origin.calendar.map((entry) => entry.item.externalIds.trakt)).toEqual([12]);
 
-  test('an instant that already passed counts as aired across a date-line boundary', () => {
-    const data = computeUpNext(
+    const dateLine = computeUpNext(
       inputs({
         progress: [
           progressInput(show(13), {
@@ -478,25 +532,23 @@ describe('computeUpNext — timezone boundaries (todos/006)', () => {
       }),
       new Date('2026-07-23T21:00:00.000Z'),
     );
-    expect(data.continueWatching).toHaveLength(1);
-    expect(data.calendar).toHaveLength(0);
-  });
+    expect(dateLine.continueWatching).toHaveLength(1);
+    expect(dateLine.calendar).toHaveLength(0);
 
-  test('a date-only air date is read as local midnight, not UTC midnight', () => {
-    const data = computeUpNext(
+    const dateOnly = computeUpNext(
       inputs({
         calendar: [calendarInput(show(14), { season: 1, number: 2, firstAired: '2026-07-24' })],
       }),
       NOW,
     );
-    expect(data.calendar).toHaveLength(1);
-    expect(data.continueWatching).toHaveLength(0);
+    expect(dateOnly.calendar).toHaveLength(1);
+    expect(dateOnly.continueWatching).toHaveLength(0);
   });
 });
 
 describe('computeUpNext — AniList entries (KTD-3)', () => {
-  test('a back episode below the airing pointer counts as aired without an instant', () => {
-    const data = computeUpNext(
+  test('with an airing pointer, back episodes are aired, the frontier waits for its instant, past it is unknowable', () => {
+    const back = computeUpNext(
       inputs({
         anilist: [
           anilistInput(anime(1, { currentProgress: 5 }), {
@@ -507,19 +559,17 @@ describe('computeUpNext — AniList entries (KTD-3)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(1);
-    expect(data.continueWatching[0]).toMatchObject({
+    expect(back.continueWatching).toHaveLength(1);
+    expect(back.continueWatching[0]).toMatchObject({
       source: 'anilist',
       status: 'aired',
       episode: { number: 6 },
       episodesBehind: 3,
     });
-    expect(episodeOf(data.continueWatching[0]).season).toBeUndefined();
-    expect(episodeOf(data.continueWatching[0]).firstAired).toBeUndefined();
-  });
+    expect(episodeOf(back.continueWatching[0]).season).toBeUndefined();
+    expect(episodeOf(back.continueWatching[0]).firstAired).toBeUndefined();
 
-  test('the frontier episode is gated by its airing instant', () => {
-    const data = computeUpNext(
+    const frontier = computeUpNext(
       inputs({
         anilist: [
           anilistInput(anime(2, { currentProgress: 5 }), {
@@ -530,13 +580,11 @@ describe('computeUpNext — AniList entries (KTD-3)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(1);
-    expect(episodeOf(data.calendar[0]).number).toBe(6);
-  });
+    expect(frontier.continueWatching).toHaveLength(0);
+    expect(frontier.calendar).toHaveLength(1);
+    expect(episodeOf(frontier.calendar[0]).number).toBe(6);
 
-  test('past the pointer is unknowable and excluded', () => {
-    const data = computeUpNext(
+    const past = computeUpNext(
       inputs({
         anilist: [
           anilistInput(anime(4, { currentProgress: 6 }), {
@@ -547,54 +595,69 @@ describe('computeUpNext — AniList entries (KTD-3)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(0);
-  });
+    expect(past.continueWatching).toHaveLength(0);
+    expect(past.calendar).toHaveLength(0);
 
-  test('no pointer + a known total → aired while episodes remain', () => {
-    const data = computeUpNext(
-      inputs({
-        anilist: [anilistInput(anime(5, { currentProgress: 3 }), { totalEpisodes: 12 })],
-      }),
-      NOW,
-    );
-    expect(data.continueWatching).toHaveLength(1);
-    expect(episodeOf(data.continueWatching[0])).toEqual({ number: 4 });
-    expect(data.continueWatching[0]).toMatchObject({ episodesBehind: 9 });
-  });
-
-  test('no pointer + caught up to the total → excluded', () => {
-    const data = computeUpNext(
-      inputs({
-        anilist: [anilistInput(anime(6, { currentProgress: 12 }), { totalEpisodes: 12 })],
-      }),
-      NOW,
-    );
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(0);
-  });
-
-  test('hiatus (no pointer, no total) is excluded rather than guessed', () => {
-    const data = computeUpNext(
-      inputs({ anilist: [anilistInput(anime(7, { currentProgress: 3 }))] }),
-      NOW,
-    );
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(0);
-  });
-
-  test('anime films have no next episode and are excluded', () => {
-    const data = computeUpNext(
+    const aired = computeUpNext(
       inputs({
         anilist: [
-          anilistInput(anime(8, { currentProgress: 0, isFilm: true }), {
-            totalEpisodes: 1,
+          anilistInput(anime(74), {
+            nextAiring: { episode: 6, airingAt: localInstant(2026, 7, 22, 20) },
+            totalEpisodes: 12,
           }),
         ],
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(0);
+    expect(aired.continueWatching[0]).toMatchObject({ episodesBehind: 1 });
+  });
+
+  test('without a pointer, a known total decides; a hiatus or a film is excluded rather than guessed', () => {
+    const remaining = computeUpNext(
+      inputs({
+        anilist: [anilistInput(anime(5, { currentProgress: 3 }), { totalEpisodes: 12 })],
+      }),
+      NOW,
+    );
+    expect(remaining.continueWatching).toHaveLength(1);
+    expect(episodeOf(remaining.continueWatching[0])).toEqual({ number: 4 });
+    expect(remaining.continueWatching[0]).toMatchObject({ episodesBehind: 9 });
+
+    for (const entry of [
+      anilistInput(anime(6, { currentProgress: 12 }), { totalEpisodes: 12 }),
+      anilistInput(anime(7, { currentProgress: 3 })),
+    ]) {
+      const excluded = computeUpNext(inputs({ anilist: [entry] }), NOW);
+      expect(excluded.continueWatching).toHaveLength(0);
+      expect(excluded.calendar).toHaveLength(0);
+    }
+
+    expect(
+      computeUpNext(
+        inputs({
+          anilist: [
+            anilistInput(anime(8, { currentProgress: 0, isFilm: true }), { totalEpisodes: 1 }),
+          ],
+        }),
+        NOW,
+      ).continueWatching,
+    ).toHaveLength(0);
+
+    const edges = computeUpNext(
+      inputs({
+        anilist: [
+          anilistInput(anime(1, { currentProgress: 11 }), { totalEpisodes: 12 }),
+          anilistInput(anime(2), {
+            nextAiring: { episode: 6, airingAt: localInstant(2026, 7, 22, 20) },
+          }),
+        ],
+      }),
+      NOW,
+    );
+    expect(edges.continueWatching.map((entry) => entry.id).sort()).toEqual([
+      'anilist-1-e12',
+      'anilist-2-e6',
+    ]);
   });
 });
 
@@ -672,8 +735,8 @@ describe('computeUpNext — AniList PLANNING entries (KTD-3)', () => {
     }
   });
 
-  test('a PLANNING series already mid-run is excluded from both sections', () => {
-    const data = computeUpNext(
+  test('a planned entry shows only around a known premiere, and a gated one leaves its Trakt twin standing', () => {
+    const midRun = computeUpNext(
       inputs({
         anilist: [
           anilistInput(anime(31, { currentProgress: 0 }), {
@@ -685,12 +748,10 @@ describe('computeUpNext — AniList PLANNING entries (KTD-3)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(0);
-    expect(data.calendar).toHaveLength(0);
-  });
+    expect(midRun.continueWatching).toHaveLength(0);
+    expect(midRun.calendar).toHaveLength(0);
 
-  test('a gated PLANNING entry leaves its Trakt twin standing', () => {
-    const data = computeUpNext(
+    const twin = computeUpNext(
       inputs({
         progress: [
           progressInput(show(34, { externalIds: { trakt: 34, tmdb: 777 } }), {
@@ -710,22 +771,66 @@ describe('computeUpNext — AniList PLANNING entries (KTD-3)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(1);
-    expect(data.continueWatching[0].source).toBe('trakt');
+    expect(twin.continueWatching).toHaveLength(1);
+    expect(twin.continueWatching[0].source).toBe('trakt');
+
+    const dropped = computeUpNext(
+      inputs({
+        anilist: [
+          anilistInput(anime(3, { isFilm: true, currentProgress: 0 }), { status: 'PLANNING' }),
+          anilistInput(anime(4, { currentProgress: 0 }), {
+            status: 'PLANNING',
+            totalEpisodes: 12,
+          }),
+          anilistInput(anime(5, { currentProgress: 0 }), {
+            status: 'PLANNING',
+            totalEpisodes: 12,
+            firstAired: localInstant(2026, 7, 30),
+          }),
+          anilistInput(anime(6, { currentProgress: 0 }), {
+            status: 'PLANNING',
+            nextAiring: { episode: 2, airingAt: localInstant(2026, 7, 22) },
+          }),
+        ],
+      }),
+      NOW,
+    );
+    expect(dropped).toEqual({ continueWatching: [], calendar: [] });
+
+    const pointerPremiere = computeUpNext(
+      inputs({
+        anilist: [
+          anilistInput(anime(7, { currentProgress: 0 }), {
+            status: 'PLANNING',
+            nextAiring: { episode: 1, airingAt: localInstant(2026, 7, 22) },
+          }),
+        ],
+      }),
+      NOW,
+    );
+    expect(pointerPremiere.continueWatching.map((entry) => entry.id)).toEqual(['anilist-7-e1']);
   });
 });
 
-describe('computeUpNext — cross-provider dedupe (R5)', () => {
-  const AIRED = localInstant(2026, 7, 21, 12, 0);
+describe('computeUpNext — cross-provider identity (R5, plan 0034 U9.5)', () => {
+  test('identity keys join AniList with tracker copies, AniList winning; unmatched ids leave both standing', () => {
+    expect(identityKeys({ tmdb: 1, tvdb: 2, imdb: 'tt3', mal: 4, anilist: 5 })).toEqual([
+      'tmdb:1',
+      'tvdb:2',
+      'imdb:tt3',
+      'mal:4',
+      'anilist:5',
+    ]);
+    expect(identityKeys({ trakt: 9 })).toEqual([]);
 
-  test('the same TMDB id from both providers yields one AniList-sourced entry', () => {
-    const data = computeUpNext(
+    const aired = localInstant(2026, 7, 21, 12, 0);
+    const joined = computeUpNext(
       inputs({
         progress: [
           progressInput(show(20, { externalIds: { trakt: 20, tmdb: 555 } }), {
             season: 1,
             number: 3,
-            firstAired: AIRED,
+            firstAired: aired,
           }),
         ],
         anilist: [
@@ -737,51 +842,98 @@ describe('computeUpNext — cross-provider dedupe (R5)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(1);
-    expect(data.continueWatching[0].source).toBe('anilist');
-    expect(data.continueWatching[0].twinIds).toEqual(['trakt-20']);
-    expect(episodeOf(data.continueWatching[0]).number).toBe(6);
-    expect(data.continueWatching[0].item.externalIds.trakt).toBeUndefined();
-  });
+    expect(joined.continueWatching).toHaveLength(1);
+    expect(joined.continueWatching[0].source).toBe('anilist');
+    expect(joined.continueWatching[0].twinIds).toEqual(['trakt-20']);
+    expect(episodeOf(joined.continueWatching[0]).number).toBe(6);
+    expect(joined.continueWatching[0].item.externalIds.trakt).toBeUndefined();
 
-  test('an unresolvable TMDB id leaves the duplicate standing (best-effort)', () => {
-    const data = computeUpNext(
+    const unresolved = computeUpNext(
       inputs({
         progress: [
           progressInput(show(21, { externalIds: { trakt: 21, tmdb: 777 } }), {
             season: 1,
             number: 3,
-            firstAired: AIRED,
+            firstAired: aired,
           }),
         ],
         anilist: [anilistInput(anime(21, { currentProgress: 5 }), { totalEpisodes: 24 })],
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(2);
+    expect(unresolved.continueWatching).toHaveLength(2);
+
+    const ownTmdb = computeUpNext(
+      inputs({
+        progress: [
+          progressInput(show(8, { externalIds: { trakt: 8, tmdb: 600 } }), {
+            season: 1,
+            number: 3,
+            firstAired: aired,
+          }),
+          progressInput(show(9, { externalIds: { trakt: 9, tmdb: 601 } }), {
+            season: 1,
+            number: 3,
+            firstAired: aired,
+          }),
+        ],
+        anilist: [
+          anilistInput(anime(8, { externalIds: { anilist: 8, mal: 80, tmdb: 600 } }), {
+            totalEpisodes: 24,
+          }),
+        ],
+      }),
+      NOW,
+    );
+    const anilistEntry = ownTmdb.continueWatching.find((entry) => entry.source === 'anilist');
+    expect(anilistEntry?.twinIds).toEqual(['trakt-8']);
+    expect(anilistEntry?.item.externalIds).toEqual({ anilist: 8, mal: 80, tmdb: 600 });
+    expect(ownTmdb.continueWatching.map((entry) => entry.item.id).sort()).toEqual([
+      'anilist-8',
+      'trakt-9',
+    ]);
+
+    for (const ids of [{ mal: 55555 }, { anilist: 901 }]) {
+      const item = anime(901, { externalIds: { anilist: 901, mal: 55555 } });
+      const data = computeUpNext(
+        inputs({
+          anilist: [
+            anilistInput(item, {
+              nextAiring: { episode: 6, airingAt: localInstant(2026, 7, 25, 9, 30) },
+              totalEpisodes: 12,
+            }),
+          ],
+          calendar: [
+            calendarInput(
+              simklShow(9901, {
+                title: 'Saga of Tanya the Evil Season 2',
+                externalIds: { simkl: 9901, tmdb: 283428, tvdb: 459627, ...ids },
+              }),
+              { number: 5, firstAired: localInstant(2026, 7, 25, 9, 30) },
+              { source: 'simkl' },
+            ),
+          ],
+        }),
+        NOW,
+      );
+      expect(data.calendar).toHaveLength(1);
+      expect(data.calendar[0].source).toBe('anilist');
+      expect(data.calendar[0].item.externalIds).toEqual({
+        anilist: 901,
+        mal: 55555,
+        simkl: 9901,
+        tmdb: 283428,
+        tvdb: 459627,
+      });
+      expect(episodeOf(data.calendar[0]).number).toBe(6);
+      expect(item.externalIds).toEqual({ anilist: 901, mal: 55555 });
+    }
   });
 });
 
-function simklShow(
-  simklId: number,
-  overrides: Partial<NormalizedMediaItem> = {},
-): NormalizedMediaItem {
-  return {
-    id: `simkl-${simklId}`,
-    title: `Simkl Show ${simklId}`,
-    coverImage: '',
-    type: 'TV',
-    currentProgress: 4,
-    progressUnit: 'episode',
-    lastUpdated: '2026-07-21T12:00:00.000Z',
-    externalIds: { simkl: simklId },
-    ...overrides,
-  };
-}
-
-describe('computeUpNext — Simkl progress leg (plan 0034 U8/R9)', () => {
-  test('a null-date pointer proven aired by counts degrades to a progress-only entry', () => {
-    const data = computeUpNext(
+describe('computeUpNext — Simkl legs and cross-tracker dedupe (plan 0034 U8/R9, KTD-4, KTD-10/R10)', () => {
+  test('Simkl pointers and airings land like Trakt ones, and a shared TMDB id dedupes per section', () => {
+    const undated = computeUpNext(
       inputs({
         progress: [
           progressInput(
@@ -793,13 +945,11 @@ describe('computeUpNext — Simkl progress leg (plan 0034 U8/R9)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(1);
-    expect(episodeOf(data.continueWatching[0]).firstAired).toBeUndefined();
-    expect(data.calendar).toHaveLength(0);
-  });
+    expect(undated.continueWatching).toHaveLength(1);
+    expect(episodeOf(undated.continueWatching[0]).firstAired).toBeUndefined();
+    expect(undated.calendar).toHaveLength(0);
 
-  test('a Simkl anime pointer carries no season, and the id reflects it', () => {
-    const data = computeUpNext(
+    const seasonless = computeUpNext(
       inputs({
         progress: [
           progressInput(
@@ -810,16 +960,11 @@ describe('computeUpNext — Simkl progress leg (plan 0034 U8/R9)', () => {
         ],
       }),
       NOW,
-    );
-    const entry = data.continueWatching[0];
-    expect(episodeOf(entry).season).toBeUndefined();
-    expect(entry.id).toBe('simkl-905-e13');
-  });
-});
+    ).continueWatching[0];
+    expect(episodeOf(seasonless).season).toBeUndefined();
+    expect(seasonless.id).toBe('simkl-905-e13');
 
-describe('computeUpNext — Simkl calendar leg (plan 0034 KTD-4)', () => {
-  test('an upcoming tracked airing reaches Calendar, finale flag intact', () => {
-    const data = computeUpNext(
+    const finale = computeUpNext(
       inputs({
         calendar: [
           calendarInput(
@@ -836,52 +981,45 @@ describe('computeUpNext — Simkl calendar leg (plan 0034 KTD-4)', () => {
       }),
       NOW,
     );
-    expect(data.calendar).toHaveLength(1);
-    expect(data.calendar[0]).toMatchObject({
+    expect(finale.calendar).toHaveLength(1);
+    expect(finale.calendar[0]).toMatchObject({
       source: 'simkl',
       status: 'upcoming',
       episode: { season: 2, number: 10, finale: 'season' },
     });
-    expect(data.continueWatching).toHaveLength(0);
-  });
-});
+    expect(finale.continueWatching).toHaveLength(0);
 
-describe('computeUpNext — cross-tracker dedupe (plan 0034 KTD-10/R10)', () => {
-  const TRAKT_AIRED = localInstant(2026, 7, 21, 12, 0);
-  const SIMKL_AIRED = localInstant(2026, 7, 22, 21, 0);
-
-  test('the same show on both trackers yields one row, with Simkl’s air time', () => {
-    const data = computeUpNext(
+    const traktAired = localInstant(2026, 7, 21, 12, 0);
+    const simklAired = localInstant(2026, 7, 22, 21, 0);
+    const both = computeUpNext(
       inputs({
         progress: [
           progressInput(show(80, { externalIds: { trakt: 80, tmdb: 6000 } }), {
             season: 1,
             number: 3,
-            firstAired: TRAKT_AIRED,
+            firstAired: traktAired,
           }),
           progressInput(
             simklShow(980, { externalIds: { simkl: 980, tmdb: 6000 } }),
-            { season: 1, number: 3, firstAired: SIMKL_AIRED },
+            { season: 1, number: 3, firstAired: simklAired },
             { source: 'simkl' },
           ),
         ],
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(1);
-    expect(data.continueWatching[0].source).toBe('simkl');
-    expect(data.continueWatching[0].twinIds).toEqual(['trakt-80']);
-    expect(episodeOf(data.continueWatching[0]).firstAired).toBe(SIMKL_AIRED);
-  });
+    expect(both.continueWatching).toHaveLength(1);
+    expect(both.continueWatching[0].source).toBe('simkl');
+    expect(both.continueWatching[0].twinIds).toEqual(['trakt-80']);
+    expect(episodeOf(both.continueWatching[0]).firstAired).toBe(simklAired);
 
-  test('precedence is per section: a Simkl upcoming row leaves Trakt’s aired row standing', () => {
-    const data = computeUpNext(
+    const perSection = computeUpNext(
       inputs({
         progress: [
           progressInput(show(82, { externalIds: { trakt: 82, tmdb: 6002 } }), {
             season: 1,
             number: 3,
-            firstAired: TRAKT_AIRED,
+            firstAired: traktAired,
           }),
         ],
         calendar: [
@@ -894,73 +1032,30 @@ describe('computeUpNext — cross-tracker dedupe (plan 0034 KTD-10/R10)', () => 
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(1);
-    expect(data.continueWatching[0].source).toBe('trakt');
-    expect(data.calendar).toHaveLength(1);
-    expect(data.calendar[0].source).toBe('simkl');
-  });
+    expect(perSection.continueWatching).toHaveLength(1);
+    expect(perSection.continueWatching[0].source).toBe('trakt');
+    expect(perSection.calendar).toHaveLength(1);
+    expect(perSection.calendar[0].source).toBe('simkl');
 
-  test('no TMDB id leaves the duplicate standing (best-effort, like R5)', () => {
-    const data = computeUpNext(
+    const noTmdb = computeUpNext(
       inputs({
         progress: [
-          progressInput(show(83), { season: 1, number: 3, firstAired: TRAKT_AIRED }),
+          progressInput(show(83), { season: 1, number: 3, firstAired: traktAired }),
           progressInput(
             simklShow(983),
-            { season: 1, number: 3, firstAired: SIMKL_AIRED },
+            { season: 1, number: 3, firstAired: simklAired },
             { source: 'simkl' },
           ),
         ],
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(2);
-  });
-});
-
-describe('computeUpNext — cross-provider identity join (plan 0034 U9.5)', () => {
-  test.each([
-    { identity: 'MAL', ids: { mal: 55555 } },
-    { identity: 'AniList', ids: { anilist: 901 } },
-  ])('a shared $identity entry keeps the AniList card with the tracker’s write ids', ({ ids }) => {
-    const item = anime(901, { externalIds: { anilist: 901, mal: 55555 } });
-    const data = computeUpNext(
-      inputs({
-        anilist: [
-          anilistInput(item, {
-            nextAiring: { episode: 6, airingAt: localInstant(2026, 7, 25, 9, 30) },
-            totalEpisodes: 12,
-          }),
-        ],
-        calendar: [
-          calendarInput(
-            simklShow(9901, {
-              title: 'Saga of Tanya the Evil Season 2',
-              externalIds: { simkl: 9901, tmdb: 283428, tvdb: 459627, ...ids },
-            }),
-            { number: 5, firstAired: localInstant(2026, 7, 25, 9, 30) },
-            { source: 'simkl' },
-          ),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.calendar).toHaveLength(1);
-    expect(data.calendar[0].source).toBe('anilist');
-    expect(data.calendar[0].item.externalIds).toEqual({
-      anilist: 901,
-      mal: 55555,
-      simkl: 9901,
-      tmdb: 283428,
-      tvdb: 459627,
-    });
-    expect(episodeOf(data.calendar[0]).number).toBe(6);
-    expect(item.externalIds).toEqual({ anilist: 901, mal: 55555 });
+    expect(noTmdb.continueWatching).toHaveLength(2);
   });
 });
 
 describe('calendarWeek — the week strip buckets (U8)', () => {
-  test("today's already-aired episodes land on the today cell (not just upcoming)", () => {
+  test('seven local-day cells from today, holding today’s aired episodes and date-only releases', () => {
     const data = computeUpNext(
       inputs({
         progress: [
@@ -968,6 +1063,11 @@ describe('calendarWeek — the week strip buckets (U8)', () => {
             season: 1,
             number: 3,
             firstAired: localInstant(2026, 7, 23, 9, 0),
+          }),
+          progressInput(show(52), {
+            season: 1,
+            number: 3,
+            firstAired: localInstant(2026, 7, 21, 12, 0),
           }),
         ],
         calendar: [
@@ -980,41 +1080,21 @@ describe('calendarWeek — the week strip buckets (U8)', () => {
       }),
       NOW,
     );
-    expect(data.continueWatching).toHaveLength(1);
+    expect(data.continueWatching).toHaveLength(2);
     expect(data.calendar).toHaveLength(1);
-
     const week = calendarWeek([...data.continueWatching, ...data.calendar], NOW);
     expect(week[0].entries.map((e) => e.item.externalIds.trakt)).toEqual([50]);
     expect(week[2].entries.map((e) => e.item.externalIds.trakt)).toEqual([51]);
-  });
-
-  test('an episode aired on a previous day has no cell in the future strip', () => {
-    const data = computeUpNext(
-      inputs({
-        progress: [
-          progressInput(show(52), {
-            season: 1,
-            number: 3,
-            firstAired: localInstant(2026, 7, 21, 12, 0),
-          }),
-        ],
-      }),
-      NOW,
+    expect(week.flatMap((day) => day.entries).map((e) => e.item.externalIds.trakt)).not.toContain(
+      52,
     );
-    expect(data.continueWatching).toHaveLength(1);
-    const week = calendarWeek([...data.continueWatching, ...data.calendar], NOW);
-    expect(week.every((day) => day.entries.length === 0)).toBe(true);
-  });
 
-  test('the week always has one cell per window day, empty ones included', () => {
-    const week = calendarWeek(upcoming(40, 7, 25), NOW);
-    expect(week).toHaveLength(7);
-    expect(week.map((day) => day.label).slice(0, 3)).toEqual(['Today', 'Tomorrow', 'Saturday']);
-    expect(week[2].entries).toHaveLength(1);
-    expect(week[0].entries).toEqual([]);
-  });
+    const sparse = calendarWeek(upcoming(40, 7, 25), NOW);
+    expect(sparse).toHaveLength(7);
+    expect(sparse.map((day) => day.label).slice(0, 3)).toEqual(['Today', 'Tomorrow', 'Saturday']);
+    expect(sparse[2].entries).toHaveLength(1);
+    expect(sparse[0].entries).toEqual([]);
 
-  test('a date-only film release buckets on its local day, not the UTC one', () => {
     const release: UpNextEntry = {
       kind: 'release',
       id: 'trakt-60-theatrical',
@@ -1023,71 +1103,38 @@ describe('calendarWeek — the week strip buckets (U8)', () => {
       status: 'upcoming',
       source: 'trakt',
     };
-    const week = calendarWeek([release], NOW);
-    expect(week[1].entries.map((entry) => entry.id)).toEqual(['trakt-60-theatrical']);
-    expect(week[0].entries).toEqual([]);
-  });
-});
-
-describe('episodesBehind', () => {
-  test('a progress input count rides onto its aired entry verbatim', () => {
-    const data = computeUpNext(
-      inputs({
-        progress: [
-          progressInput(
-            show(70),
-            { season: 1, number: 5, firstAired: localInstant(2026, 7, 20) },
-            { episodesBehind: 3 },
-          ),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.continueWatching[0]).toMatchObject({ episodesBehind: 3 });
-  });
-
-  test('a non-positive count is dropped rather than rendered as zero', () => {
-    const data = computeUpNext(
-      inputs({
-        progress: [
-          progressInput(
-            show(71),
-            { season: 1, number: 5, firstAired: localInstant(2026, 7, 20) },
-            { episodesBehind: 0 },
-          ),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.continueWatching[0].kind).toBe('episode');
-    expect(
-      data.continueWatching[0].kind === 'episode' ? data.continueWatching[0].episodesBehind : null,
-    ).toBeUndefined();
-  });
-
-  test('AniList at an aired pointer: exactly the one episode behind', () => {
-    const data = computeUpNext(
-      inputs({
-        anilist: [
-          anilistInput(anime(74), {
-            nextAiring: { episode: 6, airingAt: localInstant(2026, 7, 22, 20) },
-            totalEpisodes: 12,
-          }),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.continueWatching[0]).toMatchObject({ episodesBehind: 1 });
+    const releaseWeek = calendarWeek([release], NOW);
+    expect(releaseWeek[1].entries.map((entry) => entry.id)).toEqual(['trakt-60-theatrical']);
+    expect(releaseWeek[0].entries).toEqual([]);
   });
 });
 
 describe('nextSplitChange — what the section’s clock waits for', () => {
-  test('the soonest upcoming airing, or local midnight when none comes first', () => {
+  test('the soonest future airing, or local midnight; past, current, undated or broken airings are ignored', () => {
     const tonight = localInstant(2026, 7, 23, 21, 30);
+    const midnight = new Date(2026, 6, 24).getTime();
     expect(nextSplitChange(upcomingAt(90, tonight), NOW)).toBe(Date.parse(tonight));
-    expect(nextSplitChange(upcomingAt(91, localInstant(2026, 7, 25, 9)), NOW)).toBe(
-      new Date(2026, 6, 24).getTime(),
-    );
+    expect(nextSplitChange(upcomingAt(91, localInstant(2026, 7, 25, 9)), NOW)).toBe(midnight);
+
+    const entry = (firstAired?: string): UpNextEntry => ({
+      kind: 'episode',
+      id: `x-${firstAired}`,
+      item: show(1),
+      episode: { number: 1, ...(firstAired != null ? { firstAired } : {}) },
+      status: 'upcoming',
+      source: 'trakt',
+    });
+    expect(
+      nextSplitChange(
+        [
+          entry(),
+          entry('not a date'),
+          entry(NOW.toISOString()),
+          entry(localInstant(2026, 7, 23, 9)),
+        ],
+        NOW,
+      ),
+    ).toBe(midnight);
   });
 });
 
@@ -1102,7 +1149,7 @@ describe('withinPremiereWindow', () => {
 });
 
 describe('selectUpNextPool — ordering and size', () => {
-  test('keeps the most recently updated shows, up to twenty by default', () => {
+  test('keeps the most recently updated shows, up to twenty by default, without mutating its input', () => {
     const shows = Array.from({ length: 25 }, (_, i) =>
       show(i, { lastUpdated: `2026-07-${String(i + 1).padStart(2, '0')}T00:00:00.000Z` }),
     );
@@ -1110,21 +1157,9 @@ describe('selectUpNextPool — ordering and size', () => {
     expect(pool).toHaveLength(20);
     expect(pool[0].id).toBe('trakt-24');
     expect(pool.at(-1)?.id).toBe('trakt-5');
+    expect(shows[0].externalIds.trakt).toBe(0);
     expect(selectUpNextPool(shows, 2).map((item) => item.id)).toEqual(['trakt-24', 'trakt-23']);
     expect(selectUpNextPool(shows, -1)).toEqual([]);
-  });
-});
-
-describe('identityKeys', () => {
-  test('namespaces every known id', () => {
-    expect(identityKeys({ tmdb: 1, tvdb: 2, imdb: 'tt3', mal: 4, anilist: 5 })).toEqual([
-      'tmdb:1',
-      'tvdb:2',
-      'imdb:tt3',
-      'mal:4',
-      'anilist:5',
-    ]);
-    expect(identityKeys({ trakt: 9 })).toEqual([]);
   });
 });
 
@@ -1156,7 +1191,13 @@ describe('computeUpNext — entry shape', () => {
         calendar: [
           calendarInput(
             show(5),
-            { season: 1, number: 7, title: 'Soon', runtime: 24, firstAired: localInstant(2026, 7, 25) },
+            {
+              season: 1,
+              number: 7,
+              title: 'Soon',
+              runtime: 24,
+              firstAired: localInstant(2026, 7, 25),
+            },
             { finale: 'series' },
           ),
           calendarInput(show(6), { number: 8, firstAired: localInstant(2026, 7, 26) }),
@@ -1182,195 +1223,5 @@ describe('computeUpNext — entry shape', () => {
       },
       'trakt-6-e8': { number: 8, firstAired: localInstant(2026, 7, 26) },
     });
-  });
-
-  test('an upcoming episode with no air date never reaches Calendar', () => {
-    const data = computeUpNext(
-      inputs({ calendar: [calendarInput(show(7), { season: 1, number: 2, firstAired: null })] }),
-      NOW,
-    );
-    expect(data.calendar).toEqual([]);
-  });
-});
-
-describe('computeUpNext — AniList edges', () => {
-  test('the final episode of a known total is still next, and an unknown total does not hide a pointer', () => {
-    const data = computeUpNext(
-      inputs({
-        anilist: [
-          anilistInput(anime(1, { currentProgress: 11 }), { totalEpisodes: 12 }),
-          anilistInput(anime(2), {
-            nextAiring: { episode: 6, airingAt: localInstant(2026, 7, 22, 20) },
-          }),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.continueWatching.map((entry) => entry.id).sort()).toEqual([
-      'anilist-1-e12',
-      'anilist-2-e6',
-    ]);
-  });
-
-  test('a planned film or a planned series with no known premiere is dropped', () => {
-    const data = computeUpNext(
-      inputs({
-        anilist: [
-          anilistInput(anime(3, { isFilm: true, currentProgress: 0 }), { status: 'PLANNING' }),
-          anilistInput(anime(4, { currentProgress: 0 }), {
-            status: 'PLANNING',
-            totalEpisodes: 12,
-          }),
-          anilistInput(anime(5, { currentProgress: 0 }), {
-            status: 'PLANNING',
-            totalEpisodes: 12,
-            firstAired: localInstant(2026, 7, 30),
-          }),
-          anilistInput(anime(6, { currentProgress: 0 }), {
-            status: 'PLANNING',
-            nextAiring: { episode: 2, airingAt: localInstant(2026, 7, 22) },
-          }),
-        ],
-      }),
-      NOW,
-    );
-    expect(data).toEqual({ continueWatching: [], calendar: [] });
-  });
-
-  test('a planned series whose first episode aired this week counts the pointer as its premiere', () => {
-    const data = computeUpNext(
-      inputs({
-        anilist: [
-          anilistInput(anime(7, { currentProgress: 0 }), {
-            status: 'PLANNING',
-            nextAiring: { episode: 1, airingAt: localInstant(2026, 7, 22) },
-          }),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.continueWatching.map((entry) => entry.id)).toEqual(['anilist-7-e1']);
-  });
-
-  test('an AniList item’s own TMDB id joins the tracker copy, and unrelated MAL ids stay apart', () => {
-    const data = computeUpNext(
-      inputs({
-        progress: [
-          progressInput(show(8, { externalIds: { trakt: 8, tmdb: 600 } }), {
-            season: 1,
-            number: 3,
-            firstAired: localInstant(2026, 7, 21, 12, 0),
-          }),
-          progressInput(show(9, { externalIds: { trakt: 9, tmdb: 601 } }), {
-            season: 1,
-            number: 3,
-            firstAired: localInstant(2026, 7, 21, 12, 0),
-          }),
-        ],
-        anilist: [
-          anilistInput(anime(8, { externalIds: { anilist: 8, mal: 80, tmdb: 600 } }), {
-            totalEpisodes: 24,
-          }),
-        ],
-      }),
-      NOW,
-    );
-    const anilist = data.continueWatching.find((entry) => entry.source === 'anilist');
-    expect(anilist?.twinIds).toEqual(['trakt-8']);
-    expect(anilist?.item.externalIds).toEqual({ anilist: 8, mal: 80, tmdb: 600 });
-    expect(data.continueWatching.map((entry) => entry.item.id).sort()).toEqual([
-      'anilist-8',
-      'trakt-9',
-    ]);
-  });
-});
-
-describe('computeUpNext — releases never merge with episodes', () => {
-  test('a film sharing a numeric TMDB id with a show survives both dedupes', () => {
-    const data = computeUpNext(
-      inputs({
-        calendar: [
-          calendarInput(
-            simklShow(1, { externalIds: { simkl: 1, tmdb: 700 } }),
-            { season: 1, number: 2, firstAired: localInstant(2026, 7, 25, 12) },
-            { source: 'simkl' },
-          ),
-          calendarInput(show(2, { externalIds: { trakt: 2, tmdb: 701 } }), {
-            season: 1,
-            number: 2,
-            firstAired: localInstant(2026, 7, 25, 12),
-          }),
-        ],
-        releases: [
-          releaseInput(film(10, { externalIds: { trakt: 10, tmdb: 700 } }), 'digital', '2026-07-26'),
-          releaseInput(
-            film(11, { id: 'simkl-11', externalIds: { simkl: 11, tmdb: 701 } }),
-            'digital',
-            '2026-07-27',
-            'simkl',
-          ),
-          releaseInput(film(12, { externalIds: { trakt: 12, tmdb: 702 } }), 'theatrical', '2026-07-28'),
-        ],
-        anilist: [
-          anilistInput(anime(3), {
-            nextAiring: { episode: 6, airingAt: localInstant(2026, 7, 25, 9) },
-            tmdbId: 702,
-          }),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.calendar.map((entry) => entry.id)).toEqual([
-      'anilist-3-e6',
-      'simkl-1-s1e2',
-      'trakt-2-s1e2',
-      'trakt-10-digital',
-      'simkl-11-digital',
-      'trakt-12-theatrical',
-    ]);
-  });
-
-  test('a collapsed duplicate release leaves unrelated entries untouched', () => {
-    const data = computeUpNext(
-      inputs({
-        calendar: [
-          calendarInput(show(20), { season: 1, number: 2, firstAired: localInstant(2026, 7, 25) }),
-        ],
-        releases: [
-          releaseInput(film(21, { externalIds: { trakt: 21, tmdb: 900 } }), 'theatrical', '2026-07-26'),
-          releaseInput(
-            film(22, { id: 'simkl-22', externalIds: { simkl: 22, tmdb: 900 } }),
-            'theatrical',
-            '2026-07-26',
-            'simkl',
-          ),
-        ],
-      }),
-      NOW,
-    );
-    expect(data.calendar.map((entry) => [entry.id, entry.twinIds])).toEqual([
-      ['trakt-20-s1e2', undefined],
-      ['trakt-21-theatrical', ['simkl-22']],
-    ]);
-  });
-});
-
-describe('nextSplitChange — skipped airings', () => {
-  test('ignores airings already past, airing now, undated or unparseable', () => {
-    const entry = (firstAired?: string): UpNextEntry => ({
-      kind: 'episode',
-      id: `x-${firstAired}`,
-      item: show(1),
-      episode: { number: 1, ...(firstAired != null ? { firstAired } : {}) },
-      status: 'upcoming',
-      source: 'trakt',
-    });
-    const midnight = new Date(2026, 6, 24).getTime();
-    expect(
-      nextSplitChange(
-        [entry(), entry('not a date'), entry(NOW.toISOString()), entry(localInstant(2026, 7, 23, 9))],
-        NOW,
-      ),
-    ).toBe(midnight);
   });
 });

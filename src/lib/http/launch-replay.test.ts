@@ -41,45 +41,52 @@ const anilist = (query: string) => ({
   body: JSON.stringify({ query, variables: {} }),
 });
 
-test('only idempotent provider reads replay, keyed by their credentials', () => {
-  expect(replayFor('https://api.trakt.tv/sync/watched/shows')).not.toBeNull();
-  expect(
-    replayFor('https://graphql.anilist.co', anilist('query { Viewer { id } }')),
-  ).not.toBeNull();
-  expect(
-    replayFor('https://graphql.anilist.co', anilist('\n  mutation { SaveMediaListEntry { id } }')),
-  ).toBeNull();
-  expect(replayFor('https://api.trakt.tv/sync/history', { method: 'POST', body: '{}' })).toBeNull();
-  // Simkl's all-items stays gated on activities in JS.
-  expect(replayFor('https://api.simkl.com/sync/activities?client_id=x')).not.toBeNull();
-  expect(replayFor('https://api.simkl.com/sync/all-items/shows?client_id=x')).toBeNull();
-  expect(replayFor('https://letterboxd.com/glp/films/')).toBeNull();
+test('only idempotent provider GETs and AniList GraphQL queries replay, keyed by their credentials', async () => {
+  {
+    expect(replayFor('https://api.trakt.tv/sync/watched/shows')).not.toBeNull();
+    expect(
+      replayFor('https://graphql.anilist.co', anilist('query { Viewer { id } }')),
+    ).not.toBeNull();
+    expect(
+      replayFor(
+        'https://graphql.anilist.co',
+        anilist('\n  mutation { SaveMediaListEntry { id } }'),
+      ),
+    ).toBeNull();
+    expect(
+      replayFor('https://api.trakt.tv/sync/history', { method: 'POST', body: '{}' }),
+    ).toBeNull();
+    // Simkl's all-items stays gated on activities in JS.
+    expect(replayFor('https://api.simkl.com/sync/activities?client_id=x')).not.toBeNull();
+    expect(replayFor('https://api.simkl.com/sync/all-items/shows?client_id=x')).toBeNull();
+    expect(replayFor('https://letterboxd.com/glp/films/')).toBeNull();
 
-  const url = 'https://api.trakt.tv/sync/watched/shows';
-  expect(replayFor(url, { headers: { Authorization: 'Bearer a' } })!.key).not.toBe(
-    replayFor(url, { headers: { Authorization: 'Bearer b' } })!.key,
-  );
-});
+    const url = 'https://api.trakt.tv/sync/watched/shows';
+    expect(replayFor(url, { headers: { Authorization: 'Bearer a' } })!.key).not.toBe(
+      replayFor(url, { headers: { Authorization: 'Bearer b' } })!.key,
+    );
+  }
 
-test('replays only GETs and AniList GraphQL queries from a string or URL', () => {
-  const trakt = 'https://api.trakt.tv/sync/watched/shows';
-  expect(replayFor(new URL(trakt))?.url).toBe(trakt);
-  expect(replayFor(new Request(trakt))).toBeNull();
-  expect(replayFor(trakt, { body: new Uint8Array([1]) })).toBeNull();
-  for (const method of ['PUT', 'DELETE']) expect(replayFor(trakt, { method })).toBeNull();
-  expect(Object.hasOwn(replayFor(trakt)!, 'body')).toBe(false);
+  {
+    const trakt = 'https://api.trakt.tv/sync/watched/shows';
+    expect(replayFor(new URL(trakt))?.url).toBe(trakt);
+    expect(replayFor(new Request(trakt))).toBeNull();
+    expect(replayFor(trakt, { body: new Uint8Array([1]) })).toBeNull();
+    for (const method of ['PUT', 'DELETE']) expect(replayFor(trakt, { method })).toBeNull();
+    expect(Object.hasOwn(replayFor(trakt)!, 'body')).toBe(false);
 
-  const query = anilist('query { Viewer { id } } # no mutation');
-  expect(replayFor('https://graphql.anilist.co', query)).toMatchObject({
-    method: 'POST',
-    body: query.body,
-  });
-  expect(replayFor('https://api.trakt.tv/graphql', query)).toBeNull();
-  expect(replayFor('https://graphql.anilist.co', { method: 'POST' })).toBeNull();
-  expect(replayFor('https://graphql.anilist.co', { method: 'POST', body: 'nope' })).toBeNull();
-  expect(
-    replayFor('https://graphql.anilist.co', { method: 'POST', body: '{"query":1}' }),
-  ).toBeNull();
+    const query = anilist('query { Viewer { id } } # no mutation');
+    expect(replayFor('https://graphql.anilist.co', query)).toMatchObject({
+      method: 'POST',
+      body: query.body,
+    });
+    expect(replayFor('https://api.trakt.tv/graphql', query)).toBeNull();
+    expect(replayFor('https://graphql.anilist.co', { method: 'POST' })).toBeNull();
+    expect(replayFor('https://graphql.anilist.co', { method: 'POST', body: 'nope' })).toBeNull();
+    expect(
+      replayFor('https://graphql.anilist.co', { method: 'POST', body: '{"query":1}' }),
+    ).toBeNull();
+  }
 });
 
 test('claims replay once, stops after writes, and drops pending credentials on session change', async () => {

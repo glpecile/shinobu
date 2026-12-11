@@ -120,9 +120,17 @@ beforeEach(() => {
   process.env.EXPO_OS = 'ios';
 });
 
-describe('runWatchlistRemove — the write follows `sources` (R35)', () => {
-  test('an entry sourced only from Trakt writes only to Trakt, with all four connected', async () => {
-    const { client } = recordingClient();
+describe('runWatchlistRemove — the write follows `sources` (R35, KTD-5)', () => {
+  test('a Trakt-only entry writes only to Trakt, leaves the gathered rows alone and invalidates the gather', async () => {
+    const { client, keys } = recordingClient();
+    const item = film();
+    const inputs: WatchlistInput[] = [
+      { item, source: 'trakt', addedAt: '2026-07-01T00:00:00.000Z' },
+      { item: series(), source: 'trakt' },
+    ];
+    const { watchlistQueryKeys } = await import('@/state/queries/watchlist');
+    client.setQueryData(watchlistQueryKeys.inputs(), { inputs, errors: [] });
+
     const result = await runWatchlistRemove(
       client,
       entryFor(series(), ['trakt']),
@@ -135,9 +143,12 @@ describe('runWatchlistRemove — the write follows `sources` (R35)', () => {
     expect(adapterCalls).toEqual(['trakt']);
     expect(result.succeeded).toEqual(['trakt']);
     expect(result.unknown).toEqual(['serializd']);
+    const cached = client.getQueryData<{ inputs: WatchlistInput[] }>(watchlistQueryKeys.inputs());
+    expect(cached?.inputs).toHaveLength(2);
+    expect(keys).toContain('watchlist/inputs');
   });
 
-  test('a manual-or-unknown-only plan is the deep-link affordance, never a throw', async () => {
+  test('a manual-only plan returns the deep-link rows; a plan with no provider at all throws', async () => {
     process.env.EXPO_OS = 'web';
     const { client } = recordingClient();
     const result = await runWatchlistRemove(
@@ -150,10 +161,8 @@ describe('runWatchlistRemove — the write follows `sources` (R35)', () => {
     );
     expect(result.outcomes).toEqual([]);
     expect(result.manual).toEqual(['letterboxd']);
-  });
 
-  test('an entry no connected provider can act on at all throws rather than no-oping', async () => {
-    const { client } = recordingClient();
+    process.env.EXPO_OS = 'ios';
     const manga = film({ id: 'anilist-5', type: 'MANGA', externalIds: {} });
     await expect(
       runWatchlistRemove(client, entryFor(manga, []), ['trakt'], [], {}, fakeDeps()),
@@ -169,24 +178,5 @@ describe('the adapter map (R32/R37)', () => {
       status: 'skipped',
       reason: 'has no AniList id to remove by',
     });
-  });
-});
-
-describe('runWatchlistRemove — invalidation, and no optimistic patch (KTD-5)', () => {
-  test('the gathered rows are untouched, and the gather is invalidated', async () => {
-    const { client, keys } = recordingClient();
-    const item = film();
-    const inputs: WatchlistInput[] = [
-      { item, source: 'trakt', addedAt: '2026-07-01T00:00:00.000Z' },
-      { item: series(), source: 'trakt' },
-    ];
-    const { watchlistQueryKeys } = await import('@/state/queries/watchlist');
-    client.setQueryData(watchlistQueryKeys.inputs(), { inputs, errors: [] });
-
-    await runWatchlistRemove(client, entryFor(item, ['trakt']), ['trakt'], [], {}, fakeDeps());
-
-    const cached = client.getQueryData<{ inputs: WatchlistInput[] }>(watchlistQueryKeys.inputs());
-    expect(cached?.inputs).toHaveLength(2);
-    expect(keys).toContain('watchlist/inputs');
   });
 });

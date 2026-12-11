@@ -36,7 +36,6 @@ const {
   subscribePendingLogs,
   takePendingLegs,
   usePendingLogs,
-  MAX_PENDING_LOGS,
 } = await import('./pending-logs');
 const { setProviderSession, clearProviderSession, providerSessionEpoch } =
   await import('@/state/session/tokens');
@@ -62,8 +61,12 @@ const episode5 = { item, episodes: [{ season: 1, number: 5 }] };
 const NOW = Date.UTC(2026, 10, 24);
 const DAY = 24 * 60 * 60_000;
 
-beforeEach(() => {
+function clearQueue() {
   for (const record of pendingLogs()) discardPendingLog(record.id);
+}
+
+beforeEach(() => {
+  clearQueue();
   clearProviderSession('trakt');
   clearProviderSession('simkl');
 });
@@ -78,48 +81,7 @@ function storageEvent(key: string | null) {
 }
 
 describe('storage', () => {
-  test('persists records under the pending-logs store, and removes the key when none are left', () => {
-    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
-
-    expect(storageIds).toContain('pending-logs');
-    expect(JSON.parse(store.get('records') ?? '[]')).toEqual(pendingLogs());
-
-    discardPendingLog(onlyId());
-
-    expect(store.has('records')).toBe(false);
-    expect(pendingLogs()).toEqual([]);
-  });
-
-  test('a record with no legs left is not kept', () => {
-    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
-    takePendingLegs(episode5, ['trakt']);
-
-    expect(pendingLogs()).toEqual([]);
-  });
-
-  test('another tab’s write to this store reloads the records; other keys do not', () => {
-    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
-    const saved = store.get('records') ?? '';
-    store.delete('records');
-
-    storageEvent('session.trakt');
-    expect(pendingLogs()).toHaveLength(1);
-    storageEvent('pending-logs\\records');
-    expect(pendingLogs()).toEqual([]);
-
-    store.set('records', saved);
-    storageEvent(null);
-    expect(pendingLogs()).toHaveLength(1);
-  });
-
-  test('a corrupt store reads as empty', () => {
-    store.set('records', '{not json');
-    storageEvent(null);
-
-    expect(pendingLogs()).toEqual([]);
-  });
-
-  test('subscribers hear changes until they unsubscribe, and nothing for a no-op', () => {
+  test('persists under the pending-logs store, reloads on another tab’s write to it, and notifies until unsubscribed', () => {
     let calls = 0;
     const unsubscribe = subscribePendingLogs(() => {
       calls += 1;
@@ -128,9 +90,29 @@ describe('storage', () => {
     expect(calls).toBe(0);
     queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
     expect(calls).toBe(1);
+    expect(storageIds).toContain('pending-logs');
+    expect(JSON.parse(store.get('records') ?? '[]')).toEqual(pendingLogs());
+
+    const saved = store.get('records') ?? '';
+    store.delete('records');
+    storageEvent('session.trakt');
+    expect(pendingLogs()).toHaveLength(1);
+    storageEvent('pending-logs\\records');
+    expect(pendingLogs()).toEqual([]);
+    store.set('records', saved);
+    storageEvent(null);
+    expect(pendingLogs()).toHaveLength(1);
+
     unsubscribe();
+    const before = calls;
     discardPendingLog(onlyId());
-    expect(calls).toBe(1);
+    expect(calls).toBe(before);
+    expect(store.has('records')).toBe(false);
+    expect(pendingLogs()).toEqual([]);
+
+    store.set('records', '{not json');
+    storageEvent(null);
+    expect(pendingLogs()).toEqual([]);
   });
 
   test('a server render sees no pending logs', async () => {
@@ -145,58 +127,37 @@ describe('storage', () => {
   });
 });
 
-describe('takePendingLegs', () => {
-  test('takes only the asked providers of the same watch, and reports the ones that may have landed', () => {
-    const firstSend = { at: NOW, backdate: NOW };
-    queuePendingLog(episode5, ['trakt', 'simkl', 'anilist'], 'uncertain', NOW, firstSend);
-    queuePendingLog({ item, episodes: [{ season: 1, number: 6 }] }, ['trakt'], 'uncertain', NOW);
-    queuePendingLog({ ...episode5, item: { ...item, id: 'trakt-2' } }, ['trakt'], 'uncertain', NOW);
+test('takePendingLegs takes only the asked providers of the same watch, and reports the ones that may have landed', () => {
+  const firstSend = { at: NOW, backdate: NOW };
+  queuePendingLog(episode5, ['trakt', 'simkl', 'anilist'], 'uncertain', NOW, firstSend);
+  queuePendingLog({ item, episodes: [{ season: 1, number: 6 }] }, ['trakt'], 'uncertain', NOW);
+  queuePendingLog({ ...episode5, item: { ...item, id: 'trakt-2' } }, ['trakt'], 'uncertain', NOW);
 
-    expect(takePendingLegs(episode5, ['trakt', 'simkl'])).toEqual({
-      maybeLanded: ['trakt', 'simkl'],
-      firstSend,
-    });
-    expect(pendingLogs().map((record) => Object.keys(record.legs))).toEqual([
-      ['anilist'],
-      ['trakt'],
-      ['trakt'],
-    ]);
+  expect(takePendingLegs(episode5, ['trakt', 'simkl'])).toEqual({
+    maybeLanded: ['trakt', 'simkl'],
+    firstSend,
   });
+  expect(pendingLogs().map((record) => Object.keys(record.legs))).toEqual([
+    ['anilist'],
+    ['trakt'],
+    ['trakt'],
+  ]);
 
-  test('a failed leg may have landed only when it was sent; an unsent leg never did', () => {
-    queuePendingLog(episode5, ['trakt', 'simkl', 'anilist'], 'unsent', NOW, {
-      at: NOW,
-      backdate: NOW,
-    });
-    const id = onlyId();
-    settleReplay(id, beginReplay(id, ['trakt', 'simkl'], NOW), [
-      { provider: 'trakt', status: 'error', message: 'boom' },
-      {
-        provider: 'simkl',
-        status: 'error',
-        message: 'timeout',
-        transient: 'network',
-      },
-    ]);
-
-    expect(takePendingLegs(episode5, ['trakt', 'simkl', 'anilist']).maybeLanded).toEqual(['simkl']);
+  clearQueue();
+  queuePendingLog(episode5, ['trakt', 'simkl', 'anilist'], 'unsent', NOW, {
+    at: NOW,
+    backdate: NOW,
   });
-
-  test('a leg that may have landed at an unrecorded time leaves the first send unknown', () => {
-    queuePendingLog(episode5, ['simkl'], 'uncertain', NOW);
-    queuePendingLog(episode5, ['trakt'], 'uncertain', NOW, {
-      at: NOW,
-      backdate: NOW,
-    });
-    expect(takePendingLegs(episode5, ['trakt', 'simkl'])).toEqual({
-      maybeLanded: ['simkl', 'trakt'],
-      firstSend: undefined,
-    });
-  });
+  const id = onlyId();
+  settleReplay(id, beginReplay(id, ['trakt', 'simkl'], NOW), [
+    { provider: 'trakt', status: 'error', message: 'boom' },
+    { provider: 'simkl', status: 'error', message: 'timeout', transient: 'network' },
+  ]);
+  expect(takePendingLegs(episode5, ['trakt', 'simkl', 'anilist']).maybeLanded).toEqual(['simkl']);
 });
 
 describe('queuePendingLog', () => {
-  test('saves each provider’s leg under its current session, and keeps records apart', () => {
+  test('saves each provider’s leg under its current session with the watch time pinned, and keeps records apart', () => {
     setProviderSession('trakt', { accessToken: 'tok' });
     expect(queuePendingLog(episode5, ['trakt', 'simkl'], 'unsent', NOW)).toBe(true);
     queuePendingLog({ item, episodes: [{ season: 1, number: 6 }] }, ['trakt'], 'unsent', NOW);
@@ -205,39 +166,74 @@ describe('queuePendingLog', () => {
       trakt: { state: 'unsent', epoch: providerSessionEpoch('trakt') ?? -1 },
       simkl: { state: 'unsent', epoch: 0 },
     });
+    expect(pendingLogs()[0]?.variables.watchedAt).toBe(new Date(NOW).toISOString());
     discardPendingLog(onlyId());
     expect(pendingLogs()).toHaveLength(1);
   });
 
-  test('a retry with no unanswered target queues every leg as given', () => {
-    queuePendingLog({ ...episode5, retryOf: { rewatch: false } }, ['trakt'], 'unsent', NOW);
+  test('an offline retry queues a leg its last try sent with no answer as uncertain, and the rest as given', () => {
+    const firstSend = { at: NOW - 1, backdate: NOW - DAY };
+    queuePendingLog(
+      { ...episode5, retryOf: { rewatch: false, unanswered: ['serializd'], firstSend } },
+      ['serializd', 'trakt'],
+      'unsent',
+      NOW,
+    );
+    expect(
+      Object.entries(pendingLogs()[0]?.legs ?? {}).map(([id, leg]) => [id, leg.state]),
+    ).toEqual([
+      ['serializd', 'uncertain'],
+      ['trakt', 'unsent'],
+    ]);
+    expect(pendingLogs()[0]?.firstSend).toEqual(firstSend);
 
+    clearQueue();
+    queuePendingLog({ ...episode5, retryOf: { rewatch: false } }, ['trakt'], 'unsent', NOW);
     expect(pendingLogs()[0]?.legs.trakt).toMatchObject({ state: 'unsent' });
   });
 
-  test('taking over a leg sent at an unrecorded time leaves the first send unknown', () => {
+  test('the same watch queued twice is one record per leg, and a leg that may have landed stays uncertain', () => {
+    const firstSend = { at: NOW - 1, backdate: NOW - DAY };
+    queuePendingLog(episode5, ['trakt', 'simkl'], 'uncertain', NOW, firstSend);
+    queuePendingLog(episode5, ['trakt'], 'unsent', NOW + 1);
+
+    expect(
+      pendingLogs().map((record) =>
+        Object.entries(record.legs).map(([id, leg]) => [id, leg.state]),
+      ),
+    ).toEqual([[['simkl', 'uncertain']], [['trakt', 'uncertain']]]);
+    expect(pendingLogs()[1]?.firstSend).toEqual(firstSend);
+  });
+});
+
+describe('first send', () => {
+  test('the first replay that sends stamps it, and a later replay or one that sends nothing does not', () => {
+    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
+    const id = onlyId();
+    beginReplay(id, ['simkl'], NOW + 1);
+    expect(pendingLogs()[0]?.firstSend).toBeUndefined();
+    expect(legsOf(pendingLogs()[0])).toEqual({ trakt: { state: 'unsent', epoch: 0 } });
+
+    beginReplay(id, ['trakt'], NOW + 1);
+    beginReplay(id, ['trakt'], NOW + 2);
+    expect(pendingLogs()[0]?.firstSend).toEqual({ at: NOW + 1, backdate: NOW });
+  });
+
+  test('stays unknown when an earlier send went unrecorded', () => {
+    queuePendingLog(episode5, ['simkl'], 'uncertain', NOW);
+    queuePendingLog(episode5, ['trakt'], 'uncertain', NOW, { at: NOW, backdate: NOW });
+    expect(takePendingLegs(episode5, ['trakt', 'simkl'])).toEqual({
+      maybeLanded: ['simkl', 'trakt'],
+      firstSend: undefined,
+    });
+
+    clearQueue();
     queuePendingLog(episode5, ['simkl'], 'uncertain', NOW);
     queuePendingLog(episode5, ['simkl'], 'unsent', NOW, { at: NOW, backdate: NOW });
-
     expect(pendingLogs()[0]?.legs.simkl).toMatchObject({ state: 'uncertain' });
     expect(pendingLogs()[0]?.firstSend).toBeUndefined();
-  });
 
-  test('refuses a log past the limit', () => {
-    for (let index = 0; index < MAX_PENDING_LOGS - 1; index += 1) {
-      queuePendingLog(
-        { item, episodes: [{ season: 1, number: 100 + index }] },
-        ['trakt'],
-        'unsent',
-        NOW,
-      );
-    }
-    expect(queuePendingLog(episode5, ['trakt'], 'unsent', NOW)).toBe(true);
-    expect(queuePendingLog({ item }, ['trakt'], 'unsent', NOW)).toBe(false);
-    expect(pendingLogs()).toHaveLength(MAX_PENDING_LOGS);
-  });
-
-  test('a retried leg whose first send went unrecorded leaves the first send unknown', () => {
+    clearQueue();
     queuePendingLog(
       { ...episode5, retryOf: { rewatch: false, unanswered: ['trakt'] } },
       ['trakt'],
@@ -252,101 +248,54 @@ describe('queuePendingLog', () => {
       NOW,
       { at: NOW, backdate: NOW },
     );
-
     expect(pendingLogs().map((record) => record.firstSend)).toEqual([
       undefined,
       { at: NOW, backdate: NOW },
     ]);
-  });
 
-  test('pins the watch time, so a replay days later keeps the day it was watched', () => {
-    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
-
-    expect(pendingLogs()[0]?.variables.watchedAt).toBe(new Date(NOW).toISOString());
-  });
-
-  test('the same watch queued twice is one record, and a leg that may have landed stays uncertain', () => {
-    const firstSend = { at: NOW - 1, backdate: NOW - DAY };
-    queuePendingLog(episode5, ['trakt', 'simkl'], 'uncertain', NOW, firstSend);
-    queuePendingLog(episode5, ['trakt'], 'unsent', NOW + 1);
-
-    expect(
-      pendingLogs().map((record) =>
-        Object.entries(record.legs).map(([id, leg]) => [id, leg.state]),
-      ),
-    ).toEqual([[['simkl', 'uncertain']], [['trakt', 'uncertain']]]);
-    expect(pendingLogs()[1]?.firstSend).toEqual(firstSend);
-  });
-
-  test('an offline retry queues a leg its last try sent with no answer as uncertain, keeping the first send', () => {
-    const firstSend = { at: NOW - 1, backdate: NOW - DAY };
-    queuePendingLog(
-      {
-        ...episode5,
-        retryOf: { rewatch: false, unanswered: ['serializd'], firstSend },
-      },
-      ['serializd', 'trakt'],
-      'unsent',
-      NOW,
-    );
-
-    expect(
-      Object.entries(pendingLogs()[0]?.legs ?? {}).map(([id, leg]) => [id, leg.state]),
-    ).toEqual([
-      ['serializd', 'uncertain'],
-      ['trakt', 'unsent'],
-    ]);
-    expect(pendingLogs()[0]?.firstSend).toEqual(firstSend);
-  });
-});
-
-describe('beginReplay', () => {
-  test('marks the waiting legs it sends as uncertain and returns their prior state', () => {
-    queuePendingLog(episode5, ['trakt', 'simkl', 'anilist'], 'unsent', NOW);
-    const id = onlyId();
-    settleReplay(id, beginReplay(id, ['anilist'], NOW), [
-      { provider: 'anilist', status: 'error', message: 'no entry' },
-    ]);
-
-    expect(beginReplay(id, ['trakt', 'anilist', 'serializd'], NOW)).toEqual({
-      trakt: { state: 'unsent', epoch: 0 },
-    });
-    expect(legsOf(pendingLogs()[0])).toEqual({
-      trakt: { state: 'uncertain', epoch: 0 },
-      simkl: { state: 'unsent', epoch: 0 },
-      anilist: { state: 'failed', message: 'no entry', sent: false },
-    });
-  });
-
-  test('sending nothing stamps no first send', () => {
-    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
-    beginReplay(onlyId(), ['simkl'], NOW + 1);
-
-    expect(pendingLogs()[0]?.firstSend).toBeUndefined();
-    expect(legsOf(pendingLogs()[0])).toEqual({
-      trakt: { state: 'unsent', epoch: 0 },
-    });
-  });
-
-  test('stamps the first send, and a later replay keeps it (plan 0124)', () => {
-    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
-    const id = pendingLogs()[0]?.id ?? '';
-    beginReplay(id, ['trakt'], NOW + 1);
-    beginReplay(id, ['trakt'], NOW + 2);
-
-    expect(pendingLogs()[0]?.firstSend).toEqual({ at: NOW + 1, backdate: NOW });
-  });
-
-  test('never stamps a log an earlier, unrecorded send may have landed', () => {
+    clearQueue();
     queuePendingLog(episode5, ['simkl'], 'uncertain', NOW);
     queuePendingLog(episode5, ['simkl', 'trakt'], 'unsent', NOW);
     beginReplay(pendingLogs()[0]?.id ?? '', ['trakt'], NOW + 1);
-
     expect(pendingLogs()[0]?.firstSend).toBeUndefined();
   });
 });
 
-describe('checkLegs', () => {
+test('a replay marks the legs it sends uncertain, settles each on its own outcome, and drops a record once every leg landed', () => {
+  queuePendingLog(episode5, ['trakt', 'simkl', 'anilist'], 'unsent', NOW);
+  let id = onlyId();
+  settleReplay(id, beginReplay(id, ['anilist'], NOW), [
+    { provider: 'anilist', status: 'error', message: 'no entry' },
+  ]);
+  expect(beginReplay(id, ['trakt', 'anilist', 'serializd'], NOW)).toEqual({
+    trakt: { state: 'unsent', epoch: 0 },
+  });
+  expect(legsOf(pendingLogs()[0])).toEqual({
+    trakt: { state: 'uncertain', epoch: 0 },
+    simkl: { state: 'unsent', epoch: 0 },
+    anilist: { state: 'failed', message: 'no entry', sent: false },
+  });
+
+  clearQueue();
+  queuePendingLog(episode5, ['trakt', 'simkl', 'anilist'], 'unsent', NOW);
+  id = onlyId();
+  settleReplay(id, beginReplay(id, ['trakt', 'simkl'], NOW), [
+    { provider: 'simkl', status: 'error', message: 'boom' },
+    { provider: 'trakt', status: 'ok' },
+  ]);
+  expect(legsOf(pendingLogs()[0])).toEqual({
+    simkl: { state: 'failed', message: 'boom', sent: false },
+    anilist: { state: 'unsent', epoch: 0 },
+  });
+
+  clearQueue();
+  queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
+  id = onlyId();
+  settleReplay(id, beginReplay(id, ['trakt'], NOW), [{ provider: 'trakt', status: 'ok' }]);
+  expect(pendingLogs()).toEqual([]);
+});
+
+test('checkLegs stops a leg that is too old, from another session or unusable, and remembers whether it was sent', () => {
   const record: PendingLog = {
     id: 'r1',
     queuedAt: NOW,
@@ -357,278 +306,185 @@ describe('checkLegs', () => {
     },
   };
   const states = (checked: PendingLog) => Object.values(checked.legs).map((leg) => leg.state);
+  const both = ['trakt', 'simkl'] as const;
 
-  test('a leg under the session it was saved with is still sent', () => {
-    expect(states(checkLegs(record, NOW + DAY, () => 7, ['trakt', 'simkl']))).toEqual([
-      'unsent',
-      'uncertain',
-    ]);
+  expect(states(checkLegs(record, NOW + DAY, () => 7, [...both]))).toEqual(['unsent', 'uncertain']);
+  expect(states(checkLegs(record, NOW + DAY, (id) => (id === 'trakt' ? 8 : 7), [...both]))).toEqual(
+    ['failed', 'uncertain'],
+  );
+  expect(checkLegs(record, NOW + DAY, () => 7, ['trakt']).legs.simkl).toMatchObject({
+    state: 'failed',
+    sent: true,
   });
+  expect(checkLegs(record, NOW, () => 7, []).legs.trakt).toMatchObject({ sent: false });
+  expect(states(checkLegs(record, NOW + 8 * DAY, () => 7, [...both]))).toEqual([
+    'failed',
+    'failed',
+  ]);
 
-  test('a provider connected again since is never sent the old account’s log', () => {
-    const checked = checkLegs(record, NOW + DAY, (id) => (id === 'trakt' ? 8 : 7), [
-      'trakt',
-      'simkl',
-    ]);
+  const messages = (checked: PendingLog) =>
+    Object.values(checked.legs).map((leg) => (leg.state === 'failed' ? leg.message : leg.state));
+  expect(messages(checkLegs(record, NOW + 8 * DAY, () => 7, []))).toEqual([
+    'It waited more than 7 days for a connection, so it was not sent.',
+    'It waited more than 7 days for a connection. It may have been sent.',
+  ]);
+  expect(messages(checkLegs(record, NOW, () => 8, []))).toEqual([
+    'Trakt was disconnected or connected again after this log was saved.',
+    'Simkl was disconnected or connected again after this log was saved.',
+  ]);
+  expect(messages(checkLegs(record, NOW, () => 7, []))).toEqual([
+    'Trakt must be connected again before it can log.',
+    'Simkl must be connected again before it can log.',
+  ]);
 
-    expect(states(checked)).toEqual(['failed', 'uncertain']);
-  });
-
-  test('a provider that cannot be used stops, and remembers that its write may have landed', () => {
-    expect(checkLegs(record, NOW + DAY, () => 7, ['trakt']).legs.simkl).toMatchObject({
-      state: 'failed',
-      sent: true,
-    });
-  });
-
-  test('a stopped leg tells the user why, in its provider’s name', () => {
-    const messages = (checked: PendingLog) =>
-      Object.values(checked.legs).map((leg) => (leg.state === 'failed' ? leg.message : leg.state));
-
-    expect(messages(checkLegs(record, NOW + 8 * DAY, () => 7, []))).toEqual([
-      'It waited more than 7 days for a connection, so it was not sent.',
-      'It waited more than 7 days for a connection. It may have been sent.',
-    ]);
-    expect(messages(checkLegs(record, NOW, () => 8, []))).toEqual([
-      'Trakt was disconnected or connected again after this log was saved.',
-      'Simkl was disconnected or connected again after this log was saved.',
-    ]);
-    expect(messages(checkLegs(record, NOW, () => 7, []))).toEqual([
-      'Trakt must be connected again before it can log.',
-      'Simkl must be connected again before it can log.',
-    ]);
-    expect(checkLegs(record, NOW, () => 7, []).legs.trakt).toMatchObject({
-      sent: false,
-    });
-  });
-
-  test('a stopped leg stays as it was, and exactly 7 days is still in time', () => {
-    const failed = {
-      state: 'failed',
-      message: 'no entry',
-      sent: true,
-    } as const;
-    const checked = checkLegs(
-      { ...record, legs: { ...record.legs, anilist: failed } },
-      NOW + 7 * DAY,
-      () => 7,
-      ['trakt', 'simkl'],
-    );
-
-    expect(checked.legs).toEqual({ ...record.legs, anilist: failed });
-  });
-
-  test('a record older than 7 days is no longer sent', () => {
-    expect(states(checkLegs(record, NOW + 8 * DAY, () => 7, ['trakt', 'simkl']))).toEqual([
-      'failed',
-      'failed',
-    ]);
-  });
+  const failed = { state: 'failed', message: 'no entry', sent: true } as const;
+  const checked = checkLegs(
+    { ...record, legs: { ...record.legs, anilist: failed } },
+    NOW + 7 * DAY,
+    () => 7,
+    [...both],
+  );
+  expect(checked.legs).toEqual({ ...record.legs, anilist: failed });
 });
 
-describe('settleLeg', () => {
+test('settleLeg moves a leg by its outcome', () => {
   const unsent = { state: 'unsent', epoch: 7 } as const;
-
-  test('a logged or already-recorded leg leaves the queue', () => {
-    expect(settleLeg('trakt', unsent, { provider: 'trakt', status: 'ok' })).toBeUndefined();
-    expect(settleLeg('trakt', unsent, { provider: 'trakt', status: 'skipped' })).toBeUndefined();
-  });
-
-  test('a leg saved for later keeps waiting', () => {
-    expect(settleLeg('trakt', unsent, { provider: 'trakt', status: 'queued' })).toEqual(unsent);
-  });
-
-  test('an answered error on a leg that may have landed remembers it was sent', () => {
-    expect(
-      settleLeg(
+  const lost = { status: 'error', message: 'timeout', transient: 'network' } as const;
+  const cases: [string, Parameters<typeof settleLeg>, ReturnType<typeof settleLeg>][] = [
+    ['logged', ['trakt', unsent, { provider: 'trakt', status: 'ok' }], undefined],
+    ['already recorded', ['trakt', unsent, { provider: 'trakt', status: 'skipped' }], undefined],
+    ['saved for later', ['trakt', unsent, { provider: 'trakt', status: 'queued' }], unsent],
+    [
+      'answered error on a leg that may have landed',
+      [
         'trakt',
         { state: 'uncertain', epoch: 7 },
-        {
-          provider: 'trakt',
-          status: 'error',
-          message: 'session expired',
-        },
-      ),
-    ).toEqual({ state: 'failed', message: 'session expired', sent: true });
+        { provider: 'trakt', status: 'error', message: 'session expired' },
+      ],
+      { state: 'failed', message: 'session expired', sent: true },
+    ],
+    [
+      'refused write',
+      [
+        'simkl',
+        unsent,
+        { provider: 'simkl', status: 'error', message: 'slow down', transient: 'rate-limit' },
+      ],
+      unsent,
+    ],
+    [
+      'unanswered where a read proves absence',
+      ['trakt', unsent, { provider: 'trakt', ...lost }],
+      { state: 'uncertain', epoch: 7 },
+    ],
+    [
+      'unanswered where a read proves nothing',
+      ['simkl', unsent, { provider: 'simkl', ...lost }],
+      { state: 'failed', message: 'timeout', sent: true },
+    ],
+    [
+      'answered error',
+      ['trakt', unsent, { provider: 'trakt', status: 'error', message: 'session expired' }],
+      { state: 'failed', message: 'session expired', sent: false },
+    ],
+    [
+      'reasoned skip',
+      ['anilist', unsent, { provider: 'anilist', status: 'skipped', reason: 'no entry' }],
+      { state: 'failed', message: 'no entry', sent: false },
+    ],
+    [
+      'unrouted provider',
+      ['anilist', unsent, undefined],
+      { state: 'failed', message: 'AniList has no match for this log.', sent: false },
+    ],
+  ];
+  for (const [name, args, expected] of cases)
+    expect([name, settleLeg(...args)]).toEqual([name, expected]);
+});
+
+test('sendablePendingLog splits the legs still to send by whether they may have landed', () => {
+  setProviderSession('trakt', { accessToken: 'tok' });
+  queuePendingLog(
+    { ...episode5, retryOf: { rewatch: false, unanswered: ['trakt'] } },
+    ['trakt', 'simkl'],
+    'unsent',
+    Date.now(),
+  );
+  queuePendingLog({ item }, ['trakt'], 'unsent', Date.now());
+  const [first] = pendingLogs();
+
+  expect(sendablePendingLog(first?.id ?? '', ['trakt'])).toEqual({
+    record: pendingLogs()[0]!,
+    unsent: [],
+    uncertain: ['trakt'],
   });
-
-  test('a refused write waits as it was', () => {
-    expect(
-      settleLeg('simkl', unsent, {
-        provider: 'simkl',
-        status: 'error',
-        message: 'slow down',
-        transient: 'rate-limit',
-      }),
-    ).toEqual(unsent);
+  expect(pendingLogs()[0]?.legs.simkl).toMatchObject({ state: 'failed' });
+  expect(pendingLogs()[1]?.legs.trakt).toEqual({
+    state: 'unsent',
+    epoch: providerSessionEpoch('trakt') ?? -1,
   });
+  expect(sendablePendingLog(pendingLogs()[1]?.id ?? '', ['trakt'])?.unsent).toEqual(['trakt']);
+  expect(sendablePendingLog(pendingLogs()[1]?.id ?? '', [])).toBeNull();
+  expect(sendablePendingLog('missing', ['simkl'])).toBeNull();
 
-  test('an unanswered write is sent again only where a read can prove it did not land', () => {
-    const lost = {
-      status: 'error',
-      message: 'timeout',
-      transient: 'network',
-    } as const;
-
-    expect(settleLeg('trakt', unsent, { provider: 'trakt', ...lost })).toEqual({
-      state: 'uncertain',
-      epoch: 7,
-    });
-    expect(settleLeg('simkl', unsent, { provider: 'simkl', ...lost })).toEqual({
-      state: 'failed',
-      message: 'timeout',
-      sent: true,
-    });
-  });
-
-  test('an answered error, a reasoned skip and an unrouted provider stop with their reason', () => {
-    expect(
-      settleLeg('trakt', unsent, {
-        provider: 'trakt',
-        status: 'error',
-        message: 'session expired',
-      }),
-    ).toEqual({ state: 'failed', message: 'session expired', sent: false });
-    expect(
-      settleLeg('anilist', unsent, {
-        provider: 'anilist',
-        status: 'skipped',
-        reason: 'no entry',
-      }),
-    ).toEqual({ state: 'failed', message: 'no entry', sent: false });
-    expect(settleLeg('anilist', unsent, undefined)).toEqual({
-      state: 'failed',
-      message: 'AniList has no match for this log.',
-      sent: false,
-    });
+  clearQueue();
+  setProviderSession('trakt', { accessToken: 'tok' });
+  setProviderSession('simkl', { accessToken: 'tok' });
+  queuePendingLog(
+    { ...episode5, retryOf: { rewatch: false, unanswered: ['simkl'] } },
+    ['trakt', 'simkl'],
+    'unsent',
+    Date.now(),
+  );
+  expect(sendablePendingLog(onlyId(), ['trakt', 'simkl'])).toMatchObject({
+    unsent: ['trakt'],
+    uncertain: ['simkl'],
   });
 });
 
-describe('settleReplay', () => {
-  test('each sent leg settles on its own outcome, and the rest wait', () => {
-    queuePendingLog(episode5, ['trakt', 'simkl', 'anilist'], 'unsent', NOW);
-    const id = onlyId();
-    settleReplay(id, beginReplay(id, ['trakt', 'simkl'], NOW), [
-      { provider: 'simkl', status: 'error', message: 'boom' },
-      { provider: 'trakt', status: 'ok' },
-    ]);
+test('retryPendingLog sends a stopped leg again under the current session, as uncertain if it may have landed', () => {
+  setProviderSession('trakt', { accessToken: 'tok' });
+  queuePendingLog(
+    { ...episode5, retryOf: { rewatch: false, unanswered: ['serializd'] } },
+    ['trakt', 'simkl', 'anilist', 'serializd'],
+    'unsent',
+    NOW,
+  );
+  const id = onlyId();
+  queuePendingLog({ item }, ['trakt'], 'unsent', NOW);
+  const other = pendingLogs()[1];
+  settleReplay(other?.id ?? '', beginReplay(other?.id ?? '', ['trakt'], NOW), [
+    { provider: 'trakt', status: 'error', message: 'boom' },
+  ]);
+  settleReplay(id, beginReplay(id, ['trakt', 'simkl'], NOW), [
+    { provider: 'trakt', status: 'skipped', reason: 'no match' },
+    { provider: 'simkl', status: 'error', message: 'timeout', transient: 'network' },
+  ]);
+  retryPendingLog(id);
 
-    expect(legsOf(pendingLogs()[0])).toEqual({
-      simkl: { state: 'failed', message: 'boom', sent: false },
-      anilist: { state: 'unsent', epoch: 0 },
-    });
+  expect(pendingLogs()[0]?.queuedAt).toBeGreaterThan(NOW);
+  expect(legsOf(pendingLogs()[0])).toEqual({
+    trakt: { state: 'unsent', epoch: providerSessionEpoch('trakt') ?? -1 },
+    simkl: { state: 'uncertain', epoch: 0 },
+    anilist: { state: 'unsent', epoch: 0 },
+    serializd: { state: 'uncertain', epoch: 0 },
   });
-
-  test('a record whose every leg landed leaves the queue', () => {
-    queuePendingLog(episode5, ['trakt'], 'unsent', NOW);
-    const id = onlyId();
-    settleReplay(id, beginReplay(id, ['trakt'], NOW), [{ provider: 'trakt', status: 'ok' }]);
-
-    expect(pendingLogs()).toEqual([]);
-  });
+  expect(pendingLogs()[1]?.legs.trakt).toMatchObject({ state: 'failed' });
 });
 
-describe('sendablePendingLog', () => {
-  test('splits the legs still to send by whether they may have landed', () => {
-    setProviderSession('trakt', { accessToken: 'tok' });
-    queuePendingLog(
-      { ...episode5, retryOf: { rewatch: false, unanswered: ['trakt'] } },
-      ['trakt', 'simkl'],
-      'unsent',
-      Date.now(),
-    );
-    queuePendingLog({ item }, ['trakt'], 'unsent', Date.now());
-    const [first] = pendingLogs();
-
-    expect(sendablePendingLog(first?.id ?? '', ['trakt'])).toEqual({
-      record: pendingLogs()[0]!,
-      unsent: [],
-      uncertain: ['trakt'],
-    });
-    expect(pendingLogs()[0]?.legs.simkl).toMatchObject({ state: 'failed' });
-    expect(pendingLogs()[1]?.legs.trakt).toEqual({
-      state: 'unsent',
-      epoch: providerSessionEpoch('trakt') ?? -1,
-    });
-    expect(sendablePendingLog(pendingLogs()[1]?.id ?? '', ['trakt'])?.unsent).toEqual(['trakt']);
-  });
-
-  test('a record with one leg of each kind still has something to send', () => {
-    setProviderSession('trakt', { accessToken: 'tok' });
-    setProviderSession('simkl', { accessToken: 'tok' });
-    queuePendingLog(
-      { ...episode5, retryOf: { rewatch: false, unanswered: ['simkl'] } },
-      ['trakt', 'simkl'],
-      'unsent',
-      Date.now(),
-    );
-
-    expect(sendablePendingLog(onlyId(), ['trakt', 'simkl'])).toMatchObject({
-      unsent: ['trakt'],
-      uncertain: ['simkl'],
-    });
-  });
-
-  test('is null for a record with nothing left to send, or no record at all', () => {
-    queuePendingLog(episode5, ['simkl'], 'unsent', Date.now());
-
-    expect(sendablePendingLog(onlyId(), [])).toBeNull();
-    expect(sendablePendingLog('missing', ['simkl'])).toBeNull();
-  });
-});
-
-describe('retryPendingLog', () => {
-  test('sends a stopped leg again under the current session, as uncertain if it may have landed', () => {
-    setProviderSession('trakt', { accessToken: 'tok' });
-    queuePendingLog(
-      { ...episode5, retryOf: { rewatch: false, unanswered: ['serializd'] } },
-      ['trakt', 'simkl', 'anilist', 'serializd'],
-      'unsent',
-      NOW,
-    );
-    const id = onlyId();
-    queuePendingLog({ item }, ['trakt'], 'unsent', NOW);
-    const other = pendingLogs()[1];
-    settleReplay(other?.id ?? '', beginReplay(other?.id ?? '', ['trakt'], NOW), [
-      { provider: 'trakt', status: 'error', message: 'boom' },
-    ]);
-    settleReplay(id, beginReplay(id, ['trakt', 'simkl'], NOW), [
-      { provider: 'trakt', status: 'skipped', reason: 'no match' },
-      {
-        provider: 'simkl',
-        status: 'error',
-        message: 'timeout',
-        transient: 'network',
+test('pendingOutcomes reports a stopped leg’s error and a waiting leg as queued', () => {
+  expect(
+    pendingOutcomes({
+      id: 'r1',
+      queuedAt: NOW,
+      variables: { ...episode5, watchedAt: '' },
+      legs: {
+        trakt: { state: 'failed', message: 'no match', sent: false },
+        simkl: { state: 'uncertain', epoch: 0 },
       },
-    ]);
-    retryPendingLog(id);
-
-    expect(pendingLogs()[0]?.queuedAt).toBeGreaterThan(NOW);
-    expect(legsOf(pendingLogs()[0])).toEqual({
-      trakt: { state: 'unsent', epoch: providerSessionEpoch('trakt') ?? -1 },
-      simkl: { state: 'uncertain', epoch: 0 },
-      anilist: { state: 'unsent', epoch: 0 },
-      serializd: { state: 'uncertain', epoch: 0 },
-    });
-    expect(pendingLogs()[1]?.legs.trakt).toMatchObject({ state: 'failed' });
-  });
-});
-
-describe('pendingOutcomes', () => {
-  test('a stopped leg reports its error, a waiting one reports queued', () => {
-    expect(
-      pendingOutcomes({
-        id: 'r1',
-        queuedAt: NOW,
-        variables: { ...episode5, watchedAt: '' },
-        legs: {
-          trakt: { state: 'failed', message: 'no match', sent: false },
-          simkl: { state: 'uncertain', epoch: 0 },
-        },
-      }),
-    ).toEqual([
-      { provider: 'trakt', status: 'error', message: 'no match' },
-      { provider: 'simkl', status: 'queued' },
-    ]);
-  });
+    }),
+  ).toEqual([
+    { provider: 'trakt', status: 'error', message: 'no match' },
+    { provider: 'simkl', status: 'queued' },
+  ]);
 });

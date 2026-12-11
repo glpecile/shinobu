@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { expect, test } from 'bun:test';
 
 import {
   errorOutcomeLinks,
@@ -8,74 +8,48 @@ import {
 } from './manual-write-links';
 
 const ids = (externalIds: Record<string, number | string> = {}) => ({ externalIds });
+const item = { type: 'MOVIE' as const, ...ids({ letterboxd: 'heat' }) };
 
-describe('manualRowsFor', () => {
-  it('builds one row with the film URL for a web movie with Letterboxd connected', () => {
-    expect(
-      manualRowsFor(['letterboxd'], { type: 'MOVIE', ...ids({ letterboxd: 'heat' }) }),
-    ).toEqual([{ provider: 'letterboxd', url: 'https://letterboxd.com/film/heat/' }]);
-  });
-
-  it('degrades to the provider home URL when no item URL can be built (R4)', () => {
-    expect(manualRowsFor(['letterboxd'], { type: 'MOVIE', ...ids() })).toEqual([
-      { provider: 'letterboxd', url: 'https://letterboxd.com' },
-    ]);
-  });
+test('manual rows link the film, or the provider home when no item URL can be built (R4)', () => {
+  expect(manualRowsFor(['letterboxd'], item)).toEqual([
+    { provider: 'letterboxd', url: 'https://letterboxd.com/film/heat/' },
+  ]);
+  expect(manualRowsFor(['letterboxd'], { type: 'MOVIE', ...ids() })).toEqual([
+    { provider: 'letterboxd', url: 'https://letterboxd.com' },
+  ]);
 });
 
-describe('manualLinkForOutcome', () => {
-  const item = { type: 'MOVIE' as const, ...ids({ letterboxd: 'heat' }) };
-
-  it('returns a link for an error outcome with a buildable URL', () => {
-    expect(
-      manualLinkForOutcome({ provider: 'letterboxd', status: 'error', message: 'boom' }, item),
-    ).toBe('https://letterboxd.com/film/heat/');
-  });
-
-  it('returns a link for a reasoned skip', () => {
-    expect(
-      manualLinkForOutcome(
-        { provider: 'letterboxd', status: 'skipped', reason: 'season unresolved' },
-        item,
-      ),
-    ).toBe('https://letterboxd.com/film/heat/');
-  });
-
-  it('returns null for a reconcile skip (no reason)', () => {
-    expect(manualLinkForOutcome({ provider: 'letterboxd', status: 'skipped' }, item)).toBeNull();
-  });
-});
-
-describe('errorOutcomeLinks', () => {
-  const item = { type: 'MOVIE' as const, ...ids({ letterboxd: 'heat' }) };
-
-  it('includes only error outcomes with a buildable link', () => {
-    expect(
-      errorOutcomeLinks(
-        [
-          { provider: 'letterboxd', status: 'error', message: 'boom' },
-          { provider: 'serializd', status: 'error', message: 'no url' },
-          { provider: 'trakt', status: 'ok' },
-          { provider: 'anilist', status: 'skipped', reason: 'x' },
-        ],
-        item,
-      ),
-    ).toEqual([{ provider: 'letterboxd', url: 'https://letterboxd.com/film/heat/' }]);
-  });
-});
-
-describe('splitSkippedOutcomes', () => {
-  it('puts a no-reason skip in reconcileSkipped and a reasoned skip in reasonedSkips', () => {
-    expect(
-      splitSkippedOutcomes([
-        { provider: 'trakt', status: 'skipped' },
-        { provider: 'serializd', status: 'skipped', reason: 'season unresolved' },
-        { provider: 'anilist', status: 'ok' },
+test('errors and reasoned skips get a manual link; reconcile skips do not', () => {
+  expect(
+    manualLinkForOutcome({ provider: 'letterboxd', status: 'error', message: 'boom' }, item),
+  ).toBe('https://letterboxd.com/film/heat/');
+  expect(
+    manualLinkForOutcome(
+      { provider: 'letterboxd', status: 'skipped', reason: 'season unresolved' },
+      item,
+    ),
+  ).toBe('https://letterboxd.com/film/heat/');
+  expect(manualLinkForOutcome({ provider: 'letterboxd', status: 'skipped' }, item)).toBeNull();
+  expect(
+    errorOutcomeLinks(
+      [
         { provider: 'letterboxd', status: 'error', message: 'boom' },
-      ]),
-    ).toEqual({
-      reconcileSkipped: ['trakt'],
-      reasonedSkips: [{ provider: 'serializd', status: 'skipped', reason: 'season unresolved' }],
-    });
+        { provider: 'serializd', status: 'error', message: 'no url' },
+        { provider: 'trakt', status: 'ok' },
+        { provider: 'anilist', status: 'skipped', reason: 'x' },
+      ],
+      item,
+    ),
+  ).toEqual([{ provider: 'letterboxd', url: 'https://letterboxd.com/film/heat/' }]);
+  expect(
+    splitSkippedOutcomes([
+      { provider: 'trakt', status: 'skipped' },
+      { provider: 'serializd', status: 'skipped', reason: 'season unresolved' },
+      { provider: 'anilist', status: 'ok' },
+      { provider: 'letterboxd', status: 'error', message: 'boom' },
+    ]),
+  ).toEqual({
+    reconcileSkipped: ['trakt'],
+    reasonedSkips: [{ provider: 'serializd', status: 'skipped', reason: 'season unresolved' }],
   });
 });
