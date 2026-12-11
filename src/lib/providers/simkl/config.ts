@@ -1,9 +1,4 @@
-/**
- * Simkl API constants (plan 0034). Kept free of any RN/Expo import — the
- * Serializd precedent (`serializd/config.ts`): worker/tooling code could share
- * these constants verbatim if it ever needed to (no proxy exists for Simkl —
- * KTD-9: the API and CDN both send `access-control-allow-origin: *`).
- */
+/** Simkl API constants shared by native, web and the Worker. */
 export const SIMKL_API_BASE_URL = 'https://api.simkl.com';
 
 /**

@@ -30,6 +30,7 @@ import {
   pickMovieMatch,
 } from '@/lib/providers/pick-movie-match';
 import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
+import { lookupPublicSimklId } from '@/lib/providers/simkl/public-id';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import { watchedKeysInLayout } from '@/lib/providers/mapping/season-layout';
 import {
@@ -68,17 +69,17 @@ function traktHasCredentials(): boolean {
  * Key each mapping by the source that can answer it. A change in credentials can change the
  * answer.
  */
-type IdentityLookupVia = typeof Provider.Trakt | typeof Provider.Simkl | 'none';
+type IdentityLookupVia = typeof Provider.Trakt | SimklVia;
 
 function identityLookupVia(): IdentityLookupVia {
   if (traktHasCredentials()) return Provider.Trakt;
   return simklVia();
 }
 
-type SimklVia = typeof Provider.Simkl | 'none';
+type SimklVia = typeof Provider.Simkl | 'public';
 
 function simklVia(): SimklVia {
-  return usableProviderIds().includes(Provider.Simkl) ? Provider.Simkl : 'none';
+  return usableProviderIds().includes(Provider.Simkl) ? Provider.Simkl : 'public';
 }
 
 type MovieSearchVia = typeof Provider.Trakt | 'tmdb' | 'none';
@@ -284,9 +285,12 @@ function simklSlot(signal: AbortSignal): Promise<void> {
 function simklLookupQuery(params: SimklLookupParams, via: SimklVia) {
   return {
     queryKey: mappingQueryKeys.simklLookup(params, via),
-    queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      if (via === 'none') return null;
+    queryFn: async ({ signal, client }: { signal: AbortSignal; client: QueryClient }) => {
       await simklSlot(signal);
+      if (via === 'public') {
+        const id = await Effect.runPromise(lookupPublicSimklId(simklDeps(), params), { signal });
+        return id == null ? null : client.fetchQuery(simklItemQuery(id));
+      }
       const results = await Effect.runPromise(lookupSimklByExternalId(simklDeps(), params), {
         signal,
       });
@@ -297,7 +301,7 @@ function simklLookupQuery(params: SimklLookupParams, via: SimklVia) {
 }
 
 /**
- * The Simkl record behind a foreign id. Null without a usable Simkl session.
+ * The Simkl record behind a foreign id, with or without a Simkl session.
  * `null` params disable it.
  */
 export function useSimklLookupQuery(params: SimklLookupParams | null) {
@@ -517,8 +521,8 @@ export function useAniListEpisodeWatchedQuery(params: {
 
 /**
  * A foreign id (TVDB/TMDB/IMDB) → a full catalogue record, Trakt-shaped when
- * Trakt has credentials, else Simkl's `/search/id` with a usable Simkl
- * session, else null. Shared by `cachedTraktLookup` and `useTraktIdentityQuery`.
+ * Trakt has credentials, else Simkl's record. Shared by `cachedTraktLookup`
+ * and `useTraktIdentityQuery`.
  */
 function identityLookupQuery(
   via: IdentityLookupVia,
@@ -744,8 +748,7 @@ function cachedAniListNeighbours(queryClient: QueryClient, anilistId: number) {
 
 /**
  * The ids Simkl links to the anime that `params` names, or null when Simkl has
- * no anime record for it or there is no usable Simkl session. Write actions
- * only.
+ * no anime record for it.
  */
 export async function cachedSimklAnimeIds(
   queryClient: QueryClient,
@@ -763,7 +766,7 @@ export async function cachedSimklAnimeIds(
 
 /**
  * Whether Simkl's own record for the AniList entry numbers its episodes as
- * AniList does. False without a usable Simkl session or on any miss.
+ * AniList does. False on any miss.
  */
 export async function cachedSimklNumbersMatchAniList(
   queryClient: QueryClient,
@@ -880,7 +883,7 @@ export function useMovieCatalogueQuery(item: NormalizedMediaItem | undefined) {
  * Catalogue record for an item that knows its TMDB id but not its Trakt one —
  * today that's a filmography credit opened from the person screen
  * (TMDB-normalized, so MOVIE/TV only). Trakt-shaped when Trakt has
- * credentials, else Simkl's with a usable Simkl session, else null. The
+ * credentials, else Simkl's public record. The
  * discovered record merges in via
  * `mergeCatalogueMetadata`, lighting up the trakt-id-keyed detail sections
  * (seasons, cast, studios) when Trakt answered, or the tmdb/imdb/mal ids
