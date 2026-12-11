@@ -166,6 +166,12 @@ for (const os of ['web', 'android']) {
         expect(calls.filter(({ url }) => url.pathname === `/tv/${ids.simkl}`)).toHaveLength(1);
         if (session === 'v2') {
           setProviderSession('simkl', { accessToken: 'v2-token', refreshToken: 'refresh-token' });
+          const reconnected = await enrichExternalIds(
+            client,
+            item('ANIME', { anilist: ids.anilist }),
+            connected,
+          );
+          expect(reconnected.externalIds).toMatchObject({ tvdb: ids.tvdb, tmdb: ids.tmdb });
           expect(await cachedSimklAnimeIds(client, { anilist: ids.anilist })).toMatchObject(ids);
           expect(
             (await cachedTraktLookup(client, { source: 'tmdb', id: ids.tmdb, kind: 'show' }))
