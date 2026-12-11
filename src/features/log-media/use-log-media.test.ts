@@ -73,6 +73,7 @@ mock.module('@/state/queries/mapping', () => ({
   },
   cachedAniListPrequel: () => Promise.resolve(prequel),
   cachedSimklAnimeIds: () => Promise.resolve(null),
+  cachedSimklNumbersMatchAniList: () => Promise.resolve(false),
   cachedTmdbAnimeMatch: () => Promise.resolve(null),
   cachedAniListLaterCours: (_client: unknown, anilistId: number) =>
     Promise.resolve(laterCours.get(anilistId) ?? []),

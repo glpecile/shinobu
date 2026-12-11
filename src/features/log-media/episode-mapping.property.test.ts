@@ -40,6 +40,7 @@ const franchises: Franchise[] = fixture.franchises.map((franchise) => ({
   })),
 }));
 let world = franchises[0];
+let simklNumbersMatch = false;
 const courOf = (anilistId: number) => world.cours.find((c) => c.anilist === anilistId);
 const nothing = () => Promise.resolve(null);
 
@@ -78,6 +79,7 @@ mock.module('@/state/queries/mapping', () => ({
     return c == null ? null : buildAniZipEpisodeMap(c.zipEpisodes, async () => c);
   },
   cachedSeasonLayout: () => Promise.resolve(world.layout),
+  cachedSimklNumbersMatchAniList: () => Promise.resolve(simklNumbersMatch),
   cachedAniListPrequel: (_c: unknown, anilistId: number) =>
     Promise.resolve(courOf(anilistId)?.prequel ?? null),
   cachedAniListLaterCours: (_c: unknown, anilistId: number) =>
@@ -460,6 +462,25 @@ describe('R4: pinned real TMDB places', () => {
     await canonicalOnly({ item: animeItem(partOne), episodes: [{ season: 2, number: 4 }] });
     const simklMap = sent[1]?.episodeMap as ReadonlyMap<number, { season: number; number: number }>;
     expect(simklMap.get(4)).toMatchObject({ season: 2, number: 4 });
+
+    const tableless = { ...partOne, zipEpisodes: {} };
+    const fresh = await plan(
+      { ...mushoku, cours: [tableless] },
+      { item: animeItem(tableless), entryEpisodes: [11] },
+      ['anilist', 'simkl'],
+    );
+    expect(fresh.mappingSkips.has('simkl')).toBe(true);
+
+    simklNumbersMatch = true;
+    const aligned = await plan(
+      { ...mushoku, cours: [tableless] },
+      { item: animeItem(tableless), entryEpisodes: [11] },
+      ['anilist', 'simkl'],
+    );
+    simklNumbersMatch = false;
+    expect(aligned.mappingSkips.has('simkl')).toBe(false);
+    expect(aligned.variables.entryEpisodes).toEqual([11]);
+    expect(aligned.simklEntryEpisodes).toBeUndefined();
   });
 
   test('Simkl-origin anime requests preserve AniDB numbering and remap AniList and canonical', async () => {

@@ -97,6 +97,7 @@ mock.module('@/state/queries/mapping', () => {
     cachedSeasonLayout: () => Promise.resolve([{ season: 1, episodeCount: 12 }]),
     cachedAniListPrequel: () => Promise.resolve('none'),
     cachedSimklAnimeIds: nothing,
+    cachedSimklNumbersMatchAniList: () => Promise.resolve(false),
     cachedTmdbAnimeMatch: nothing,
     cachedAniListLaterCours: () => Promise.resolve([]),
     cachedTmdbTvIdByTvdb: nothing,

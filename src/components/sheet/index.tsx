@@ -1,6 +1,6 @@
 import { BottomSheetProvider, ModalBottomSheet } from '@swmansion/react-native-bottom-sheet';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ScrollView, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { initialWindowMetrics } from 'react-native-safe-area-context';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import {
@@ -30,6 +30,7 @@ const SHEET_REDUCED_MS = 16;
 // ponytail: launch-time inset, misses a rotation or a nav-mode change while running.
 const SHEET_BOTTOM_GAP = Math.max(SHEET_GAP, initialWindowMetrics?.insets.bottom ?? 0);
 const SURFACE_SHAPE = { borderRadius: 32, borderCurve: 'continuous' } as const;
+const LEGACY_ANDROID = process.env.EXPO_OS === 'android' && Number(Platform.Version) < 28;
 
 export interface SheetProps {
   open: boolean;
@@ -44,6 +45,7 @@ export interface SheetProps {
 export function Sheet({ open, onClose, children, lazy }: SheetProps) {
   const reduceMotion = useReducedMotion();
   const scrim = useThemeColor('--color-scrim');
+  const border = useThemeColor('--color-border');
   const keyboard = useReanimatedKeyboardAnimation();
   const lift = useAnimatedStyle(() => ({
     // Above a keyboard the window inset is gone, so drop to the plain gap.
@@ -98,12 +100,15 @@ export function Sheet({ open, onClose, children, lazy }: SheetProps) {
       wrapNativeView={createAnimatedComponent}
       surface={
         <View
-          className="absolute inset-0 bg-surface rounded-4xl border border-border"
-          style={SURFACE_SHAPE}
+          className="absolute inset-0 bg-surface"
+          style={LEGACY_ANDROID ? [SURFACE_SHAPE, { borderWidth: 1, borderColor: border }] : undefined}
         />
       }
-      // The host clips the fill and content to this shape; a radius on `surface` alone gets cut flat.
-      surfaceStyle={SURFACE_SHAPE}
+      surfaceStyle={
+        border == null || LEGACY_ANDROID
+          ? SURFACE_SHAPE
+          : [SURFACE_SHAPE, { boxShadow: `0 0 0 1px ${border}` }]
+      }
     >
       <SheetContent open={open}>
         <SheetCloseContext.Provider value={close}>
