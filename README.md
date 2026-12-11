@@ -115,9 +115,14 @@ bun run test:ui        # Bombadil property-based UI exploration against web
 bun run test:ui:sweep  # Bombadil sweep of every layout at every breakpoint, offline on fixtures
 bun run test:ui:demo   # Bombadil stress test on /up-next-demo (Demo/Worst/1,000 cards)
 bun check:links        # probe the provider URLs the app depends on
+bun check:log-plans    # check episode log plans with live public data
 ```
 
 [`ci.yml`](.github/workflows/ci.yml) runs `lint`, `typecheck`, and `test` on every PR and on every push to `main`. Provider URLs break on their own schedule, not because of a diff, so [`link-health.yml`](.github/workflows/link-health.yml) runs `check:links` daily and on PRs that touch the provider layer. `test:ui:sweep` runs on your machine before each commit that changes the UI, once you turn the hook on with `git config core.hooksPath .githooks`. `test:ui` runs locally on demand. It builds the web export and serves it through `wrangler dev`, so the `/api/*` proxies answer as in production. Pass `-- --headed`, `-- --time-limit 2m`, or `-- --url http://localhost:8081` to test a server that is already running. Bombadil ships binaries only for macOS on Apple silicon and for Linux.
+
+`check:log-plans` checks the first and latest aired episodes for up to 70 popular airing TV, TV_SHORT and ONA entries, plus pinned hard cases. It needs `EXPO_PUBLIC_SIMKL_CLIENT_ID` and `EXPO_PUBLIC_TMDB_TOKEN`. It uses live public data and the real log planner. Public Simkl IDs fill the lookup cache; account state and session refresh are outside this check. The HTTP guard blocks provider writes. Unknown or ambiguous episode matches appear as unproved in the summary. Wrong skips, wrong numbers and read errors set a non-zero exit code. [`log-plan-health.yml`](.github/workflows/log-plan-health.yml) runs this check each day and on manual request.
+
+Refresh the three regression fixtures with `bun scripts/fetch-franchise-fixtures.ts --only=213805,203275,146065`. This command uses the same environment values and read guard.
 
 Lint needs Node.js 24, which loads the TypeScript plugin natively. CI pins it.
 

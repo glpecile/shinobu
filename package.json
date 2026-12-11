@@ -115,6 +115,7 @@
     "test:ui:sweep": "bun scripts/run-bombadil.ts --fixtures",
     "test:ui:demo": "bun scripts/run-bombadil.ts --spec tests/bombadil/up-next-demo.ts --route /up-next-demo",
     "check:links": "bun scripts/check-external-urls.ts",
+    "check:log-plans": "bun scripts/sweep-log-plans.ts",
     "release:bump": "bun scripts/bump-version.ts",
     "typecheck": "bun check",
     "lint": "oxlint",

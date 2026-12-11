@@ -10,6 +10,7 @@ import {
 } from '@/lib/providers/mapping/anizip';
 import { placeInLayout } from '@/lib/providers/mapping/season-layout';
 
+import { simklNumbersFromOne, type SimklEpisodeRow } from '@/lib/providers/simkl/reads';
 import fixture from './hard-franchises.fixture.json';
 
 globalThis.fetch = (async () => {
@@ -19,9 +20,13 @@ globalThis.fetch = (async () => {
 type Place = { season: number; number: number };
 interface Cour extends AniListEpisodeSchedule {
   anilist: number;
-  tvdb: number;
-  mal: number;
-  episodes: number;
+  tvdb?: number;
+  mal?: number;
+  simkl?: number;
+  zipIds?: import('@/lib/providers/mapping/anizip').AniZipIds | null;
+  simklIds?: import('@/types/media').NormalizedMediaItem['externalIds'];
+  simklEpisodes?: readonly SimklEpisodeRow[];
+  episodes: number | null;
   prequel: { id: number; episodes: number } | 'none' | null;
   later: number[];
   zipEpisodes: AniZipEpisodes;
@@ -40,7 +45,6 @@ const franchises: Franchise[] = fixture.franchises.map((franchise) => ({
   })),
 }));
 let world = franchises[0];
-let simklNumbersMatch = false;
 const courOf = (anilistId: number) => world.cours.find((c) => c.anilist === anilistId);
 const nothing = () => Promise.resolve(null);
 
@@ -71,7 +75,11 @@ mock.module('@/state/queries/mapping', () => ({
   cachedAniZipIds: (_c: unknown, { anilistId }: { anilistId: number }) => {
     const c = courOf(anilistId);
     return Promise.resolve(
-      c ? { anilist: c.anilist, tvdb: c.tvdb, tmdb: world.tmdb, mal: c.mal } : null,
+      c
+        ? c.zipIds !== undefined
+          ? c.zipIds
+          : { anilist: c.anilist, tvdb: c.tvdb, tmdb: world.tmdb, mal: c.mal }
+        : null,
     );
   },
   cachedAniZipEpisodeMap: async (_c: unknown, anilistId: number) => {
@@ -79,7 +87,11 @@ mock.module('@/state/queries/mapping', () => ({
     return c == null ? null : buildAniZipEpisodeMap(c.zipEpisodes, async () => c);
   },
   cachedSeasonLayout: () => Promise.resolve(world.layout),
-  cachedSimklNumbersMatchAniList: () => Promise.resolve(simklNumbersMatch),
+  cachedSimklNumbersMatchAniList: (_c: unknown, anilistId: number) =>
+    Promise.resolve(
+      courOf(anilistId)?.simklIds?.anilist === anilistId &&
+        simklNumbersFromOne(courOf(anilistId)?.simklEpisodes ?? []),
+    ),
   cachedAniListPrequel: (_c: unknown, anilistId: number) =>
     Promise.resolve(courOf(anilistId)?.prequel ?? null),
   cachedAniListLaterCours: (_c: unknown, anilistId: number) =>
@@ -90,7 +102,8 @@ mock.module('@/state/queries/mapping', () => ({
   cachedTraktLookup: nothing,
   cachedTraktTextSearch: nothing,
   cachedTmdbMovieIdByTitle: nothing,
-  cachedSimklAnimeIds: nothing,
+  cachedSimklAnimeIds: (_c: unknown, { anilist }: { anilist: number }) =>
+    Promise.resolve(courOf(anilist)?.simklIds ?? null),
   cachedTmdbAnimeMatch: nothing,
 }));
 
@@ -209,7 +222,7 @@ const runArb = franchiseArb.chain((f) =>
   fc.nat(f.franchise.cours.length - 1).chain((i) => {
     const c = f.franchise.cours[i];
     const offset = Number(c.zipEpisodes.S1 != null);
-    const episode = fc.integer({ min: 1 + offset, max: c.episodes });
+    const episode = fc.integer({ min: 1 + offset, max: c.episodes! });
     return fc.tuple(episode, episode).map(([x, y]) => ({
       ...f,
       i,
@@ -290,17 +303,19 @@ const inLayout = (franchise: Franchise, p: Place) =>
 
 describe('R1-R3: a real entry maps to a TMDB place, and both pages map it back', () => {
   const entries = franchises.flatMap((franchise) =>
-    franchise.cours.map((cour) => ({
-      name: franchise.name,
-      anilist: cour.anilist,
-      franchise,
-      cour,
-    })),
+    franchise.cours
+      .filter((cour) => Object.keys(cour.zipEpisodes).length > 0)
+      .map((cour) => ({
+        name: franchise.name,
+        anilist: cour.anilist,
+        franchise,
+        cour,
+      })),
   );
   test('every fixture cour episode round-trips through its TMDB place', async () => {
     for (const { franchise, cour } of entries) {
       const offset = cour.anilist === 146065 ? 1 : 0;
-      for (const n of range(1, cour.episodes)) {
+      for (const n of range(1, cour.episodes!)) {
         const { variables: out, mappingSkips } = await plan(franchise, {
           item: animeItem(cour),
           entryEpisodes: [n],
@@ -471,13 +486,15 @@ describe('R4: pinned real TMDB places', () => {
     );
     expect(fresh.mappingSkips.has('simkl')).toBe(true);
 
-    simklNumbersMatch = true;
+    const publicAligned = {
+      ...tableless,
+      simklEpisodes: [{ type: 'episode', episode: 1, date: airDate(0) }],
+    };
     const aligned = await plan(
-      { ...mushoku, cours: [tableless] },
-      { item: animeItem(tableless), entryEpisodes: [11] },
+      { ...mushoku, cours: [publicAligned] },
+      { item: animeItem(publicAligned), entryEpisodes: [11] },
       ['anilist', 'simkl'],
     );
-    simklNumbersMatch = false;
     expect(aligned.mappingSkips.has('simkl')).toBe(false);
     expect(aligned.variables.entryEpisodes).toEqual([11]);
     expect(aligned.simklEntryEpisodes).toBeUndefined();
@@ -600,6 +617,77 @@ describe('R4: pinned real TMDB places', () => {
       expect(out.variables.item.type).toBe('ANIME');
       expect(out.variables.item.externalIds.simkl).toBeUndefined();
       expect(out.variables.item.externalIds.mal).toBe(cour.mal);
+    }
+  });
+});
+
+describe('R5: airing entries without ani.zip episode rows', () => {
+  for (const [id, number, expectedPlace] of [
+    [213805, 11, { season: 1, number: 25 }],
+    [203275, 7, { season: 1, number: 7 }],
+  ] as const) {
+    test(`${id} episode ${number} reaches Simkl and Serializd from both entry sources`, async () => {
+      const franchise = franchises.find((f) => f.cours.some((c) => c.anilist === id))!;
+      const cour = franchise.cours.find((c) => c.anilist === id)!;
+      expect(cour.zipEpisodes).toEqual({});
+      expect(cour.simklEpisodes?.filter((row) => row.type !== 'episode')).toEqual([]);
+      expect(simklNumbersFromOne(cour.simklEpisodes ?? [])).toBe(true);
+      for (const origin of ['anilist', 'simkl'] as const) {
+        const item =
+          origin === 'anilist'
+            ? animeItem(cour)
+            : {
+                ...animeItem(cour),
+                id: `simkl-${cour.simkl}`,
+                externalIds: cour.simklIds!,
+              };
+        const result = await plan(
+          franchise,
+          {
+            item,
+            entryEpisodes: [number],
+            ...(origin === 'simkl' ? { entryEpisodeSource: 'simkl' as const } : {}),
+          },
+          ['anilist', 'simkl', 'serializd'],
+        );
+        expect([...result.mappingSkips]).toEqual([]);
+        expect(result.targets).toEqual(['anilist', 'simkl', 'serializd']);
+        expect(result.variables.entryEpisodes).toEqual([number]);
+        expect(result.simklEntryEpisodes ?? result.variables.entryEpisodes).toEqual([number]);
+        expect(result.variables.episodes).toEqual([expectedPlace]);
+      }
+    });
+  }
+
+  test('146065 public specials block a tableless fallback and its table remaps regular episodes', async () => {
+    const franchise = franchises.find((f) => f.cours.some((c) => c.anilist === 146065))!;
+    const cour = franchise.cours.find((c) => c.anilist === 146065)!;
+    expect(cour.simklEpisodes?.some((row) => row.type === 'special')).toBe(true);
+    expect(simklNumbersFromOne(cour.simklEpisodes ?? [])).toBe(false);
+    const tableless = { ...cour, zipEpisodes: {} };
+    const noTable = await plan(
+      { ...franchise, cours: [tableless] },
+      {
+        item: animeItem(tableless),
+        entryEpisodes: [1],
+      },
+      ['anilist', 'simkl'],
+    );
+    expect(noTable.mappingSkips.has('simkl')).toBe(true);
+    for (const [n, expected] of [
+      [1, undefined],
+      [2, 1],
+      [13, 12],
+    ] as const) {
+      const result = await plan(franchise, { item: animeItem(cour), entryEpisodes: [n] }, [
+        'anilist',
+        'simkl',
+      ]);
+      if (expected == null) expect(result.mappingSkips.has('simkl')).toBe(true);
+      else {
+        expect(result.mappingSkips.has('simkl')).toBe(false);
+        expect(result.simklEntryEpisodes).toEqual([expected]);
+      }
     }
   });
 });
