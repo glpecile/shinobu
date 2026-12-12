@@ -104,6 +104,16 @@ export function serializdDiaryHeadQuery(username: string) {
   });
 }
 
+/** A later diary page. It is stale together with the first one. */
+export function serializdDiaryPageQuery(username: string, page: number) {
+  return queryOptions({
+    queryKey: [...serializdQueryKeys.diaryHead(username), page],
+    queryFn: ({ signal }) =>
+      Effect.runPromise(getSerializdDiary(serializdDeps(username), { page }), { signal }),
+    retry: false,
+  });
+}
+
 /**
  * The Serializd id a season's writes key on. A found id stays cached. A miss
  * (a season Serializd has not ingested yet) is read again.
@@ -122,7 +132,7 @@ export function serializdSeasonIdQuery(tmdbId: number, season: number) {
   });
 }
 
-function watchedShowsQuery(username: string | null) {
+export function serializdWatchedShowsQuery(username: string | null) {
   return queryOptions({
     queryKey: serializdQueryKeys.watchedShows(username ?? ''),
     queryFn: ({ signal }) =>
@@ -135,7 +145,7 @@ function watchedShowsQuery(username: string | null) {
 /** Mounted TV marks share one account-wide read, not a request chain per poster. */
 export function useSerializdWatchedShowsQuery(username: string | null) {
   return useQuery({
-    ...watchedShowsQuery(username),
+    ...serializdWatchedShowsQuery(username),
     enabled: username != null,
     throwOnError: false,
   });
@@ -165,7 +175,7 @@ export async function fetchSerializdTrackingState(queryClient: QueryClient, tmdb
   const lists = await queryClient.fetchQuery({ ...trackingListsQuery(username), staleTime: 0 });
   const listed = serializdTrackingState(lists, tmdbId, undefined);
   if (listed != null) return listed;
-  const watched = await queryClient.fetchQuery(watchedShowsQuery(username));
+  const watched = await queryClient.fetchQuery(serializdWatchedShowsQuery(username));
   return serializdTrackingState(lists, tmdbId, findWatchedShow(watched, tmdbId));
 }
 

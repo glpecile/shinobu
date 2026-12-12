@@ -154,6 +154,16 @@ describe('logToAniList', () => {
         expected: { mediaId: 199, status: 'COMPLETED' },
       },
       {
+        state: { entry: null, episodes: 1 },
+        item: FILM,
+        options: { completedOn: '2026-11-02' },
+        expected: {
+          mediaId: 199,
+          status: 'COMPLETED',
+          completedAt: { year: 2026, month: 11, day: 2 },
+        },
+      },
+      {
         state: {
           entry: { status: 'COMPLETED', progress: 1, repeat: 2 },
           episodes: 1,

@@ -765,8 +765,9 @@ export function getSeriesNeighbours(
       );
       // A later cour can be OTHER, so only an entry whose every anime relation
       // is a SEQUEL counts as first. Any missing field leaves it unknown.
-      const isFirstSeries =
-        edges.every((edge) => edge?.node?.type === 'MANGA' || edge?.relationType === 'SEQUEL');
+      const isFirstSeries = edges.every(
+        (edge) => edge?.node?.type === 'MANGA' || edge?.relationType === 'SEQUEL',
+      );
       const later = series.filter((node) => node.relation !== 'PREQUEL').map((node) => node.id);
       const hasHiddenLater = edges.some(
         (edge) => edge?.node == null && edge?.relationType !== 'PREQUEL',
@@ -807,6 +808,12 @@ export interface AniListEntryState {
       month: number | null;
       day: number | null;
     } | null;
+    /** The finish date, with the same fuzzy components. Absent on state cached before this field. */
+    completedAt?: {
+      year: number | null;
+      month: number | null;
+      day: number | null;
+    } | null;
     /** Names of the custom lists this entry sits on; empty when it sits on none. */
     customLists: string[];
   } | null;
@@ -839,6 +846,11 @@ export interface MediaEntryResponse {
         month: number | null;
         day: number | null;
       } | null;
+      completedAt?: {
+        year: number | null;
+        month: number | null;
+        day: number | null;
+      } | null;
       /**
        * `customLists` is a `Json` field: an object keyed by list name whose
        * values say whether the entry is on that list (`{"Rewatching": false}`),
@@ -851,7 +863,7 @@ export interface MediaEntryResponse {
 }
 
 export const ENTRY_FIELDS =
-  'id status progress progressVolumes repeat score notes startedAt { year month day } customLists';
+  'id status progress progressVolumes repeat score notes startedAt { year month day } completedAt { year month day } customLists';
 
 export function normalizeEntryState(
   media: Partial<NonNullable<MediaEntryResponse['Media']>> | null,
@@ -872,6 +884,7 @@ export function normalizeEntryState(
             score: raw.score ?? 0,
             notes: raw.notes ?? null,
             startedAt: raw.startedAt ?? null,
+            completedAt: raw.completedAt ?? null,
             customLists: readCustomLists(raw.customLists),
           },
   };

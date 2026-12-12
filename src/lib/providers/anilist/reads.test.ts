@@ -786,12 +786,13 @@ describe('getEntryState', () => {
         score: 0,
         notes: null,
         startedAt: null,
+        completedAt: null,
         customLists: ['Favourites'],
       },
     });
     expect(manga.requests[0]?.variables).toEqual({ mediaId: 3 });
     expect(manga.requests[0]?.query).toContain(
-      'mediaListEntry { id status progress progressVolumes repeat score notes startedAt { year month day } customLists }',
+      'mediaListEntry { id status progress progressVolumes repeat score notes startedAt { year month day } completedAt { year month day } customLists }',
     );
 
     const filled = stub({
@@ -819,6 +820,7 @@ describe('getEntryState', () => {
       score: 8.5,
       notes: 'recommended by a friend',
       startedAt: { year: 2026, month: null, day: null },
+      completedAt: null,
       customLists: ['Winter 2026'],
     });
 

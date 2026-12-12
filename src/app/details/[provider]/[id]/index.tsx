@@ -42,6 +42,8 @@ import {
   RelationsSection,
 } from '@/features/details-relations/relations-section';
 import { LogMediaButton } from '@/features/log-media/log-media-button';
+import { SyncLogs } from '@/features/log-media/sync-logs';
+import { logGapsItemKey } from '@/features/log-media/use-log-gaps';
 import { percentRead, remainingPages } from '@/features/log-media/reading-share';
 import { LetterboxdCompletionButton } from '@/features/log-media/letterboxd-completion-button';
 import {
@@ -712,9 +714,7 @@ function DetailsScreen() {
     displayedProgress > 0;
   const safeProgress = Number.isFinite(displayedProgress) ? Math.max(0, displayedProgress) : 0;
   const displayedTotal =
-    shown.type === 'BOOK'
-      ? (hardcoverEntry.data?.pages || shown.totalEpisodes)
-      : shown.totalEpisodes;
+    shown.type === 'BOOK' ? hardcoverEntry.data?.pages || shown.totalEpisodes : shown.totalEpisodes;
   const progressTotal =
     displayedTotal != null && Number.isFinite(displayedTotal) && displayedTotal > 0
       ? displayedTotal
@@ -765,7 +765,9 @@ function DetailsScreen() {
     setRefreshCount((count) => count + 1);
     return Promise.allSettled(
       keys.map((queryKey) => queryClient.refetchQueries({ queryKey, type: 'active' })),
-    );
+    ).then(() => {
+      void queryClient.refetchQueries({ queryKey: logGapsItemKey(shown), type: 'active' });
+    });
   }
 
   const backdrop =
@@ -842,6 +844,7 @@ function DetailsScreen() {
               ]}
             />
             <WatchedLine item={shown} />
+            <SyncLogs item={shown} />
             {overview != null && <View className="hidden md:flex mt-4">{overview}</View>}
           </View>
           <Link.AppleZoomTarget>
