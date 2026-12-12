@@ -642,10 +642,11 @@ test('AniList reset progress with prior completion evidence stays hidden', async
   }
 });
 
-
 test('a Simkl planning film with undated watch progress stays hidden', async () => {
   const item: NormalizedMediaItem = {
-    ...film, type: 'ANIME', isFilm: true,
+    ...film,
+    type: 'ANIME',
+    isFilm: true,
     externalIds: { ...film.externalIds, simkl: 9, anilist: 7 },
   };
   for (const progress of [
@@ -654,15 +655,20 @@ test('a Simkl planning film with undated watch progress stays hidden', async () 
   ]) {
     answers = {
       '/sync/watched/movies': [watchedFilm],
-      '/sync/all-items': { anime: [{
-        status: 'plantowatch', anime_type: 'movie', ...progress,
-        show: { title: 'Heat', year: 1995, ids: { simkl: 9 } },
-      }] },
+      '/sync/all-items': {
+        anime: [
+          {
+            status: 'plantowatch',
+            anime_type: 'movie',
+            ...progress,
+            show: { title: 'Heat', year: 1995, ids: { simkl: 9 } },
+          },
+        ],
+      },
     };
     expect((await loadLogGaps(client(), item, ['trakt', 'simkl'], 'fresh')).gaps).toEqual([]);
   }
 });
-
 
 test('a Serializd watched season hides gaps even when the diary has another episode', async () => {
   answers = {
