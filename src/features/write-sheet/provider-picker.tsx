@@ -7,6 +7,7 @@ import { DisclosureChevron } from '@/components/disclosure-chevron';
 import { MorphText } from '@/components/morph-text';
 import { PresstableOpacity } from '@/components/presstable';
 import { ProviderIcon } from '@/components/provider-icon';
+import { useProviderAccount } from '@/features/trackers/use-provider-account';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { DURATION, EASE_OUT } from '@/lib/motion';
@@ -29,15 +30,20 @@ interface ProviderToggleProps {
 }
 
 function ProviderToggle({ id, selected, onToggle, detail }: ProviderToggleProps) {
+  const { username } = useProviderAccount(id, true);
   const accent = useThemeColor('--color-accent');
   const muted = useThemeColor('--color-muted');
   const descriptor = PROVIDERS[id];
+  const account = username == null || username === '' ? null : username.toLowerCase();
 
   return (
     <PresstableOpacity
-      accessibilityLabel={
-        detail == null ? `Write to ${descriptor.label}` : `Write to ${descriptor.label}, ${detail}`
-      }
+      accessibilityLabel={[
+        account == null
+          ? `Write to ${descriptor.label}`
+          : `Write to ${descriptor.label} as ${account}`,
+        ...(detail == null ? [] : [detail]),
+      ].join(', ')}
       accessibilityRole="button"
       accessibilityState={{ checked: selected }}
       aria-pressed={selected}
@@ -50,14 +56,23 @@ function ProviderToggle({ id, selected, onToggle, detail }: ProviderToggleProps)
       />
       <View className="flex-1 min-w-0 flex-row items-center gap-3 mr-3">
         <ProviderIcon id={id} size={18} />
-        <Text className="shrink-0 text-foreground font-sans-semibold text-sm">
-          {descriptor.label}
-        </Text>
-        {detail != null && (
-          <Text className="shrink text-muted font-sans text-sm" numberOfLines={1}>
-            {detail}
-          </Text>
-        )}
+        <View className="flex-1 min-w-0">
+          <View className="flex-row flex-wrap items-baseline gap-x-2">
+            <Text className="shrink-0 text-foreground font-sans-semibold text-sm">
+              {descriptor.label}
+            </Text>
+            {account != null && (
+              <Text className="shrink max-w-full text-muted font-sans text-sm" numberOfLines={1}>
+                {account}
+              </Text>
+            )}
+          </View>
+          {detail != null && (
+            <Text className="text-muted font-sans text-xs" numberOfLines={2}>
+              {detail}
+            </Text>
+          )}
+        </View>
       </View>
       <View className="shrink-0">
         <Ionicons color={muted} name="ellipse-outline" size={20} />
