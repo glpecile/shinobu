@@ -58,7 +58,7 @@ import {
   traktQueryKeys,
 } from './query-keys';
 
-/** Reads that more than one surface shares. One definition per key, so they share one cache entry. */
+/** Shared reads, with one definition per cache key. */
 
 const FOREVER = { staleMs: Number.POSITIVE_INFINITY, gcMs: Number.POSITIVE_INFINITY };
 
@@ -68,7 +68,6 @@ export const LIBRARY_STALE_MS = 15 * 60_000;
 /** The window of a history read. */
 export const DIARY_STALE_MS = 5 * 60_000;
 
-// Trakt
 
 export function traktShowProgressRead(env: ProviderDeps, traktId: number) {
   return {
@@ -93,7 +92,6 @@ export function traktWatchlistRead(env: ProviderDeps) {
   };
 }
 
-// Simkl
 
 /** One status bucket of the Simkl library, or all of it. */
 export function simklLibraryRead(
@@ -134,7 +132,6 @@ export function simklCalendarRead(env: ProviderDeps, kind: SimklCalendarKind) {
   };
 }
 
-// AniList
 
 /**
  * Each list read feeds two surfaces through one request (anime: Up Next and the
@@ -187,7 +184,6 @@ export function anilistEntryStateRead(env: ShinobuEnv, mediaId: number) {
   };
 }
 
-// Letterboxd
 
 /** The same RSS window serves the diary and every film's dated plays. */
 export function letterboxdDiaryRead(env: ProviderDeps): CachedRead<NormalizedDiaryEntry[]> {
@@ -211,11 +207,7 @@ export function letterboxdWatchlistRead(
   };
 }
 
-/**
- * The paginated watchlist, shared by the grid and the merged gather. Page 1
- * reads through the single-page entry, so home scrapes it once rather than
- * once per key; invalidating the grid therefore names both keys.
- */
+/** The paginated watchlist. Page 1 uses the single-page cache entry. Invalidate both keys. */
 export function letterboxdWatchlistPages(
   env: ShinobuEnv,
   username: string,
@@ -230,7 +222,7 @@ export function letterboxdWatchlistPages(
   };
 }
 
-/** Public film pages resolve cold links and cached entries on every platform. Persisted, so rows don't refetch them per cold start. */
+/** Public film page identities, persisted on every platform. */
 export function letterboxdFilmRead(
   env: ProviderDeps,
   slug: string,
@@ -239,14 +231,12 @@ export function letterboxdFilmRead(
   return {
     key: [...letterboxdQueryKeys.film(slug), hasTmdb],
     run: () => getFilmItem({ fetch: env.letterboxd.fetch, tmdb: hasTmdb ? env.tmdb : null }, slug),
-    // Identity never churns; only the Letterboxd average drifts, and a day is
-    // the persisted snapshot's lifetime anyway.
     staleMs: 24 * 60 * 60_000,
     retry: false,
   };
 }
 
-/** A film's page identity for the log path: null on any failure but a cancel, so the caller falls back. */
+/** A film page identity. Non-cancellation failures resolve to null. */
 export function cachedLetterboxdFilm(env: ShinobuEnv, slug: string) {
   return orNull(env.cache.getOrFetch(letterboxdFilmRead(env, slug, env.tmdb.token !== '')));
 }
@@ -256,8 +246,6 @@ export function letterboxdSlugRead(env: ProviderDeps, tmdbId: number) {
   return {
     key: letterboxdQueryKeys.slug(tmdbId),
     run: () => resolveFilmSlug(env.letterboxd, tmdbId),
-    // A film's slug doesn't change, and the app's log invalidation reads it
-    // after the watch read that fetched it has left.
     ...FOREVER,
     retry: false as const,
   };
@@ -285,14 +273,11 @@ export function letterboxdFilmWatchRead(
           { ...item, externalIds: { ...item.externalIds, letterboxd: slug } },
         );
       }),
-    // A Shinobu log invalidates these; this only bounds how long
-    // a log made on letterboxd.com itself takes to show.
     staleMs: 60 * 60_000,
     retry: false as const,
   };
 }
 
-// Serializd
 
 /** The deps with the session only while it belongs to `username`. */
 function serializdFor(env: ProviderDeps, username: string | null): SerializdDeps {
@@ -367,7 +352,6 @@ export const serializdTracking = Effect.fnUntraced(function* (env: ShinobuEnv, t
   return serializdTrackingState(lists, tmdbId, findWatchedShow(watched, tmdbId));
 });
 
-// Hardcover
 
 export function hardcoverViewerRead(env: ProviderDeps) {
   return {

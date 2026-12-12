@@ -22,7 +22,7 @@ export interface CachedRead<A> {
   readonly offline?: true;
   /** Keeps running when the last reader leaves. */
   readonly detached?: true;
-  /** A caller counts as a reader while it waits, so the last one to leave stops the read. */
+  /** A caller holds a reader until its read settles. The last reader to leave stops the read. */
   readonly linked?: true;
 }
 

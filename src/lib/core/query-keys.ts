@@ -108,8 +108,6 @@ export const letterboxdQueryKeys = {
   filmWatchesRoot: () => [...letterboxdQueryKeys.all, 'film-watch'] as const,
   diaryRoot: () => [...letterboxdQueryKeys.all, 'diary'] as const,
   diary: (username: string) => [...letterboxdQueryKeys.diaryRoot(), username] as const,
-  // An item with neither id never fetches, but its own id keeps a list of them
-  // (an AniList season) from sharing one key in `useQueries`.
   filmWatch: (username: string, item: NormalizedMediaItem) =>
     [
       ...letterboxdQueryKeys.filmWatchesRoot(),
@@ -118,15 +116,10 @@ export const letterboxdQueryKeys = {
       item.externalIds.letterboxd == null ? (item.externalIds.tmdb ?? item.id) : null,
     ] as const,
   watchlist: (username: string) => [...letterboxdQueryKeys.all, 'watchlist', username] as const,
-  /** The paginated "View all" grid — a separate entry from the feed row's
-   *  single-page key so refetching one never discards the other's pages. */
+  /** The paginated View all grid. */
   watchlistPages: (username: string) =>
     [...letterboxdQueryKeys.all, 'watchlist-pages', username] as const,
-  /**
-   * The member's public tag vocabulary (`/{user}/tags/`) — the log sheet's tag
-   * suggestions. Keyed by username so reconnecting as a different account never
-   * suggests the prior account's tags.
-   */
+  /** The member's public tag vocabulary, keyed by username. */
   tags: (username: string) => [...letterboxdQueryKeys.all, 'tags', username] as const,
   listLike: (username: string, owner: string, slug: string) =>
     [

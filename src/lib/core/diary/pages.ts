@@ -150,13 +150,7 @@ const diarySlice = Effect.fnUntraced(function* (
   }
 });
 
-/**
- * One diary page: the cursor's providers read in parallel, each failure
- * settled into its slice rather than raised (partial-failure contract — one
- * provider down never blanks the others, and the caller can name it). A failed
- * slice keeps its page so the next advance retries it. Start with page 1 of
- * every provider, then pass `nextDiaryCursor` of the pages so far.
- */
+/** Reads one diary page in parallel. Failed slices keep their cursor for retry. Start with page 1 of every provider. */
 export function diaryPage(env: ShinobuEnv, cursor: DiaryCursor): Effect.Effect<DiaryPage, unknown> {
   return Effect.forEach(
     Object.entries(cursor) as Array<[ProviderId, number]>,
@@ -225,10 +219,7 @@ export const showTmdbIds = Effect.fnUntraced(function* (
   return found;
 });
 
-/**
- * A journal book that is a volume of a work on the AniList list carries the
- * entry's id, so the day can show the work once (plan 0117 B6).
- */
+/** Adds the AniList work id to journal books that are volumes of that work. */
 export function withBridgedBooks(
   entries: NormalizedDiaryEntry[],
   list: readonly NormalizedMediaItem[],

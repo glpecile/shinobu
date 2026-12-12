@@ -41,7 +41,6 @@ import type {
   UpNextInputs,
 } from './types';
 
-/** A film's release dates only move when a studio moves them. */
 const CATALOGUE_STALE_MS = 15 * 60_000;
 
 /**
@@ -142,7 +141,6 @@ const traktCalendarInputs = Effect.fnUntraced(function* (
     run: () => getMyShowsCalendar(env.trakt, range),
     staleMs: CALENDAR_STALE_MS,
   });
-  // Tagged outside the read so the cache keeps holding the provider-shaped
   // rows (`TraktCalendarEpisode[]`) it always has — same idiom as the release
   // legs' `releaseInput` mapping.
   return rows.map((row) => ({ ...row, source: Provider.Trakt }));
@@ -161,15 +159,7 @@ const MOVIE_CALENDARS = [
 
 type MovieCalendar = (typeof MOVIE_CALENDARS)[number];
 
-/**
- * One movie calendar's rows as release inputs. Deliberately *one* calendar per
- * call so `upNextGather` can settle each separately (R7):
- * `/calendars/my/streaming` is the single path plan 0030 could not confirm
- * against an authed response (KTD-4's fallback), and folding it into the same try block as
- * `/calendars/my/movies` would let that one uncertain endpoint delete every
- * theatrical row too. A missing streaming row is a gap the fallback covers; the
- * theatrical rows disappearing with it is the section failing quietly.
- */
+/** One movie calendar as release inputs. */
 const traktReleaseInputs = Effect.fnUntraced(function* (
   env: ShinobuEnv,
   calendar: MovieCalendar,

@@ -31,7 +31,7 @@ export type LogAdapters = Partial<Record<ProviderId, WriteAdapter<LogMediaVariab
 
 const anilistQueues = new WeakMap<TokenStore, AniListWriteQueue>();
 
-/** Serialize AniList writes to keep two logs from regressing the same progress counter. One queue per account. */
+/** Serializes AniList progress writes in one queue per account. */
 function anilistQueue({ anilist }: ProviderDeps): AniListWriteQueue {
   let queue = anilistQueues.get(anilist.tokens);
   if (queue == null) {
@@ -51,11 +51,7 @@ export function simklPostCount({ simkl }: ProviderDeps): number {
   return simklPosts.get(simkl.tokens) ?? 0;
 }
 
-/**
- * The one gate every Simkl history write passes through (see
- * `simkl-write-lock.ts`). One queue per account: the lock is per user, not per
- * sheet or per mutation.
- */
+/** Serializes Simkl history writes in one queue per account. */
 function simklQueue(env: ProviderDeps): SimklLogQueue<SimklJob> {
   const { tokens } = env.simkl;
   let queue = simklQueues.get(tokens);
@@ -115,7 +111,6 @@ export const cachedSerializdSeasonIds = Effect.fnUntraced(function* (
   const ids = new Map<number, number | null>();
   for (const season of new Set(episodes.map((episode) => episode.season))) {
     if (isYearBasedSeason(season)) continue;
-    // One at a time, so a log over many seasons does not send a burst of reads.
     ids.set(season, yield* env.cache.getOrFetch(serializdSeasonIdRead(env, tmdbId, season)));
   }
   return ids;

@@ -222,14 +222,6 @@ test('blocked list reads settle inline without retrying on remount, and an expli
   }
 });
 
-/**
- * A watchlist row. `tmdb` is the one liberty these fixtures take: a real scrape
- * never carries an id, but the id leg (`cachedTmdbMovieIdByTitle`) is a module
- * import rather than a `fetchQuery` key, and other suites replace that module
- * process-wide. Pre-supplying the id isolates what *this* layer owns — the
- * filter, the catalogue read and the query keys — while the year-gated matching
- * it would otherwise run is covered in `lib/core/up-next/letterboxd-releases.test.ts`.
- */
 function film(slug: string, title: string, year?: number, tmdb?: number): NormalizedMediaItem {
   return {
     id: `letterboxd-${slug}`,

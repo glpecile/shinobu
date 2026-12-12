@@ -1,9 +1,5 @@
 import { beforeEach, expect, mock, test } from 'bun:test';
 
-/**
- * The details read passes its Trakt leg only when Trakt has a usable client id
- * (plan 0034 KTD-8), the same gate `mapping.test.ts` pins.
- */
 
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({

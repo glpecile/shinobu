@@ -52,15 +52,7 @@ import {
   type TmdbVia,
 } from './query-keys';
 
-/**
- * Cross-provider identity lookups (plan 0011 decisions 5–6): ani.zip bridges
- * AniList ↔ TVDB/TMDB/IMDB, and Trakt `/search` turns foreign ids or a
- * title+year into a full catalogue record. Every lookup is cached forever
- * (mappings don't churn) — per answering source: session-dependent lookups
- * carry a `via` key segment so connecting a provider mid-session is a
- * cache miss, not a stale lesser-shaped record — and degrades to `null` on a
- * miss.
- */
+/** Cross-provider identity lookups. Session-dependent reads have a `via` key segment. A miss resolves to null. */
 
 /** Trakt lookups require a configured BYO client id. */
 function traktHasCredentials(env: ProviderDeps): boolean {
@@ -107,11 +99,7 @@ function isTransientLookupFailure(error: unknown): boolean {
   );
 }
 
-/**
- * A lookup's catch: a definitive answer (auth, decode, 4xx) caches as a miss;
- * a rate limit, 5xx or network failure fails so nothing is cached and the
- * next caller retries. `orNull` turns that failure into `null` for callers.
- */
+/** Caches definitive misses. Rate limits, server errors and network failures remain uncached. */
 function orMiss<A>(effect: Effect.Effect<A, unknown>): Effect.Effect<A | null, unknown> {
   return effect.pipe(
     Effect.catchCause((cause) =>
@@ -198,13 +186,7 @@ export function cachedAniListIdByTitle(
   return orNull(env.cache.getOrFetch(aniListByTitleRead(env, item)));
 }
 
-/**
- * Spaces the bundled client id's lookup GETs to 8/s, under Simkl's 10 GET/s,
- * since a cold diary page can ask for many at once. Cache hits skip it: it
- * runs in the reads only. Each wait starts once the previous GET
- * leaves, so timers held up by a JS pause can't release a burst, and a read
- * cancelled while it waits sends nothing.
- */
+/** Limits bundled-client Simkl lookup GETs to eight per second. Cancelled reads send nothing. */
 let simklQueue: Promise<unknown> = Promise.resolve();
 const simklSlot = fromPromise((signal): Promise<void> => {
   const turn = simklQueue.then(() => signal.throwIfAborted());
@@ -244,8 +226,6 @@ export function simklLookupRead(
  * for hits and misses alike self-heals that lag on the next log action.
  */
 const EPISODE_MAP_MS = 60 * 60_000;
-// Match gcMs to the window: a short one would evict the decode of a ~1 MB
-// document long before it goes stale, re-downloading it per log.
 const EPISODE_MAP = { staleMs: EPISODE_MAP_MS, gcMs: EPISODE_MAP_MS };
 
 const scheduleErrors = new WeakSet<object>();

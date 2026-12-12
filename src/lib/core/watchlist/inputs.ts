@@ -66,13 +66,7 @@ const anilistInputs = Effect.fnUntraced(function* (
   }));
 });
 
-/**
- * Letterboxd's loaded pages, at least the first. A full last page means there
- * are films this gather has not seen, so membership is `unread`. That is not a
- * failure and never renders a notice, but it is the difference between
- * "Letterboxd does not have this film" and "we have not looked", which R35
- * requires the removal path to tell apart.
- */
+/** Loaded Letterboxd pages, starting at page 1. A full last page sets membership to `unread`. */
 function letterboxdLeg(
   env: ShinobuEnv,
 ): Effect.Effect<ProviderContribution<WatchlistInput> & { unread?: boolean }> {

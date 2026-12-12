@@ -78,7 +78,6 @@ function anilistEntryNumbers(
   return numbers.every((n): n is number => n != null) ? numbers : 'missing';
 }
 
-/** Simkl handles anime numbering in its adapter, so it stays out of the canonical tracker set. */
 const CANONICAL_EPISODE_PROVIDERS: readonly ProviderId[] = [Provider.Trakt, Provider.Serializd];
 
 function intendedEpisodes(
@@ -128,15 +127,10 @@ const entryEpisodeMap = Effect.fnUntraced(function* (
     { concurrency: 'unbounded' },
   );
   if (later?.length !== 0) return own;
-  // A just-premiered show waits days for ani.zip, which lists it with an empty
-  // table. With no prequel, entry episode n can only be the show's nth, and
-  // `placeInLayout` still checks it. A failed ani.zip read (null) still skips.
   if (prequel === 'none' && own != null) {
     return new Map(entryNumbers.map((n) => [n, { season: 1, number: n, absolute: n }]));
   }
   if (prequel == null || prequel === 'none') return own;
-  // AniList also links prequels that trackers keep as separate shows, such as
-  // Naruto and Shippuden. A relation cannot vouch for shared numbering.
   const ids = yield* cachedAniZipIds(env, { anilistId: prequel.id });
   if (ids?.tvdb == null) return own;
   if (item.externalIds.tvdb != null) {
@@ -152,7 +146,6 @@ const entryEpisodeMap = Effect.fnUntraced(function* (
   return continuePrequelTable(prequelMap, prequel.episodes, entryNumbers) ?? own;
 });
 
-// shortcut: search at most eight entries; widen this if a real franchise exceeds the limit.
 const MAX_COUR_LOOKUPS = 8;
 
 /**
@@ -208,8 +201,6 @@ const resolveLogPlan = Effect.fnUntraced(function* (
 ): Effect.fn.Return<LogPlan, unknown> {
   let item = yield* enrichExternalIds(env, variables.item, connected);
 
-  // A one-episode entry the enrichment filed as a film arrives as an episode
-  // log; a film has no episodes.
   const film = item.isFilm === true;
   const canonicalInput = film ? null : intendedEpisodes(variables);
   const entryInput =
@@ -219,8 +210,6 @@ const resolveLogPlan = Effect.fnUntraced(function* (
 
   const laterSeason = canonicalInput?.some((episode) => episode.season !== 1) === true;
 
-  // A canonical batch logs to the AniList and Simkl entry of the cour that
-  // owns it, as that cour's AniList page would.
   const anilistInput = item.externalIds.anilist;
   const found =
     entryInput == null &&
@@ -239,7 +228,6 @@ const resolveLogPlan = Effect.fnUntraced(function* (
       ? found
       : null;
   if (cour != null) {
-    // The show's Simkl and MAL ids name its first cour.
     const { simkl: _simkl, ...withoutSimkl } = item.externalIds;
     const { mal: _mal, ...ids } = withoutSimkl;
     item = {
@@ -442,7 +430,6 @@ const recordedWatch = Effect.fnUntraced(function* (
         return traktHasFilm(watched, item);
       }
       const traktId = item.externalIds.trakt;
-      // `logToTrakt` can still write by tmdb/tvdb id, so a retry can't rule it out.
       if (traktId == null) return fresh ? null : false;
       const progress = yield* recorded({ ...traktShowProgressRead(env, traktId), detached: true });
       return traktHasEpisodes(progress.watchedKeys, episodes);
@@ -451,9 +438,6 @@ const recordedWatch = Effect.fnUntraced(function* (
     case Provider.AniList: {
       const mediaId = item.externalIds.anilist;
       if (mediaId == null) return false;
-      // A repeated volume log changes nothing on AniList: the write keeps
-      // the higher volume count, and a reread starts only from a completed
-      // entry. Hardcover alone decides a reread.
       if (item.type === 'BOOK') return null;
       const state = yield* recorded({ ...anilistEntryStateRead(env, mediaId), detached: true });
       const entryNumbers = domains.entry;
@@ -475,7 +459,6 @@ const recordedWatch = Effect.fnUntraced(function* (
       if (diaryHasEpisode(loaded, params)) return true;
 
       const head = recorded(serializdDiaryHeadRead(env, username));
-      // Another log's success cancels a head read in flight. Read the page it invalidated.
       const page = yield* head.pipe(
         Effect.catch((error) => (error instanceof ReadCancelled ? head : Effect.fail(error))),
       );
@@ -485,12 +468,9 @@ const recordedWatch = Effect.fnUntraced(function* (
     case Provider.Letterboxd: {
       const { username } = env.letterboxd;
       if (username == null || episodes != null) return false;
-      // The member film page proves a viewing; null only means "no evidence".
       return (yield* recorded(letterboxdFilmWatchRead(env, username, item))) != null;
     }
 
-    // Simkl reconcile needs a fresh unfiltered library snapshot and AniDB numbering. Until
-    // then, its watch state is unknown.
     case Provider.Simkl:
       return null;
     case Provider.Hardcover: {
@@ -527,7 +507,7 @@ export const warmLogPlan = Effect.fnUntraced(function* (
 export interface LogWritePlan {
   item: NormalizedMediaItem;
   targets: ProviderId[];
-  /** Includes mapping skips so the normal outcome path supplies their manual links. */
+  /** Includes mapping skips and their manual links. */
   writeTargets: ProviderId[];
   /** Targets reconcile found already in sync (skipped, no reason). */
   skipped: ProviderId[];
@@ -551,16 +531,12 @@ export const planLog = Effect.fnUntraced(function* (
   connected: readonly ProviderId[],
   requireFreshRead = false,
 ): Effect.fn.Return<LogWritePlan, unknown> {
-  // Exclude manual-only targets here as well as in the sheet. Callers can pass their own
-  // provider list.
   const { item, targets, domains, mappingSkips, simklEntryEpisodes } = yield* resolveLogPlan(
     env,
     variables,
     connected,
   );
 
-  // An unmapped canonical season cannot participate in reconcile. Comparing first-season keys
-  // can turn a rewatch into a catch-up.
   const reconcileTargets = targets.filter((provider) => !mappingSkips.has(provider));
   const retryOf = variables.retryOf;
   const unread = new Map<ProviderId, unknown>();
@@ -590,18 +566,11 @@ export const planLog = Effect.fnUntraced(function* (
       ),
     { concurrency: 'unbounded' },
   );
-  // A mapping skip is built from lookups that answer null when they fail.
-  // While a read gets no answer they may have failed the same way, so the
-  // skipped target waits too.
   const [readError] = unread.values();
   if (unread.size > 0) for (const provider of mappingSkips.keys()) unread.set(provider, readError);
-  // A provider that can't report its state (null) is written but has no say
-  // in catch-up vs. rewatch, like a mapping-skipped provider above.
   const records: ProviderWatchRecord[] = answers.flatMap(({ provider, hasIt }) =>
     hasIt == null ? [] : [{ provider, hasIt }],
   );
-  // A retry keeps its round's rewatch decision, and a first-watch retry skips
-  // a target whose failed write landed.
   const decisions: LogDecision[] =
     retryOf == null
       ? reconcileLogTargets(records)
@@ -612,10 +581,7 @@ export const planLog = Effect.fnUntraced(function* (
   const skipped = decisions
     .filter((decision) => decision.action === 'skip')
     .map((decision) => decision.provider);
-  // Keep mapping-skipped targets in fan-out so the outcome includes the manual link.
   const writeTargets = targets.filter((provider) => !skipped.includes(provider));
-  // An unanswered write may have landed. "No watch found" clears it only on a
-  // provider whose read proves absence.
   const unconfirmed =
     retryOf?.rewatch === false
       ? answers
@@ -634,8 +600,6 @@ export const planLog = Effect.fnUntraced(function* (
     retryOf?.rewatch ??
     (decisions.length > 0 && decisions.every((decision) => decision.action === 'rewatch'));
 
-  // Pass both resolved episode domains. Adapters accept a one-episode batch in place of a
-  // separate episode field.
   const {
     episode: _episode,
     episodes: _episodes,

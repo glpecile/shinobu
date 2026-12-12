@@ -2,7 +2,7 @@ import { createMMKV } from 'react-native-mmkv';
 
 import type { AuthFlow, AuthFlowStore } from '@/lib/providers/auth-flow';
 
-/** One MMKV instance per provider, so a write never fires `onSessionChange` mid-OAuth. */
+/** One MMKV instance per provider. */
 function createAuthFlowStore(id: string, key: string): AuthFlowStore {
   const storage = createMMKV({ id });
   return {

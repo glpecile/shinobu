@@ -12,28 +12,6 @@ import { renderToString } from 'react-dom/server';
 import type { ShinobuEnv } from '@/lib/core/env';
 import type { NormalizedMediaItem } from '@/types/media';
 
-/**
- * `mapping.ts`'s Trakt-riding lookups (`cachedTraktLookup`, `movieSearchQuery`
- * behind `cachedTraktTextSearch`/`useMovieCatalogueQuery`, and the
- * `cachedSeasonLayout` Trakt fallback) migrate off an unconditional
- * `traktDeps()` call to a credentials gate — Trakt when
- * `getClientIdForProvider('trakt')` resolves, Simkl/TMDB otherwise (plan 0034
- * KTD-8). This suite pins that gate at the HTTP boundary (real trakt/simkl/tmdb
- * `reads.ts` functions, fake `fetch`) rather than replacing the read modules
- * with `mock.module` — `lib/providers/{trakt,simkl,tmdb}/reads.test.ts` import
- * those same modules by a relative path, and bun's module-mock registry
- * doesn't reconcile an alias-registered mock with a relative-imported
- * consumer, so swapping the whole module out here would leak into (and
- * silently break) those suites whenever both run in the same `bun test`
- * process. Faking `fetch` instead is the pattern every provider's own
- * `reads.test.ts` (under `lib/providers`) and `lib/providers/media-details
- * .test.ts` already use, and never touches the module registry at all.
- *
- * This file *does* still import the real core mapping while other
- * suites (`enrich.test.ts`, `use-log-media.test.ts`, …) fake the whole
- * module via `mock.module('@/lib/core/mapping', …)` — that combination
- * needs `bun test --isolate` to pass as a full suite.
- */
 
 process.env.EXPO_OS = 'web';
 const store = new Map<string, string>();

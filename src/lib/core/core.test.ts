@@ -18,7 +18,6 @@ interface Request {
   body: any;
 }
 
-/** Keeps every answer for good. */
 function memoryCache(): MappingCache {
   const answers = new Map<string, unknown>();
   const getOrFetch = <A>(read: CachedRead<A>): Effect.Effect<A, unknown> =>
@@ -43,7 +42,6 @@ function signedIn(): TokenStore {
   };
 }
 
-/** An env over canned answers by URL fragment. A URL with no answer gets a 500. */
 function fakeEnv(answers: Record<string, unknown>) {
   const requests: Request[] = [];
   const fetch = async (input: RequestInfo | URL, init?: RequestInit) => {

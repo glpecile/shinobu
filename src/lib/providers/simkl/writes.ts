@@ -97,14 +97,7 @@ function idsFor(item: NormalizedMediaItem): SimklWriteIds | null {
   return { ...(tmdb != null ? { tmdb } : {}), ...(imdb != null ? { imdb } : {}) };
 }
 
-/**
- * Fold entries for the **same item** (same ids, same `watched_at`) into one
- * `seasons[].episodes[]` list. The write-lock queue (plan 0037,
- * `lib/core/log/simkl-write-lock.ts`) hands this adapter one entry per
- * coalesced log — five confirms of one show arrive as five entries — and
- * Simkl should see one show with five episodes, not the same show five times.
- * Different `watched_at`s stay apart: Simkl dates a whole item, not an episode.
- */
+/** Combines episodes with the same item ids and watch date into one entry. Different watch dates stay separate. */
 function mergeSameItem(
   payloads: ReadonlyArray<BuiltEntry['payload']>,
 ): Array<BuiltEntry['payload']> {
