@@ -1,6 +1,12 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, mock, test } from 'bun:test';
+import * as Effect from 'effect/Effect';
 import * as fc from 'fast-check';
+
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
+import type { ProviderId } from '@/lib/providers/types';
+
+type PlanArgs = [variables: LogMediaVariables, connected: readonly ProviderId[]];
 
 const fetchCalls: string[] = [];
 globalThis.fetch = (async (input: unknown) => {
@@ -19,7 +25,7 @@ const world = {
   mediaId: 0 as number | undefined,
 };
 const store = new Map<string, string>();
-const nothing = () => Promise.resolve(null);
+const nothing = () => Effect.succeed(null);
 
 const anilistEntry = () => {
   const { has, shape, anilistMax, episodic } = world;
@@ -76,13 +82,7 @@ mock.module('@/lib/providers/serializd/transport', () => ({
     return Response.json({ reviews, totalPages: 1 });
   },
 }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
-mock.module('@/state/queries/mapping', () => {
+mock.module('@/lib/core/mapping', () => {
   const seasonOne = new Map(
     Array.from({ length: 12 }, (_, i) => [i + 1, { season: 1, number: i + 1, absolute: i + 1 }]),
   );
@@ -93,18 +93,17 @@ mock.module('@/state/queries/mapping', () => {
     cachedTraktLookup: nothing,
     cachedTraktTextSearch: nothing,
     cachedTmdbMovieIdByTitle: nothing,
-    cachedAniZipEpisodeMap: () => Promise.resolve(seasonOne),
-    cachedSeasonLayout: () => Promise.resolve([{ season: 1, episodeCount: 12 }]),
-    cachedAniListPrequel: () => Promise.resolve('none'),
+    cachedAniZipEpisodeMap: () => Effect.succeed(seasonOne),
+    cachedSeasonLayout: () => Effect.succeed([{ season: 1, episodeCount: 12 }]),
+    cachedAniListPrequel: () => Effect.succeed('none'),
     cachedSimklAnimeIds: nothing,
-    cachedSimklNumbersMatchAniList: () => Promise.resolve(false),
+    cachedSimklNumbersMatchAniList: () => Effect.succeed(false),
     cachedTmdbAnimeMatch: nothing,
-    cachedAniListLaterCours: () => Promise.resolve([]),
+    cachedAniListLaterCours: () => Effect.succeed([]),
     cachedTmdbTvIdByTvdb: nothing,
   };
 });
 
-const Effect = await import('effect/Effect');
 const { ProviderNetworkError } = await import('@/lib/providers/errors');
 const down = (provider: string) =>
   Effect.fail(new ProviderNetworkError({ provider, cause: 'down' } as never));
@@ -157,9 +156,12 @@ mock.module('@/lib/providers/letterboxd/watched', () => ({
   resolveFilmSlug: () => Effect.succeed('film'),
 }));
 
-const { planLogWrite, withMappingSkips, withUnconfirmed, withUnread } =
-  await import('./use-log-media');
-const { fanOutLog } = await import('./fan-out');
+const { withMappingSkips, withUnconfirmed, withUnread } = await import('@/lib/core/log/adapters');
+const { planLog } = await import('@/lib/core/log/plan');
+const { appEnv, runCore } = await import('@/state/env');
+const planLogWrite = (queryClient: QueryClient, ...rest: PlanArgs) =>
+  runCore(planLog(appEnv(queryClient), ...rest));
+const { fanOutLog } = await import('@/lib/core/log/fan-out');
 const { setProviderSession } = await import('@/state/session/tokens');
 setProviderSession('serializd', { accessToken: 'tok', username: 'glp' });
 setProviderSession('letterboxd', { accessToken: '', username: 'glptest' });

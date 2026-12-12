@@ -1,35 +1,21 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
+import type { AuthFlow, AuthFlowStore } from '@/lib/providers/auth-flow';
 import type { ProviderSession } from '@/types/session';
 
-// react-native-mmkv is a native module that can't load under bun — back the
-// per-flow verifier/state storage with an in-memory Map (the same pattern as
-// state/session/serializd.test.ts).
-const store = new Map<string, string>();
-mock.module('react-native-mmkv', () => ({
-  createMMKV: () => ({
-    getString: (key: string) => store.get(key),
-    set: (key: string, value: string) => store.set(key, value),
-    remove: (key: string) => store.delete(key),
-    getAllKeys: () => [...store.keys()],
-    addOnValueChangedListener: () => ({ remove() {} }),
-  }),
-}));
-
-// expo-crypto needs the native runtime too — mirror the exact surface auth.ts
-// consumes with bun's WebCrypto so the S256 derivation is real SHA-256.
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async (_algorithm: string, data: string) => {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
-    return Buffer.from(digest).toString('base64');
+let flow: AuthFlow | null = null;
+const flows: AuthFlowStore = {
+  get: () => flow,
+  set: (next) => {
+    flow = next;
   },
-}));
+  clear: () => {
+    flow = null;
+  },
+};
 
-const { exchangeSimklCode, getSimklAuthFlow, saveSimklAuthFlow } = await import('./auth');
+const { exchangeSimklCode } = await import('./auth');
 const { beginSimklAuthFlow, buildSimklAuthorizeUrl } = await import('./authorize');
 const { deriveCodeChallenge } = await import('@/lib/providers/pkce');
 type SimklDeps = import('./deps').SimklDeps;
@@ -63,10 +49,10 @@ function makeDeps(handler: (url: string, init?: RequestInit) => Response): {
   return { deps, calls, sessions };
 }
 
-beforeEach(() => store.clear());
+beforeEach(() => flows.clear());
 
 const exchange = (deps: SimklDeps, state = 'state-1') =>
-  exchangeSimklCode(deps, { code: 'code-1', state, redirectUri: 'shinobu://redirect' });
+  exchangeSimklCode(deps, flows, { code: 'code-1', state, redirectUri: 'shinobu://redirect' });
 
 describe('Simkl authorize URL', () => {
   test('carries challenge + S256 + state + redirect, and begin persists the verifier + state it embeds', async () => {
@@ -91,9 +77,9 @@ describe('Simkl authorize URL', () => {
     expect(url.searchParams.get('app-version')).not.toBeNull();
 
     const begun = new URL(
-      await beginSimklAuthFlow({ clientId: 'cid-1', redirectUri: 'shinobu://redirect' }),
+      await beginSimklAuthFlow(flows, { clientId: 'cid-1', redirectUri: 'shinobu://redirect' }),
     );
-    const flow = getSimklAuthFlow();
+    const flow = flows.get();
     expect(flow).not.toBeNull();
     expect(begun.searchParams.get('state')).toBe(flow!.state);
     expect(begun.searchParams.get('code_challenge')).toBe(
@@ -112,7 +98,7 @@ describe('exchangeSimklCode', () => {
   };
 
   test('POSTs code_verifier and never any secret field, and stores the session', async () => {
-    saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
+    flows.set({ verifier: 'ver-1', state: 'state-1' });
     const { deps, calls, sessions } = makeDeps(() => Response.json(token));
 
     const session = await Effect.runPromise(exchange(deps));
@@ -133,16 +119,16 @@ describe('exchangeSimklCode', () => {
     expect(session.accessToken).toBe('tok-1');
     expect(session.refreshToken).toBe('rt-1');
     expect(sessions).toEqual([session]);
-    expect(getSimklAuthFlow()).toBeNull();
+    expect(flows.get()).toBeNull();
 
-    saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
+    flows.set({ verifier: 'ver-1', state: 'state-1' });
     const bare = makeDeps(() => Response.json({ access_token: 'tok-2', token_type: 'bearer' }));
     await Effect.runPromise(exchange(bare.deps));
     expect(bare.sessions[0]).toEqual({ accessToken: 'tok-2' });
   });
 
   test('a mismatched state or missing flow never POSTs, and a failed exchange clears the flow', async () => {
-    saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
+    flows.set({ verifier: 'ver-1', state: 'state-1' });
     const mismatched = makeDeps(() => Response.json(token));
     const mismatchError = await Effect.runPromise(
       Effect.flip(exchange(mismatched.deps, 'state-evil')),
@@ -151,17 +137,17 @@ describe('exchangeSimklCode', () => {
     expect(mismatched.calls).toHaveLength(0);
     expect(mismatched.sessions).toHaveLength(0);
 
-    store.clear();
+    flows.clear();
     const missing = makeDeps(() => Response.json(token));
     const missingError = await Effect.runPromise(Effect.flip(exchange(missing.deps)));
     expect(missingError._tag).toBe('ProviderAuthError');
     expect(missing.calls).toHaveLength(0);
 
-    saveSimklAuthFlow({ verifier: 'ver-1', state: 'state-1' });
+    flows.set({ verifier: 'ver-1', state: 'state-1' });
     const failed = makeDeps(() => new Response(null, { status: 503 }));
     const failedError = await Effect.runPromise(Effect.flip(exchange(failed.deps)));
     expect(failedError._tag).toBe('ProviderNetworkError');
-    expect(getSimklAuthFlow()).toBeNull();
+    expect(flows.get()).toBeNull();
     expect(failed.sessions).toHaveLength(0);
   });
 });

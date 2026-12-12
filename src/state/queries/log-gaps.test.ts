@@ -1,11 +1,12 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { beforeEach, expect, mock, test } from 'bun:test';
+import * as Effect from 'effect/Effect';
 
 import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
-import { worstWriteOutcome, type ProviderWriteOutcome } from '@/features/log-media/fan-out';
+import { worstWriteOutcome, type ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
@@ -19,12 +20,6 @@ mock.module('react-native-mmkv', () => ({
 }));
 mock.module('react-native', () => ({
   Platform: { OS: 'ios', select: (spec: Record<string, unknown>) => spec.ios },
-}));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
 }));
 
 /** Path fragment to its answer. A path with no row answers 500. */
@@ -48,26 +43,28 @@ mock.module('@/lib/providers/serializd/transport', () => ({
 
 let layout: SeasonLayout | null = null;
 let episodeMap: AniZipEpisodeMap | null = null;
-const nothing = () => Promise.resolve(null);
-mock.module('@/state/queries/mapping', () => ({
+const nothing = () => Effect.succeed(null);
+mock.module('@/lib/core/mapping', () => ({
   cachedAniZipIds: nothing,
   cachedAniListFilmId: nothing,
   cachedAniListIdByTitle: nothing,
   cachedTraktLookup: nothing,
   cachedTraktTextSearch: nothing,
   cachedTmdbMovieIdByTitle: nothing,
-  cachedAniZipEpisodeMap: () => Promise.resolve(episodeMap),
-  cachedSeasonLayout: () => Promise.resolve(layout),
+  cachedAniZipEpisodeMap: () => Effect.succeed(episodeMap),
+  cachedSeasonLayout: () => Effect.succeed(layout),
   cachedAniListPrequel: nothing,
   cachedSimklAnimeIds: nothing,
-  cachedSimklNumbersMatchAniList: () => Promise.resolve(false),
+  cachedSimklNumbersMatchAniList: () => Effect.succeed(false),
   cachedTmdbAnimeMatch: nothing,
-  cachedAniListLaterCours: () => Promise.resolve([]),
+  cachedAniListLaterCours: () => Effect.succeed([]),
   cachedTmdbTvIdByTvdb: nothing,
 }));
 
 const { conflictingSources, findLogGaps, loadLogGaps, planGapWrites } = await import('./log-gaps');
-const { writeLogPlan, logAdapters } = await import('@/features/log-media/use-log-media');
+const { writeLogPlan } = await import('@/features/log-media/use-log-media');
+const { logAdapters } = await import('@/lib/core/log/adapters');
+const { appEnv } = await import('@/state/env');
 const { setProviderSession } = await import('@/state/session/tokens');
 for (const id of ['trakt', 'simkl', 'serializd', 'anilist'] as const)
   setProviderSession(id, {
@@ -442,7 +439,7 @@ test('a later Simkl date group keeps its partial-success warning', async () => {
           }
         : { added: { episodes: 1 } },
   };
-  const result = await logAdapters(client()).simkl!({
+  const result = await logAdapters(appEnv(client())).simkl!({
     item: show,
     episodes: [
       { season: 1, number: 1 },
@@ -478,7 +475,8 @@ test('season-plan reports keep warnings after a clean success', () => {
 });
 
 test('a film with no Simkl write identity stays hidden', async () => {
-  const { letterboxdDiaryQuery } = await import('@/state/queries/use-diary-feed');
+  const { letterboxdDiaryRead } = await import('@/lib/core/reads');
+  const { appDeps } = await import('@/state/env');
   setProviderSession('letterboxd', { accessToken: '', username: 'fixture' });
   const queryClient = client();
   const slugOnly = {
@@ -486,7 +484,7 @@ test('a film with no Simkl write identity stays hidden', async () => {
     id: 'letterboxd-heat-1995',
     externalIds: { letterboxd: 'heat-1995' },
   };
-  queryClient.setQueryData(letterboxdDiaryQuery().queryKey, [
+  queryClient.setQueryData(letterboxdDiaryRead(appDeps).key, [
     {
       id: 'watch-1',
       provider: 'letterboxd',
@@ -529,7 +527,7 @@ test('all queued Simkl date groups settle before a failure is reported', async (
       return first ? new Response('', { status: 400 }) : { added: { episodes: 1 } };
     },
   };
-  const result = logAdapters(client()).simkl!({
+  const result = logAdapters(appEnv(client())).simkl!({
     item: show,
     episodes: [
       { season: 1, number: 1 },

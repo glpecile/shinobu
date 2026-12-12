@@ -6,7 +6,7 @@ import type {
   ProgressUpNextInput,
   ReleaseUpNextInput,
   UpNextInputs,
-} from '@/features/up-next/types';
+} from '@/lib/core/up-next/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import type { NotificationCandidate } from './compute-schedule';

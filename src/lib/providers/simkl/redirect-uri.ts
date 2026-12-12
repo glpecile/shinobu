@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 import { SHINOBU_NATIVE_REDIRECT_URI, SHINOBU_WEB_DOMAIN } from '@/lib/config';
 
 const NATIVE_REDIRECT_URI = SHINOBU_NATIVE_REDIRECT_URI;
@@ -38,7 +36,7 @@ export const SIMKL_REDIRECT_URIS: readonly string[] = [
  * `trakt/redirect-uri.ts`, plus the web marker above.
  */
 export function getSimklRedirectUri(): string {
-  if (Platform.OS === 'web') {
+  if (process.env.EXPO_OS === 'web') {
     if (typeof window !== 'undefined' && window.location.origin) {
       return withSimklMarker(window.location.origin);
     }

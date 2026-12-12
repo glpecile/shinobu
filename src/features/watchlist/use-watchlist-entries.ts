@@ -2,8 +2,8 @@ import { useHiddenItems, visibleByIds } from '@/state/prefs/hidden-items';
 import { useSuspenseWatchlistInputsQuery } from '@/state/queries/watchlist';
 import { useMangaListQuery } from '@/state/queries/anilist';
 
-import { computeWatchlist } from './compute';
-import type { WatchlistEntry, WatchlistInputs } from './types';
+import { computeWatchlist } from '@/lib/core/watchlist/compute';
+import type { WatchlistEntry, WatchlistInputs } from '@/lib/core/watchlist/types';
 
 export interface WatchlistResult {
   entries: WatchlistEntry[];

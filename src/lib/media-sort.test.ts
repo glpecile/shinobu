@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 
 import { filterWatchlistEntries } from '@/features/watchlist/filter';
-import type { WatchlistEntry } from '@/features/watchlist/types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import { mediaRuntimeMinutes, sortMediaEntries, type MediaSort } from './media-sort';
 

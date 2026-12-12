@@ -15,7 +15,7 @@ import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { DiaryList, DiaryListSkeleton } from '@/features/diary/diary-list';
 import { DiaryWelcome } from '@/features/diary/diary-welcome';
 import { DiaryFormatFilter } from '@/features/diary/format-filter';
-import { DIARY_FORMAT_OPTIONS, type DiaryFormat } from '@/features/diary/merge';
+import { DIARY_FORMAT_OPTIONS, type DiaryFormat } from '@/features/diary/format';
 import { PendingLogs } from '@/features/log-media/pending-logs-sheet';
 import { cn } from '@/lib/cn';
 import { feedReadsType } from '@/lib/providers/routing';
@@ -110,7 +110,8 @@ function DiaryScreen() {
         <CenteredNotice.Icon name="cloud-offline-outline" />
         <CenteredNotice.Title>Couldn’t load your diary</CenteredNotice.Title>
         <CenteredNotice.Body>
-          {diary.allFailed ? 'Your trackers' : 'Some of your trackers'} didn’t respond. Check your connection and try again.
+          {diary.allFailed ? 'Your trackers' : 'Some of your trackers'} didn’t respond. Check your
+          connection and try again.
         </CenteredNotice.Body>
         <CenteredNotice.Action
           icon={<Button.Icon name="refresh" />}

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { UpNextEntry } from '@/features/up-next/types';
+import type { UpNextEntry } from '@/lib/core/up-next/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { loggedWatch, withLoggedEpisodes, withLoggedKeys } from './optimistic';

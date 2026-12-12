@@ -17,12 +17,8 @@ mock.module('react-native-mmkv', () => ({
     addOnValueChangedListener: () => ({ remove() {} }),
   }),
 }));
-mock.module('@/lib/http/client', () => ({ httpFetch: () => Promise.reject(new Error('No network')) }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
+mock.module('@/lib/http/client', () => ({
+  httpFetch: () => Promise.reject(new Error('No network')),
 }));
 const hardcoverWrites = await import('@/lib/providers/hardcover/list-writes');
 mock.module('@/lib/providers/hardcover/list-writes', () => ({
@@ -35,7 +31,9 @@ const { useRenameList } = await import('./list-membership');
 test('a Hardcover rename still confirms when its refreshed title changes its URL', async () => {
   const client = new QueryClient();
   const invalidation = Promise.withResolvers<void>();
-  const invalidate = spyOn(client, 'invalidateQueries').mockImplementation(() => invalidation.promise);
+  const invalidate = spyOn(client, 'invalidateQueries').mockImplementation(
+    () => invalidation.promise,
+  );
   const confirmed = mock(() => {});
   const target: ListEditTarget = {
     provider: Provider.Hardcover,

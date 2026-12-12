@@ -1,13 +1,16 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import * as Effect from 'effect/Effect';
 
 import type { AniZipEpisodeMap, AniZipIds } from '@/lib/providers/mapping/anizip';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import type { LogMediaVariables } from './fan-out';
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
 import type { WriteAdapter } from '@/lib/providers/types';
+
+type PlanArgs = [variables: LogMediaVariables, connected: readonly ProviderId[]];
 
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
@@ -32,12 +35,6 @@ mock.module('@/lib/providers/serializd/transport', () => ({
   serializdFetch: (input: RequestInfo | URL, init?: RequestInit) => serializdHandler(input, init),
   serializdBaseUrl: 'https://api.test',
 }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
 
 let episodeMap: AniZipEpisodeMap | null = null;
 let seasonLayout: SeasonLayout | null = null;
@@ -50,46 +47,42 @@ let courMaps = new Map<number, AniZipEpisodeMap>();
 let laterCours = new Map<number, number[]>();
 const mappingCalls: string[] = [];
 
-mock.module('@/state/queries/mapping', () => ({
+mock.module('@/lib/core/mapping', () => ({
   cachedAniZipIds: (_client: unknown, lookup: { anilistId?: number }) =>
-    Promise.resolve(courIds.get(lookup.anilistId ?? -1) ?? prequelIds),
-  cachedAniListFilmId: () => Promise.resolve(null),
-  cachedAniListIdByTitle: () => Promise.resolve(null),
-  cachedTraktLookup: () => Promise.resolve(null),
-  cachedTraktTextSearch: () => Promise.resolve(null),
-  // Unreachable from the log path, but `mock.module` is process-wide and Up
-  // Next's Letterboxd release resolve imports it by name.
-  cachedTmdbMovieIdByTitle: () => Promise.resolve(null),
+    Effect.succeed(courIds.get(lookup.anilistId ?? -1) ?? prequelIds),
+  cachedAniListFilmId: () => Effect.succeed(null),
+  cachedAniListIdByTitle: () => Effect.succeed(null),
+  cachedTraktLookup: () => Effect.succeed(null),
+  cachedTraktTextSearch: () => Effect.succeed(null),
+  cachedTmdbMovieIdByTitle: () => Effect.succeed(null),
   cachedAniZipEpisodeMap: (_client: unknown, anilistId: number) => {
     mappingCalls.push(`episode-map:${anilistId}`);
-    return Promise.resolve(
+    return Effect.succeed(
       courMaps.get(anilistId) ??
         (prequel !== 'none' && anilistId === prequel?.id ? prequelMap : episodeMap),
     );
   },
   cachedSeasonLayout: (_client: unknown, ids: Record<string, number>) => {
     mappingCalls.push(`season-layout:${JSON.stringify(ids)}`);
-    return Promise.resolve(seasonLayout);
+    return Effect.succeed(seasonLayout);
   },
-  cachedAniListPrequel: () => Promise.resolve(prequel),
-  cachedSimklAnimeIds: () => Promise.resolve(null),
-  cachedSimklNumbersMatchAniList: () => Promise.resolve(false),
-  cachedTmdbAnimeMatch: () => Promise.resolve(null),
+  cachedAniListPrequel: () => Effect.succeed(prequel),
+  cachedSimklAnimeIds: () => Effect.succeed(null),
+  cachedSimklNumbersMatchAniList: () => Effect.succeed(false),
+  cachedTmdbAnimeMatch: () => Effect.succeed(null),
   cachedAniListLaterCours: (_client: unknown, anilistId: number) =>
-    Promise.resolve(laterCours.get(anilistId) ?? []),
-  cachedTmdbTvIdByTvdb: () => Promise.resolve(prequelTmdb),
+    Effect.succeed(laterCours.get(anilistId) ?? []),
+  cachedTmdbTvIdByTvdb: () => Effect.succeed(prequelTmdb),
 }));
 
-const {
-  invalidateAfterLog,
-  logAdapters,
-  planLogWrite,
-  simklLogAdapter,
-  withMappingSkips,
-  withUnconfirmed,
-  withUnread,
-} = await import('./use-log-media');
-const { fanOutLog } = await import('./fan-out');
+const { invalidateAfterLog } = await import('./use-log-media');
+const { logAdapters, simklLogAdapter, withMappingSkips, withUnconfirmed, withUnread } =
+  await import('@/lib/core/log/adapters');
+const { planLog } = await import('@/lib/core/log/plan');
+const { appEnv, runCore } = await import('@/state/env');
+const planLogWrite = (queryClient: QueryClient, ...rest: PlanArgs) =>
+  runCore(planLog(appEnv(queryClient), ...rest));
+const { fanOutLog } = await import('@/lib/core/log/fan-out');
 const { manualLinkForOutcome, splitSkippedOutcomes } = await import('./manual-write-links');
 const { traktQueryKeys } = await import('@/state/queries/trakt');
 const { anilistQueryKeys } = await import('@/state/queries/anilist');
@@ -146,7 +139,7 @@ test('a Letterboxd confirmation reaches only its diary adapter, and a film the m
     externalIds: { letterboxd: 'inception' },
   };
   const queryClient = client();
-  queryClient.setQueryData(letterboxdFilmWatchQuery('glptest', item).queryKey, {
+  queryClient.setQueryData(letterboxdFilmWatchQuery(queryClient, 'glptest', item).queryKey, {
     ...item,
     currentProgress: 1,
   });
@@ -191,7 +184,11 @@ test('a manga chapter range costs the entry read and one save at its last chapte
   const plan = await planLogWrite(queryClient, { item, entryEpisodes: [6, 7, 8, 9, 10, 11, 12] }, [
     'anilist',
   ]);
-  const report = await fanOutLog(logAdapters(queryClient), plan.writeTargets, plan.variables);
+  const report = await fanOutLog(
+    logAdapters(appEnv(queryClient)),
+    plan.writeTargets,
+    plan.variables,
+  );
 
   expect(plan.rewatch).toBe(false);
   expect(report.succeeded).toEqual(['anilist']);
@@ -292,7 +289,7 @@ beforeEach(() => {
   serializdHandler = emptyResponse;
 });
 
-describe('planLogWrite — entry → canonical translation (plan 0027 U3)', () => {
+describe('planLog — entry → canonical translation (plan 0027 U3)', () => {
   test('a missing sequel table borrows its prequel, and a first series counts from S1E1, only when the identity proves it', async () => {
     const borrowRows = [
       { tvdb: 432832, tmdb: null, targetTvdb: 432832, maps: true },
@@ -379,7 +376,7 @@ describe('planLogWrite — entry → canonical translation (plan 0027 U3)', () =
     await fanOutLog(recordingAdapters(simklSeen), simklPlan.writeTargets, simklPlan.variables);
     expect(simklSeen.get('simkl')?.entryEpisodes).toEqual([3]);
     const entries: unknown[] = [];
-    const adapter = simklLogAdapter(simklClient, (entry) => {
+    const adapter = simklLogAdapter(appEnv(simklClient), (entry) => {
       entries.push(entry);
       return Promise.resolve({ status: 'ok' as const });
     });
@@ -685,7 +682,7 @@ describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
     expect(plan.variables.episodes).toEqual([{ season: 2, number: 3 }]);
 
     const entries: Array<{ episodeMap?: unknown }> = [];
-    const adapter = simklLogAdapter(queryClient, (entry) => {
+    const adapter = simklLogAdapter(appEnv(queryClient), (entry) => {
       entries.push(entry);
       return Promise.resolve({ status: 'ok' as const });
     });
@@ -705,7 +702,7 @@ describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
     );
     expect(seasonOne.variables.entryEpisodes).toEqual([3]);
     const seasonOneEntries: Array<{ episodeMap?: unknown }> = [];
-    await simklLogAdapter(seasonOneClient, (entry) => {
+    await simklLogAdapter(appEnv(seasonOneClient), (entry) => {
       seasonOneEntries.push(entry);
       return Promise.resolve({ status: 'ok' as const });
     })(seasonOne.variables);
@@ -723,7 +720,7 @@ describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
       externalIds: {},
     };
     const calls: unknown[] = [];
-    const result = await simklLogAdapter(client(), (entry) => {
+    const result = await simklLogAdapter(appEnv(client()), (entry) => {
       calls.push(entry);
       return Promise.resolve({ status: 'ok' as const });
     })({ item: unbuildable });
@@ -736,7 +733,7 @@ describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
   });
 });
 
-describe('planLogWrite — reconcile across both domains (plan 0027 U4)', () => {
+describe('planLog — reconcile across both domains (plan 0027 U4)', () => {
   test('early-season history does not satisfy a later-episode intent, and AniList at parity rewatches alone', async () => {
     const queryClient = client();
     const item = animeSeries();
@@ -785,7 +782,7 @@ async function connectTrakt() {
   setProviderClientSecret('trakt', 'secret');
 }
 
-describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
+describe('planLog — a retry reads fresh watch state (plan 014)', () => {
   const inception: NormalizedMediaItem = {
     id: 'trakt-1',
     title: 'Inception',
@@ -821,7 +818,11 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
     };
 
     const first = await planLogWrite(queryClient, { item: inception }, ['trakt']);
-    const report = await fanOutLog(logAdapters(queryClient), first.writeTargets, first.variables);
+    const report = await fanOutLog(
+      logAdapters(appEnv(queryClient)),
+      first.writeTargets,
+      first.variables,
+    );
     expect(report.failed).toEqual(['trakt']);
     invalidateAfterLog(queryClient, first.item, report.succeeded, first.skipped);
 
@@ -866,7 +867,7 @@ describe('planLogWrite — a retry reads fresh watch state (plan 014)', () => {
         ['trakt'],
       );
       const report = await fanOutLog(
-        withUnconfirmed(logAdapters(queryClient), retry.unconfirmed),
+        withUnconfirmed(logAdapters(appEnv(queryClient)), retry.unconfirmed),
         retry.writeTargets,
         retry.variables,
       );
@@ -1096,7 +1097,7 @@ describe('the Hardcover leg of the log fan-out (plan 0117 B3)', () => {
         { item: book, reading: { finished: true }, watchedAt: '2026-11-01T01:30:00.000Z' },
         everyProvider,
       );
-      report = await fanOutLog(logAdapters(queryClient), plan.writeTargets, plan.variables);
+      report = await fanOutLog(logAdapters(appEnv(queryClient)), plan.writeTargets, plan.variables);
     } finally {
       if (zone == null) delete process.env.TZ;
       else process.env.TZ = zone;
@@ -1132,7 +1133,11 @@ describe('the Hardcover leg of the log fan-out (plan 0117 B3)', () => {
     const first = await planLogWrite(queryClient, { item: book, reading: { finished: true } }, [
       'hardcover',
     ]);
-    const report = await fanOutLog(logAdapters(queryClient), first.writeTargets, first.variables);
+    const report = await fanOutLog(
+      logAdapters(appEnv(queryClient)),
+      first.writeTargets,
+      first.variables,
+    );
     invalidateAfterLog(queryClient, first.item, report.succeeded, first.skipped);
     const retry = await planLogWrite(
       queryClient,

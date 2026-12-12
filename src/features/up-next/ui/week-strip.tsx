@@ -4,7 +4,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { AnimatedText, AnimatedView } from '@/components/animated-view';
 import { PresstableScale } from '@/components/presstable';
 import { Rail } from '@/components/rail';
-import type { UpNextDayGroup } from '@/features/up-next/compute';
+import type { UpNextDayGroup } from '@/lib/core/up-next/compute';
 import type { UpNextGroup } from '@/features/up-next/group';
 import { DURATION, EASE_IN_OUT, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';

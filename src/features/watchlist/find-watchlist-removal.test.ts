@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { findWatchlistRemoval } from './find-watchlist-removal';
-import type { WatchlistInputs } from './types';
+import type { WatchlistInputs } from '@/lib/core/watchlist/types';
 
 function film(overrides: Partial<NormalizedMediaItem> = {}): NormalizedMediaItem {
   return {

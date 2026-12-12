@@ -7,7 +7,7 @@ import {
   findWatchlistRemoval,
   type WatchlistRemovalTarget,
 } from '@/features/watchlist/find-watchlist-removal';
-import type { WatchlistInputs } from '@/features/watchlist/types';
+import type { WatchlistInputs } from '@/lib/core/watchlist/types';
 import { useIsWatchlisted } from '@/features/watchlist/use-is-watchlisted';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';

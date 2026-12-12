@@ -12,6 +12,7 @@ import type {
   TraktCalendarRelease,
   TraktShowProgressResult,
 } from '@/lib/providers/trakt/normalize';
+import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 // Import-time stubs only: MMKV, the native fetch client and react-native's
@@ -34,18 +35,12 @@ mock.module('@/lib/http/client', () => ({
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
-// `./up-next` imports `./mapping`, which imports `./simkl` (plan 0034 U7),
-// whose auth re-export reaches expo-crypto — mirror the surface it consumes
-// instead of loading the whole expo package under bun (the
-// `state/queries/simkl.test.ts` pattern).
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
 
-const { fetchUpNextInputs, refreshUpNextInputs, upNextOptions } = await import('./up-next');
+const { refreshUpNextInputs, upNextOptions } = await import('./up-next');
+const { upNextInputs } = await import('@/lib/core/up-next/inputs');
+const { appEnv, runCore } = await import('@/state/env');
+const fetchUpNextInputs = (client: QueryClient, connected: readonly ProviderId[]) =>
+  runCore(upNextInputs(appEnv(client), connected));
 
 function show(traktId: number, lastUpdated: string): NormalizedMediaItem {
   return {
@@ -233,7 +228,7 @@ function fakeClient(scenario: Scenario) {
   };
 }
 
-describe('fetchUpNextInputs', () => {
+describe('upNextInputs', () => {
   test('the Trakt progress pool caps its fan and drops only failed shows', async () => {
     const partial = fakeClient({
       shows: [
@@ -359,7 +354,7 @@ describe('fetchUpNextInputs', () => {
   });
 });
 
-describe('fetchUpNextInputs — the Simkl legs (plan 0034 U8)', () => {
+describe('upNextInputs — the Simkl legs (plan 0034 U8)', () => {
   test('progress pointers keep Simkl air instants verbatim and only trust counts that prove an airing', async () => {
     const { client } = fakeClient({
       simklLibraries: {

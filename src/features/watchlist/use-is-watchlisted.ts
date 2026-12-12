@@ -5,8 +5,8 @@ import type { ProviderId } from '@/lib/providers/types';
 import { subscribeWatchlistInputs, watchlistQueryKeys } from '@/state/queries/watchlist';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import { watchlistMergeKeys } from './compute';
-import type { WatchlistInput, WatchlistInputs } from './types';
+import { watchlistMergeKeys } from '@/lib/core/watchlist/compute';
+import type { WatchlistInput, WatchlistInputs } from '@/lib/core/watchlist/types';
 
 const indexes = new WeakMap<readonly WatchlistInput[], Map<string, number[]>>();
 

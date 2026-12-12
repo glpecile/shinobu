@@ -1,6 +1,3 @@
-import { Platform } from 'react-native';
-
-// Imports react-native (bun:test cannot parse RN's entry point); keep out of the effect layer.
 import { ANILIST_AUTHORIZE_URL } from '@/lib/providers/external-urls';
 
 // AniList pins one redirect URL per client and ignores `redirect_uri`, so
@@ -14,7 +11,7 @@ const ANILIST_WEB_CLIENT_ID = '';
  * only intercepts the custom scheme (`shinobu://redirect`), never `http://localhost`.
  */
 export function anilistClientId(): string {
-  if (Platform.OS === 'web') {
+  if (process.env.EXPO_OS === 'web') {
     const webOverride = process.env.EXPO_PUBLIC_ANILIST_CLIENT_ID;
     return webOverride != null && webOverride !== '' ? webOverride : ANILIST_WEB_CLIENT_ID;
   }

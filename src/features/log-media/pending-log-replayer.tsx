@@ -6,7 +6,7 @@ import { useCatchUpControls } from '@/features/log-media/session/state';
 import type { ProviderId } from '@/lib/providers/types';
 import { toast } from '@/lib/toast';
 import { currentUsableProviders } from '@/state/session';
-import type { LogMediaResult, LogMediaVariables } from './fan-out';
+import type { LogMediaResult, LogMediaVariables } from '@/lib/core/log/fan-out';
 import { loggedWatch, type LoggedWatch } from './optimistic';
 import { pendingLogs, sendablePendingLog, subscribePendingLogs } from './pending-logs';
 import { useLogMedia } from './use-log-media';

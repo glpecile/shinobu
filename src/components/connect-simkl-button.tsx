@@ -8,13 +8,13 @@ import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
 import { SIMKL_CREATE_APP_URL } from '@/lib/providers/external-urls';
-import { clearSimklAuthFlow } from '@/lib/providers/simkl/auth-flow';
 import { beginSimklAuthFlow } from '@/lib/providers/simkl/authorize';
 import { simklClientId } from '@/lib/providers/simkl/config';
 import { getSimklRedirectUri, SIMKL_REDIRECT_URIS } from '@/lib/providers/simkl/redirect-uri';
 import { Provider } from '@/lib/providers/types';
 import { exchangeSimklCode } from '@/state/queries/simkl';
 import { redirectToOAuth } from '@/state/session/oauth-flow';
+import { simklAuthFlow } from '@/state/session/auth-flows';
 import { bundledElseEntered } from '@/state/session/provider-config';
 import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
@@ -28,7 +28,7 @@ export function useSimklConnect() {
     networkMode: 'always',
     mutationFn: async (id: string) => {
       const redirectUri = getSimklRedirectUri();
-      const url = await beginSimklAuthFlow({ clientId: id, redirectUri });
+      const url = await beginSimklAuthFlow(simklAuthFlow, { clientId: id, redirectUri });
 
       if (Platform.OS === 'web') {
         await redirectToOAuth(url);
@@ -37,14 +37,14 @@ export function useSimklConnect() {
 
       const result = await openAuthSessionAsync(url, redirectUri);
       if (result.type !== 'success') {
-        clearSimklAuthFlow();
+        simklAuthFlow.clear();
         return;
       }
 
       const returned = new URL(result.url).searchParams;
       const code = returned.get('code');
       if (code == null) {
-        clearSimklAuthFlow();
+        simklAuthFlow.clear();
         throw new Error('Simkl returned no authorization code');
       }
 

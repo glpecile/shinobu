@@ -2,17 +2,17 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
-import type { WatchlistEntry } from '@/features/watchlist/types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 import { useIsWatchlisted } from '@/features/watchlist/use-is-watchlisted';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { useLetterboxdUserscript } from '@/lib/providers/letterboxd/userscript-bridge';
 import type { ProviderId } from '@/lib/providers/types';
-import type { ProviderFailure } from '@/state/queries/settle';
+import type { ProviderFailure } from '@/lib/core/settle';
 import { useConnectedProviders } from '@/state/session';
 
 import { isUnwatchlistCtaSettled, unwatchlistCtaCopy, watchlistResultView } from './copy';
-import { splitWatchlistRemoveTargets } from './remove-targets';
+import { splitWatchlistRemoveTargets } from '@/lib/core/watchlist/remove-targets';
 import { useIsUnwatchlistPending, useLatestUnwatchlistResult } from './use-unwatchlist-media';
 
 export function UnwatchlistMediaButton({

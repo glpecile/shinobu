@@ -1,5 +1,4 @@
 import * as Effect from 'effect/Effect';
-import { Platform } from 'react-native';
 
 import {
   SIMKL_PUBLIC_ID_PATH,
@@ -21,15 +20,15 @@ export function lookupPublicSimklId(deps: SimklDeps, params: SimklLookupParams) 
     if (params.simkl != null) return params.simkl;
     const query = simklPublicIdParams(params);
     if (query == null) return null;
-    const web = Platform.OS === 'web';
+    const viaWorker = deps.publicIdRoute === 'worker';
     query.set('client_id', deps.clientId);
-    const url = web
+    const url = viaWorker
       ? `${SIMKL_PUBLIC_ID_PATH}?${query.toString()}`
       : simklRedirectUrl(deps.clientId, query);
     const response = yield* Effect.tryPromise({
       try: (signal) =>
         deps.fetch(url, {
-          method: web ? 'GET' : 'HEAD',
+          method: viaWorker ? 'GET' : 'HEAD',
           redirect: 'manual',
           credentials: 'omit',
           signal,
@@ -43,8 +42,9 @@ export function lookupPublicSimklId(deps: SimklDeps, params: SimklLookupParams) 
         ...(seconds > 0 && Number.isFinite(seconds) ? { retryAfterMs: seconds * 1000 } : {}),
       });
     }
-    if (!web && response.status === 301) return simklRedirectId(response.headers.get('Location'));
-    if (!response.ok || !web) {
+    if (!viaWorker && response.status === 301)
+      return simklRedirectId(response.headers.get('Location'));
+    if (!response.ok || !viaWorker) {
       return yield* new ProviderNetworkError({
         provider: Provider.Simkl,
         status: response.status,

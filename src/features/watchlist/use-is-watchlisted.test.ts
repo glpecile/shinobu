@@ -20,15 +20,9 @@ mock.module('@/lib/http/client', () => ({
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
 const { watchlistSourcesFor } = await import('./use-is-watchlisted');
 
-import type { WatchlistInput } from './types';
+import type { WatchlistInput } from '@/lib/core/watchlist/types';
 
 function film(id: string, overrides: Partial<NormalizedMediaItem> = {}): NormalizedMediaItem {
   return {

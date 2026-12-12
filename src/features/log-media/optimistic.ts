@@ -1,6 +1,6 @@
-import type { UpNextEntry, UpNextEpisode, UpNextEpisodeEntry } from '@/features/up-next/types';
+import type { UpNextEntry, UpNextEpisode, UpNextEpisodeEntry } from '@/lib/core/up-next/types';
 import type { NormalizedMediaItem } from '@/types/media';
-import type { LogMediaVariables } from './fan-out';
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
 
 export interface LoggedWatch {
   item: NormalizedMediaItem;

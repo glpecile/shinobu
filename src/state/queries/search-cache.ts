@@ -1,23 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { Provider } from '@/lib/providers/types';
+import { SEARCH_QUERY_ROOTS } from '@/lib/core/query-keys';
 import type { NormalizedMediaItem } from '@/types/media';
 
-/**
- * The search-query key roots, in one RN-free place — same arrangement as
- * `diary-pages.ts`'s `DIARY_QUERY_ROOT`: the provider query-key builders
- * derive their `searchRoot()` from these, and the details-screen cache scan
- * reads them, so the two can't drift and the scan stays unit-testable
- * without pulling the http client.
- */
-export const SEARCH_QUERY_ROOTS = {
-  trakt: [Provider.Trakt, 'search'] as const,
-  anilist: [Provider.AniList, 'search'] as const,
-  // TMDB is a metadata source, not a provider, but its title search *is* the
-  // Movies & TV search section post-detachment — tapped results must resolve
-  // on the details screen exactly like tracker-sourced ones.
-  tmdb: ['tmdb', 'search'] as const,
-};
+export { SEARCH_QUERY_ROOTS };
 
 /**
  * Resolves a tapped search result from the cached search queries — the step in

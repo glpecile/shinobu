@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { splitWriteTargets, unmatchedWriteTargets } from '@/lib/providers/routing';
 import { useLetterboxdUserscript } from '@/lib/providers/letterboxd/userscript-bridge';
 import type { ProviderId } from '@/lib/providers/types';
+import { appEnv, runCore } from '@/state/env';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
-import { enrichExternalIds } from './enrich';
+import { enrichExternalIds } from '@/lib/core/enrich';
 
 interface LogTargetsSplit {
   writable: ProviderId[];
@@ -35,7 +36,7 @@ export function useLogTargetsSplit(item: NormalizedMediaItem): LogTargetsSplit {
       letterboxdUserscript,
     ],
     queryFn: async () => {
-      const enriched = await enrichExternalIds(queryClient, item, connected);
+      const enriched = await runCore(enrichExternalIds(appEnv(queryClient), item, connected));
       return {
         ...splitWriteTargets(enriched, connected, platform, 'log', letterboxdUserscript),
         unmatched: unmatchedWriteTargets(enriched, connected),

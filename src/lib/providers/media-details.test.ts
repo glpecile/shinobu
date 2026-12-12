@@ -1,13 +1,8 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { TokenStore } from '@/lib/providers/token-store';
 import type { MediaDetailsDeps } from './media-details';
-
-// The Hardcover leg's auth module keeps its PKCE flow in MMKV.
-mock.module('react-native-mmkv', () => ({
-  createMMKV: () => ({ getString: () => undefined, set: () => {}, remove: () => {} }),
-}));
 
 const { getMediaDetails, tmdbKindFor } = await import('./media-details');
 

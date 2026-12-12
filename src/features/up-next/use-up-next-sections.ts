@@ -3,7 +3,7 @@ import { withLoggedEpisodes } from '@/features/log-media/optimistic';
 import { useLoggedWatches } from '@/features/log-media/logged-context';
 import { useSuspenseUpNextQuery, type UpNextResult } from '@/state/queries/up-next';
 
-import type { UpNextEntry } from './types';
+import type { UpNextEntry } from '@/lib/core/up-next/types';
 
 export function useUpNextSections(now: Date): UpNextResult {
   const sections = useSuspenseUpNextQuery(now);

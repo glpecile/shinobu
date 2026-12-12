@@ -16,7 +16,7 @@ import { filterWatchlistEntries, parseWatchlistProvider } from '@/features/watch
 import { MediaLayout } from '@/features/media-layout/media-layout';
 import { WallSkeleton } from '@/features/anime-seasons/wall-skeleton';
 import { MediaToolbarSkeleton } from '@/features/media-layout/media-toolbar';
-import type { WatchlistEntry } from '@/features/watchlist/types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 import { useSuspenseWatchlistQuery } from '@/features/watchlist/use-watchlist-entries';
 import { WatchlistToolbar } from '@/features/watchlist/watchlist-toolbar';
 import { sortMediaEntries } from '@/lib/media-sort';
@@ -30,7 +30,7 @@ import { useWatchlistView } from '@/state/prefs/watchlist-view';
 import { useLetterboxdWatchlistPagesQuery } from '@/state/queries/letterboxd';
 import { useMediaMetadata } from '@/state/queries/media-metadata';
 import type { NormalizedMediaItem } from '@/types/media';
-import type { ProviderFailure } from '@/state/queries/settle';
+import type { ProviderFailure } from '@/lib/core/settle';
 import { refreshWatchlistInputs, watchlistQueryKeys } from '@/state/queries/watchlist';
 
 function LegFailureNotice({

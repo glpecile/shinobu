@@ -10,53 +10,35 @@ import {
 import * as Effect from 'effect/Effect';
 import { useSyncExternalStore } from 'react';
 
-import { httpFetch } from '@/lib/http/client';
+import { anilistKeys } from '@/lib/core/query-keys';
+import { anilistCurrentMangaRead, anilistViewerRead } from '@/lib/core/reads';
 import { searchFuzzy } from '@/lib/providers/fuzzy-search';
 import { Provider } from '@/lib/providers/types';
-import { SEARCH_QUERY_ROOTS } from '@/state/queries/search-cache';
 import { sessionFromImplicitRedirect } from '@/lib/providers/anilist/auth';
-import type { AniListDeps } from '@/lib/providers/anilist/deps';
 import { getAnimeRelations, type AnimeRelations } from '@/lib/providers/anilist/relations';
 import { getAniListLibrary } from '@/lib/providers/anilist/library';
 import {
-  getCurrentAnime,
-  getCurrentManga,
   getSeasonalAnime,
-  getViewer,
   searchAniListStaff,
   searchAniListStudio,
   searchMedia,
   type SeasonalAnimePage,
 } from '@/lib/providers/anilist/reads';
 import { namesMatch, pickPersonMatch } from '@/lib/providers/tmdb/normalize';
-import {
-  humanizeEnum,
-  type AniListCurrentEntry,
-  type AniListMangaEntry,
-} from '@/lib/providers/anilist/normalize';
+import { humanizeEnum, type AniListMangaEntry } from '@/lib/providers/anilist/normalize';
 import type { AnimeFormatFilter, AnimeSeasonWindow } from '@/lib/providers/anilist/season';
-import type { TokenStore } from '@/lib/providers/token-store';
 import type { MediaType, NormalizedMediaItem } from '@/types/media';
 import {
-  clearProviderSession,
   connectProviderSession,
   getProviderSession,
-  setProviderSession,
   onSessionChange,
 } from '@/state/session/tokens';
 import { SEARCH_MIN_QUERY_LENGTH } from './trakt';
+import { anilistDeps, anilistTokenStore } from '@/state/deps';
+import { appDeps, appEnv, toQuery } from '@/state/env';
+import { aniListSessionRevision } from '@/state/session/anilist-revision';
 
-// Module-level singleton for the same reason as trakt.ts: effects compare the
-// store by identity (and the MMKV listener contract expects one writer path).
-const tokenStore: TokenStore = {
-  get: () => getProviderSession(Provider.AniList),
-  set: (session) => setProviderSession(Provider.AniList, session),
-  clear: () => clearProviderSession(Provider.AniList),
-};
-
-export function anilistDeps(): AniListDeps {
-  return { fetch: httpFetch, tokens: tokenStore };
-}
+export { anilistDeps };
 
 /**
  * Implicit-grant return leg (plan 0011 decision 1): the whole "exchange" is
@@ -76,69 +58,14 @@ export function connectAniListFromRedirect(url: string): boolean {
 // inside this window rides the cache instead of the 30 req/min budget.
 const EPISODES_STALE_MS = 5 * 60_000;
 
-// Personal detail keys change with the session without exposing tokens in devtools.
-let lastAniListToken: string | undefined;
-let sessionRevision = 0;
-function aniListSessionRevision() {
-  if (typeof window === 'undefined') return 0;
-  const token = getProviderSession(Provider.AniList)?.accessToken;
-  if (token !== lastAniListToken) {
-    lastAniListToken = token;
-    sessionRevision++;
-  }
-  return sessionRevision;
-}
-
 function useAniListSessionRevision() {
   return useSyncExternalStore(onSessionChange, aniListSessionRevision, () => 0);
 }
 
 export const anilistQueryKeys = {
-  all: [Provider.AniList] as const,
-  viewer: () => [...anilistQueryKeys.all, 'viewer'] as const,
-  library: () => [...anilistQueryKeys.all, 'library'] as const,
-  /**
-   * The same list read, cached with its airing info and list status intact
-   * (plan 0019 U2). `currentAnime` is derived from *this* entry, so the feed
-   * row keeps its plain `NormalizedMediaItem[]` contract while Up Next reads
-   * the richer shape — one network request feeds both, now including the
-   * PLANNING entries used by Calendar and recent premieres in Continue Watching.
-   */
-  currentAnimeEntries: () => [...anilistQueryKeys.all, 'current-anime-entries'] as const,
-  /**
-   * The manga twin (plan 0117 M3): reading, rereading and planned manga in one
-   * read, which Continue Reading and the reading list each slice by status.
-   */
-  currentMangaEntries: () => [...anilistQueryKeys.all, 'current-manga-entries'] as const,
-  reading: () => [...anilistQueryKeys.currentMangaEntries(), 'reading'] as const,
-  /**
-   * Popular anime of one cour — keyed by season so a boundary crossing
-   * refetches, and by format so the explorer's narrowing gets its own entry.
-   * The home rows are `(cour, TV)` and `(cour, MOVIE)`; the explorer opened
-   * from either shares its entry.
-   */
-  seasonalAnime: (window: AnimeSeasonWindow, format: AnimeFormatFilter = 'ALL') =>
-    [...anilistQueryKeys.all, 'seasonal-anime', window.season, window.year, format] as const,
-  /** Prefix over every explorer wall — details/[id] scans this for cache hits. */
-  seasonalAnimePagesRoot: () => [...anilistQueryKeys.all, 'seasonal-anime-pages'] as const,
-  /** The explorer's infinite pages of the same read — page 1 is seeded from the row's entry. */
-  seasonalAnimePages: (window: AnimeSeasonWindow, format: AnimeFormatFilter) =>
-    [...anilistQueryKeys.seasonalAnimePagesRoot(), window.season, window.year, format] as const,
-  anime: (mediaId: number) => [...anilistQueryKeys.all, 'anime', mediaId] as const,
-  /** The viewer's recorded state for one media — reconcile reads this (plan 0011). */
-  entryState: (mediaId: number) =>
-    [...anilistQueryKeys.all, 'entry-state', mediaId, aniListSessionRevision()] as const,
-  relations: (mediaId: number) => [...anilistQueryKeys.all, 'relations', mediaId] as const,
-  /** Prefix over every search entry — details/[id] scans this for cache hits
-   *  (the only route a manga result can resolve through). Shared root so the
-   *  scan in `search-cache.ts` can't drift from the key built here. */
-  searchRoot: () => [...SEARCH_QUERY_ROOTS.anilist],
-  search: (query: string, limit: number, type: 'ANIME' | 'MANGA') =>
-    [...anilistQueryKeys.searchRoot(), query, limit, type] as const,
-  staff: (id: number) => [...anilistQueryKeys.all, 'staff', id] as const,
-  staffSearch: (query: string) => [...anilistQueryKeys.all, 'staff-search', query] as const,
-  staffId: (name: string) => [...anilistQueryKeys.all, 'staff-id', name] as const,
-  studioId: (name: string) => [...anilistQueryKeys.all, 'studio-id', name] as const,
+  ...anilistKeys,
+  /** The viewer's recorded state for one media, for the current session. */
+  entryState: (mediaId: number) => anilistKeys.entryState(mediaId, aniListSessionRevision()),
 };
 
 /**
@@ -148,24 +75,6 @@ export const anilistQueryKeys = {
  */
 const NAME_RESOLUTION_STALE_MS = 24 * 60 * 60_000;
 
-/**
- * Each list read feeds two surfaces through one request (anime: Up Next and the
- * watchlist; manga: Continue Reading and the reading list), as the 30 req/min
- * budget requires. This window keeps the second reader off the wire; logs and
- * watchlist writes invalidate the reads, so it never hides the user's own change.
- */
-const LIST_ENTRIES_STALE_MS = 60_000;
-
-/** The viewer the list reads are keyed by, fetched once per session (the disconnect purge drops it). */
-function fetchViewer(queryClient: QueryClient, deps: AniListDeps) {
-  return queryClient.fetchQuery({
-    queryKey: anilistQueryKeys.viewer(),
-    queryFn: ({ signal }) => Effect.runPromise(getViewer(deps), { signal }),
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
-  });
-}
-
 /** Shared personal library for watched marks and progress, without per-title GraphQL reads. */
 export function useAniListLibraryQuery(enabled: boolean) {
   const queryClient = useQueryClient();
@@ -173,7 +82,7 @@ export function useAniListLibraryQuery(enabled: boolean) {
     queryKey: anilistQueryKeys.library(),
     queryFn: async ({ signal }) => {
       const deps = anilistDeps();
-      const viewer = await fetchViewer(queryClient, deps);
+      const viewer = await queryClient.fetchQuery(toQuery(anilistViewerRead(appEnv(queryClient))));
       return Effect.runPromise(getAniListLibrary(deps, viewer.id), { signal });
     },
     enabled,
@@ -183,55 +92,8 @@ export function useAniListLibraryQuery(enabled: boolean) {
   });
 }
 
-/** The AniList viewer id is cached for the session. Disconnect purges it. */
-export function fetchCurrentAnimeEntries(queryClient: QueryClient): Promise<AniListCurrentEntry[]> {
-  return queryClient.fetchQuery({
-    queryKey: anilistQueryKeys.currentAnimeEntries(),
-    queryFn: async ({ signal }) => {
-      const deps = anilistDeps();
-      const viewer = await fetchViewer(queryClient, deps);
-      return Effect.runPromise(getCurrentAnime(deps, { viewerId: viewer.id }), { signal });
-    },
-    staleTime: LIST_ENTRIES_STALE_MS,
-  });
-}
-
-/**
- * The **watchlist** slice: CURRENT ∪ PLANNING off the same cached read (plan
- * 0035 R1/KTD1). An anime you are actively watching is on your watchlist —
- * that is what the owner means by watchlisted — so the surface reads both
- * statuses while every other consumer keeps its own narrower slice.
- *
- * Up Next's gate (`features/up-next/compute.ts`) excludes planned backlog but
- * admits recent premieres. The gate restricts what PLANNING may reach,
- * so letting
- * CURRENT reach one more read-only surface does not touch it. A new consumer
- * gets its own selector; widening an existing one re-opens that regression.
- *
- * Still 0 extra requests — same cached `currentAnimeEntries()` payload.
- */
-export async function fetchWatchlistAnime(
-  queryClient: QueryClient,
-): Promise<AniListCurrentEntry[]> {
-  const entries = await fetchCurrentAnimeEntries(queryClient);
-  return entries.filter((entry) => entry.status === 'PLANNING' || entry.status === 'CURRENT');
-}
-
-/**
- * The manga list read behind Continue Reading, the reading list and the
- * diary's reading bridge. They all use these options, so they share one cache
- * entry and one request.
- */
 function currentMangaEntriesOptions(queryClient: QueryClient) {
-  return {
-    queryKey: anilistQueryKeys.currentMangaEntries(),
-    queryFn: async ({ signal }: { signal: AbortSignal }) => {
-      const deps = anilistDeps();
-      const viewer = await fetchViewer(queryClient, deps);
-      return Effect.runPromise(getCurrentManga(deps, { viewerId: viewer.id }), { signal });
-    },
-    staleTime: LIST_ENTRIES_STALE_MS,
-  };
+  return toQuery(anilistCurrentMangaRead(appEnv(queryClient)));
 }
 
 const NO_MANGA: readonly NormalizedMediaItem[] = [];
@@ -268,19 +130,6 @@ export function useMangaListQuery(options: {
     select: (entries) => entries.map((entry) => entry.item),
   });
   return data ?? NO_MANGA;
-}
-
-/**
- * The reading-list slice: PLANNING manga only. A manga being read or reread
- * is on Continue Reading instead.
- */
-export async function fetchWatchlistManga(
-  queryClient: QueryClient,
-): Promise<Array<AniListMangaEntry & { status: 'PLANNING' }>> {
-  const entries = await queryClient.fetchQuery(currentMangaEntriesOptions(queryClient));
-  return entries.filter(
-    (entry): entry is AniListMangaEntry & { status: 'PLANNING' } => entry.status === 'PLANNING',
-  );
 }
 
 /**
@@ -399,11 +248,11 @@ export function anilistRelationsQuery(
           {
             ...anilistDeps(),
             tokens: {
-              ...tokenStore,
+              ...anilistTokenStore,
               get: () => session,
               clear: () => {
                 if (getProviderSession(Provider.AniList)?.accessToken === session?.accessToken)
-                  tokenStore.clear();
+                  anilistTokenStore.clear();
               },
             },
           },
@@ -432,7 +281,7 @@ export async function fetchAniListSequel(
   queryClient: QueryClient,
   mediaId: number,
 ): Promise<AnimeRelations | null> {
-  if (!onlineManager.isOnline() || tokenStore.get() == null) return null;
+  if (!onlineManager.isOnline() || anilistTokenStore.get() == null) return null;
   const revision = aniListSessionRevision();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const deadline = new Promise<null>((resolve) => {
@@ -471,11 +320,8 @@ export async function fetchAniListSequel(
 /** Manage Trackers shares the viewer read that list requests already prime. */
 export function useAniListViewerQuery(options: { enabled?: boolean } = {}) {
   return useQuery({
-    queryKey: anilistQueryKeys.viewer(),
-    queryFn: ({ signal }) => Effect.runPromise(getViewer(anilistDeps()), { signal }),
+    ...toQuery(anilistViewerRead(appDeps)),
     enabled: options.enabled,
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
   });
 }
 
