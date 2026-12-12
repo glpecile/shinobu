@@ -125,6 +125,33 @@ test('logMedia writes one film to each provider and names each request it sends'
   expect(sent[0].body.movies).toEqual([{ ids: film.externalIds }]);
 });
 
+test('a headless host treats Letterboxd as manual without blocking other writes', async () => {
+  const { env, requests } = fakeEnv({
+    'watched/movies': [],
+    'api.trakt.tv/sync/history': traktAdded,
+    'api.trakt.tv/sync/watchlist': traktAdded,
+  });
+  const item = { ...film, externalIds: { ...film.externalIds, letterboxd: 'heat-1995' } };
+  const connected = ['trakt', 'letterboxd'] as const;
+
+  const log = await Effect.runPromise(logMedia(env, { item }, connected));
+  expect(log).toMatchObject({ succeeded: ['trakt'], failed: [] });
+  expect(log.outcomes.map(({ provider }) => provider)).toEqual(['trakt']);
+
+  const add = await Effect.runPromise(watchlistMedia(env, item, connected));
+  expect(add).toMatchObject({ succeeded: ['trakt'], failed: [], manual: ['letterboxd'] });
+
+  const remove = await Effect.runPromise(
+    unwatchlistMedia(
+      env,
+      { id: item.id, item, sources: ['letterboxd'], sourceIds: [] },
+      ['letterboxd'],
+    ),
+  );
+  expect(remove).toMatchObject({ succeeded: [], failed: [], manual: ['letterboxd'] });
+  expect(requests.every(({ path }) => new URL(path).host === 'api.trakt.tv')).toBe(true);
+});
+
 test('a provider that already has the watch is skipped, and the others still get it', async () => {
   const { env, requests } = fakeEnv({
     'watched/movies': [traktFilm],

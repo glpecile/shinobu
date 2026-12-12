@@ -58,7 +58,7 @@ export interface ProviderDeps {
 /** Everything a core function needs from its host. */
 export interface ShinobuEnv extends ProviderDeps {
   readonly cache: MappingCache;
-  /** `web`, `ios` or `android` in the app. Any other value has the native write rules. */
+  /** `web`, `ios` or `android` in the app. Other hosts have no Letterboxd write transport. */
   readonly platform: string;
   readonly letterboxdUserscript: (capability: 'log' | 'watchlist' | 'watchlist-remove') => boolean;
   /** Changes with the AniList session. Part of the key of the viewer's entry reads. */

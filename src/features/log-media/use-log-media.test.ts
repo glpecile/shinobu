@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { AniZipEpisodeMap, AniZipIds } from '@/lib/providers/mapping/anizip';
@@ -273,7 +273,9 @@ function recordingAdapters(seen: Map<ProviderId, LogMediaVariables>) {
   };
 }
 
+const originalExpoOS = process.env.EXPO_OS;
 beforeEach(() => {
+  process.env.EXPO_OS = 'ios';
   episodeMap = sequelMap();
   seasonLayout = ONE_CONTINUOUS_SEASON;
   prequel = null;
@@ -287,6 +289,11 @@ beforeEach(() => {
   store.clear();
   httpHandler = emptyResponse;
   serializdHandler = emptyResponse;
+});
+
+afterEach(() => {
+  if (originalExpoOS == null) delete process.env.EXPO_OS;
+  else process.env.EXPO_OS = originalExpoOS;
 });
 
 describe('planLog — entry → canonical translation (plan 0027 U3)', () => {
