@@ -339,7 +339,7 @@ async function readSeries(
         ...serializdWatchedShowsQuery(username),
         staleTime,
       });
-      if (watched.some((show) => show.item.externalIds.tmdb === tmdb)) return null;
+      const listed = watched.some((show) => show.item.externalIds.tmdb === tmdb);
       const dates = new Map<string, string>();
       const seasons = new Set<number>();
       for (const { season, episodes, watchedAt } of diary.entries) {
@@ -356,7 +356,12 @@ async function readSeries(
         dates,
         lacks: (key) => {
           const { season } = episodeOf(key);
-          return diary.readTo === -Infinity && !seasons.has(season) && !isYearBasedSeason(season);
+          return (
+            !listed &&
+            diary.readTo === -Infinity &&
+            !seasons.has(season) &&
+            !isYearBasedSeason(season)
+          );
         },
         holds: dates.keys(),
       };

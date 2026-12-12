@@ -682,3 +682,26 @@ test('a Serializd watched season hides gaps even when the diary has another epis
   };
   expect((await loadLogGaps(client(), show, ['trakt', 'serializd'], 'fresh')).gaps).toEqual([]);
 });
+
+test('a Serializd diary date fills another provider while the show is on the watched list', async () => {
+  answers = {
+    '/progress/watched': traktProgress({
+      1: '2026-10-01T20:00:00Z',
+      2: null,
+      3: '2026-10-03T20:00:00Z',
+    }),
+    '/diary': { reviews: [review(2, '2026-10-02T20:00:00Z')], totalPages: 1 },
+    watchedpage_v2: {
+      items: [{ showId: 95396, showName: 'Severance', seasonIds: [5], dateAdded: '2026-10-02' }],
+      totalPages: 1,
+    },
+    '/season/1': { seasonId: 5 },
+  };
+  expect((await loadLogGaps(client(), show, ['trakt', 'serializd'], 'fresh')).gaps).toEqual([
+    {
+      episode: { season: 1, number: 2 },
+      missing: ['trakt'],
+      sources: [{ provider: 'serializd', watchedAt: '2026-10-02T20:00:00Z' }],
+    },
+  ]);
+});
