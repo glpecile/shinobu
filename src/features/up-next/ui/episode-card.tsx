@@ -9,8 +9,8 @@ import { OverlayActionsButton } from '@/components/overlay-actions-button';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
 import { PresstableScale } from '@/components/presstable';
 import { usePointerHover } from '@/components/use-pointer-hover';
-import type { CardBadge } from '@/features/up-next/badges';
-import { episodeHref } from '@/features/up-next/entry';
+import type { CardBadge } from '@/lib/core/up-next/badges';
+import { episodeHref } from '@/lib/core/up-next/entry';
 import { groupLabel, type UpNextGroup } from '@/features/up-next/group';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { usePushRoute } from '@/lib/navigation';
@@ -53,10 +53,7 @@ export function EpisodeCard({
 
   return (
     <View className={className}>
-      <View
-        className="w-full h-36"
-        {...hoverProps}
-      >
+      <View className="w-full h-36" {...hoverProps}>
         <PresstableScale
           accessibilityLabel={[title, label, ...badges.map((badge) => badge.label)].join(', ')}
           className="w-full h-36"

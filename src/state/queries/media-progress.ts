@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   findAniListProgress,
@@ -75,6 +75,7 @@ export function useItemProgress(
 ) {
   const { connected, letterboxdUsername, serializdUsername } = libraries;
   const { movies, shows, simkl, anilist, serializd } = libraries.indexes;
+  const queryClient = useQueryClient();
   const metadata = useMediaMetadata(items, connected.length > 0);
   const resolved = metadata.items;
   // Library matches don't depend on the per-film watch reads, so they stay out
@@ -128,7 +129,9 @@ export function useItemProgress(
     return sources;
   });
   const matched = useQueries({
-    queries: resolved.map((item) => letterboxdFilmWatchQuery(letterboxdUsername, item)),
+    queries: resolved.map((item) =>
+      letterboxdFilmWatchQuery(queryClient, letterboxdUsername, item),
+    ),
     // TanStack structurally shares what `combine` returns: a watch that
     // settles without changing progress re-renders nothing, and unchanged
     // rows keep their objects, so a list redraws only the cells that moved.

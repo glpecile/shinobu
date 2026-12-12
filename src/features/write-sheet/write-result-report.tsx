@@ -7,7 +7,7 @@ import {
   okReasonOutcomes,
   splitSkippedOutcomes,
 } from '@/features/log-media/manual-write-links';
-import type { ProviderWriteOutcome } from '@/features/log-media/fan-out';
+import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 import { OutcomeLink } from '@/features/log-media/outcome-link';
 import { cn } from '@/lib/cn';
 import type { UrlItem } from '@/lib/providers/external-urls';

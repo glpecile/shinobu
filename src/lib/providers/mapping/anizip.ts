@@ -116,7 +116,7 @@ function queryFor(lookup: AniZipLookup): string {
  * 404 or an absent `mappings` block. Other failures throw so callers don't
  * cache them as misses. Responses can be ~1 MB (the per-episode table); only
  * `mappings` is decoded. Callers cache results (mappings don't churn), see
- * `features/log-media/enrich.ts`.
+ * `lib/core/enrich.ts`.
  */
 export async function fetchAniZipIds(
   fetch: HttpFetch,
@@ -140,10 +140,7 @@ export async function fetchAniZipIds(
   };
 }
 
-export async function fetchAniZipEpisodes(
-  fetch: HttpFetch,
-  lookup: AniZipLookup,
-) {
+export async function fetchAniZipEpisodes(fetch: HttpFetch, lookup: AniZipLookup) {
   const response = await fetch(`${ANIZIP_MAPPINGS_URL}?${queryFor(lookup)}`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`ani.zip episodes ${response.status}`);
@@ -191,12 +188,16 @@ export async function buildAniZipEpisodeMap(
   if (schedule == null || count == null || schedule.airing.length !== count) return 'unverified';
 
   const days = new Map(
-    schedule.airing.map(({ episode, airingAt }) => [episode, Math.floor((airingAt * 1000) / DAY_MS)]),
+    schedule.airing.map(({ episode, airingAt }) => [
+      episode,
+      Math.floor((airingAt * 1000) / DAY_MS),
+    ]),
   );
   const matches = (entry: number, day: number) =>
     Math.abs((days.get(entry) ?? Number.NaN) - day) <= 1;
   const uniqueMatch = (entry: number, day: number) =>
-    matches(entry, day) && schedule.airing.filter(({ episode }) => matches(episode, day)).length === 1;
+    matches(entry, day) &&
+    schedule.airing.filter(({ episode }) => matches(episode, day)).length === 1;
   const regularMatches = (offset: number) => {
     for (let key = 1; key <= map.size; key++) {
       const day = airDay(episodes[key]?.airDate);

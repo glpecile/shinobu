@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 
-import type { BadgeTone } from '@/features/up-next/badges';
+import type { BadgeTone } from '@/lib/core/up-next/badges';
 import { cn } from '@/lib/cn';
 
 export function Badge({ label, tone = 'neutral' }: { label: string; tone?: BadgeTone }) {

@@ -19,6 +19,14 @@ function startOfLocalDay(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
+/** The local calendar day as `YYYY-MM-DD`. */
+export function localDay(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 /**
  * Whole calendar days from `now`'s local day to `instant`'s: 0 today, 1
  * tomorrow, -1 yesterday. Null when the value doesn't parse. Rounded, not

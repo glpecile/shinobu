@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, mock, spyOn, test } from 'bun:test';
 // The redirect-uri modules read Metro's `__DEV__` global at import time; bun
 // doesn't define it, so pin it before anything in the graph loads.
 (globalThis as { __DEV__?: boolean }).__DEV__ = true;
+process.env.EXPO_OS = 'web';
 
 // react-native-mmkv is a native module that can't load under bun — back the
 // session store with an in-memory Map (the state/session/serializd.test.ts

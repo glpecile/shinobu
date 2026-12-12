@@ -3,6 +3,7 @@ import { expect, mock, test } from 'bun:test';
 
 import type { AniListCurrentEntry, AniListMangaEntry } from '@/lib/providers/anilist/normalize';
 import type { HardcoverLibraryEntry } from '@/lib/providers/hardcover/normalize';
+import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 // Import-time stubs only: MMKV, the native fetch client and react-native's
@@ -24,23 +25,12 @@ mock.module('@/lib/http/client', () => ({
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
-// The Simkl leg (plan 0034 U7) drags `state/queries/simkl` into this module
-// graph, whose auth import reaches expo-crypto — mirror the surface it
-// consumes instead of loading the whole expo package under bun (the
-// `state/queries/simkl.test.ts` pattern).
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
-const {
-  fetchWatchlistInputs,
-  refreshWatchlistInputs,
-  subscribeWatchlistInputs,
-  watchlistQueryKeys,
-  watchlistReadProviders,
-} = await import('./watchlist');
+const { refreshWatchlistInputs, subscribeWatchlistInputs, watchlistQueryKeys } =
+  await import('./watchlist');
+const { watchlistInputs, watchlistReadProviders } = await import('@/lib/core/watchlist/inputs');
+const { appEnv, runCore } = await import('@/state/env');
+const fetchWatchlistInputs = (client: QueryClient, connected: readonly ProviderId[]) =>
+  runCore(watchlistInputs(appEnv(client), connected));
 
 test('cache-only watchlist listeners ignore unrelated query creation but observe changes to gathered inputs', () => {
   const client = new QueryClient();

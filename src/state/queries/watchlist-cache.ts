@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import { watchlistMergeKeys } from '@/features/watchlist/compute';
+import { watchlistMergeKeys } from '@/lib/core/watchlist/compute';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import { titleKey } from '@/lib/providers/pick-movie-match';

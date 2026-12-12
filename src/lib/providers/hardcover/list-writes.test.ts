@@ -1,13 +1,8 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { NormalizedMediaItem } from '@/types/media';
 import type { HardcoverDeps } from './deps';
-
-// The transport reaches the PKCE flow store, which is MMKV.
-mock.module('react-native-mmkv', () => ({
-  createMMKV: () => ({ getString: () => undefined, set: () => {}, remove: () => {} }),
-}));
 
 const {
   addBookToHardcoverList,

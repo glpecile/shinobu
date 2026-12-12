@@ -19,12 +19,6 @@ mock.module('react-native', () => ({
 mock.module('@/lib/http/client', () => ({
   httpFetch: async () => new Response('{}'),
 }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
 const { invalidateAfterWatchlist, shouldRefreshNotifications } = await import('./invalidate');
 // Real sessions against faked MMKV: bun's mock.module is process-global and would break other test files importing these modules.
 const { connectLetterboxd } = await import('@/state/session/letterboxd');

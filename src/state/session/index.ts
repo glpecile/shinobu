@@ -1,14 +1,13 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 
-import { clearHardcoverAuthFlow } from '@/lib/providers/hardcover/auth-flow';
-import { clearSimklAuthFlow } from '@/lib/providers/simkl/auth-flow';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { DIARY_QUERY_ROOT } from '@/state/queries/diary-pages';
 import { revokeHardcover } from '@/state/queries/hardcover';
 import { revokeSimkl } from '@/state/queries/simkl';
 import { UP_NEXT_QUERY_ROOT } from '@/state/queries/up-next-cache';
 import { WATCHLIST_QUERY_ROOT } from '@/state/queries/watchlist-cache';
+import { hardcoverAuthFlow, simklAuthFlow } from './auth-flows';
 import {
   clearProviderSession,
   connectedProviderIds,
@@ -149,11 +148,11 @@ export function disconnectProvider(queryClient: QueryClient, id: ProviderId): vo
       // Hardcover lists each app's sessions to the member, so end this one
       // there too. It needs the token, so it runs before the clear.
       revokeHardcover();
-      clearHardcoverAuthFlow();
+      hardcoverAuthFlow.clear();
       break;
     case Provider.Simkl:
       revokeSimkl();
-      clearSimklAuthFlow();
+      simklAuthFlow.clear();
       break;
     default:
       break;

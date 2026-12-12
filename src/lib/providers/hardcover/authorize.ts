@@ -1,21 +1,20 @@
+import type { AuthFlowStore } from '@/lib/providers/auth-flow';
 import { createPkcePair, randomUnreserved } from '@/lib/providers/pkce';
-import { saveHardcoverAuthFlow } from './auth-flow';
 import { HARDCOVER_AUTHORIZE_URL, HARDCOVER_SCOPES } from './config';
 
 const STATE_LENGTH = 32;
 
 /**
  * Persists the PKCE verifier and `state` for the return leg and hands back
- * the authorize URL to open. Apart from `auth.ts`, so the session layer can
- * load the exchange, refresh and revoke without expo-crypto.
+ * the authorize URL to open.
  */
-export async function beginHardcoverAuthFlow(params: {
-  clientId: string;
-  redirectUri: string;
-}): Promise<string> {
+export async function beginHardcoverAuthFlow(
+  flows: AuthFlowStore,
+  params: { clientId: string; redirectUri: string },
+): Promise<string> {
   const { verifier, challenge } = await createPkcePair();
   const state = randomUnreserved(STATE_LENGTH);
-  saveHardcoverAuthFlow({ verifier, state });
+  flows.set({ verifier, state });
   const url = new URL(HARDCOVER_AUTHORIZE_URL);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('client_id', params.clientId);

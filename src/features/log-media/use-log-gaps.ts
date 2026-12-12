@@ -5,7 +5,11 @@ import type { ProviderId } from '@/lib/providers/types';
 import { DIARY_QUERY_ROOT } from '@/state/queries/diary-pages';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
-import { worstWriteOutcome, type ProviderWriteOutcome, type ProviderWriteReport } from './fan-out';
+import {
+  worstWriteOutcome,
+  type ProviderWriteOutcome,
+  type ProviderWriteReport,
+} from '@/lib/core/log/fan-out';
 import { loadLogGaps, planGapWrites } from '@/state/queries/log-gaps';
 import { removeWatchedFromWatchlist } from './remove-watched-from-watchlist';
 import { invalidateAfterLog, writeLogPlan } from './use-log-media';

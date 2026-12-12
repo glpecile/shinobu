@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 
 import { VirtualizedRail } from '@/components/rail';
-import type { CardBadge } from '@/features/up-next/badges';
+import type { CardBadge } from '@/lib/core/up-next/badges';
 import type { UpNextGroup } from '@/features/up-next/group';
 import type { NormalizedMediaItem } from '@/types/media';
 

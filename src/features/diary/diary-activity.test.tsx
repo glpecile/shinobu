@@ -2,7 +2,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, expect, mock, test } from 'bun:test';
 import type { ComponentProps, PropsWithChildren } from 'react';
 
-import type { DaySummary } from './merge';
+import type { DaySummary } from '@/lib/core/diary/merge';
 
 GlobalRegistrator.register();
 afterAll(() => GlobalRegistrator.unregister());

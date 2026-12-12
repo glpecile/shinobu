@@ -16,7 +16,7 @@ import { tmdbImageUrl } from '@/lib/providers/tmdb/config';
 import type { DiaryDay, MediaType, MergedDiaryEntry } from '@/types/media';
 
 import { DiaryList } from './diary-list';
-import { dayKeyForInstant } from './merge';
+import { dayKeyForInstant } from '@/lib/core/diary/merge';
 
 const BEAT = 1800;
 /** Copy right edge, including horizontal padding. */

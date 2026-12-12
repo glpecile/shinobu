@@ -1,4 +1,4 @@
-import type { WatchlistEntry } from '@/features/watchlist/types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 import { useWatchlistView } from '@/state/prefs/watchlist-view';
 
 import { PosterWall, useWallMetrics } from './poster-wall';

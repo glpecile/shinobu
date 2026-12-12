@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test';
 
-import type { WatchlistEntry } from '@/features/watchlist/types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
@@ -23,12 +23,6 @@ mock.module('@/lib/http/client', () => ({
 mock.module('@/lib/providers/serializd/transport', () => ({
   serializdFetch: async () => new Response('{}'),
   serializdBaseUrl: 'https://api.test',
-}));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
 }));
 
 const { hasWatchlistReadLeg, shouldOfferWatchlistAdd, splitWatchlistRemoveTargets } =

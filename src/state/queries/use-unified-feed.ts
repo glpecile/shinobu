@@ -20,6 +20,7 @@ import {
 } from '@/lib/providers/anilist/season';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { anilistQueryKeys, fetchSeasonalAnime } from './anilist';
+import { LIBRARY_STALE_MS } from '@/lib/core/reads';
 import { letterboxdQueryKeys, letterboxdWatchlistOptions } from './letterboxd';
 import { simklDeps, simklQueryKeys } from './simkl';
 import { serializdQueryKeys } from './serializd';
@@ -75,7 +76,10 @@ export const feedOptions = {
     select: (data: FeedData) => (Array.isArray(data) ? data : data.items),
     staleTime: CATALOGUE_STALE_MS,
   }),
-  yourWatchlist: (username: string) => letterboxdWatchlistOptions(username),
+  yourWatchlist: (username: string) => ({
+    ...letterboxdWatchlistOptions(username),
+    staleTime: LIBRARY_STALE_MS,
+  }),
 };
 
 export function hasUpNextSources(connected: readonly ProviderId[]): boolean {

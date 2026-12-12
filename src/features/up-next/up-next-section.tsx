@@ -5,8 +5,8 @@ import { Keyframe, useReducedMotion, type EntryOrExitLayoutType } from 'react-na
 
 import { AnimatedView } from '@/components/animated-view';
 import { MorphText } from '@/components/morph-text';
-import { calendarBadges, continueWatchingBadges } from '@/features/up-next/badges';
-import { calendarWeek, nextSplitChange } from '@/features/up-next/compute';
+import { calendarBadges, continueWatchingBadges } from '@/lib/core/up-next/badges';
+import { calendarWeek, nextSplitChange } from '@/lib/core/up-next/compute';
 import { groupDayEntries, soloGroup } from '@/features/up-next/group';
 import { useUpNextSections } from '@/features/up-next/use-up-next-sections';
 import { CARD_EXIT } from '@/features/up-next/ui/card-slot';

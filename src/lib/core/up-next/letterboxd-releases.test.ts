@@ -1,13 +1,15 @@
 import { describe, expect, test } from 'bun:test';
+import * as Effect from 'effect/Effect';
 
 import { mergeCatalogueMetadata } from '@/lib/providers/merge-metadata';
 import type { NormalizedMediaItem, ReleaseCalendar } from '@/types/media';
 
-import {
-  letterboxdReleaseInputs,
-  selectReleaseCandidates,
-  type ResolveWatchlistFilm,
-} from './letterboxd-releases';
+import { letterboxdReleaseInputs, selectReleaseCandidates } from './letterboxd-releases';
+
+type ResolveWatchlistFilm = Parameters<typeof letterboxdReleaseInputs>[2];
+
+const releaseInputs = (...args: Parameters<typeof letterboxdReleaseInputs>) =>
+  Effect.runPromise(letterboxdReleaseInputs(...args));
 
 function film(slug: string, year?: number): NormalizedMediaItem {
   return {
@@ -53,7 +55,7 @@ function catalogue(params: {
 const NOW = new Date('2026-07-27T12:00:00.000Z');
 
 function alwaysResolve(record: NormalizedMediaItem): ResolveWatchlistFilm {
-  return (candidate) => Promise.resolve(mergeCatalogueMetadata(candidate, record));
+  return (candidate) => Effect.succeed(mergeCatalogueMetadata(candidate, record));
 }
 
 describe('selectReleaseCandidates', () => {
@@ -83,7 +85,7 @@ describe('selectReleaseCandidates', () => {
 
 describe('letterboxdReleaseInputs', () => {
   test('one film yields one input per dated theatrical or digital release, tagged letterboxd', async () => {
-    const inputs = await letterboxdReleaseInputs(
+    const inputs = await releaseInputs(
       [film('the-drama', 2026)],
       NOW,
       alwaysResolve(
@@ -113,7 +115,7 @@ describe('letterboxdReleaseInputs', () => {
     ]);
     expect(inputs[0]?.item.externalIds.tmdb).toBe(1234);
 
-    const discOnly = await letterboxdReleaseInputs(
+    const discOnly = await releaseInputs(
       [film('disc-only', 2026)],
       NOW,
       alwaysResolve(
@@ -127,7 +129,7 @@ describe('letterboxdReleaseInputs', () => {
     );
     expect(discOnly).toEqual([]);
 
-    const undated = await letterboxdReleaseInputs(
+    const undated = await releaseInputs(
       [film('undated', 2026)],
       NOW,
       alwaysResolve(catalogue({ title: 'Undated', year: 2026, tmdb: 9 })),
@@ -140,13 +142,15 @@ describe('letterboxdReleaseInputs', () => {
     let peak = 0;
     const films = Array.from({ length: 30 }, (_, index) => film(`upcoming-${index}`, 2026));
 
-    await letterboxdReleaseInputs(films, NOW, async () => {
-      inFlight += 1;
-      peak = Math.max(peak, inFlight);
-      await Promise.resolve();
-      inFlight -= 1;
-      return null;
-    });
+    await releaseInputs(films, NOW, () =>
+      Effect.promise(async () => {
+        inFlight += 1;
+        peak = Math.max(peak, inFlight);
+        await Promise.resolve();
+        inFlight -= 1;
+        return null;
+      }),
+    );
 
     expect(peak).toBeLessThanOrEqual(4);
 
@@ -157,13 +161,13 @@ describe('letterboxdReleaseInputs', () => {
       theatrical: '2026-08-01',
     });
 
-    const survived = await letterboxdReleaseInputs(
+    const survived = await releaseInputs(
       [film('broken', 2026), film('survivor', 2026)],
       NOW,
       (candidate) =>
         candidate.id === 'letterboxd-broken'
-          ? Promise.reject(new Error('TMDB 503'))
-          : Promise.resolve(mergeCatalogueMetadata(candidate, dated)),
+          ? Effect.fail(new Error('TMDB 503'))
+          : Effect.succeed(mergeCatalogueMetadata(candidate, dated)),
     );
 
     expect(survived).toHaveLength(1);

@@ -1,17 +1,6 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 
-// expo-crypto needs the native runtime; bun's WebCrypto makes the S256 derivation real SHA-256.
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async (_algorithm: string, data: string) => {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data));
-    return Buffer.from(digest).toString('base64');
-  },
-}));
-
-const { createPkcePair, deriveCodeChallenge } = await import('./pkce');
+import { createPkcePair, deriveCodeChallenge } from './pkce';
 
 describe('createPkcePair / deriveCodeChallenge', () => {
   test('derives the RFC 7636 appendix B challenge and an unreserved 43-128 char verifier', async () => {

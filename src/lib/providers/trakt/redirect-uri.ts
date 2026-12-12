@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 import { SHINOBU_NATIVE_REDIRECT_URI, SHINOBU_WEB_DOMAIN } from '@/lib/config';
 
 const NATIVE_REDIRECT_URI = SHINOBU_NATIVE_REDIRECT_URI;
@@ -36,7 +34,7 @@ export const TRAKT_CORS_ORIGINS: readonly string[] = [
  * during SSR or when window is unavailable.
  */
 export function getTraktRedirectUri(): string {
-  if (Platform.OS === 'web') {
+  if (process.env.EXPO_OS === 'web') {
     if (typeof window !== 'undefined' && window.location.origin) {
       return window.location.origin;
     }

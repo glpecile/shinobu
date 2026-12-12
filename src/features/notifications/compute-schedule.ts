@@ -1,4 +1,4 @@
-import { identityKeys } from '@/features/up-next/compute';
+import { identityKeys } from '@/lib/core/up-next/compute';
 import type {
   AniListUpNextInput,
   CalendarUpNextInput,
@@ -6,7 +6,7 @@ import type {
   ReleaseUpNextInput,
   UpNextInputs,
   UpNextRelease,
-} from '@/features/up-next/types';
+} from '@/lib/core/up-next/types';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { hasAired, isDateOnly, parseLocalInstant } from '@/lib/time/has-aired';
 import { localDayOffset } from '@/lib/time/relative-day';

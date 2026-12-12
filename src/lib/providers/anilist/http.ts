@@ -17,8 +17,6 @@ import {
 import { Provider } from '@/lib/providers/types';
 import type { AniListDeps } from './deps';
 
-// Lives here (not config.ts) so the Effect layer stays free of react-native
-// imports — config.ts branches on Platform, which bun:test cannot load.
 export const ANILIST_GRAPHQL_URL = 'https://graphql.anilist.co';
 
 const cooldowns = new WeakMap<AniListDeps['fetch'], number>();

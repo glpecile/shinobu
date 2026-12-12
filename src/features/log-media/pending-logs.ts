@@ -10,7 +10,7 @@ import {
   type FirstSend,
   type LogMediaVariables,
   type ProviderWriteOutcome,
-} from './fan-out';
+} from '@/lib/core/log/fan-out';
 
 /** An uncertain leg can replay only after a fresh read proves the write missed. */
 export type PendingLeg =
@@ -106,7 +106,12 @@ function legEntries(record: PendingLog): [ProviderId, PendingLeg][] {
 }
 
 const episodesOf = (v: LogMediaVariables) =>
-  JSON.stringify([v.episode, v.episodes, v.entryEpisodes, v.entryEpisodeSource ?? Provider.AniList]);
+  JSON.stringify([
+    v.episode,
+    v.episodes,
+    v.entryEpisodes,
+    v.entryEpisodeSource ?? Provider.AniList,
+  ]);
 
 const mayHaveLanded = (leg: PendingLeg) =>
   leg.state === 'uncertain' || (leg.state === 'failed' && leg.sent);

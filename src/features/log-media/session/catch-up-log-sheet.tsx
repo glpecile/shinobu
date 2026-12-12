@@ -5,8 +5,8 @@ import { Text, View } from 'react-native';
 import { Button } from '@/components/button';
 import { MorphText } from '@/components/morph-text';
 import { Sheet } from '@/components/sheet';
-import type { LogMediaResult, LogMediaVariables } from '@/features/log-media/fan-out';
-import type { ProviderWriteOutcome } from '@/features/log-media/fan-out';
+import type { LogMediaResult, LogMediaVariables } from '@/lib/core/log/fan-out';
+import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 import {
   DEFAULT_LOG_TAGS,
   LogConfirmForm,
@@ -21,7 +21,7 @@ import { useLogMedia } from '@/features/log-media/use-log-media';
 import { useLogTargetsSplit, useTargetSelection } from '@/features/log-media/use-log-targets';
 import { useLetterboxdCompletion } from '@/features/log-media/use-letterboxd-completion';
 import { LetterboxdCompletionOffer } from '@/features/log-media/letterboxd-completion-offer';
-import type { UpNextEpisodeEntry } from '@/features/up-next/types';
+import type { UpNextEpisodeEntry } from '@/lib/core/up-next/types';
 import { resolveQuickLog } from '@/features/up-next/ui/quick-log-state';
 import { isCleanWriteReport } from '@/features/write-sheet/is-clean-report';
 import { loggedWatch } from '@/features/log-media/optimistic';

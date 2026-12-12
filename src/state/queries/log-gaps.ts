@@ -1,9 +1,26 @@
 import type { QueryClient } from '@tanstack/react-query';
-import * as Effect from 'effect/Effect';
 
-import { localDay, noonInstant } from '@/features/diary/edit-log';
+import { noonInstant } from '@/features/diary/edit-log';
+import { pendingLogs } from '@/features/log-media/pending-logs';
+import { currentPlatform } from '@/features/log-media/use-log-targets';
+import { wasJustLogged } from '@/features/log-media/use-log-media';
+import { enrichExternalIds } from '@/lib/core/enrich';
+import type { CachedRead } from '@/lib/core/env';
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
+import { planLog, type LogWritePlan } from '@/lib/core/log/plan';
+import { traktHasFilm } from '@/lib/core/log/reconcile';
+import { cachedAniZipEpisodeMap, cachedSeasonLayout, cachedTraktLookup } from '@/lib/core/mapping';
+import {
+  anilistEntryStateRead,
+  letterboxdDiaryRead,
+  serializdDiaryHeadRead,
+  serializdSeasonIdRead,
+  simklLibrary,
+  traktShowProgressRead,
+  traktWatchedMoviesRead,
+} from '@/lib/core/reads';
 import { sameProgressItem } from '@/lib/media-progress';
-import { getEntryState, type AniListEntryState } from '@/lib/providers/anilist/reads';
+import type { AniListEntryState } from '@/lib/providers/anilist/reads';
 import { hasLetterboxdUserscript } from '@/lib/providers/letterboxd/userscript-bridge';
 import { placeInLayout, type SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import { titleKey } from '@/lib/providers/pick-movie-match';
@@ -11,38 +28,17 @@ import { providersForWrite, resolveWriteTargets } from '@/lib/providers/routing'
 import { serializdNextPage } from '@/lib/providers/serializd/diary';
 import { isYearBasedSeason } from '@/lib/providers/serializd/season-id';
 import { simklEpisodeState } from '@/lib/providers/simkl/episode-state';
+import { findLibraryEntry, libraryEpisodeEntries } from '@/lib/providers/simkl/library';
 import { simklEntryDropReason } from '@/lib/providers/simkl/writes';
-import {
-  getShowWatchedProgress,
-  getWatchedMovies,
-  WATCHED_MOVIES_CAP,
-} from '@/lib/providers/trakt/reads';
+import { WATCHED_MOVIES_CAP } from '@/lib/providers/trakt/reads';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { parseLocalInstant } from '@/lib/time/has-aired';
-import { anilistDeps, anilistQueryKeys } from './anilist';
-import { cachedAniZipEpisodeMap, cachedSeasonLayout, cachedTraktLookup } from './mapping';
-import {
-  serializdDiaryHeadQuery,
-  serializdDiaryPageQuery,
-  serializdSeasonIdQuery,
-  serializdWatchedShowsQuery,
-} from './serializd';
-import {
-  fetchSimklLibrary,
-  findLibraryEntry,
-  libraryEpisodeEntries,
-  simklLibraryQuery,
-} from './simkl';
-import { traktDeps, traktQueryKeys } from './trakt';
-import { letterboxdDiaryQuery } from './use-diary-feed';
+import { localDay } from '@/lib/time/relative-day';
+import { appDeps, appEnv, runCore } from '@/state/env';
 import { getSerializdUsername } from '@/state/session/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
-import { enrichExternalIds } from '@/features/log-media/enrich';
-import type { LogMediaVariables } from '@/features/log-media/fan-out';
-import { pendingLogs } from '@/features/log-media/pending-logs';
-import { traktHasFilm } from '@/features/log-media/reconcile';
-import { currentPlatform } from '@/features/log-media/use-log-targets';
-import { planLogWrite, wasJustLogged, type LogWritePlan } from '@/features/log-media/use-log-media';
+
+import { serializdDiaryPageQuery, serializdWatchedShowsQuery } from './serializd';
 
 export interface LogSource {
   provider: ProviderId;
@@ -168,6 +164,10 @@ function hasCompletedWatch(entry: AniListEntryState['entry']): boolean {
   );
 }
 
+function readWithin<A>(queryClient: QueryClient, read: CachedRead<A>, staleMs: number): Promise<A> {
+  return runCore(appEnv(queryClient).cache.getOrFetch({ ...read, staleMs }));
+}
+
 interface ReadParams {
   queryClient: QueryClient;
   item: NormalizedMediaItem;
@@ -190,17 +190,17 @@ async function readFilm(
   switch (provider) {
     case Provider.Trakt: {
       if (trakt == null && tmdb == null && imdb == null) return null;
-      const films = await queryClient.fetchQuery({
-        queryKey: traktQueryKeys.watchedMovies(),
-        queryFn: () => Effect.runPromise(getWatchedMovies(traktDeps())),
+      const films = await readWithin(
+        queryClient,
+        { ...traktWatchedMoviesRead(appDeps), detached: true },
         staleTime,
-      });
+      );
       const film = films.find((watched) => traktHasFilm([watched], item));
       if (film != null) return logged(film.lastUpdated);
       return films.length >= WATCHED_MOVIES_CAP || mayHold(films, item) ? null : missing;
     }
     case Provider.Simkl: {
-      const library = await fetchSimklLibrary(queryClient, { ...simklLibraryQuery(), staleTime });
+      const library = await runCore(simklLibrary(appEnv(queryClient), { staleMs: staleTime }));
       const entry = findLibraryEntry(library, { ...item, type: 'ANIME', isFilm: true });
       if (entry?.lastWatchedAt != null && entry.lastWatchedAt !== '')
         return logged(entry.lastWatchedAt);
@@ -229,7 +229,7 @@ async function readFilm(
       );
     }
     case Provider.Letterboxd: {
-      const entries = await queryClient.fetchQuery({ ...letterboxdDiaryQuery(), staleTime });
+      const entries = await readWithin(queryClient, letterboxdDiaryRead(appDeps), staleTime);
       const days = entries
         .filter(
           ({ item: film }) =>
@@ -247,11 +247,8 @@ async function readFilm(
 }
 
 function aniListState(queryClient: QueryClient, mediaId: number, staleTime: number) {
-  return queryClient.fetchQuery({
-    queryKey: anilistQueryKeys.entryState(mediaId),
-    queryFn: () => Effect.runPromise(getEntryState(anilistDeps(), { mediaId })),
-    staleTime,
-  });
+  const read = anilistEntryStateRead(appEnv(queryClient), mediaId);
+  return readWithin(queryClient, { ...read, detached: true }, staleTime);
 }
 
 interface SeriesParams extends ReadParams {
@@ -270,11 +267,11 @@ async function readSeries(
   switch (provider) {
     case Provider.Trakt: {
       if (trakt == null) return null;
-      const progress = await queryClient.fetchQuery({
-        queryKey: traktQueryKeys.showProgress(trakt),
-        queryFn: () => Effect.runPromise(getShowWatchedProgress(traktDeps(), { traktId: trakt })),
+      const progress = await readWithin(
+        queryClient,
+        { ...traktShowProgressRead(appDeps, trakt), detached: true },
         staleTime,
-      });
+      );
       const aired = new Set((progress.airedEpisodes ?? []).map(keyOf));
       return {
         provider,
@@ -284,7 +281,7 @@ async function readSeries(
       };
     }
     case Provider.Simkl: {
-      const library = await fetchSimklLibrary(queryClient, { ...simklLibraryQuery(), staleTime });
+      const library = await runCore(simklLibrary(appEnv(queryClient), { staleMs: staleTime }));
       const entries = libraryEpisodeEntries(library, item);
       if (entries.length === 0) {
         const shows = [...library.shows, ...library.anime].map((row) => row.item);
@@ -389,7 +386,7 @@ async function readSerializdDiary(params: {
   let readTo = Infinity;
   for (let page = 1; page <= SERIALIZD_PAGE_CAP; page++) {
     const diary = await (page === 1
-      ? queryClient.fetchQuery({ ...serializdDiaryHeadQuery(username), staleTime })
+      ? readWithin(queryClient, serializdDiaryHeadRead(appDeps, username), staleTime)
       : queryClient.fetchQuery({ ...serializdDiaryPageQuery(username, page), staleTime }));
     const found = diary.entries.filter((entry) => entry.item.externalIds.tmdb === tmdb);
     entries.push(...found);
@@ -423,8 +420,8 @@ async function seriesGaps(params: ReadParams, readers: readonly ProviderId[]): P
   const { tmdb, anilist } = item.externalIds;
   if (tmdb == null) return [];
   const [layout, table] = await Promise.all([
-    cachedSeasonLayout(queryClient, { tmdb }),
-    anilist == null ? null : cachedAniZipEpisodeMap(queryClient, anilist),
+    runCore(cachedSeasonLayout(appEnv(queryClient), { tmdb })),
+    anilist == null ? null : runCore(cachedAniZipEpisodeMap(appEnv(queryClient), anilist)),
   ]);
   if (layout == null) return [];
   const entryNumbers = new Map<string, number>();
@@ -519,7 +516,14 @@ export function planGapWrites(
   const { item, connected, provider, gaps, preferred } = params;
   return Promise.all(
     batchesFor(item, provider, gaps).map((batch) =>
-      planLogWrite(queryClient, logVariables(item, provider, batch, preferred), connected, true),
+      runCore(
+        planLog(
+          appEnv(queryClient),
+          logVariables(item, provider, batch, preferred),
+          connected,
+          true,
+        ),
+      ),
     ),
   );
 }
@@ -551,7 +555,9 @@ async function canWrite(
     ),
   );
   for (const season of seasons) {
-    if ((await queryClient.fetchQuery(serializdSeasonIdQuery(tmdb, season))) == null) return false;
+    const { cache } = appEnv(queryClient);
+    if ((await runCore(cache.getOrFetch(serializdSeasonIdRead(appDeps, tmdb, season)))) == null)
+      return false;
   }
   return true;
 }
@@ -575,13 +581,14 @@ export async function loadLogGaps(
   connected: readonly ProviderId[],
   read: 'cached' | 'fresh' = 'cached',
 ): Promise<LogGaps> {
-  let item = await enrichExternalIds(queryClient, target, connected);
+  const env = appEnv(queryClient);
+  let item = await runCore(enrichExternalIds(env, target, connected));
   const none = { item, gaps: [] };
   const readers = providersForWrite(item, connected, 'log');
   if (item.tmdbTvVariant != null || readers.length < 2) return none;
   const { trakt, tmdb } = item.externalIds;
   if (!isFilm(item) && trakt == null && tmdb != null && readers.includes(Provider.Trakt)) {
-    const found = await cachedTraktLookup(queryClient, { source: 'tmdb', id: tmdb, kind: 'show' });
+    const found = await runCore(cachedTraktLookup(env, { source: 'tmdb', id: tmdb, kind: 'show' }));
     if (found?.externalIds.trakt != null)
       item = { ...item, externalIds: { ...item.externalIds, trakt: found.externalIds.trakt } };
   }

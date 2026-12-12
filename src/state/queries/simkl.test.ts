@@ -19,12 +19,6 @@ mock.module('@/lib/http/client', () => ({
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
 
 const {
   fetchSimklLibrary,
@@ -96,7 +90,10 @@ test('a library read that two logs cancel reads the library again', async () => 
     .mockReturnValueOnce(before)
     .mockReturnValueOnce(before)
     .mockResolvedValueOnce(after);
-  const read = fetchSimklLibrary(client, { queryKey, queryFn });
+  const fetchQuery = client.fetchQuery.bind(client);
+  client.fetchQuery = ((options: object) =>
+    fetchQuery({ ...options, queryKey, queryFn })) as typeof client.fetchQuery;
+  const read = fetchSimklLibrary(client);
   await client.cancelQueries({ queryKey }, { silent: true });
   await Bun.sleep(0);
   await client.cancelQueries({ queryKey }, { silent: true });

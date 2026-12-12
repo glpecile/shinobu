@@ -1,7 +1,7 @@
 import type { ListProps } from '@/components/List';
 import type { ReactElement } from 'react';
 
-import type { WatchlistEntry } from '@/features/watchlist/types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 import type { MediaProgress } from '@/lib/media-progress';
 import type { NormalizedMediaItem } from '@/types/media';
 

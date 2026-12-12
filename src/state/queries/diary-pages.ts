@@ -1,10 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import {
-  watermarkProviders,
-  type DiaryPosture,
-  type DiaryProviderState,
-} from '@/features/diary/merge';
+import type { DiaryPage } from '@/lib/core/diary/pages';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
@@ -32,76 +28,6 @@ export const diaryQueryKeys = {
   showTmdbIds: (anilistIds: readonly number[]) =>
     [...DIARY_QUERY_ROOT, 'show-tmdb-ids', anilistIds.join(',')] as const,
 };
-
-export type DiaryCursor = Partial<Record<ProviderId, number>>;
-
-export interface DiarySlice {
-  entries: NormalizedDiaryEntry[];
-  /** The page to fetch after this one; undefined once exhausted. A failed
-   *  fetch keeps its own page so the next advance retries it. */
-  next: number | undefined;
-  /** How far back the provider's own page order has read: past entries the
-   *  normalizer dropped (AniList), or the oldest `dateAdded` while entries sit
-   *  on older backdates (Serializd). The merge prefers it over the entries. */
-  readTo?: string;
-  /** The fetch failed — data, never a thrown query (partial-failure contract). */
-  error?: string;
-}
-
-export interface DiaryPage {
-  slices: Partial<Record<ProviderId, DiarySlice>>;
-}
-
-function postureOf(slice: DiarySlice, firstPage: boolean): DiaryPosture {
-  if (slice.error != null && firstPage) return { kind: 'failed', error: slice.error };
-  if (slice.next == null) return { kind: 'done' };
-  return { kind: 'paging', next: slice.next, error: slice.error };
-}
-
-/**
- * Folds the loaded pages into one state per provider for the merge: every
- * entry fetched so far, and the pagination posture from its latest slice. A
- * provider whose first page threw drops out (`failed`); one whose later page
- * threw keeps its entries and its place in the watermark, so the next advance
- * retries that page instead of exposing a gap.
- */
-export function diaryStates(pages: readonly DiaryPage[]): DiaryProviderState[] {
-  const byProvider = new Map<ProviderId, DiaryProviderState>();
-  for (const page of pages) {
-    for (const [provider, slice] of Object.entries(page.slices) as Array<
-      [ProviderId, DiarySlice]
-    >) {
-      const previous = byProvider.get(provider);
-      const entries = previous?.entries ?? [];
-      for (const entry of slice.entries) entries.push(entry);
-      // The oldest across pages: one page's oldest can be newer than an earlier
-      // page's (AniList merges list updates under their first id).
-      const readTo =
-        previous?.readTo != null && (slice.readTo == null || previous.readTo < slice.readTo)
-          ? previous.readTo
-          : slice.readTo;
-      byProvider.set(provider, {
-        provider,
-        entries,
-        readTo,
-        posture: postureOf(slice, previous == null),
-      });
-    }
-  }
-  return [...byProvider.values()];
-}
-
-/** The next page param: the watermark provider(s) and their next page, or
- *  undefined when nobody has more (plan 0016 KTD3). */
-export function nextDiaryCursor(pages: readonly DiaryPage[]): DiaryCursor | undefined {
-  const states = diaryStates(pages);
-  const advance = watermarkProviders(states);
-  const cursor: DiaryCursor = {};
-  for (const { provider, posture } of states) {
-    if (posture.kind === 'paging' && advance.includes(provider)) cursor[provider] = posture.next;
-  }
-  return Object.keys(cursor).length > 0 ? cursor : undefined;
-}
 
 export function cachedDiaryEntries(queryClient: QueryClient): NormalizedDiaryEntry[] {
   return queryClient

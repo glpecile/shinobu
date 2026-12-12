@@ -1,60 +1,13 @@
-import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { enrichExternalIds } from '@/features/log-media/enrich';
+import { enrichExternalIds } from '@/lib/core/enrich';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
-import {
-  hasLetterboxdUserscript,
-  useLetterboxdUserscript,
-} from '@/lib/providers/letterboxd/userscript-bridge';
-import {
-  resolveWriteTargets,
-  splitWriteTargets,
-  type WriteCapability,
-} from '@/lib/providers/routing';
+import { useLetterboxdUserscript } from '@/lib/providers/letterboxd/userscript-bridge';
+import { splitWriteTargets, type WriteCapability } from '@/lib/providers/routing';
 import type { ProviderId } from '@/lib/providers/types';
+import { appEnv, runCore } from '@/state/env';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
-
-export interface WatchlistMediaVariables {
-  providers?: ProviderId[];
-}
-
-export interface WatchlistWritePayload {
-  item: NormalizedMediaItem;
-}
-
-export interface WatchlistWritePlan {
-  item: NormalizedMediaItem;
-  targets: ProviderId[];
-  manual: ProviderId[];
-}
-
-export async function planWatchlistWrite(
-  queryClient: QueryClient,
-  item: NormalizedMediaItem,
-  connected: readonly ProviderId[],
-  variables: WatchlistMediaVariables = {},
-): Promise<WatchlistWritePlan> {
-  const enriched = await enrichExternalIds(queryClient, item, connected);
-  const platform = currentPlatform();
-  const letterboxdUserscript = hasLetterboxdUserscript('watchlist');
-
-  const targets = resolveWriteTargets(enriched, connected, {
-    capability: 'watchlist',
-    platform,
-    letterboxdUserscript,
-    ...(variables.providers != null ? { onlyProviders: variables.providers } : {}),
-  });
-  const { manual } = splitWriteTargets(
-    enriched,
-    connected,
-    platform,
-    'watchlist',
-    letterboxdUserscript,
-  );
-
-  return { item: enriched, targets, manual };
-}
 
 export function useWriteTargetsSplit(
   item: NormalizedMediaItem,
@@ -71,7 +24,7 @@ export function useWriteTargetsSplit(
 
   const { data: enriched = item } = useQuery({
     queryKey: ['write-targets', item.id, item.tmdbTvVariant ?? null, ...connected],
-    queryFn: () => enrichExternalIds(queryClient, item, connected),
+    queryFn: () => runCore(enrichExternalIds(appEnv(queryClient), item, connected)),
   });
 
   return {

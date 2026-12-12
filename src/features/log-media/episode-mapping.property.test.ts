@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, mock, test } from 'bun:test';
+import * as Effect from 'effect/Effect';
 import * as fc from 'fast-check';
 
 import type { AniListEpisodeSchedule } from '@/lib/providers/anilist/episodes';
@@ -46,7 +47,7 @@ const franchises: Franchise[] = fixture.franchises.map((franchise) => ({
 }));
 let world = franchises[0];
 const courOf = (anilistId: number) => world.cours.find((c) => c.anilist === anilistId);
-const nothing = () => Promise.resolve(null);
+const nothing = () => Effect.succeed(null);
 
 mock.module('react-native-mmkv', () => ({
   createMMKV: () => ({
@@ -65,16 +66,10 @@ mock.module('@/lib/http/client', () => ({
     throw new Error('network blocked');
   },
 }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
-mock.module('@/state/queries/mapping', () => ({
+mock.module('@/lib/core/mapping', () => ({
   cachedAniZipIds: (_c: unknown, { anilistId }: { anilistId: number }) => {
     const c = courOf(anilistId);
-    return Promise.resolve(
+    return Effect.succeed(
       c
         ? c.zipIds !== undefined
           ? c.zipIds
@@ -82,35 +77,39 @@ mock.module('@/state/queries/mapping', () => ({
         : null,
     );
   },
-  cachedAniZipEpisodeMap: async (_c: unknown, anilistId: number) => {
+  cachedAniZipEpisodeMap: (_c: unknown, anilistId: number) => {
     const c = courOf(anilistId);
-    return c == null ? null : buildAniZipEpisodeMap(c.zipEpisodes, async () => c);
+    return c == null
+      ? Effect.succeed(null)
+      : Effect.promise(() => buildAniZipEpisodeMap(c.zipEpisodes, async () => c));
   },
-  cachedSeasonLayout: () => Promise.resolve(world.layout),
+  cachedSeasonLayout: () => Effect.succeed(world.layout),
   cachedSimklNumbersMatchAniList: (_c: unknown, anilistId: number) =>
-    Promise.resolve(
+    Effect.succeed(
       courOf(anilistId)?.simklIds?.anilist === anilistId &&
         simklNumbersFromOne(courOf(anilistId)?.simklEpisodes ?? []),
     ),
   cachedAniListPrequel: (_c: unknown, anilistId: number) =>
-    Promise.resolve(courOf(anilistId)?.prequel ?? null),
+    Effect.succeed(courOf(anilistId)?.prequel ?? null),
   cachedAniListLaterCours: (_c: unknown, anilistId: number) =>
-    Promise.resolve(courOf(anilistId)?.later ?? []),
-  cachedTmdbTvIdByTvdb: () => Promise.resolve(world.tmdb),
+    Effect.succeed(courOf(anilistId)?.later ?? []),
+  cachedTmdbTvIdByTvdb: () => Effect.succeed(world.tmdb),
   cachedAniListFilmId: nothing,
   cachedAniListIdByTitle: nothing,
   cachedTraktLookup: nothing,
   cachedTraktTextSearch: nothing,
   cachedTmdbMovieIdByTitle: nothing,
   cachedSimklAnimeIds: (_c: unknown, { anilist }: { anilist: number }) =>
-    Promise.resolve(courOf(anilist)?.simklIds ?? null),
+    Effect.succeed(courOf(anilist)?.simklIds ?? null),
   cachedTmdbAnimeMatch: nothing,
 }));
 
-const { planLogWrite, simklLogAdapter, withSimklEntryEpisodes } = await import('./use-log-media');
+const { planLog } = await import('@/lib/core/log/plan');
+const { simklLogAdapter, withSimklEntryEpisodes } = await import('@/lib/core/log/adapters');
+const { appEnv, runCore } = await import('@/state/env');
 const { anilistQueryKeys } = await import('@/state/queries/anilist');
 
-type Variables = Parameters<typeof planLogWrite>[1];
+type Variables = Parameters<typeof planLog>[1];
 type Item = Variables['item'];
 const base = { coverImage: '', currentProgress: 0, progressUnit: 'episode', lastUpdated: '' };
 const CONNECTED = ['anilist', 'serializd'] as const;
@@ -152,7 +151,7 @@ async function plan(
       entry: { status: 'CURRENT', progress: 0 },
     });
   }
-  return planLogWrite(queryClient, variables, [...connected]);
+  return runCore(planLog(appEnv(queryClient), variables, [...connected]));
 }
 
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
@@ -445,7 +444,7 @@ describe('R4: pinned real TMDB places', () => {
     const client = new QueryClient();
     const adapters = withSimklEntryEpisodes(
       {
-        simkl: simklLogAdapter(client, async (entry) => {
+        simkl: simklLogAdapter(appEnv(client), async (entry) => {
           sent.push(entry);
           return { status: 'ok' };
         }),
@@ -470,7 +469,7 @@ describe('R4: pinned real TMDB places', () => {
     );
     expect(special.mappingSkips.has('simkl')).toBe(true);
 
-    const canonicalOnly = simklLogAdapter(client, async (entry) => {
+    const canonicalOnly = simklLogAdapter(appEnv(client), async (entry) => {
       sent.push(entry);
       return { status: 'ok' };
     });

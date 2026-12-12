@@ -49,7 +49,7 @@ const {
 } = await import('./tokens');
 const { watchlistOptions } = await import('@/state/queries/watchlist');
 const { upNextOptions } = await import('@/state/queries/up-next');
-const { getSimklAuthFlow, saveSimklAuthFlow } = await import('@/lib/providers/simkl/auth');
+const { simklAuthFlow } = await import('./auth-flows');
 const { simklQueryKeys } = await import('@/state/queries/simkl');
 const { DIARY_QUERY_ROOT } = await import('@/state/queries/diary-pages');
 const { UP_NEXT_QUERY_ROOT } = await import('@/state/queries/up-next-cache');
@@ -93,18 +93,18 @@ test('disconnect clears the session, its caches and its flow, and revokes Hardco
   }
   reset();
   setProviderSession('simkl', { accessToken: 'tok-1' });
-  saveSimklAuthFlow({ verifier: 'v'.repeat(64), state: 's'.repeat(32) });
+  simklAuthFlow.set({ verifier: 'v'.repeat(64), state: 's'.repeat(32) });
 
   disconnectProvider(new QueryClient(), 'simkl');
 
-  expect(getSimklAuthFlow()).toBeNull();
+  expect(simklAuthFlow.get()).toBeNull();
   reset();
   setProviderSession('trakt', { accessToken: 'tok-t' });
-  saveSimklAuthFlow({ verifier: 'v'.repeat(64), state: 's'.repeat(32) });
+  simklAuthFlow.set({ verifier: 'v'.repeat(64), state: 's'.repeat(32) });
 
   disconnectProvider(new QueryClient(), 'trakt');
 
-  expect(getSimklAuthFlow()).not.toBeNull();
+  expect(simklAuthFlow.get()).not.toBeNull();
   expect(getProviderSession('trakt')).toBeNull();
   reset();
   setProviderSession('hardcover', { accessToken: 'at-1', refreshToken: 'rt-1' });

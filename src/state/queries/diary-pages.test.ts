@@ -3,13 +3,9 @@ import { QueryClient } from '@tanstack/react-query';
 
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry } from '@/types/media';
-import {
-  DIARY_QUERY_ROOT,
-  diaryStates,
-  findInDiaryCache,
-  nextDiaryCursor,
-  type DiaryPage,
-} from './diary-pages';
+import { diaryStates, nextDiaryCursor, type DiaryPage } from '@/lib/core/diary/pages';
+
+import { DIARY_QUERY_ROOT, findInDiaryCache } from './diary-pages';
 
 function diaryEntry(
   itemId: string,

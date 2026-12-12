@@ -1,7 +1,7 @@
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 
-import type { UpNextEpisodeEntry } from '@/features/up-next/types';
+import type { UpNextEpisodeEntry } from '@/lib/core/up-next/types';
 import type { LogRequest } from '@/features/log-media/log-request';
 import { LoggedContext } from '@/features/log-media/logged-context';
 import { loggedWatch, type LoggedWatch } from '@/features/log-media/optimistic';

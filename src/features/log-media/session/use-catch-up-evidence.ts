@@ -1,4 +1,4 @@
-import type { UpNextEpisodeEntry } from '@/features/up-next/types';
+import type { UpNextEpisodeEntry } from '@/lib/core/up-next/types';
 import { Provider } from '@/lib/providers/types';
 import { useSeasonLayoutQuery } from '@/state/queries/mapping';
 import { useSimklLibraryEntryQuery } from '@/state/queries/simkl';

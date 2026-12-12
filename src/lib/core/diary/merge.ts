@@ -1,4 +1,3 @@
-import { FORMAT_OPTIONS, matchesFormat, type FormatFilter } from '@/features/credit-timeline/group';
 import { mergeCatalogueMetadata } from '@/lib/providers/merge-metadata';
 import { nameKeys } from '@/lib/providers/pick-movie-match';
 import type { ProviderId } from '@/lib/providers/types';
@@ -11,24 +10,6 @@ import type {
   NormalizedMediaItem,
   ReadingEvent,
 } from '@/types/media';
-
-export type DiaryFormat = FormatFilter | 'READING';
-
-export const DIARY_FORMAT_OPTIONS = [
-  ...FORMAT_OPTIONS,
-  { value: 'READING', label: 'Reading' },
-] as const satisfies readonly { value: DiaryFormat; label: string }[];
-
-export function matchesDiaryFormat(item: NormalizedMediaItem, format: DiaryFormat): boolean {
-  switch (format) {
-    case 'READING':
-      return item.type === 'MANGA' || item.type === 'BOOK';
-    case 'ALL':
-    case 'MOVIE':
-    case 'TV':
-      return matchesFormat(item, format);
-  }
-}
 
 /** `failed`: the first page threw, so the provider has no entries. `paging`
  *  keeps the error of a later page that threw, and `next` retries it. */

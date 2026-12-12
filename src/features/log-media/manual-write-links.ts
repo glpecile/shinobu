@@ -1,6 +1,6 @@
 import { providerHomeUrl, providerItemUrl, type UrlItem } from '@/lib/providers/external-urls';
 import type { ProviderId } from '@/lib/providers/types';
-import type { ProviderWriteOutcome } from './fan-out';
+import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 
 export interface ManualLogRow {
   provider: ProviderId;

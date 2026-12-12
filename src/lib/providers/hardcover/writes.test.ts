@@ -1,12 +1,8 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { NormalizedMediaItem } from '@/types/media';
 import type { HardcoverDeps } from './deps';
-
-mock.module('react-native-mmkv', () => ({
-  createMMKV: () => ({ getString: () => undefined, set: () => {}, remove: () => {} }),
-}));
 
 const {
   addToHardcoverReadingList,
@@ -240,9 +236,7 @@ describe('editHardcoverJournalDate', () => {
       },
     });
 
-    const saved = await run(
-      editHardcoverJournalDate(journal({ errors: [], id: 55 }), 55, PAST.at),
-    );
+    const saved = await run(editHardcoverJournalDate(journal({ errors: [], id: 55 }), 55, PAST.at));
     expect(saved).toMatchObject({ _tag: 'Success', success: { status: 'ok' } });
     expect(sent).toEqual([{ id: 55, object: { action_at: PAST.at } }]);
 

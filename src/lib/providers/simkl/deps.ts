@@ -6,4 +6,6 @@ export interface SimklDeps {
   fetch: HttpFetch;
   tokens: TokenStore;
   clientId: string;
+  /** `worker` reads public ids through `/api/simkl`; unset reads Simkl's redirect. */
+  publicIdRoute?: 'worker';
 }

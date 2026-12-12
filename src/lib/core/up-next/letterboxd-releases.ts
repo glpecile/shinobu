@@ -1,3 +1,5 @@
+import * as Effect from 'effect/Effect';
+
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
@@ -21,20 +23,19 @@ export function selectReleaseCandidates(
     .slice(0, LETTERBOXD_RESOLVE_CAP);
 }
 
-export type ResolveWatchlistFilm = (
-  film: NormalizedMediaItem,
-) => Promise<NormalizedMediaItem | null>;
-
-export async function letterboxdReleaseInputs(
+/** Reads each candidate's release dates. A film that fails to resolve contributes nothing. */
+export function letterboxdReleaseInputs(
   films: readonly NormalizedMediaItem[],
   now: Date,
-  resolve: ResolveWatchlistFilm,
-): Promise<ReleaseUpNextInput[]> {
-  const candidates = selectReleaseCandidates(films, now);
-  const resolved = await mapBounded(candidates, RESOLVE_CONCURRENCY, (film) =>
-    resolve(film).catch(() => null),
+  resolve: (film: NormalizedMediaItem) => Effect.Effect<NormalizedMediaItem | null, unknown>,
+): Effect.Effect<ReleaseUpNextInput[]> {
+  return Effect.forEach(
+    selectReleaseCandidates(films, now),
+    (film) => resolve(film).pipe(Effect.catch(() => Effect.succeed(null))),
+    { concurrency: RESOLVE_CONCURRENCY },
+  ).pipe(
+    Effect.map((resolved) => resolved.flatMap((film) => (film == null ? [] : releaseInputs(film)))),
   );
-  return resolved.flatMap((film) => (film == null ? [] : releaseInputs(film)));
 }
 
 function releaseInputs(film: NormalizedMediaItem): ReleaseUpNextInput[] {
@@ -44,20 +45,4 @@ function releaseInputs(film: NormalizedMediaItem): ReleaseUpNextInput[] {
     const date = calendar[kind];
     return date == null ? [] : [{ item: film, kind, date, source: Provider.Letterboxd }];
   });
-}
-
-async function mapBounded<In, Out>(
-  items: readonly In[],
-  limit: number,
-  run: (item: In) => Promise<Out>,
-): Promise<Out[]> {
-  const results = new Map<number, Out>();
-  let cursor = 0;
-  const worker = async () => {
-    for (let index = cursor++; index < items.length; index = cursor++) {
-      results.set(index, await run(items[index] as In));
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return items.map((_, index) => results.get(index) as Out);
 }

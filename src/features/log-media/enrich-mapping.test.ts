@@ -15,18 +15,7 @@ mock.module('react-native-mmkv', () => ({
 }));
 const platform = { OS: 'web', select: (spec: Record<string, unknown>) => spec.web };
 mock.module('react-native', () => ({ Platform: platform }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
-mock.module('@/state/queries/letterboxd', () => ({
-  cachedLetterboxdFilm: () => {
-    throw new Error('Unexpected Letterboxd read');
-  },
-}));
-mock.module('@/state/queries/reading-bridge', () => ({
+mock.module('@/lib/core/reading-bridge', () => ({
   cachedReadingBridge: () => {
     throw new Error('Unexpected reading bridge');
   },
@@ -82,8 +71,9 @@ mock.module('@/lib/http/client', () => ({
     return upstreamFetch(input, init);
   },
 }));
-const { cachedSimklAnimeIds, cachedTraktLookup } = await import('@/state/queries/mapping');
-const { enrichExternalIds } = await import('./enrich');
+const { cachedSimklAnimeIds, cachedTraktLookup } = await import('@/lib/core/mapping');
+const { enrichExternalIds } = await import('@/lib/core/enrich');
+const { appEnv, runCore } = await import('@/state/env');
 const { clearProviderSession, setProviderSession, setProviderClientId } =
   await import('@/state/session/tokens');
 const { clearTmdbToken } = await import('@/state/session/tmdb-token');
@@ -130,7 +120,9 @@ for (const os of ['web', 'android']) {
   for (const session of ['none', 'v1', 'v2', 'trakt'] as const) {
     test(`${os}: real mapping restores log, diary and detail ids with ${session} session`, async () => {
       platform.OS = os;
+      process.env.EXPO_OS = os;
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const env = appEnv(client);
       try {
         if (session === 'v1' || session === 'v2')
           setProviderSession('simkl', { accessToken: 'legacy' });
@@ -140,10 +132,8 @@ for (const os of ['web', 'android']) {
         }
         const connected =
           session === 'trakt' ? (['serializd', 'trakt'] as const) : (['serializd'] as const);
-        const enriched = await enrichExternalIds(
-          client,
-          item('ANIME', { anilist: ids.anilist }),
-          connected,
+        const enriched = await runCore(
+          enrichExternalIds(env, item('ANIME', { anilist: ids.anilist }), connected),
         );
         expect(enriched.externalIds).toMatchObject({
           anilist: ids.anilist,
@@ -151,35 +141,41 @@ for (const os of ['web', 'android']) {
           tmdb: ids.tmdb,
         });
         if (session === 'trakt') expect(enriched.externalIds.trakt).toBe(123);
-        const diary = await cachedSimklAnimeIds(client, { anilist: ids.anilist });
+        const diary = await runCore(cachedSimklAnimeIds(env, { anilist: ids.anilist }));
         expect(diary).toMatchObject(ids);
         expect(calls.filter(({ url }) => url.pathname === '/redirect')).toHaveLength(1);
         expect(calls.filter(({ url }) => url.pathname === `/tv/${ids.simkl}`)).toHaveLength(1);
-        const identity = await cachedTraktLookup(client, {
-          source: 'tmdb',
-          id: ids.tmdb,
-          kind: 'show',
-        });
+        const identity = await runCore(
+          cachedTraktLookup(env, {
+            source: 'tmdb',
+            id: ids.tmdb,
+            kind: 'show',
+          }),
+        );
         expect(identity?.externalIds).toMatchObject({ tvdb: ids.tvdb, imdb: ids.imdb });
-        const tv = await enrichExternalIds(client, item('TV', identity!.externalIds), ['anilist']);
+        const tv = await runCore(
+          enrichExternalIds(env, item('TV', identity!.externalIds), ['anilist']),
+        );
         expect(tv.externalIds.anilist).toBe(ids.anilist);
         expect(calls.filter(({ url }) => url.pathname === `/tv/${ids.simkl}`)).toHaveLength(1);
         if (session === 'v2') {
           setProviderSession('simkl', { accessToken: 'v2-token', refreshToken: 'refresh-token' });
-          const reconnected = await enrichExternalIds(
-            client,
-            item('ANIME', { anilist: ids.anilist }),
-            connected,
+          const reconnected = await runCore(
+            enrichExternalIds(env, item('ANIME', { anilist: ids.anilist }), connected),
           );
           expect(reconnected.externalIds).toMatchObject({ tvdb: ids.tvdb, tmdb: ids.tmdb });
-          expect(await cachedSimklAnimeIds(client, { anilist: ids.anilist })).toMatchObject(ids);
+          expect(await runCore(cachedSimklAnimeIds(env, { anilist: ids.anilist }))).toMatchObject(
+            ids,
+          );
           expect(
-            (await cachedTraktLookup(client, { source: 'tmdb', id: ids.tmdb, kind: 'show' }))
+            (await runCore(cachedTraktLookup(env, { source: 'tmdb', id: ids.tmdb, kind: 'show' })))
               ?.externalIds,
           ).toMatchObject(ids);
           expect(calls.filter(({ url }) => url.pathname === '/search/id')).toHaveLength(2);
           clearProviderSession('simkl');
-          expect(await cachedSimklAnimeIds(client, { anilist: ids.anilist })).toMatchObject(ids);
+          expect(await runCore(cachedSimklAnimeIds(env, { anilist: ids.anilist }))).toMatchObject(
+            ids,
+          );
         } else {
           expect(calls.some(({ url }) => url.pathname === '/search/id')).toBe(false);
         }
@@ -201,18 +197,20 @@ for (const os of ['web', 'android']) {
 
 test('public misses and transient failures can be retried without storing a false identity', async () => {
   platform.OS = 'web';
+  process.env.EXPO_OS = 'web';
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const env = appEnv(client);
   try {
     redirectStatus = 429;
-    expect(await cachedSimklAnimeIds(client, { anilist: ids.anilist })).toBeNull();
+    expect(await runCore(cachedSimklAnimeIds(env, { anilist: ids.anilist }))).toBeNull();
     expect(client.getQueryCache().getAll()[0]?.state.status).toBe('error');
     redirectStatus = 301;
     detailStatus = 503;
-    expect(await cachedSimklAnimeIds(client, { anilist: ids.anilist })).toBeNull();
+    expect(await runCore(cachedSimklAnimeIds(env, { anilist: ids.anilist }))).toBeNull();
     detailStatus = 200;
-    expect(await cachedSimklAnimeIds(client, { anilist: ids.anilist })).toMatchObject(ids);
+    expect(await runCore(cachedSimklAnimeIds(env, { anilist: ids.anilist }))).toMatchObject(ids);
     unknownId = true;
-    expect(await cachedSimklAnimeIds(client, { anilist: 999999999 })).toBeNull();
+    expect(await runCore(cachedSimklAnimeIds(env, { anilist: 999999999 }))).toBeNull();
   } finally {
     client.clear();
   }

@@ -1,5 +1,5 @@
-import type { UpNextEpisodeEntry } from '@/features/up-next/types';
-import type { LogMediaVariables } from './fan-out';
+import type { UpNextEpisodeEntry } from '@/lib/core/up-next/types';
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
 import type { ReadingProgress } from './reading-progress-field';
 
 export type LogRequest = Pick<

@@ -11,7 +11,7 @@ import {
   watchlistProviderCounts,
   watchlistTotal,
 } from './filter';
-import type { WatchlistEntry } from './types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 
 function entry(id: string, sources: ProviderId[]): WatchlistEntry {
   return {

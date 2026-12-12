@@ -5,34 +5,15 @@ import {
   QueryObserver,
 } from '@tanstack/react-query';
 import { afterAll, beforeEach, describe, expect, jest, mock, setSystemTime, test } from 'bun:test';
+import type * as Effect from 'effect/Effect';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 
+import type { ShinobuEnv } from '@/lib/core/env';
 import type { NormalizedMediaItem } from '@/types/media';
 
-/**
- * `mapping.ts`'s Trakt-riding lookups (`cachedTraktLookup`, `movieSearchQuery`
- * behind `cachedTraktTextSearch`/`useMovieCatalogueQuery`, and the
- * `cachedSeasonLayout` Trakt fallback) migrate off an unconditional
- * `traktDeps()` call to a credentials gate — Trakt when
- * `getClientIdForProvider('trakt')` resolves, Simkl/TMDB otherwise (plan 0034
- * KTD-8). This suite pins that gate at the HTTP boundary (real trakt/simkl/tmdb
- * `reads.ts` functions, fake `fetch`) rather than replacing the read modules
- * with `mock.module` — `lib/providers/{trakt,simkl,tmdb}/reads.test.ts` import
- * those same modules by a relative path, and bun's module-mock registry
- * doesn't reconcile an alias-registered mock with a relative-imported
- * consumer, so swapping the whole module out here would leak into (and
- * silently break) those suites whenever both run in the same `bun test`
- * process. Faking `fetch` instead is the pattern every provider's own
- * `reads.test.ts` (under `lib/providers`) and `lib/providers/media-details
- * .test.ts` already use, and never touches the module registry at all.
- *
- * This file *does* still import the real `./mapping` (relative) while other
- * suites (`enrich.test.ts`, `use-log-media.test.ts`, …) fake the whole
- * module via `mock.module('@/state/queries/mapping', …)` — that combination
- * needs `bun test --isolate` to pass as a full suite.
- */
 
+process.env.EXPO_OS = 'web';
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
   createMMKV: () => ({
@@ -70,15 +51,6 @@ mock.module('@/lib/http/client', () => ({
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
-// `./simkl` (state/queries/simkl.ts) reaches expo-crypto via its auth
-// re-export — mirror the surface it consumes rather than load the whole expo
-// package under bun (the `state/queries/simkl.test.ts` pattern).
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
 
 // `tmdbToken()` is gated on `isServer()` (`typeof window === 'undefined'`)
 // and bun has no
@@ -100,16 +72,6 @@ afterAll(() => {
 });
 
 const {
-  cachedAniListIdByTitle,
-  cachedAniZipEpisodeMap,
-  cachedAniZipIds,
-  cachedSimklAnimeIds,
-  cachedSeasonLayout,
-  cachedTmdbAnimeMatch,
-  cachedTmdbMovieIdByTitle,
-  cachedTmdbTvIdByTvdb,
-  cachedTraktLookup,
-  cachedTraktTextSearch,
   simklLookupParamsFor,
   useSimklLookupQuery,
   useAniListIdByTmdbQuery,
@@ -117,6 +79,24 @@ const {
   mappingQueryKeys,
   useTraktIdentityQuery,
 } = await import('./mapping');
+const core = await import('@/lib/core/mapping');
+const { appEnv, runCore } = await import('@/state/env');
+const onClient =
+  <Args extends unknown[], A>(
+    read: (env: ShinobuEnv, ...args: Args) => Effect.Effect<A, unknown>,
+  ) =>
+  (client: QueryClient, ...args: Args): Promise<A> =>
+    runCore(read(appEnv(client), ...args));
+const cachedAniListIdByTitle = onClient(core.cachedAniListIdByTitle);
+const cachedAniZipEpisodeMap = onClient(core.cachedAniZipEpisodeMap);
+const cachedAniZipIds = onClient(core.cachedAniZipIds);
+const cachedSimklAnimeIds = onClient(core.cachedSimklAnimeIds);
+const cachedSeasonLayout = onClient(core.cachedSeasonLayout);
+const cachedTmdbAnimeMatch = onClient(core.cachedTmdbAnimeMatch);
+const cachedTmdbMovieIdByTitle = onClient(core.cachedTmdbMovieIdByTitle);
+const cachedTmdbTvIdByTvdb = onClient(core.cachedTmdbTvIdByTvdb);
+const cachedTraktLookup = onClient(core.cachedTraktLookup);
+const cachedTraktTextSearch = onClient(core.cachedTraktTextSearch);
 const { setProviderClientId, clearProviderClientId, clearProviderSession, setProviderSession } =
   await import('@/state/session/tokens');
 const { clearTmdbToken } = await import('@/state/session/tmdb-token');

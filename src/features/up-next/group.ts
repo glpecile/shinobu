@@ -1,5 +1,5 @@
-import { entryLabel } from './entry';
-import type { UpNextEntry } from './types';
+import { entryLabel } from '@/lib/core/up-next/entry';
+import type { UpNextEntry } from '@/lib/core/up-next/types';
 
 export interface UpNextGroup {
   id: string;

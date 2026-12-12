@@ -24,14 +24,10 @@ mock.module('@/lib/providers/serializd/transport', () => ({
   serializdFetch: async () => new Response('{}'),
   serializdBaseUrl: 'https://api.test',
 }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
 
-const { invalidateAfterLog, logAdapters } = await import('./use-log-media');
+const { invalidateAfterLog } = await import('./use-log-media');
+const { logAdapters } = await import('@/lib/core/log/adapters');
+const { appEnv } = await import('@/state/env');
 const { setProviderSession } = await import('@/state/session/tokens');
 const { simklQueryKeys } = await import('@/state/queries/simkl');
 const { watchlistQueryKeys } = await import('@/state/queries/watchlist');
@@ -175,7 +171,7 @@ test('logs that share a Simkl POST share one library download', async () => {
     accessToken: 'token',
     refreshToken: 'refresh',
   });
-  await logAdapters(client).simkl!({ item: logged });
+  await logAdapters(appEnv(client)).simkl!({ item: logged });
   settle();
   gather();
   settle();

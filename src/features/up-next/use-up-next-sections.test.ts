@@ -3,7 +3,7 @@ import { describe, expect, mock, test } from 'bun:test';
 import type { HiddenItem } from '@/state/prefs/hidden-items';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import type { UpNextEntry } from './types';
+import type { UpNextEntry } from '@/lib/core/up-next/types';
 
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
@@ -20,12 +20,6 @@ mock.module('@/lib/http/client', () => ({
 }));
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
-}));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
 }));
 
 const { visibleEntries } = await import('./use-up-next-sections');

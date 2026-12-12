@@ -1,5 +1,5 @@
+import type { AuthFlowStore } from '@/lib/providers/auth-flow';
 import { createPkcePair, randomUnreserved } from '@/lib/providers/pkce';
-import { saveSimklAuthFlow } from './auth-flow';
 import { SIMKL_AUTHORIZE_URL, SIMKL_SCOPE, simklStandardParams } from './config';
 
 const STATE_LENGTH = 32;
@@ -33,13 +33,13 @@ export function buildSimklAuthorizeUrl(params: {
  * One call for the connect button (U5): generates the PKCE pair and a random
  * `state`, persists both for the return leg, and hands back the URL to open.
  */
-export async function beginSimklAuthFlow(params: {
-  clientId: string;
-  redirectUri: string;
-}): Promise<string> {
+export async function beginSimklAuthFlow(
+  flows: AuthFlowStore,
+  params: { clientId: string; redirectUri: string },
+): Promise<string> {
   const { verifier, challenge } = await createPkcePair();
   const state = randomUnreserved(STATE_LENGTH);
-  saveSimklAuthFlow({ verifier, state });
+  flows.set({ verifier, state });
   return buildSimklAuthorizeUrl({
     clientId: params.clientId,
     redirectUri: params.redirectUri,

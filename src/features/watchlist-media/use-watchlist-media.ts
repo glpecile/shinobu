@@ -4,57 +4,33 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import * as Effect from 'effect/Effect';
 
-import { runProviderWrites, type ProviderWriteReport } from '@/features/log-media/fan-out';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
 import {
   createRefreshDeps,
   refreshNotifications,
   type RefreshOptions,
 } from '@/features/notifications/refresh';
-import { planOnAniList } from '@/lib/providers/anilist/writes';
-import { addToLetterboxdWatchlist } from '@/lib/providers/letterboxd/watchlist-writes';
-import { addToSerializdWatchlist } from '@/lib/providers/serializd/writes';
-import { addToHardcoverReadingList } from '@/lib/providers/hardcover/writes';
-import { addToSimklWatchlist } from '@/lib/providers/simkl/writes';
-import { addToTraktWatchlist } from '@/lib/providers/trakt/writes';
+import {
+  watchlistMedia,
+  type WatchlistMediaResult,
+  type WatchlistMediaVariables,
+  type WatchlistWritePayload,
+} from '@/lib/core/watchlist/writes';
 import type { ProviderId, WriteAdapter } from '@/lib/providers/types';
-import { anilistDeps } from '@/state/queries/anilist';
-import { letterboxdDeps } from '@/state/queries/letterboxd';
-import { serializdDeps } from '@/state/queries/serializd';
-import { hardcoverDeps } from '@/state/queries/hardcover';
-import { simklDeps } from '@/state/queries/simkl';
-import { traktDeps } from '@/state/queries/trakt';
+import { appEnv, runCore } from '@/state/env';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { invalidateAfterWatchlist, shouldRefreshNotifications } from './invalidate';
-import {
-  planWatchlistWrite,
-  type WatchlistMediaVariables,
-  type WatchlistWritePayload,
-} from './targets';
-
-export type WatchlistMediaResult = ProviderWriteReport & {
-  item: NormalizedMediaItem;
-  manual: ProviderId[];
-};
 
 export interface WatchlistWriteDeps {
-  adapters: Partial<Record<ProviderId, WriteAdapter<WatchlistWritePayload>>>;
+  /** Replaces the real writes. */
+  adapters?: Partial<Record<ProviderId, WriteAdapter<WatchlistWritePayload>>>;
   refresh: (queryClient: QueryClient, options: RefreshOptions) => Promise<void>;
 }
 
 const watchlistWriteDeps = (): WatchlistWriteDeps => ({
-  adapters: {
-    trakt: ({ item }) => Effect.runPromise(addToTraktWatchlist(traktDeps(), item)),
-    anilist: ({ item }) => Effect.runPromise(planOnAniList(anilistDeps(), item)),
-    letterboxd: ({ item }) => Effect.runPromise(addToLetterboxdWatchlist(letterboxdDeps(), item)),
-    serializd: ({ item }) => Effect.runPromise(addToSerializdWatchlist(serializdDeps(), item)),
-    simkl: ({ item }) => Effect.runPromise(addToSimklWatchlist(simklDeps(), item)),
-    hardcover: ({ item }) => Effect.runPromise(addToHardcoverReadingList(hardcoverDeps(), item)),
-  },
   refresh: (queryClient, options) => refreshNotifications(createRefreshDeps(queryClient), options),
 });
 
@@ -91,22 +67,17 @@ export async function runWatchlistWrite(
   variables: WatchlistMediaVariables = {},
   deps: WatchlistWriteDeps = watchlistWriteDeps(),
 ): Promise<WatchlistMediaResult> {
-  const plan = await planWatchlistWrite(queryClient, item, connected, variables);
-  if (plan.targets.length === 0 && plan.manual.length === 0) {
-    throw new Error(`No connected provider can watchlist “${plan.item.title}”`);
-  }
+  const result = await runCore(
+    watchlistMedia(appEnv(queryClient), item, connected, variables, deps.adapters),
+  );
 
-  const report = await runProviderWrites(deps.adapters, plan.targets, {
-    item: plan.item,
-  });
+  invalidateAfterWatchlist(queryClient, result.item, result.succeeded);
 
-  invalidateAfterWatchlist(queryClient, plan.item, report.succeeded);
-
-  if (report.succeeded.length > 0 && shouldRefreshNotifications(plan.item, currentPlatform())) {
+  if (result.succeeded.length > 0 && shouldRefreshNotifications(result.item, currentPlatform())) {
     await deps.refresh(queryClient, { throttle: false });
   }
 
-  return { ...report, item: plan.item, manual: plan.manual };
+  return result;
 }
 
 export function useWatchlistMedia(item: NormalizedMediaItem) {

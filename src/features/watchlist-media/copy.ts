@@ -6,7 +6,7 @@ import {
 } from '@/features/log-media/manual-write-links';
 import type { UrlItem } from '@/lib/providers/external-urls';
 import { PROVIDERS } from '@/lib/providers/registry';
-import type { ProviderWriteOutcome } from '@/features/log-media/fan-out';
+import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 

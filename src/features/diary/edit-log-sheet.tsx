@@ -23,6 +23,7 @@ import {
   useLetterboxdUserscriptUntrusted,
 } from '@/lib/providers/letterboxd/userscript-bridge';
 import { Provider, type ProviderId } from '@/lib/providers/types';
+import { localDay } from '@/lib/time/relative-day';
 import { toast } from '@/lib/toast';
 import { useSerializdReviewTagsQuery } from '@/state/queries/serializd';
 import type { MergedDiaryEntry } from '@/types/media';
@@ -33,7 +34,6 @@ import {
   hasChange,
   isDeviceOnly,
   likedOn,
-  localDay,
   logDate,
   logOf,
   nativeLogId,
@@ -42,7 +42,7 @@ import {
   tagsField,
   type LogEditVariables,
 } from './edit-log';
-import { formatEpisodeDetail } from './merge';
+import { formatEpisodeDetail } from '@/lib/core/diary/merge';
 import { useEditLog } from './use-edit-log';
 
 /** The providers that can edit the row's log here; on web, Letterboxd needs the userscript. */

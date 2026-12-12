@@ -1,9 +1,4 @@
-import {
-  CryptoDigestAlgorithm,
-  CryptoEncoding,
-  digestStringAsync,
-  getRandomBytes,
-} from 'expo-crypto';
+import { randomBytes, sha256Base64 } from './pkce-crypto';
 
 /**
  * 64 chars of the RFC 7636 "unreserved" set, deliberately sized at exactly 64
@@ -15,7 +10,7 @@ const VERIFIER_LENGTH = 64;
 
 /** A random string for a PKCE verifier or an OAuth `state`. */
 export function randomUnreserved(length: number): string {
-  const bytes = getRandomBytes(length);
+  const bytes = randomBytes(length);
   let out = '';
   for (const byte of bytes) {
     out += VERIFIER_ALPHABET[byte & 0x3f];
@@ -30,9 +25,7 @@ export interface PkcePair {
 
 /** S256: challenge = base64url(sha256(ascii(verifier))). */
 export async function deriveCodeChallenge(verifier: string): Promise<string> {
-  const base64 = await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier, {
-    encoding: CryptoEncoding.BASE64,
-  });
+  const base64 = await sha256Base64(verifier);
   return base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 

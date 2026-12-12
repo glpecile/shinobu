@@ -2,7 +2,7 @@ import { View } from 'react-native';
 
 import { Fab } from '@/components/fab';
 import { useCatchUpControls, useQuickLogBusy } from '@/features/log-media/session/state';
-import type { UpNextEpisodeEntry } from '@/features/up-next/types';
+import type { UpNextEpisodeEntry } from '@/lib/core/up-next/types';
 
 export function QuickLogButton({ entry }: { entry: UpNextEpisodeEntry }) {
   const { openCatchUp } = useCatchUpControls();

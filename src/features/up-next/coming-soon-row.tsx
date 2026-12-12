@@ -11,9 +11,9 @@ import { useHiddenItems, visibleByIds } from '@/state/prefs/hidden-items';
 import { useSuspenseSerializdUpcomingQuery } from '@/state/queries/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import type { CardBadge } from './badges';
+import type { CardBadge } from '@/lib/core/up-next/badges';
 import { groupDayEntries } from './group';
-import type { UpNextEpisodeEntry } from './types';
+import type { UpNextEpisodeEntry } from '@/lib/core/up-next/types';
 import { EpisodeCardRail } from './ui/episode-card-rail';
 
 function dayLabel(airDate: string, now: Date): string {

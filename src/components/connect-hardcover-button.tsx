@@ -8,7 +8,6 @@ import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
 import { beginHardcoverAuthFlow } from '@/lib/providers/hardcover/authorize';
-import { clearHardcoverAuthFlow } from '@/lib/providers/hardcover/auth-flow';
 import { HARDCOVER_SCOPES, hardcoverClientId } from '@/lib/providers/hardcover/config';
 import {
   getHardcoverRedirectUri,
@@ -20,6 +19,7 @@ import {
 } from '@/lib/providers/external-urls';
 import { Provider } from '@/lib/providers/types';
 import { exchangeHardcoverCode } from '@/state/queries/hardcover';
+import { hardcoverAuthFlow } from '@/state/session/auth-flows';
 import { bundledElseEntered } from '@/state/session/provider-config';
 import { setProviderClientId } from '@/state/session/tokens';
 import { useEnteredClientId } from '@/state/session/use-provider-credentials';
@@ -32,7 +32,7 @@ export function ConnectHardcoverButton() {
     networkMode: 'always',
     mutationFn: async (id: string) => {
       const redirectUri = getHardcoverRedirectUri();
-      const url = await beginHardcoverAuthFlow({ clientId: id, redirectUri });
+      const url = await beginHardcoverAuthFlow(hardcoverAuthFlow, { clientId: id, redirectUri });
 
       if (Platform.OS === 'web') {
         window.location.assign(url);
@@ -41,14 +41,14 @@ export function ConnectHardcoverButton() {
 
       const result = await openAuthSessionAsync(url, redirectUri);
       if (result.type !== 'success') {
-        clearHardcoverAuthFlow();
+        hardcoverAuthFlow.clear();
         return;
       }
 
       const returned = new URL(result.url).searchParams;
       const code = returned.get('code');
       if (code == null) {
-        clearHardcoverAuthFlow();
+        hardcoverAuthFlow.clear();
         throw new Error('Hardcover returned no authorization code');
       }
 

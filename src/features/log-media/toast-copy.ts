@@ -1,6 +1,6 @@
 import { PROVIDERS } from '@/lib/providers/registry';
 import type { ProviderId } from '@/lib/providers/types';
-import type { LogMediaResult } from './fan-out';
+import type { LogMediaResult } from '@/lib/core/log/fan-out';
 
 const list = (ids: readonly ProviderId[]) => ids.map((id) => PROVIDERS[id].label).join(', ');
 

@@ -1,6 +1,6 @@
 import { describe, expect, mock, test } from 'bun:test';
 
-import type { UpNextInputs } from '@/features/up-next/types';
+import type { UpNextInputs } from '@/lib/core/up-next/types';
 
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
@@ -17,12 +17,6 @@ mock.module('@/lib/http/client', () => ({
 }));
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
-}));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
 }));
 
 const { refreshNotifications } = await import('./refresh');

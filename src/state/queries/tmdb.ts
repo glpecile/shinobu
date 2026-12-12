@@ -6,9 +6,8 @@ import {
 } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
-import { httpFetch } from '@/lib/http/client';
+import { tmdbQueryKeys } from '@/lib/core/query-keys';
 import { tmdbToken } from '@/state/session/tmdb-token';
-import type { TmdbDeps } from '@/lib/providers/tmdb/deps';
 import { searchTitlesFuzzy } from '@/lib/providers/tmdb/fuzzy-search';
 import {
   getCreditEpisodes,
@@ -18,36 +17,12 @@ import {
   searchCompany,
   searchPerson,
 } from '@/lib/providers/tmdb/reads';
-import { SEARCH_QUERY_ROOTS } from '@/state/queries/search-cache';
 import { SEARCH_MIN_QUERY_LENGTH } from '@/state/queries/trakt';
+import { tmdbDeps } from '@/state/deps';
 
-export function tmdbDeps(): TmdbDeps {
-  return {
-    fetch: httpFetch,
-    token: tmdbToken(),
-  };
-}
+export { tmdbDeps };
 
-export const tmdbQueryKeys = {
-  all: ['tmdb'] as const,
-  personRoot: () => [...tmdbQueryKeys.all, 'person'] as const,
-  person: (tmdbId: number) => [...tmdbQueryKeys.personRoot(), tmdbId] as const,
-  personSearch: (name: string) => [...tmdbQueryKeys.all, 'person-search', name] as const,
-  personByName: (name: string) => [...tmdbQueryKeys.all, 'person-by-name', name] as const,
-  personByImdb: (imdbId: string) => [...tmdbQueryKeys.all, 'person-by-imdb', imdbId] as const,
-  studioRoot: () => [...tmdbQueryKeys.all, 'studio'] as const,
-  studio: (tmdbId: number) => [...tmdbQueryKeys.studioRoot(), tmdbId] as const,
-  studioSearch: (name: string) => [...tmdbQueryKeys.all, 'studio-search', name] as const,
-  /** Keyed by kind and id because TMDB numbers movies and TV in separate id spaces. */
-  catalogue: (kind: 'movie' | 'tv', tmdbId: number) =>
-    [...tmdbQueryKeys.all, 'catalogue', kind, tmdbId] as const,
-  seasons: (tmdbId: number) => [...tmdbQueryKeys.all, 'seasons', tmdbId] as const,
-  creditEpisodes: (creditId: string) =>
-    [...tmdbQueryKeys.all, 'credit-episodes', creditId] as const,
-  episode: (tmdbId: number, season: number, number: number) =>
-    [...tmdbQueryKeys.all, 'episode', tmdbId, season, number] as const,
-  search: (query: string) => [...SEARCH_QUERY_ROOTS.tmdb, query] as const,
-};
+export { tmdbQueryKeys };
 
 const PERSON_STALE_TIME_MS = 24 * 60 * 60 * 1000;
 

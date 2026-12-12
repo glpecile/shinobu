@@ -1,5 +1,6 @@
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { parseLocalInstant } from '@/lib/time/has-aired';
+import { localDay } from '@/lib/time/relative-day';
 import type { MergedDiaryEntry, NormalizedDiaryEntry } from '@/types/media';
 
 export type EditField = 'date' | 'like' | 'tags';
@@ -20,7 +21,10 @@ export interface TagChanges {
 }
 
 /** The changes from the tags the sheet showed to the tags it holds now, or undefined for none. */
-export function tagChanges(shown: readonly string[], next: readonly string[]): TagChanges | undefined {
+export function tagChanges(
+  shown: readonly string[],
+  next: readonly string[],
+): TagChanges | undefined {
   const add = next.filter((tag) => !shown.includes(tag));
   const remove = shown.filter((tag) => !next.includes(tag));
   return add.length > 0 || remove.length > 0 ? { add, remove } : undefined;
@@ -96,13 +100,6 @@ export function remoteProviders(
     (provider) =>
       !(provider === Provider.AniList && anilistLog != null && isDeviceOnly(anilistLog)),
   );
-}
-
-export function localDay(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
 }
 
 export function logDate(log: Pick<NormalizedDiaryEntry, 'watchedAt'>): Date {

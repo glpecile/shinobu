@@ -7,7 +7,7 @@ import {
 } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
-import { enrichExternalIds } from '@/features/log-media/enrich';
+import { enrichExternalIds } from '@/lib/core/enrich';
 import {
   addBookToHardcoverList,
   createHardcoverList,
@@ -33,6 +33,7 @@ import {
   type SerializdListDraft,
 } from '@/lib/providers/serializd/lists';
 import { Provider } from '@/lib/providers/types';
+import { appEnv, runCore } from '@/state/env';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import type { NormalizedMediaItem } from '@/types/media';
 import { hardcoverDeps, hardcoverListQuery, hardcoverQueryKeys } from './hardcover';
@@ -67,7 +68,7 @@ export function useListMembership(target: ListEditTarget) {
       present: boolean;
       entryId?: string;
     }) => {
-      const item = await enrichExternalIds(client, listed, [target.provider]);
+      const item = await runCore(enrichExternalIds(appEnv(client), listed, [target.provider]));
       switch (target.provider) {
         case Provider.Letterboxd: {
           if (getLetterboxdUsername()?.toLowerCase() !== target.username.toLowerCase())
@@ -270,7 +271,9 @@ export function useCreateList(username: string) {
     retry: false,
     mutationFn: async (list: NewList) => {
       const items = await Promise.all(
-        list.draft.items.map((item) => enrichExternalIds(client, item, [list.provider])),
+        list.draft.items.map((item) =>
+          runCore(enrichExternalIds(appEnv(client), item, [list.provider])),
+        ),
       );
       switch (list.provider) {
         case Provider.Letterboxd:

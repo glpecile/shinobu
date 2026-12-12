@@ -1,7 +1,7 @@
 import { PROVIDERS } from '@/lib/providers/registry';
 import type { ProviderId } from '@/lib/providers/types';
 
-import type { WatchlistEntry } from './types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 
 const PROVIDER_ORDER = Object.keys(PROVIDERS) as ProviderId[];
 

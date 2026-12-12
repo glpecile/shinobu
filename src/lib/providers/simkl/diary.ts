@@ -71,12 +71,7 @@ function playCandidate(entry: SimklLibraryEntry): DiaryCandidate | undefined {
   return { entry, includeSeason: false, watchedAt, ms: instantMs(watchedAt) };
 }
 
-/**
- * The pure snapshot → diary projection: shows and anime flatten to per-episode
- * logs, movies and anime films to single plays, newest-first, capped at
- * `SIMKL_DIARY_WINDOW`. No Effect, no React — unit-tested here, exactly like
- * `features/diary/merge.ts` downstream of it.
- */
+/** Projects library snapshots into diary entries, newest first, capped at `SIMKL_DIARY_WINDOW`. */
 export function simklDiaryEntries(library: SimklLibrary): NormalizedDiaryEntry[] {
   const candidates: DiaryCandidate[] = [];
   for (const entry of library.shows) {

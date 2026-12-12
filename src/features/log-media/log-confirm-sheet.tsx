@@ -41,7 +41,7 @@ import { hardcoverQueryKeys } from '@/state/queries/hardcover';
 import { useLogReconcileQuery } from '@/state/queries/log-reconcile';
 import type { NormalizedMediaItem } from '@/types/media';
 import { TagPicker } from './tag-picker';
-import type { LogMediaVariables } from './fan-out';
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
 import type { LogRequest } from './log-request';
 import { parseTags } from './parse-tags';
 import { ReadingProgressField, readingSpan, readingTitle } from './reading-progress-field';

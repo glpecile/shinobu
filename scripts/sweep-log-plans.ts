@@ -26,7 +26,8 @@ for (const key of ['EXPO_PUBLIC_SIMKL_CLIENT_ID', 'EXPO_PUBLIC_TMDB_TOKEN']) {
   if (!process.env[key]) throw new Error(`${key} is missing`);
 }
 installPlannerRuntime();
-const { planLogWrite } = await import('@/features/log-media/use-log-media');
+const { planLog } = await import('@/lib/core/log/plan');
+const { appEnv, runCore } = await import('@/state/env');
 const { getEpisodeSchedule } = await import('@/lib/providers/anilist/episodes');
 const { getSeriesNeighbours } = await import('@/lib/providers/anilist/reads');
 const { getSimklItem, getSimklAnimeEpisodes } = await import('@/lib/providers/simkl/reads');
@@ -197,14 +198,16 @@ for (const media of shows.values()) {
     }
     let proved = 0;
     for (const sample of samples) {
-      const plan = await planLogWrite(
-        client,
-        {
-          item: sample.item,
-          entryEpisodes: [sample.n],
-          ...(sample.origin === 'simkl' ? { entryEpisodeSource: 'simkl' as const } : {}),
-        },
-        ['anilist', 'simkl', 'serializd'],
+      const plan = await runCore(
+        planLog(
+          appEnv(client),
+          {
+            item: sample.item,
+            entryEpisodes: [sample.n],
+            ...(sample.origin === 'simkl' ? { entryEpisodeSource: 'simkl' as const } : {}),
+          },
+          ['anilist', 'simkl', 'serializd'],
+        ),
       );
       cases++;
       const ani = sample.origin === 'anilist' ? sample.n : anilistTruth(schedule, rows, sample.n);

@@ -1,7 +1,5 @@
 import {
   infiniteQueryOptions,
-  isCancelledError,
-  QueryObserver,
   skipToken,
   useInfiniteQuery,
   useIsMutating,
@@ -13,23 +11,16 @@ import {
 } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
+import { letterboxdQueryKeys } from '@/lib/core/query-keys';
 import {
-  letterboxdReleaseInputs,
-  type ResolveWatchlistFilm,
-} from '@/features/up-next/letterboxd-releases';
-import type { ReleaseUpNextInput } from '@/features/up-next/types';
+  letterboxdFilmRead,
+  letterboxdFilmWatchRead,
+  letterboxdSlugRead,
+  letterboxdWatchlistPages,
+  letterboxdWatchlistRead,
+} from '@/lib/core/reads';
 import { httpFetch } from '@/lib/http/client';
-import type { HttpFetch } from '@/lib/http/types';
 import { ProviderNetworkError } from '@/lib/providers/errors';
-import { mergeCatalogueMetadata } from '@/lib/providers/merge-metadata';
-import { getMediaCatalogue } from '@/lib/providers/tmdb/reads';
-import {
-  LETTERBOXD_BASE_URL,
-  LETTERBOXD_WEB_PROXY_BASE_URL,
-} from '@/lib/providers/letterboxd/config';
-import type { LetterboxdDeps } from '@/lib/providers/letterboxd/deps';
-import { getFilmItem } from '@/lib/providers/letterboxd/film';
-import { getLetterboxdFilmWatch, resolveFilmSlug } from '@/lib/providers/letterboxd/watched';
 import {
   getListsPage,
   getListFilmsPage,
@@ -37,92 +28,19 @@ import {
   type LetterboxdListKind,
   type LetterboxdListFilmsPage,
 } from '@/lib/providers/letterboxd/lists';
-import {
-  getLetterboxdUserscriptEditFetch,
-  getLetterboxdUserscriptFetch,
-  getLetterboxdUserscriptWatchlistFetch,
-  getLetterboxdUserscriptListLikeFetch,
-  getLetterboxdUserscriptListMembershipFetch,
-  getLetterboxdUserscriptListCreateFetch,
-  getLetterboxdUserscriptListRenameFetch,
-} from '@/lib/providers/letterboxd/userscript-bridge';
 import { getUserTags, type LetterboxdTag } from '@/lib/providers/letterboxd/tags';
-import {
-  getLetterboxdEditWebFetch,
-  getLetterboxdWatchlistWebFetch,
-  getLetterboxdWebFetch,
-  getLetterboxdListLikeWebFetch,
-  getLetterboxdListCreateFetch,
-  getLetterboxdListRenameFetch,
-  getLetterboxdListMembershipFetch,
-} from '@/lib/providers/letterboxd/webview-bridge';
-import {
-  checkUsernameExists,
-  getWatchlist,
-  getWatchlistPage,
-  WATCHLIST_PAGE_SIZE,
-} from '@/lib/providers/letterboxd/watchlist';
+import { checkUsernameExists } from '@/lib/providers/letterboxd/watchlist';
 import { Provider } from '@/lib/providers/types';
-import { getLetterboxdSession, getLetterboxdUsername } from '@/state/session/letterboxd';
+import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { useConnectedProviders } from '@/state/session';
-import { tmdbToken, useTmdbToken } from '@/state/session/tmdb-token';
+import { useTmdbToken } from '@/state/session/tmdb-token';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import { cachedTmdbMovieIdByTitle } from './mapping';
-import { tmdbDeps, tmdbQueryKeys } from './tmdb';
 import { isRetryable } from './query-client';
+import { letterboxdDeps, letterboxdWebProxyFetch } from '@/state/deps';
+import { appDeps, appEnv, toPagesQuery, toQuery } from '@/state/env';
 
-/**
- * The web read transport (plan 0018): letterboxd.com sends no CORS headers, so
- * the browser can't call it directly — web reads hit the same-origin Worker
- * proxy (`/api/letterboxd/*`), which relays allowlisted public GET pages
- * server-side. The provider lib keeps building upstream URLs; the rewrite to
- * the proxy prefix lives entirely behind this injected fetch, so native
- * (nitro-fetch direct) and the lib code are untouched.
- */
-const letterboxdWebProxyFetch: HttpFetch = (input, init) => {
-  const url = String(input);
-  if (!url.startsWith(LETTERBOXD_BASE_URL)) {
-    // The lib only ever builds LETTERBOXD_BASE_URL URLs; anything else is a bug
-    // at the call site, not something to relay.
-    return Promise.reject(new Error(`unexpected Letterboxd URL: ${url}`));
-  }
-  return fetch(`${LETTERBOXD_WEB_PROXY_BASE_URL}${url.slice(LETTERBOXD_BASE_URL.length)}`, init);
-};
-
-/**
- * Real dependency wiring for Letterboxd effects — same state → lib/providers
- * arrow as `traktDeps()`: the username (reads) and the captured web session
- * (writes) live here in state, injected into the provider lib. `webFetch` is
- * the authenticated-WebView write transport (native only; `undefined` on web
- * or when no WebView is mounted), since replayed cookies don't authenticate at
- * Letterboxd's origin (plan 0012). On web, `userscriptFetch` hands the write to
- * Tampermonkey in the user's normal browser session without capturing cookies.
- */
-export function letterboxdDeps(): LetterboxdDeps {
-  return {
-    fetch: process.env.EXPO_OS === 'web' ? letterboxdWebProxyFetch : httpFetch,
-    username: getLetterboxdUsername(),
-    session: getLetterboxdSession(),
-    webFetch: getLetterboxdWebFetch(),
-    userscriptFetch: getLetterboxdUserscriptFetch(getLetterboxdUsername()),
-    editWebFetch: getLetterboxdEditWebFetch(),
-    userscriptEditFetch: getLetterboxdUserscriptEditFetch(getLetterboxdUsername()),
-    userscriptWatchlistFetch: getLetterboxdUserscriptWatchlistFetch(getLetterboxdUsername()),
-    watchlistWebFetch: getLetterboxdWatchlistWebFetch(),
-    listMembershipFetch:
-      getLetterboxdUserscriptListMembershipFetch(getLetterboxdUsername()) ??
-      getLetterboxdListMembershipFetch(),
-    listCreateFetch:
-      getLetterboxdUserscriptListCreateFetch(getLetterboxdUsername()) ??
-      getLetterboxdListCreateFetch(),
-    listRenameFetch:
-      getLetterboxdUserscriptListRenameFetch(getLetterboxdUsername()) ??
-      getLetterboxdListRenameFetch(),
-    listLikeWebFetch: getLetterboxdListLikeWebFetch(),
-    userscriptListLikeFetch: getLetterboxdUserscriptListLikeFetch(getLetterboxdUsername()),
-  };
-}
+export { letterboxdDeps };
 
 /**
  * Connect-time username validation at the Effect boundary. Native hits the RSS
@@ -134,48 +52,7 @@ export function validateLetterboxdUsername(username: string): Promise<boolean> {
   return Effect.runPromise(checkUsernameExists({ fetch }, username));
 }
 
-export const letterboxdQueryKeys = {
-  all: [Provider.Letterboxd] as const,
-  film: (slug: string) => [...letterboxdQueryKeys.all, 'film', slug] as const,
-  slug: (tmdbId: number) => [...letterboxdQueryKeys.all, 'slug', tmdbId] as const,
-  filmWatchesRoot: () => [...letterboxdQueryKeys.all, 'film-watch'] as const,
-  diaryRoot: () => [...letterboxdQueryKeys.all, 'diary'] as const,
-  diary: (username: string) => [...letterboxdQueryKeys.diaryRoot(), username] as const,
-  // An item with neither id never fetches, but its own id keeps a list of them
-  // (an AniList season) from sharing one key in `useQueries`.
-  filmWatch: (username: string, item: NormalizedMediaItem) =>
-    [
-      ...letterboxdQueryKeys.filmWatchesRoot(),
-      username,
-      item.externalIds.letterboxd ?? null,
-      item.externalIds.letterboxd == null ? (item.externalIds.tmdb ?? item.id) : null,
-    ] as const,
-  watchlist: (username: string) => [...letterboxdQueryKeys.all, 'watchlist', username] as const,
-  /** The paginated "View all" grid — a separate entry from the feed row's
-   *  single-page key so refetching one never discards the other's pages. */
-  watchlistPages: (username: string) =>
-    [...letterboxdQueryKeys.all, 'watchlist-pages', username] as const,
-  /**
-   * The member's public tag vocabulary (`/{user}/tags/`) — the log sheet's tag
-   * suggestions. Keyed by username so reconnecting as a different account never
-   * suggests the prior account's tags.
-   */
-  tags: (username: string) => [...letterboxdQueryKeys.all, 'tags', username] as const,
-  listLike: (username: string, owner: string, slug: string) =>
-    [
-      ...letterboxdQueryKeys.all,
-      'list-like',
-      username.toLowerCase(),
-      owner.toLowerCase(),
-      slug,
-    ] as const,
-  listsRoot: () => [...letterboxdQueryKeys.all, 'lists'] as const,
-  lists: (username: string, kind: LetterboxdListKind) =>
-    [...letterboxdQueryKeys.listsRoot(), username, kind] as const,
-  listFilmsRoot: () => [...letterboxdQueryKeys.all, 'list-films'] as const,
-  listFilms: (owner: string, slug: string) =>
-    [...letterboxdQueryKeys.listFilmsRoot(), owner, slug] as const,
-};
+export { letterboxdQueryKeys };
 
 /**
  * A failed constructed CDN URL recovers its poster from the film identity read,
@@ -304,34 +181,12 @@ export function findInLetterboxdListsCache(queryClient: QueryClient, id: string)
     .find((item) => item.id === id);
 }
 
-/** Public film pages resolve cold links and cached entries on every platform. Persisted, so rows don't refetch them per cold start. */
 export function letterboxdFilmQuery(slug: string | null, hasTmdb: boolean) {
   return {
-    queryKey: [...letterboxdQueryKeys.film(slug ?? ''), hasTmdb],
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      Effect.runPromise(
-        getFilmItem(
-          { fetch: letterboxdDeps().fetch, tmdb: hasTmdb ? tmdbDeps() : null },
-          slug ?? '',
-        ),
-        { signal },
-      ),
+    ...toQuery(letterboxdFilmRead(appDeps, slug ?? '', hasTmdb)),
     enabled: slug != null,
-    // Identity never churns; only the Letterboxd average drifts, and a day is
-    // the persisted snapshot's lifetime anyway.
-    staleTime: 24 * 60 * 60_000,
-    retry: false,
     throwOnError: false,
   };
-}
-
-/** A film's page identity for the log path: null on any failure but a cancel, so the caller falls back. */
-export function cachedLetterboxdFilm(queryClient: QueryClient, slug: string) {
-  const { queryKey, queryFn, staleTime, retry } = letterboxdFilmQuery(slug, tmdbToken() !== '');
-  return queryClient.fetchQuery({ queryKey, queryFn, staleTime, retry }).catch((error: unknown) => {
-    if (isCancelledError(error)) throw error;
-    return null;
-  });
 }
 
 export function useLetterboxdFilmQuery(slug: string | null, active = true) {
@@ -344,64 +199,23 @@ export function useSuspenseLetterboxdFilmQuery(slug: string) {
   return useSuspenseQuery({ queryKey, queryFn, staleTime, retry });
 }
 
-/** A film's slug, from its TMDB id, for an item that arrived without one. Null when Letterboxd lacks the film. */
-function letterboxdSlugQuery(tmdbId: number) {
-  return {
-    queryKey: letterboxdQueryKeys.slug(tmdbId),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      Effect.runPromise(resolveFilmSlug(letterboxdDeps(), tmdbId), { signal }),
-    // A film's slug doesn't change, and invalidateAfterLog reads it after the
-    // watch query that fetched it has unsubscribed.
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
-    retry: false,
-  };
-}
-
 export function useSuspenseLetterboxdSlugQuery(tmdbId: number) {
-  return useSuspenseQuery(letterboxdSlugQuery(tmdbId));
+  return useSuspenseQuery(toQuery(letterboxdSlugRead(appDeps, tmdbId)));
 }
 
 /** Account-keyed watches are independent of the public film identity cache. */
-export function letterboxdFilmWatchQuery(username: string | null, item: NormalizedMediaItem) {
+export function letterboxdFilmWatchQuery(
+  queryClient: QueryClient,
+  username: string | null,
+  item: NormalizedMediaItem,
+) {
   const filmLike = item.type === 'MOVIE' || item.isFilm === true;
   return {
-    queryKey: letterboxdQueryKeys.filmWatch(username ?? '', item),
-    queryFn: async ({ client, signal }: { client: QueryClient; signal: AbortSignal }) => {
-      const tmdb = item.externalIds.tmdb;
-      let slug = item.externalIds.letterboxd ?? null;
-      signal.throwIfAborted();
-      if (slug == null && tmdb != null) {
-        const options = letterboxdSlugQuery(tmdb);
-        // The last watch consumer leaving cancels the shared identity lookup.
-        const observer = new QueryObserver(client, options);
-        const unsubscribe = observer.subscribe(() => {});
-        signal.addEventListener('abort', unsubscribe, { once: true });
-        try {
-          slug = await client.fetchQuery(options);
-        } finally {
-          signal.removeEventListener('abort', unsubscribe);
-          unsubscribe();
-        }
-      }
-      signal.throwIfAborted();
-      if (slug == null) return null;
-      return Effect.runPromise(
-        getLetterboxdFilmWatch(
-          { ...letterboxdDeps(), username },
-          { ...item, externalIds: { ...item.externalIds, letterboxd: slug } },
-        ),
-        { signal },
-      );
-    },
+    ...toQuery(letterboxdFilmWatchRead(appEnv(queryClient), username, item)),
     enabled:
       username != null &&
       filmLike &&
       (item.externalIds.letterboxd != null || item.externalIds.tmdb != null),
-    // A Shinobu log invalidates these (useLogMedia); this only bounds how long
-    // a log made on letterboxd.com itself takes to show.
-    staleTime: 60 * 60_000,
-    retry: false,
     throwOnError: false,
   };
 }
@@ -467,87 +281,9 @@ export function useLetterboxdWatchlistPagesQuery() {
 }
 
 export function letterboxdWatchlistOptions(username: string) {
-  return {
-    queryKey: letterboxdQueryKeys.watchlist(username),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      Effect.runPromise(getWatchlist(letterboxdDeps()), { signal }),
-    staleTime: WATCHLIST_STALE_MS,
-  };
+  return toQuery(letterboxdWatchlistRead(appDeps, username));
 }
 
-/**
- * The paginated watchlist, shared by the grid and the merged gather. Page 1
- * reads through the single-page entry, so home scrapes it once rather than
- * once per key; invalidating the grid therefore names both keys.
- */
 export function letterboxdWatchlistPagesOptions(queryClient: QueryClient, username: string) {
-  return infiniteQueryOptions({
-    queryKey: letterboxdQueryKeys.watchlistPages(username),
-    queryFn: ({ pageParam, signal }) =>
-      pageParam === 1
-        ? queryClient.fetchQuery(letterboxdWatchlistOptions(username))
-        : Effect.runPromise(getWatchlistPage(letterboxdDeps(), { page: pageParam }), { signal }),
-    initialPageParam: 1,
-    getNextPageParam: (lastPage: NormalizedMediaItem[], _pages, lastPageParam) =>
-      lastPage.length < WATCHLIST_PAGE_SIZE ? undefined : lastPageParam + 1,
-  });
-}
-
-/**
- * A watchlist changes when the user adds a film, which they do from Letterboxd
- * itself — the same slow-moving-personal-row window the home feed uses for its
- * catalogue slots. This read shares its cache entry with the Letterboxd
- * watchlist feed row, so on the home screen the scrape behind Up Next's
- * Letterboxd releases has usually already happened.
- */
-const WATCHLIST_STALE_MS = 15 * 60_000;
-
-/**
- * A film's release dates only move when a studio moves them, so the catalogue
- * read rides the feed's stale window rather than refetching per gather
- * (`CATALOGUE_STALE_MS` in `use-unified-feed.ts` — deliberately re-stated here
- * rather than imported, since that module imports *this* one).
- */
-const CATALOGUE_STALE_MS = 15 * 60_000;
-
-/**
- * Resolve watchlist films by title and year, then read TMDB release dates. The year gate keeps
- * a same-title film from supplying the wrong releases.
- */
-function resolveWatchlistFilm(queryClient: QueryClient): ResolveWatchlistFilm {
-  return async (film) => {
-    const tmdbId =
-      film.externalIds.tmdb ??
-      (await cachedTmdbMovieIdByTitle(queryClient, {
-        title: film.title,
-        year: film.year,
-      }));
-    if (tmdbId == null) return null;
-
-    const catalogue = await queryClient.fetchQuery({
-      queryKey: tmdbQueryKeys.catalogue('movie', tmdbId),
-      queryFn: ({ signal }) =>
-        Effect.runPromise(getMediaCatalogue(tmdbDeps(), { kind: 'movie', tmdbId }), { signal }),
-      staleTime: CATALOGUE_STALE_MS,
-    });
-    return mergeCatalogueMetadata(film, catalogue.catalogue);
-  };
-}
-
-/**
- * Resolve only the newest Letterboxd watchlist page, filtering by year and capping the fan-out
- * before requesting metadata.
- */
-export function fetchLetterboxdReleaseInputs(
-  queryClient: QueryClient,
-  now: Date,
-): Promise<ReleaseUpNextInput[]> {
-  const username = getLetterboxdUsername() ?? '';
-  if (username === '' || tmdbToken() === '') return Promise.resolve([]);
-
-  return queryClient
-    .fetchQuery(letterboxdWatchlistOptions(username))
-    .then((films: NormalizedMediaItem[]) =>
-      letterboxdReleaseInputs(films, now, resolveWatchlistFilm(queryClient)),
-    );
+  return toPagesQuery(letterboxdWatchlistPages(appEnv(queryClient), username));
 }
