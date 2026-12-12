@@ -127,7 +127,7 @@ test('a Letterboxd confirmation reaches only its diary adapter, and a film the m
 
   const { connectLetterboxd } = await import('@/state/session/letterboxd');
   const { letterboxdFilmWatchQuery } = await import('@/state/queries/letterboxd');
-  connectLetterboxd('glptest');
+  connectLetterboxd('member');
   const item: NormalizedMediaItem = {
     id: 'letterboxd-inception',
     title: 'Inception',
@@ -139,7 +139,7 @@ test('a Letterboxd confirmation reaches only its diary adapter, and a film the m
     externalIds: { letterboxd: 'inception' },
   };
   const queryClient = client();
-  queryClient.setQueryData(letterboxdFilmWatchQuery(queryClient, 'glptest', item).queryKey, {
+  queryClient.setQueryData(letterboxdFilmWatchQuery(queryClient, 'member', item).queryKey, {
     ...item,
     currentProgress: 1,
   });

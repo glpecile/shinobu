@@ -164,7 +164,7 @@ const planLogWrite = (queryClient: QueryClient, ...rest: PlanArgs) =>
 const { fanOutLog } = await import('@/lib/core/log/fan-out');
 const { setProviderSession } = await import('@/state/session/tokens');
 setProviderSession('serializd', { accessToken: 'tok', username: 'glp' });
-setProviderSession('letterboxd', { accessToken: '', username: 'glptest' });
+setProviderSession('letterboxd', { accessToken: '', username: 'member' });
 
 type P = 'trakt' | 'anilist' | 'simkl' | 'serializd' | 'letterboxd' | 'hardcover';
 const PROVIDERS: readonly P[] = [
