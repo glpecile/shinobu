@@ -9,6 +9,7 @@ import {
   likedOn,
   movedInstant,
   nativeLogId,
+  noonInstant,
   providerEdit,
   remoteProviders,
   simklEpisode,
@@ -66,6 +67,12 @@ test('movedInstant keeps the local time on the new day, capped at now', () => {
   );
 });
 
+test('noonInstant is local noon on the day, capped at now', () => {
+  const now = new Date(2026, 11, 9, 9, 0, 0);
+  expect(noonInstant('2026-11-25', now)).toBe(new Date(2026, 10, 25, 12).toISOString());
+  expect(noonInstant('2026-12-09', now)).toBe(now.toISOString());
+});
+
 test('an edit goes only to providers that hold the log and keep it remotely', () => {
   expect(
     editTargets(
@@ -76,7 +83,7 @@ test('an edit goes only to providers that hold the log and keep it remotely', ()
         log({ id: 'letterboxd-letterboxd-watch-7', provider: 'letterboxd' }),
       ]),
     ),
-  ).toEqual(['trakt', 'letterboxd']);
+  ).toEqual(['trakt', 'hardcover', 'letterboxd']);
 
   const film = { ...item, isFilm: true };
   expect(isDeviceOnly(log({ id: 'anilist-1', provider: 'anilist', item: film }))).toBe(false);

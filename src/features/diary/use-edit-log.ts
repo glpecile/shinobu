@@ -4,6 +4,7 @@ import * as Effect from 'effect/Effect';
 import { runProviderWrites, type ProviderWriteReport } from '@/features/log-media/fan-out';
 import { invalidateAfterLog, queueSimklDateEdit } from '@/features/log-media/use-log-media';
 import { setAniListCompletedAt } from '@/lib/providers/anilist/writes';
+import { editHardcoverJournalDate } from '@/lib/providers/hardcover/writes';
 import { editLetterboxdLog } from '@/lib/providers/letterboxd/writes';
 import { editSerializdLog } from '@/lib/providers/serializd/writes';
 import { editTraktPlay } from '@/lib/providers/trakt/writes';
@@ -16,6 +17,7 @@ import {
 } from '@/lib/providers/types';
 import { setDiaryDate } from '@/state/prefs/diary-dates';
 import { anilistDeps } from '@/state/queries/anilist';
+import { hardcoverDeps } from '@/state/queries/hardcover';
 import { DIARY_QUERY_ROOT } from '@/state/queries/diary-pages';
 import { letterboxdDeps, letterboxdQueryKeys } from '@/state/queries/letterboxd';
 import { serializdDeps } from '@/state/queries/serializd';
@@ -25,6 +27,7 @@ import { traktDeps } from '@/state/queries/trakt';
 import {
   isDeviceOnly,
   nativeLogId,
+  noonInstant,
   providerEdit,
   remoteProviders,
   simklEpisode,
@@ -73,6 +76,13 @@ const EDITORS: Partial<
     }
     setDiaryDate(log.id, watchedAt);
     return OK;
+  },
+  [Provider.Hardcover]: async ({ log, watchedAt, day }) => {
+    if (watchedAt == null) return OK;
+    const journalId = nativeLogId(log) ?? missingId(Provider.Hardcover);
+    return Effect.runPromise(
+      editHardcoverJournalDate(hardcoverDeps(), journalId, noonInstant(day, new Date())),
+    );
   },
   [Provider.Serializd]: async (edit) => {
     const reviewId = nativeLogId(edit.log) ?? missingId(Provider.Serializd);
