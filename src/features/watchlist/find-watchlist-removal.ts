@@ -1,9 +1,9 @@
 import type { NormalizedMediaItem } from '@/types/media';
 import type { ProviderId } from '@/lib/providers/types';
-import type { ProviderFailure } from '@/state/queries/settle';
+import type { ProviderFailure } from '@/lib/core/settle';
 
-import { computeWatchlist, watchlistMergeKeys } from './compute';
-import type { WatchlistEntry, WatchlistInputs } from './types';
+import { computeWatchlist, watchlistMergeKeys } from '@/lib/core/watchlist/compute';
+import type { WatchlistEntry, WatchlistInputs } from '@/lib/core/watchlist/types';
 
 export interface WatchlistRemovalTarget {
   entry: WatchlistEntry;

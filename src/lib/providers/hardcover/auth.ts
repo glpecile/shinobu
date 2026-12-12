@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect';
 import type * as Result from 'effect/Result';
 import * as Schema from 'effect/Schema';
 
+import type { AuthFlowStore } from '@/lib/providers/auth-flow';
 import {
   ProviderAuthError,
   ProviderDecodeError,
@@ -14,7 +15,6 @@ import { optionalNullable } from '@/lib/providers/schema';
 import type { TokenStore } from '@/lib/providers/token-store';
 import { Provider } from '@/lib/providers/types';
 import type { ProviderSession } from '@/types/session';
-import { clearHardcoverAuthFlow, getHardcoverAuthFlow } from './auth-flow';
 import {
   HARDCOVER_ISSUER,
   HARDCOVER_REVOKE_URL,
@@ -135,10 +135,11 @@ function tokenGrant(
  */
 export function exchangeHardcoverCode(
   deps: HardcoverDeps,
+  flows: AuthFlowStore,
   params: { code: string; state: string; iss: string | null; redirectUri: string },
 ): Effect.Effect<ProviderSession, ProviderError> {
   return Effect.gen(function* () {
-    const flow = getHardcoverAuthFlow();
+    const flow = flows.get();
     if (flow == null || flow.state !== params.state || params.iss !== HARDCOVER_ISSUER) {
       return yield* new ProviderAuthError({ provider, refreshFailed: false });
     }
@@ -153,7 +154,7 @@ export function exchangeHardcoverCode(
       },
       HARDCOVER_SCOPES,
     );
-  }).pipe(Effect.ensuring(Effect.sync(() => clearHardcoverAuthFlow())));
+  }).pipe(Effect.ensuring(Effect.sync(() => flows.clear())));
 }
 
 const refreshCooldowns = new WeakMap<TokenStore, number>();

@@ -1,27 +1,23 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import { beforeEach, describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { TokenStore } from '@/lib/providers/token-store';
+import type { AuthFlow, AuthFlowStore } from '@/lib/providers/auth-flow';
 import type { ProviderSession } from '@/types/session';
 
-const flowStore = new Map<string, string>();
-mock.module('react-native-mmkv', () => ({
-  createMMKV: () => ({
-    getString: (key: string) => flowStore.get(key),
-    set: (key: string, value: string) => flowStore.set(key, value),
-    remove: (key: string) => flowStore.delete(key),
-  }),
-}));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'challenge',
-}));
+let flow: AuthFlow | null = null;
+const flows: AuthFlowStore = {
+  get: () => flow,
+  set: (next) => {
+    flow = next;
+  },
+  clear: () => {
+    flow = null;
+  },
+};
 
 const { coalescedRefreshSession, exchangeHardcoverCode } = await import('./auth');
 const { beginHardcoverAuthFlow } = await import('./authorize');
-const { getHardcoverAuthFlow } = await import('./auth-flow');
 const { HARDCOVER_GRAPHQL_URL, HARDCOVER_ISSUER, HARDCOVER_SCOPES, HARDCOVER_TOKEN_URL } =
   await import('./config');
 const { hardcoverRequest } = await import('./http');
@@ -91,17 +87,17 @@ function rotatingServer() {
   };
 }
 
-beforeEach(() => flowStore.clear());
+beforeEach(() => flows.clear());
 
 describe('exchangeHardcoverCode', () => {
   test('exchanges the code with the PKCE verifier, and a redirect from another issuer never sends it', async () => {
     const foreign = makeDeps(() => rotated(2), { session: null });
     const foreignUrl = new URL(
-      await beginHardcoverAuthFlow({ clientId: 'cid', redirectUri: REDIRECT }),
+      await beginHardcoverAuthFlow(flows, { clientId: 'cid', redirectUri: REDIRECT }),
     );
     const refused = await Effect.runPromise(
       Effect.result(
-        exchangeHardcoverCode(foreign.deps, {
+        exchangeHardcoverCode(foreign.deps, flows, {
           code: 'code-1',
           state: foreignUrl.searchParams.get('state') ?? '',
           iss: null,
@@ -113,11 +109,13 @@ describe('exchangeHardcoverCode', () => {
     expect(foreign.calls).toHaveLength(0);
 
     const { deps, calls, slot } = makeDeps(() => rotated(2), { session: null });
-    const url = new URL(await beginHardcoverAuthFlow({ clientId: 'cid', redirectUri: REDIRECT }));
-    const flow = getHardcoverAuthFlow();
+    const url = new URL(
+      await beginHardcoverAuthFlow(flows, { clientId: 'cid', redirectUri: REDIRECT }),
+    );
+    const flow = flows.get();
 
     await Effect.runPromise(
-      exchangeHardcoverCode(deps, {
+      exchangeHardcoverCode(deps, flows, {
         code: 'code-1',
         state: url.searchParams.get('state') ?? '',
         iss: HARDCOVER_ISSUER,
@@ -137,7 +135,7 @@ describe('exchangeHardcoverCode', () => {
       refreshToken: 'rt-2',
       scopes: [...HARDCOVER_SCOPES],
     });
-    expect(getHardcoverAuthFlow()).toBeNull();
+    expect(flows.get()).toBeNull();
   });
 });
 

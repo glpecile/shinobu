@@ -100,7 +100,7 @@ function idsFor(item: NormalizedMediaItem): SimklWriteIds | null {
 /**
  * Fold entries for the **same item** (same ids, same `watched_at`) into one
  * `seasons[].episodes[]` list. The write-lock queue (plan 0037,
- * `features/log-media/simkl-write-lock.ts`) hands this adapter one entry per
+ * `lib/core/log/simkl-write-lock.ts`) hands this adapter one entry per
  * coalesced log — five confirms of one show arrive as five entries — and
  * Simkl should see one show with five episodes, not the same show five times.
  * Different `watched_at`s stay apart: Simkl dates a whole item, not an episode.
@@ -551,11 +551,15 @@ export function removeFromSimklWatchlist(
       return skip(destructiveSkipReason(item));
     }
 
-    const response = yield* simklAuthedHttp<SimklHistoryRemoveResponse>(deps, '/sync/history/remove', {
-      method: 'POST',
-      body,
-      grant,
-    });
+    const response = yield* simklAuthedHttp<SimklHistoryRemoveResponse>(
+      deps,
+      '/sync/history/remove',
+      {
+        method: 'POST',
+        body,
+        grant,
+      },
+    );
     if (notFoundCount(response.not_found) > 0) {
       return skip(NOT_FOUND_REASON);
     }

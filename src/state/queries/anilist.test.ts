@@ -2,7 +2,7 @@ import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { afterAll, describe, expect, mock, test } from 'bun:test';
 import { createElement, Suspense, type ReactNode } from 'react';
 
-import { computeUpNext } from '@/features/up-next/compute';
+import { computeUpNext } from '@/lib/core/up-next/compute';
 import type { AniListCurrentEntry } from '@/lib/providers/anilist/normalize';
 
 GlobalRegistrator.register();
@@ -110,14 +110,16 @@ const {
   anilistQueryKeys,
   anilistRelationsQuery,
   fetchAniListSequel,
-  fetchWatchlistAnime,
-  fetchWatchlistManga,
   useAniListEpisodesQuery,
   useSuspenseAniListRelationsQuery,
   useAnimeByIdQuery,
   useAniListEntryStateQuery,
   useSuspenseSeasonalAnimePagesQuery,
 } = await import('./anilist');
+const { watchlistInputs } = await import('@/lib/core/watchlist/inputs');
+const { appEnv, runCore } = await import('@/state/env');
+const planned = async (client: InstanceType<typeof QueryClient>) =>
+  (await runCore(watchlistInputs(appEnv(client), ['anilist']))).inputs.map(({ item }) => item.id);
 const { useSuspenseContinueReadingQuery } = await import('./continue-reading');
 const { setProviderSession, clearProviderSession } = await import('@/state/session/tokens');
 const { createQueryClient } = await import('./query-client');
@@ -278,8 +280,9 @@ describe('the PLANNING gate (anilist-shared-list-query-status-gate.md)', () => {
       };
       const client = new QueryClient();
       client.setQueryData(anilistQueryKeys.currentAnimeEntries(), [planning]);
+      client.setQueryData(anilistQueryKeys.currentMangaEntries(), []);
 
-      expect((await fetchWatchlistAnime(client)).map((e) => e.item.id)).toEqual(['anilist-42']);
+      expect(await planned(client)).toEqual(['anilist-42']);
 
       // 2. Neither Up Next section does — not Continue Watching (it is not
       //    "aired, waiting, one tap away"; nothing has been started) and not
@@ -327,9 +330,8 @@ describe('the PLANNING gate (anilist-shared-list-query-status-gate.md)', () => {
       await waitFor(() =>
         expect(rail.result.current?.map((item) => item.id)).toEqual(['anilist-2', 'anilist-1']),
       );
-      expect((await fetchWatchlistManga(client)).map((planned) => planned.item.id)).toEqual([
-        'anilist-3',
-      ]);
+      client.setQueryData(anilistQueryKeys.currentAnimeEntries(), []);
+      expect(await planned(client)).toEqual(['anilist-3']);
       expect(requests).toBe(2);
       rail.unmount();
       client.clear();

@@ -1,12 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
-import { httpFetch } from '@/lib/http/client';
+import { traktQueryKeys } from '@/lib/core/query-keys';
 import { Provider } from '@/lib/providers/types';
-import { SEARCH_QUERY_ROOTS } from '@/state/queries/search-cache';
 import { exchangeCodeForSession } from '@/lib/providers/trakt/auth';
-import type { TraktDeps } from '@/lib/providers/trakt/deps';
-import type { TokenStore } from '@/lib/providers/token-store';
 import {
   getMediaImages,
   getShowWatchedProgress,
@@ -20,37 +17,11 @@ import type { NormalizedMediaImages } from '@/lib/providers/trakt/normalize';
 import type { MediaType, NormalizedMediaItem } from '@/types/media';
 import type { ProviderSession } from '@/types/session';
 import { useConnectedProviders } from '@/state/session';
-import {
-  clearProviderSession,
-  connectProviderSession,
-  getProviderSession,
-  setProviderSession,
-} from '@/state/session/tokens';
-import {
-  getClientIdForProvider,
-  getClientSecretForProvider,
-} from '@/state/session/provider-config';
+import { connectProviderSession } from '@/state/session/tokens';
+import { getClientIdForProvider } from '@/state/session/provider-config';
+import { traktDeps, traktTokenStore } from '@/state/deps';
 
-// Trakt refresh coalesces by token-store identity. Keep this object stable across calls.
-const tokenStore: TokenStore = {
-  get: () => getProviderSession(Provider.Trakt),
-  set: (session) => setProviderSession(Provider.Trakt, session),
-  clear: () => clearProviderSession(Provider.Trakt),
-};
-
-/**
- * Real dependency wiring for Trakt effects. Lives in the query layer so the
- * dependency arrow stays state → lib/providers (deps.ts defines the interface,
- * lib/providers never imports state/).
- */
-export function traktDeps(): TraktDeps {
-  return {
-    fetch: httpFetch,
-    tokens: tokenStore,
-    clientId: getClientIdForProvider(Provider.Trakt),
-    clientSecret: getClientSecretForProvider(Provider.Trakt),
-  };
-}
+export { traktDeps };
 
 /**
  * Authorization-code → session exchange, run at the Effect boundary so
@@ -63,58 +34,13 @@ export function exchangeTraktCode(params: {
   redirectUri: string;
 }): Promise<ProviderSession> {
   const tokens = {
-    ...tokenStore,
+    ...traktTokenStore,
     set: (session: ProviderSession) => connectProviderSession(Provider.Trakt, session),
   };
   return Effect.runPromise(exchangeCodeForSession({ ...traktDeps(), tokens }, params));
 }
 
-export const traktQueryKeys = {
-  all: [Provider.Trakt] as const,
-  /** The connected account itself — cached forever; disconnect purges the
-   *  whole `['trakt']` root, so a reconnect as another user can't reuse it. */
-  viewer: () => [...traktQueryKeys.all, 'viewer'] as const,
-  watchedShows: () => [...traktQueryKeys.all, 'watched-shows'] as const,
-  watchedMovies: () => [...traktQueryKeys.all, 'watched-movies'] as const,
-  /** Prefix for every search entry — details/[id] scans this for cache hits.
-   *  Shared root so `search-cache.ts`'s scan can't drift from this key. */
-  searchRoot: () => [...SEARCH_QUERY_ROOTS.trakt],
-  search: (query: string, limit: number) => [...traktQueryKeys.searchRoot(), query, limit] as const,
-  seasons: (traktId: number) => [...traktQueryKeys.all, 'seasons', traktId] as const,
-  showProgress: (traktId: number) => [...traktQueryKeys.all, 'show-progress', traktId] as const,
-  images: (type: MediaType, traktId: number) =>
-    [...traktQueryKeys.all, 'images', type, traktId] as const,
-  item: (type: 'MOVIE' | 'TV' | undefined, traktId: number | null) =>
-    [...traktQueryKeys.all, 'item', type, traktId] as const,
-  /**
-   * One `/calendars/my/*` window (plan 0030). The start date is part of the
-   * key on purpose: it is the user's *local* today, so the cache rolls over at
-   * local midnight instead of serving yesterday's week to whoever left the app
-   * open overnight. `type` is Trakt's own calendar segment.
-   */
-  myCalendar: (type: 'shows' | 'movies' | 'streaming' | 'dvd', startDate: string, days: number) =>
-    [...traktQueryKeys.myCalendarRoot(), type, startDate, days] as const,
-  /**
-   * Prefix over every `/calendars/my/*` window (plan 0031 KTD-5). A write path
-   * cannot know the `startDate`/`days` the key above carries — they are
-   * computed from the user's local today inside `calendarRange()`
-   * (`up-next.ts`) — so naming a per-window key from an invalidation would be
-   * a bug that silently refreshes nothing. Invalidate the prefix instead.
-   */
-  myCalendarRoot: () => [...traktQueryKeys.all, 'my-calendar'] as const,
-  /**
-   * Prefix over every watchlist read, whatever type/sort it was keyed by (plan
-   * 0031 U11) — the same shape, and the same reason, as `myCalendarRoot()`: a
-   * write path knows the item, never the sort the surface happened to request,
-   * so an invalidation names the prefix.
-   */
-  watchlistRoot: () => [...traktQueryKeys.all, 'watchlist'] as const,
-  watchlist: (
-    type: 'all' | 'movies' | 'shows',
-    sortBy: 'rank' | 'added' | 'released' | 'title',
-    sortHow: 'asc' | 'desc',
-  ) => [...traktQueryKeys.watchlistRoot(), type, sortBy, sortHow] as const,
-};
+export { traktQueryKeys };
 
 /** Cold Trakt links need a type: movie and show ID spaces overlap. Public, BYO client ID. */
 export function useTraktItemQuery(traktId: number | null, type?: MediaType) {

@@ -1,4 +1,4 @@
-import type { LogMediaResult } from '@/features/log-media/fan-out';
+import type { LogMediaResult } from '@/lib/core/log/fan-out';
 import { PROVIDERS } from '@/lib/providers/registry';
 import type { ProviderId } from '@/lib/providers/types';
 

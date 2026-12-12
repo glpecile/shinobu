@@ -1,14 +1,14 @@
-import type { QueryClient } from '@tanstack/react-query';
+import * as Effect from 'effect/Effect';
 
-import { enrichExternalIds } from '@/features/log-media/enrich';
-import { currentPlatform } from '@/features/log-media/use-log-targets';
-import type { WatchlistEntry } from '@/features/watchlist/types';
-import { hasLetterboxdUserscript } from '@/lib/providers/letterboxd/userscript-bridge';
+import { enrichExternalIds } from '@/lib/core/enrich';
+import type { ShinobuEnv } from '@/lib/core/env';
+import type { ProviderFailure } from '@/lib/core/settle';
 import { providersForWrite, removalItem, splitWriteTargets } from '@/lib/providers/routing';
 import { Provider, type ProviderId } from '@/lib/providers/types';
-import type { ProviderFailure } from '@/state/queries/settle';
-import { watchlistReadProviders } from '@/state/queries/watchlist';
 import type { NormalizedMediaItem } from '@/types/media';
+
+import { watchlistReadProviders } from './inputs';
+import type { WatchlistEntry } from './types';
 
 export interface UnwatchlistMediaVariables {
   providers?: ProviderId[];
@@ -16,9 +16,10 @@ export interface UnwatchlistMediaVariables {
   destructive?: ProviderId[];
 }
 
-export interface WatchlistRemovePayload {
-  item: NormalizedMediaItem;
-  destructive?: readonly ProviderId[];
+/** What the watchlist read did not answer. A provider named here may hold the entry too. */
+export interface WatchlistReadGaps {
+  errors?: readonly ProviderFailure[];
+  incomplete?: readonly ProviderId[];
 }
 
 export interface WatchlistRemovePlan {
@@ -78,37 +79,30 @@ export function splitWatchlistRemoveTargets(
   };
 }
 
-export async function planWatchlistRemove(
-  queryClient: QueryClient,
+export const planWatchlistRemove = Effect.fnUntraced(function* (
+  env: ShinobuEnv,
   entry: WatchlistEntry,
   connected: readonly ProviderId[],
-  errors: readonly ProviderFailure[] = [],
-  variables: UnwatchlistMediaVariables = {},
-  incomplete: readonly ProviderId[] = [],
-): Promise<WatchlistRemovePlan> {
+  { providers: only, errors = [], incomplete = [] }: UnwatchlistMediaVariables & WatchlistReadGaps,
+): Effect.fn.Return<WatchlistRemovePlan, unknown> {
   const base =
-    entry.item.type === 'BOOK'
-      ? entry.item
-      : await enrichExternalIds(queryClient, entry.item, connected);
-  const platform = currentPlatform();
-
+    entry.item.type === 'BOOK' ? entry.item : yield* enrichExternalIds(env, entry.item, connected);
   const split = splitWatchlistRemoveTargets(
     base,
     entry.sources,
     connected,
-    platform,
+    env.platform,
     errors,
     incomplete,
-    hasLetterboxdUserscript('watchlist-remove'),
+    env.letterboxdUserscript('watchlist-remove'),
   );
-  const only = variables.providers;
   const targets =
     only == null || only.length === 0
       ? split.targets
       : split.targets.filter((provider) => only.includes(provider));
 
   return { item: split.item, targets, manual: split.manual, unknown: split.unknown };
-}
+});
 
 export function shouldOfferWatchlistAdd(
   entry: Pick<WatchlistEntry, 'item' | 'sources'>,

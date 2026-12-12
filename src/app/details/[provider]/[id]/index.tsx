@@ -74,7 +74,7 @@ import {
 } from '@/features/show-seasons';
 import { SuspenseSection } from '@/components/suspense-section';
 import { formatAirDate } from '@/features/episode-details/episode-label';
-import { localDayKey } from '@/features/diary/merge';
+import { localDayKey } from '@/lib/core/diary/merge';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { HardcoverStatus } from '@/lib/providers/hardcover/reads';

@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
-import { runProviderWrites, type ProviderWriteReport } from '@/features/log-media/fan-out';
-import { invalidateAfterLog, queueSimklDateEdit } from '@/features/log-media/use-log-media';
+import { runProviderWrites, type ProviderWriteReport } from '@/lib/core/log/fan-out';
+import { queueSimklDateEdit } from '@/lib/core/log/adapters';
+import { invalidateAfterLog } from '@/features/log-media/use-log-media';
+import { appDeps } from '@/state/env';
 import { setAniListCompletedAt } from '@/lib/providers/anilist/writes';
 import { editHardcoverJournalDate } from '@/lib/providers/hardcover/writes';
 import { editLetterboxdLog } from '@/lib/providers/letterboxd/writes';
@@ -62,7 +64,7 @@ const EDITORS: Partial<
   [Provider.Simkl]: async ({ log, watchedAt }) => {
     if (watchedAt == null) return OK;
     const episode = simklEpisode(log);
-    return queueSimklDateEdit({
+    return queueSimklDateEdit(appDeps, {
       item: log.item,
       watchedAt,
       ...(episode != null ? { episode } : {}),

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
 import { groupDayEntries, groupLabel, soloGroup } from './group';
-import type { UpNextEntry } from './types';
+import type { UpNextEntry } from '@/lib/core/up-next/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 function item(id: string, title = 'Batman: Caped Crusader'): NormalizedMediaItem {

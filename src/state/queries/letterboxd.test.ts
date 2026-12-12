@@ -4,7 +4,7 @@ import {
   QueryClientProvider,
   QueryObserver,
 } from '@tanstack/react-query';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, setSystemTime, test } from 'bun:test';
 import { createElement, Suspense } from 'react';
 import { renderToString } from 'react-dom/server';
 
@@ -32,16 +32,6 @@ mock.module('@/lib/http/client', () => ({
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
-// `./letterboxd` imports `./mapping`, which imports `./simkl` (plan 0034 U7),
-// whose auth re-export reaches expo-crypto — mirror the surface it consumes
-// instead of loading the whole expo package under bun (the
-// `state/queries/simkl.test.ts` pattern).
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
 
 // The TMDB token read is gated on `isServer()` (`typeof window === 'undefined'`)
 // and bun has no
@@ -56,7 +46,6 @@ afterAll(() => {
 });
 
 const {
-  fetchLetterboxdReleaseInputs,
   findInLetterboxdListsCache,
   letterboxdQueryKeys,
   letterboxdFilmQuery,
@@ -66,6 +55,9 @@ const {
   useSuspenseLetterboxdListsQuery,
   useSuspenseLetterboxdListFilmsQuery,
 } = await import('./letterboxd');
+const { upNextInputs } = await import('@/lib/core/up-next/inputs');
+const { appEnv, runCore } = await import('@/state/env');
+const upNextOf = (client: QueryClient) => runCore(upNextInputs(appEnv(client), ['letterboxd']));
 // Written through the session layer's own setters rather than into the map
 // above: `mock.module` is process-wide and the last registration wins, so
 // `tokens.ts` may well have captured another suite's fake MMKV. Going through
@@ -236,7 +228,7 @@ test('blocked list reads settle inline without retrying on remount, and an expli
  * import rather than a `fetchQuery` key, and other suites replace that module
  * process-wide. Pre-supplying the id isolates what *this* layer owns — the
  * filter, the catalogue read and the query keys — while the year-gated matching
- * it would otherwise run is covered in `features/up-next/letterboxd-releases.test.ts`.
+ * it would otherwise run is covered in `lib/core/up-next/letterboxd-releases.test.ts`.
  */
 function film(slug: string, title: string, year?: number, tmdb?: number): NormalizedMediaItem {
   return {
@@ -303,9 +295,10 @@ function fakeClient(scenario: Scenario) {
 }
 
 test('Letterboxd release inputs need a TMDB token, resolve only recent films, and settle failures', async () => {
+  setSystemTime(NOW);
   setProviderSession('letterboxd', { accessToken: '', username: 'cinephile' });
   const tokenless = fakeClient({ watchlist: [film('the-drama', 'The Drama', 2026)] });
-  expect(await fetchLetterboxdReleaseInputs(tokenless.client, NOW)).toEqual([]);
+  expect((await upNextOf(tokenless.client)).releases).toEqual([]);
   expect(tokenless.keys).toEqual([]);
 
   setStoredTmdbToken('tmdb-read-token');
@@ -318,7 +311,7 @@ test('Letterboxd release inputs need a TMDB token, resolve only recent films, an
     ],
     dates: { 1234: { theatrical: '2026-07-31', digital: '2026-09-04' } },
   });
-  const inputs = await fetchLetterboxdReleaseInputs(client, NOW);
+  const inputs = (await upNextOf(client)).releases;
   expect(inputs.map((input) => [input.kind, input.date, input.source])).toEqual([
     ['theatrical', '2026-07-31', 'letterboxd'],
     ['digital', '2026-09-04', 'letterboxd'],
@@ -329,24 +322,23 @@ test('Letterboxd release inputs need a TMDB token, resolve only recent films, an
   expect(keys[0]).toEqual([...letterboxdQueryKeys.watchlist('cinephile')]);
 
   const unmatched = fakeClient({ watchlist: [film('the-odyssey', 'The Odyssey', 2026)] });
-  expect(await fetchLetterboxdReleaseInputs(unmatched.client, NOW)).toEqual([]);
+  expect((await upNextOf(unmatched.client)).releases).toEqual([]);
 
   const partial = fakeClient({
     watchlist: [film('broken', 'Broken', 2026, 1), film('survivor', 'Survivor', 2026, 2)],
     dates: { 2: { theatrical: '2026-08-01' } },
     failingCatalogue: [1],
   });
-  const survivors = await fetchLetterboxdReleaseInputs(partial.client, NOW);
+  const survivors = (await upNextOf(partial.client)).releases;
   expect(survivors).toHaveLength(1);
   expect(survivors[0]?.item.id).toBe('letterboxd-survivor');
   expect(survivors[0]?.item.externalIds.tmdb).toBe(2);
 
-  // Lives here, not in `up-next.test.ts`: `tmdbToken()` memoizes its first client read per process.
-  const { fetchUpNextInputs } = await import('./up-next');
   const failing = fakeClient({ failingWatchlist: true });
-  const upNext = await fetchUpNextInputs(failing.client, ['letterboxd']);
+  const upNext = await upNextOf(failing.client);
   expect(upNext.releases).toEqual([]);
   expect(upNext.errors).toEqual([{ provider: 'letterboxd', message: 'watchlist 429' }]);
+  setSystemTime();
 });
 
 test('list films resolve for details from any page, and confirmed additions stay visible until a refresh', async () => {
@@ -486,7 +478,9 @@ test('cold film identities and watches share a bounded queue that drains and can
       const item = film(slug, slug);
       if (index % 2 === 1) item.externalIds = { tmdb: index + (prefix === 'complete' ? 1 : 1001) };
       unsubscribes.push(
-        new QueryObserver(client, letterboxdFilmWatchQuery('gian', item)).subscribe(() => {}),
+        new QueryObserver(client, letterboxdFilmWatchQuery(client, 'gian', item)).subscribe(
+          () => {},
+        ),
       );
     }
   };
@@ -538,8 +532,8 @@ test('cold film identities and watches share a bounded queue that drains and can
     expect(active).toBe(0);
     pending.length = 0;
     const sharedItem = { ...film('shared', 'Shared'), externalIds: { tmdb: 2001 } };
-    const first = new QueryObserver(client, letterboxdFilmWatchQuery('gian', sharedItem));
-    const second = new QueryObserver(client, letterboxdFilmWatchQuery('other', sharedItem));
+    const first = new QueryObserver(client, letterboxdFilmWatchQuery(client, 'gian', sharedItem));
+    const second = new QueryObserver(client, letterboxdFilmWatchQuery(client, 'other', sharedItem));
     const unsubscribeFirst = first.subscribe(() => {});
     unsubscribes.push(
       unsubscribeFirst,

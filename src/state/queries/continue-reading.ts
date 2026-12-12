@@ -3,12 +3,14 @@ import { useQueryClient, useSuspenseQueries, type QueryKey } from '@tanstack/rea
 import { showBridgedOnce } from '@/lib/providers/reading-bridge';
 import { providersForFeed } from '@/lib/providers/routing';
 import { Provider, type ProviderId } from '@/lib/providers/types';
+import { runCore } from '@/state/env';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { anilistQueryKeys, fetchReadingManga, useMangaListQuery } from './anilist';
 import { fetchHardcoverReading, hardcoverQueryKeys } from './hardcover';
-import { settle, type ProviderContribution } from './settle';
+import { fromPromise } from '@/lib/core/env';
+import { settle, type ProviderContribution } from '@/lib/core/settle';
 
 type Leg = ProviderContribution<NormalizedMediaItem>;
 
@@ -20,7 +22,7 @@ type Leg = ProviderContribution<NormalizedMediaItem>;
  * staleTime, so it costs a request only when the list is stale.
  */
 function leg(provider: ProviderId, queryKey: QueryKey, read: () => Promise<NormalizedMediaItem[]>) {
-  return { queryKey, queryFn: (): Promise<Leg> => settle(provider, read) };
+  return { queryKey, queryFn: (): Promise<Leg> => runCore(settle(provider, fromPromise(read))) };
 }
 
 // Module scope, and only the legs' data: `combine` runs again on every

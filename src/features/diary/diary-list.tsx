@@ -33,6 +33,7 @@ import { useTraktMediaImages } from '@/state/queries/trakt';
 import type { DiaryDay, MergedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
 import { DiaryMonth, DiaryMonthSkeleton } from './diary-activity';
+import { matchesDiaryFormat, type DiaryFormat } from '@/features/diary/format';
 import {
   clusterDayEntries,
   dayKeyForInstant,
@@ -42,13 +43,11 @@ import {
   formatLogTime,
   shortClusterCount,
   summarizeCluster,
-  matchesDiaryFormat,
   summarizeDay,
   type DaySummary,
-  type DiaryFormat,
   type DiaryCluster,
   type DiaryDayParts,
-} from './merge';
+} from '@/lib/core/diary/merge';
 
 const ROW_BODY = 'flex-1 py-1.5 pr-6';
 const POSTER = 'w-9 h-13.5 rounded';
@@ -283,8 +282,7 @@ function RowTrailing({
           {runCount}
         </Text>
       ) : (
-        time != null &&
-        time !== '' && <Text className="text-muted font-sans text-xs">{time}</Text>
+        time != null && time !== '' && <Text className="text-muted font-sans text-xs">{time}</Text>
       )}
       <ProviderMarks providers={providers} />
     </View>
@@ -514,7 +512,11 @@ const SIDE_CALENDAR_MIN_WIDTH = 1024;
 const SIDE_CALENDAR = 'w-104 border-l border-border';
 
 /** `reading` matches the loaded card, so its chapter and book rows hold their place. */
-export function DiaryListSkeleton({ reading }: { reading?: { chapters: boolean; books: boolean } }) {
+export function DiaryListSkeleton({
+  reading,
+}: {
+  reading?: { chapters: boolean; books: boolean };
+}) {
   const wide = useWindowDimensions().width >= SIDE_CALENDAR_MIN_WIDTH;
   return (
     <View className="flex-1 flex-row">

@@ -1,5 +1,5 @@
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
-import type { UpNextEpisode } from '@/features/up-next/types';
+import type { UpNextEpisode } from '@/lib/core/up-next/types';
 import { Provider, type ProviderId, type WriteAdapter } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 

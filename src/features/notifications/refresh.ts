@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { Platform } from 'react-native';
 
-import type { UpNextInputs } from '@/features/up-next/types';
+import type { UpNextInputs } from '@/lib/core/up-next/types';
 import { getMutedNotificationKinds, getNotificationsEnabled } from '@/state/prefs/notifications';
 import { prefsStorage } from '@/state/prefs/storage';
 import { upNextOptions } from '@/state/queries/up-next';

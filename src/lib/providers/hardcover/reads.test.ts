@@ -1,4 +1,4 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import {
@@ -8,10 +8,6 @@ import {
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import type { HardcoverDeps } from './deps';
-
-mock.module('react-native-mmkv', () => ({
-  createMMKV: () => ({ getString: () => undefined, set: () => {}, remove: () => {} }),
-}));
 
 const {
   getAuthor,

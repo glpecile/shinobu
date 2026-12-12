@@ -1,5 +1,5 @@
 import { okReasonOutcomes, splitSkippedOutcomes } from '@/features/log-media/manual-write-links';
-import type { ProviderWriteOutcome } from '@/features/log-media/fan-out';
+import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 import type { ProviderId } from '@/lib/providers/types';
 
 export interface WriteReportLike {

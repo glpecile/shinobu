@@ -10,7 +10,6 @@ import {
   formatLogTime,
   groupDiaryEntries,
   localDayKey,
-  matchesDiaryFormat,
   mergeDiaryEntries,
   shortClusterCount,
   summarizeCluster,
@@ -781,20 +780,6 @@ describe('groupDiaryEntries', () => {
     expect(localDayKey({ watchedAt: '2026-07-20T20:00:00Z' }, 'Asia/Tokyo')).toBe('2026-07-21');
     expect(localDayKey({ watchedAt: 'not-a-date' }, 'UTC')).toBe('not-a-date');
   });
-});
-
-test('matchesDiaryFormat keeps each kind and puts manga and books under Reading', () => {
-  const film = item({ id: 'film' });
-  const series = item({ id: 'tv', type: 'TV' });
-  expect(matchesDiaryFormat(film, 'ALL')).toBe(true);
-  expect(matchesDiaryFormat(film, 'MOVIE')).toBe(true);
-  expect(matchesDiaryFormat(series, 'TV')).toBe(true);
-  expect(matchesDiaryFormat(film, 'TV')).toBe(false);
-  expect(
-    [film, item({ id: 'manga', type: 'MANGA' }), item({ id: 'book', type: 'BOOK' })]
-      .filter((candidate) => matchesDiaryFormat(candidate, 'READING'))
-      .map((candidate) => candidate.id),
-  ).toEqual(['manga', 'book']);
 });
 
 describe('summarizeDay', () => {

@@ -24,7 +24,7 @@ import { LogSheetContent } from '@/features/log-media/session/catch-up-log-sheet
 import { PersonAvatar } from '@/features/person/person-avatar';
 import { creditRoleLine, type PersonCredit } from '@/features/person/person-credit-sheet';
 import { TvCreditLine } from '@/features/person/tv-credit-line';
-import { shouldOfferWatchlistAdd } from '@/features/watchlist-media/remove-targets';
+import { shouldOfferWatchlistAdd } from '@/lib/core/watchlist/remove-targets';
 import { UnwatchlistMediaButton } from '@/features/watchlist-media/unwatchlist-media-button';
 import {
   useWatchlistCtaShown,

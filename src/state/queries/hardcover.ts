@@ -8,12 +8,17 @@ import {
 } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
-import { httpFetch } from '@/lib/http/client';
+import { hardcoverQueryKeys } from '@/lib/core/query-keys';
+import {
+  hardcoverBookEntryRead,
+  hardcoverShelvesRead,
+  hardcoverViewerRead,
+  LIBRARY_STALE_MS,
+} from '@/lib/core/reads';
 import {
   exchangeHardcoverCode as exchangeHardcoverCodeForSession,
   revokeHardcoverSession,
 } from '@/lib/providers/hardcover/auth';
-import type { HardcoverDeps } from '@/lib/providers/hardcover/deps';
 import { getHardcoverListMembership } from '@/lib/providers/hardcover/list-writes';
 import {
   getHardcoverBookLists,
@@ -24,55 +29,24 @@ import {
 import type { HardcoverLibraryEntry } from '@/lib/providers/hardcover/normalize';
 import {
   getAuthor,
-  getBookEntry,
   getBookIdBySlug,
   getBooks,
-  getLibrary,
-  getViewer,
   HardcoverStatus,
   searchBooks,
   type HardcoverAuthorKey,
   type HardcoverBookHit,
 } from '@/lib/providers/hardcover/reads';
-import type { TokenStore } from '@/lib/providers/token-store';
 import { Provider } from '@/lib/providers/types';
-import { getClientIdForProvider } from '@/state/session/provider-config';
-import {
-  clearProviderSession,
-  connectProviderSession,
-  getProviderSession,
-  setProviderSession,
-} from '@/state/session/tokens';
+import { hardcoverAuthFlow } from '@/state/session/auth-flows';
+import { connectProviderSession, getProviderSession } from '@/state/session/tokens';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { ProviderSession } from '@/types/session';
 
 import { SEARCH_MIN_QUERY_LENGTH } from './trakt';
+import { hardcoverDeps, hardcoverTokenStore } from '@/state/deps';
+import { appDeps, toQuery } from '@/state/env';
 
-// One store object for the app: the refresh single-flight is keyed by its identity.
-const tokenStore: TokenStore = {
-  get: () => getProviderSession(Provider.Hardcover),
-  set: (session) => setProviderSession(Provider.Hardcover, session),
-  clear: () => clearProviderSession(Provider.Hardcover),
-};
-
-/**
- * Web Locks where the platform has them, which is every browser Shinobu
- * supports and no native runtime. Session storage on web is `localStorage`,
- * so the tab that waited reads the token the first tab stored.
- */
-const refreshLock: HardcoverDeps['refreshLock'] = (run) =>
-  typeof navigator !== 'undefined' && navigator.locks != null
-    ? (navigator.locks.request('shinobu-hardcover-refresh', run) as ReturnType<typeof run>)
-    : run();
-
-export function hardcoverDeps(): HardcoverDeps {
-  return {
-    fetch: httpFetch,
-    tokens: tokenStore,
-    clientId: getClientIdForProvider(Provider.Hardcover),
-    refreshLock,
-  };
-}
+export { hardcoverDeps };
 
 /** Authorization-code exchange at the Effect boundary. Success stores the session. */
 export function exchangeHardcoverCode(params: {
@@ -82,10 +56,12 @@ export function exchangeHardcoverCode(params: {
   redirectUri: string;
 }): Promise<ProviderSession> {
   const tokens = {
-    ...tokenStore,
+    ...hardcoverTokenStore,
     set: (session: ProviderSession) => connectProviderSession(Provider.Hardcover, session),
   };
-  return Effect.runPromise(exchangeHardcoverCodeForSession({ ...hardcoverDeps(), tokens }, params));
+  return Effect.runPromise(
+    exchangeHardcoverCodeForSession({ ...hardcoverDeps(), tokens }, hardcoverAuthFlow, params),
+  );
 }
 
 /**
@@ -99,26 +75,7 @@ export function revokeHardcover(): void {
   void Effect.runPromise(revokeHardcoverSession(hardcoverDeps(), session)).catch(() => {});
 }
 
-export const hardcoverQueryKeys = {
-  all: [Provider.Hardcover] as const,
-  viewer: () => [...hardcoverQueryKeys.all, 'viewer'] as const,
-  /** Every read of the viewer's library. A log or a reading-list write invalidates this prefix. */
-  libraryRoot: () => [...hardcoverQueryKeys.all, 'library'] as const,
-  bookEntry: (bookId: number) => [...hardcoverQueryKeys.libraryRoot(), 'entry', bookId] as const,
-  shelves: () => [...hardcoverQueryKeys.libraryRoot(), 'shelves'] as const,
-  reading: () => [...hardcoverQueryKeys.libraryRoot(), 'reading'] as const,
-  searchRoot: () => [...hardcoverQueryKeys.all, 'search'] as const,
-  search: (query: string) => [...hardcoverQueryKeys.searchRoot(), query] as const,
-  bookSlug: (slug: string) => [...hardcoverQueryKeys.all, 'book-slug', slug] as const,
-  books: (ids: readonly number[]) => [...hardcoverQueryKeys.all, 'books', ids] as const,
-  author: (key: HardcoverAuthorKey) => [...hardcoverQueryKeys.all, 'author', key] as const,
-  /** Every list index read. A list write invalidates this prefix. */
-  listsRoot: () => [...hardcoverQueryKeys.all, 'lists'] as const,
-  lists: (kind: HardcoverListKind) => [...hardcoverQueryKeys.listsRoot(), kind] as const,
-  listRoot: () => [...hardcoverQueryKeys.all, 'list'] as const,
-  list: (id: number) => [...hardcoverQueryKeys.listRoot(), id] as const,
-  bookLists: (bookId: number) => [...hardcoverQueryKeys.listsRoot(), 'book', bookId] as const,
-};
+export { hardcoverQueryKeys };
 
 /** Catalog records change rarely, and each read costs the per-token budget. */
 const CATALOG_STALE_MS = 24 * 60 * 60_000;
@@ -141,13 +98,8 @@ export function useSuspenseHardcoverAuthorQuery(key: HardcoverAuthorKey) {
   });
 }
 
-/** The viewer's library entry for one book: its status, the read in progress and the page count. */
 export function hardcoverBookEntryQuery(bookId: number) {
-  return {
-    queryKey: hardcoverQueryKeys.bookEntry(bookId),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      Effect.runPromise(getBookEntry(hardcoverDeps(), bookId), { signal }),
-  };
+  return toQuery(hardcoverBookEntryRead(appDeps, bookId));
 }
 
 export function useHardcoverBookEntryQuery(params: {
@@ -166,53 +118,21 @@ export function useHardcoverBookEntryQuery(params: {
  * reads: disconnect purges the `['hardcover']` root.
  */
 export function hardcoverViewerQuery() {
-  return {
-    queryKey: hardcoverQueryKeys.viewer(),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      Effect.runPromise(getViewer(hardcoverDeps()), { signal }),
-    staleTime: Number.POSITIVE_INFINITY,
-    gcTime: Number.POSITIVE_INFINITY,
-  };
+  return toQuery(hardcoverViewerRead(appDeps));
 }
 
 export function useHardcoverViewerQuery(options: { enabled?: boolean } = {}) {
   return useQuery({ ...hardcoverViewerQuery(), enabled: options.enabled });
 }
 
-/**
- * A library changes when the reader changes it, and Shinobu's own writes
- * invalidate `libraryRoot`, so this covers edits on hardcover.app.
- */
-const LIBRARY_STALE_MS = 15 * 60_000;
-
-/** The one library read behind Continue Reading, the reading list and details. */
-function fetchHardcoverShelves(queryClient: QueryClient): Promise<HardcoverLibraryEntry[]> {
-  return queryClient.fetchQuery({
-    queryKey: hardcoverQueryKeys.shelves(),
-    queryFn: ({ signal }) => Effect.runPromise(getLibrary(hardcoverDeps()), { signal }),
-    staleTime: LIBRARY_STALE_MS,
-    // Read through `fetchQuery` only, so no observer keeps it alive. Disconnect
-    // purges the `['hardcover']` root.
-    gcTime: Number.POSITIVE_INFINITY,
-  });
-}
-
 /** Currently Reading books for Continue Reading. */
 export async function fetchHardcoverReading(
   queryClient: QueryClient,
 ): Promise<NormalizedMediaItem[]> {
-  const entries = await fetchHardcoverShelves(queryClient);
+  const entries = await queryClient.fetchQuery(toQuery(hardcoverShelvesRead(appDeps)));
   return entries.flatMap((entry) =>
     entry.statusId === HardcoverStatus.Reading ? [entry.item] : [],
   );
-}
-
-/** Want to Read books for the reading list. Read and Currently Reading books are not on it. */
-export async function fetchHardcoverWantToRead(
-  queryClient: QueryClient,
-): Promise<HardcoverLibraryEntry[]> {
-  const entries = await fetchHardcoverShelves(queryClient);
-  return entries.filter((entry) => entry.statusId === HardcoverStatus.WantToRead);
 }
 
 export function findInHardcoverLibraryCache(

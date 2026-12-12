@@ -17,7 +17,8 @@ import { formatCount } from '@/lib/format-count';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
-import type { DaySummary, DiaryFormat } from './merge';
+import type { DiaryFormat } from '@/features/diary/format';
+import type { DaySummary } from '@/lib/core/diary/merge';
 
 export interface DiaryMonthProps {
   /** `YYYY-MM`. */

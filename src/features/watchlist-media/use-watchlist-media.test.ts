@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import * as Effect from 'effect/Effect';
 
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
@@ -26,26 +27,20 @@ mock.module('@/lib/providers/serializd/transport', () => ({
   serializdFetch: async () => new Response('{}'),
   serializdBaseUrl: 'https://api.test',
 }));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
-}));
-mock.module('@/state/queries/mapping', () => ({
-  cachedAniZipIds: () => Promise.resolve(null),
-  cachedAniListFilmId: () => Promise.resolve(null),
-  cachedAniListIdByTitle: () => Promise.resolve(null),
-  cachedTraktLookup: () => Promise.resolve(null),
-  cachedTraktTextSearch: () => Promise.resolve(null),
-  cachedTmdbMovieIdByTitle: () => Promise.resolve(null),
-  cachedAniZipEpisodeMap: () => Promise.resolve(null),
-  cachedSeasonLayout: () => Promise.resolve(null),
-  cachedAniListPrequel: () => Promise.resolve(null),
-  cachedSimklAnimeIds: () => Promise.resolve(null),
-  cachedTmdbAnimeMatch: () => Promise.resolve(null),
-  cachedAniListLaterCours: () => Promise.resolve([]),
-  cachedTmdbTvIdByTvdb: () => Promise.resolve(null),
+mock.module('@/lib/core/mapping', () => ({
+  cachedAniZipIds: () => Effect.succeed(null),
+  cachedAniListFilmId: () => Effect.succeed(null),
+  cachedAniListIdByTitle: () => Effect.succeed(null),
+  cachedTraktLookup: () => Effect.succeed(null),
+  cachedTraktTextSearch: () => Effect.succeed(null),
+  cachedTmdbMovieIdByTitle: () => Effect.succeed(null),
+  cachedAniZipEpisodeMap: () => Effect.succeed(null),
+  cachedSeasonLayout: () => Effect.succeed(null),
+  cachedAniListPrequel: () => Effect.succeed(null),
+  cachedSimklAnimeIds: () => Effect.succeed(null),
+  cachedTmdbAnimeMatch: () => Effect.succeed(null),
+  cachedAniListLaterCours: () => Effect.succeed([]),
+  cachedTmdbTvIdByTvdb: () => Effect.succeed(null),
 }));
 
 const { runWatchlistWrite } = await import('./use-watchlist-media');

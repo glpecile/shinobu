@@ -1,7 +1,10 @@
-import type { QueryClient } from '@tanstack/react-query';
+import * as Effect from 'effect/Effect';
 
 import { aniZipTmdbKind, type AniZipLookup } from '@/lib/providers/mapping/anizip';
 import { Provider, type ProviderId } from '@/lib/providers/types';
+import type { NormalizedMediaItem } from '@/types/media';
+
+import type { ShinobuEnv } from './env';
 import {
   cachedAniListFilmId,
   cachedAniListIdByTitle,
@@ -11,16 +14,16 @@ import {
   cachedTmdbTvIdByTvdb,
   cachedTraktLookup,
   cachedTraktTextSearch,
-} from '@/state/queries/mapping';
-import { cachedLetterboxdFilm } from '@/state/queries/letterboxd';
-import { cachedReadingBridge } from '@/state/queries/reading-bridge';
-import type { NormalizedMediaItem } from '@/types/media';
+} from './mapping';
+import { cachedLetterboxdFilm } from './reads';
+import { cachedReadingBridge } from './reading-bridge';
 
-export async function enrichExternalIds(
-  queryClient: QueryClient,
+/** The item with every external id the connected providers need to log it. */
+export const enrichExternalIds = Effect.fnUntraced(function* (
+  env: ShinobuEnv,
   item: NormalizedMediaItem,
   connected: readonly ProviderId[],
-): Promise<NormalizedMediaItem> {
+): Effect.fn.Return<NormalizedMediaItem, unknown> {
   if (item.tmdbTvVariant != null) return item;
 
   if (item.type === 'BOOK') {
@@ -31,7 +34,7 @@ export async function enrichExternalIds(
     ) {
       return item;
     }
-    const bridge = await cachedReadingBridge(queryClient, item);
+    const bridge = yield* cachedReadingBridge(env, item);
     if (bridge == null) return item;
     return {
       ...item,
@@ -54,7 +57,7 @@ export async function enrichExternalIds(
     externalIds.imdb == null &&
     connected.some((id) => id !== Provider.Letterboxd)
   ) {
-    const film = await cachedLetterboxdFilm(queryClient, externalIds.letterboxd);
+    const film = yield* cachedLetterboxdFilm(env, externalIds.letterboxd);
     if (film?.tmdbTvVariant != null) return { ...item, tmdbTvVariant: film.tmdbTvVariant };
     if (film?.externalIds.tmdb != null)
       externalIds = { ...externalIds, tmdb: film.externalIds.tmdb };
@@ -68,7 +71,7 @@ export async function enrichExternalIds(
     item.title !== '' &&
     (connected.includes(Provider.Trakt) || connected.includes(Provider.Simkl))
   ) {
-    const found = await cachedTraktTextSearch(queryClient, item.title, item.year);
+    const found = yield* cachedTraktTextSearch(env, item.title, item.year);
     if (found != null) {
       externalIds = {
         ...externalIds,
@@ -91,14 +94,14 @@ export async function enrichExternalIds(
       ((item.isFilm === true || item.totalEpisodes === 1) &&
         connected.includes(Provider.Letterboxd)))
   ) {
-    const anizip = await cachedAniZipIds(queryClient, {
+    const anizip = yield* cachedAniZipIds(env, {
       anilistId: externalIds.anilist,
     });
     // ani.zip lags a new release by days, and Simkl often links it already.
     const simkl =
       anizip?.tvdb != null || anizip?.tmdb != null
         ? null
-        : await cachedSimklAnimeIds(queryClient, { anilist: externalIds.anilist });
+        : yield* cachedSimklAnimeIds(env, { anilist: externalIds.anilist });
     const bridged = simkl?.tvdb != null || simkl?.tmdb != null ? simkl : anizip;
     const isFilm = item.isFilm === true;
     // AniList files many single works as a one-episode OVA, ONA or special;
@@ -112,7 +115,7 @@ export async function enrichExternalIds(
       : fromAniZip && bridged.tmdb != null && aniZipTmdbKind(bridged) === 'movie'
         ? bridged.tmdb
         : bridged?.tvdb == null && bridged?.tmdb == null
-          ? await cachedTmdbAnimeMatch(queryClient, item).then((found) =>
+          ? yield* Effect.map(cachedTmdbAnimeMatch(env, item), (found) =>
               found?.isFilm === true ? found.tmdbId : undefined,
             )
           : undefined;
@@ -122,16 +125,13 @@ export async function enrichExternalIds(
       !fromAniZip || aniZipTmdbKind(bridged) === (isFilm ? 'movie' : 'tv')
         ? bridged?.tmdb
         : undefined;
-    const match =
-      isFilm && bridgedTmdb == null ? await cachedTmdbAnimeMatch(queryClient, item) : null;
+    const match = isFilm && bridgedTmdb == null ? yield* cachedTmdbAnimeMatch(env, item) : null;
     // A film's TVDB id names its parent show, never the film.
     const tvdb = isFilm ? undefined : bridged?.tvdb;
     // ani.zip's themoviedb_id can point to a nonexistent TMDB id (e.g. a sequel cour), so prefer TVDB → TMDB.
     const tmdb =
       match?.tmdbId ??
-      (tvdb != null
-        ? ((await cachedTmdbTvIdByTvdb(queryClient, tvdb)) ?? bridgedTmdb)
-        : bridgedTmdb);
+      (tvdb != null ? ((yield* cachedTmdbTvIdByTvdb(env, tvdb)) ?? bridgedTmdb) : bridgedTmdb);
     // A record's IMDb id names the same work as its TVDB id: a film's only
     // without one, a series' only with one.
     const imdb = (isFilm ? bridged?.tvdb == null : tvdb != null) ? bridged?.imdb : undefined;
@@ -163,7 +163,7 @@ export async function enrichExternalIds(
             ? { source: 'imdb' as const, id: externalIds.imdb }
             : null;
     if (lookup != null) {
-      const found = await cachedTraktLookup(queryClient, { ...lookup, kind });
+      const found = yield* cachedTraktLookup(env, { ...lookup, kind });
       if (found?.externalIds.trakt != null) {
         externalIds = { ...externalIds, trakt: found.externalIds.trakt };
       }
@@ -182,7 +182,7 @@ export async function enrichExternalIds(
           ? { tmdbId: externalIds.tmdb }
           : null;
     if (lookup != null) {
-      const mapped = await cachedAniZipIds(queryClient, lookup);
+      const mapped = yield* cachedAniZipIds(env, lookup);
       // A TMDB lookup also answers for a TV anime that has the movie's number.
       if (
         mapped?.anilist != null &&
@@ -201,7 +201,7 @@ export async function enrichExternalIds(
     item.year != null &&
     connected.includes(Provider.AniList)
   ) {
-    const anilistId = await cachedAniListFilmId(queryClient, {
+    const anilistId = yield* cachedAniListFilmId(env, {
       title: item.title,
       year: item.year,
     });
@@ -215,9 +215,9 @@ export async function enrichExternalIds(
     externalIds.anilist == null &&
     (connected.includes(Provider.AniList) || connected.includes(Provider.Simkl))
   ) {
-    const anilistId = await cachedAniListIdByTitle(queryClient, item);
+    const anilistId = yield* cachedAniListIdByTitle(env, item);
     if (anilistId != null) externalIds = { ...externalIds, anilist: anilistId };
   }
 
   return { ...item, externalIds, ...(filedAsFilm ? { isFilm: true } : {}) };
-}
+});

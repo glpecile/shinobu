@@ -1,5 +1,5 @@
 import type { ProviderId } from '@/lib/providers/types';
-import type { ProviderFailure } from '@/state/queries/settle';
+import type { ProviderFailure } from '@/lib/core/settle';
 import type { NormalizedMediaItem } from '@/types/media';
 
 export interface WatchlistInput {

@@ -11,7 +11,7 @@ import {
   findWatchlistRemoval,
   type WatchlistRemovalTarget,
 } from '@/features/watchlist/find-watchlist-removal';
-import type { WatchlistEntry, WatchlistInputs } from '@/features/watchlist/types';
+import type { WatchlistEntry, WatchlistInputs } from '@/lib/core/watchlist/types';
 import { watchlistSourcesFor } from '@/features/watchlist/use-is-watchlisted';
 import type { WriteReportLike } from '@/features/write-sheet/is-clean-report';
 import { manualWriteReasons } from '@/features/write-sheet/manual-reasons';
@@ -26,7 +26,7 @@ import { PROVIDERS } from '@/lib/providers/registry';
 import type { ProviderId } from '@/lib/providers/types';
 import { toast } from '@/lib/toast';
 import { cachedMangaList } from '@/state/queries/anilist';
-import type { ProviderFailure } from '@/state/queries/settle';
+import type { ProviderFailure } from '@/lib/core/settle';
 import { watchlistQueryKeys } from '@/state/queries/watchlist';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
@@ -46,7 +46,7 @@ import {
   watchlistConfirmLabel,
   watchlistCtaCopy,
 } from './copy';
-import { splitWatchlistRemoveTargets } from './remove-targets';
+import { splitWatchlistRemoveTargets } from '@/lib/core/watchlist/remove-targets';
 import { useWriteTargetsSplit } from './targets';
 import { useIsUnwatchlistPending, useUnwatchlistMedia } from './use-unwatchlist-media';
 import { useIsWatchlistWritePending, useWatchlistMedia } from './use-watchlist-media';

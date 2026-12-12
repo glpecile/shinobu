@@ -5,7 +5,7 @@ import { Platform } from 'react-native';
 import { Button } from '@/components/button';
 import { NativePickerMenu } from '@/components/native-picker-menu';
 import { PickerSheet } from '@/components/picker-sheet';
-import type { DiaryFormat } from '@/features/diary/merge';
+import type { DiaryFormat } from '@/features/diary/format';
 import { useThemeColor } from '@/lib/theme-color';
 
 const ICON: Record<DiaryFormat, ComponentProps<typeof Ionicons>['name']> = {

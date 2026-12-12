@@ -283,13 +283,10 @@ export function isManualWriteTarget(
   capability?: WriteCapability,
   letterboxdUserscript = false,
 ): boolean {
-  if (
-    provider === Provider.Letterboxd &&
-    platform === 'web' &&
-    capability != null &&
-    letterboxdUserscript
-  )
-    return false;
+  if (provider === Provider.Letterboxd) {
+    if (platform === 'ios' || platform === 'android') return false;
+    return !(platform === 'web' && capability != null && letterboxdUserscript);
+  }
   return PROVIDERS[provider].unsupportedWritePlatforms?.includes(platform) ?? false;
 }
 
@@ -356,13 +353,12 @@ export function resolveWriteTargets(
 
 /**
  * Whether a log to `provider` may wait in the pending queue and be sent later
- * with nobody watching. Letterboxd on web has no transport an unattended
- * replay can use.
+ * with nobody watching. Letterboxd needs the native WebView for unattended replay.
  */
 export function canQueueLog(provider: ProviderId, platform: string): boolean {
   switch (provider) {
     case Provider.Letterboxd:
-      return platform !== 'web';
+      return platform === 'ios' || platform === 'android';
     case Provider.Trakt:
     case Provider.AniList:
     case Provider.Simkl:

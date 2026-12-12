@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 import { SHINOBU_NATIVE_REDIRECT_URI, SHINOBU_WEB_DOMAIN } from '@/lib/config';
 
 /**
@@ -26,7 +24,7 @@ function webRedirectUri(): string {
  * local web dev needs a separate dev app's id in `.env.development.local`.
  */
 export function getHardcoverRedirectUri(): string {
-  return Platform.OS === 'web' ? webRedirectUri() : SHINOBU_NATIVE_REDIRECT_URI;
+  return process.env.EXPO_OS === 'web' ? webRedirectUri() : SHINOBU_NATIVE_REDIRECT_URI;
 }
 
 /** The redirect URIs a user's own app lists: native and this web origin. */

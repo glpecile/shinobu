@@ -15,7 +15,7 @@ import type { ProviderId } from '@/lib/providers/types';
 import { useThemeColor } from '@/lib/theme-color';
 
 import { formatWatchlistCount, watchlistFilterOptions, watchlistTotal } from './filter';
-import type { WatchlistEntry } from './types';
+import type { WatchlistEntry } from '@/lib/core/watchlist/types';
 import type { WatchlistView } from '@/state/prefs/watchlist-view';
 
 function FilterPill({

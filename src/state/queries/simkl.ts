@@ -1,62 +1,28 @@
-import {
-  isCancelledError,
-  useQuery,
-  useSuspenseQuery,
-  type FetchQueryOptions,
-  type QueryClient,
-  type QueryKey,
-} from '@tanstack/react-query';
+import { useQuery, useSuspenseQuery, type QueryClient } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 
-import { httpFetch } from '@/lib/http/client';
-import { firstRow, indexLibrary, rowsWith, type LibraryIndex } from '@/lib/media-progress';
+import { simklQueryKeys } from '@/lib/core/query-keys';
+import { simklLibrary, simklLibraryRead } from '@/lib/core/reads';
 import { exchangeSimklCode as exchangeSimklCodeForSession } from '@/lib/providers/simkl/auth';
-import type { SimklDeps } from '@/lib/providers/simkl/deps';
-import { simklEpisodeState } from '@/lib/providers/simkl/episode-state';
-import type {
-  SimklLibrary,
-  SimklLibraryBucket,
-  SimklLibraryEntry,
-  SimklTrendingKind,
-  SimklWatchStatus,
-} from '@/lib/providers/simkl/normalize';
-import { revokeSimklSession } from '@/lib/providers/simkl/session';
 import {
-  getAllItems,
-  getRatings,
-  getUserSettings,
-  ratingsLookup,
-  type SimklCalendarKind,
-  type SimklLookupParams,
-} from '@/lib/providers/simkl/reads';
-import type { TokenStore } from '@/lib/providers/token-store';
+  findLibraryEntry,
+  findLibraryEpisodeState,
+  findLibraryProgress,
+  libraryEpisodeEntries,
+} from '@/lib/providers/simkl/library';
+import type { SimklLibrary } from '@/lib/providers/simkl/normalize';
+import { revokeSimklSession } from '@/lib/providers/simkl/session';
+import { getRatings, getUserSettings, ratingsLookup } from '@/lib/providers/simkl/reads';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { ProviderSession } from '@/types/session';
-import {
-  clearProviderSession,
-  connectProviderSession,
-  getProviderSession,
-  setProviderSession,
-} from '@/state/session/tokens';
-import { getClientIdForProvider } from '@/state/session/provider-config';
+import { connectProviderSession, getProviderSession } from '@/state/session/tokens';
+import { simklAuthFlow } from '@/state/session/auth-flows';
 import { useConnectedProviders } from '@/state/session';
+import { simklDeps, simklTokenStore } from '@/state/deps';
+import { appDeps, appEnv, runCore, toQuery } from '@/state/env';
 
-// Keep the token-store identity stable for auth and MMKV subscriptions.
-const tokenStore: TokenStore = {
-  get: () => getProviderSession(Provider.Simkl),
-  set: (session) => setProviderSession(Provider.Simkl, session),
-  clear: () => clearProviderSession(Provider.Simkl),
-};
-
-/** Simkl API and CDN reads use the same transport on native and web. */
-export function simklDeps(): SimklDeps {
-  return {
-    fetch: httpFetch,
-    tokens: tokenStore,
-    clientId: getClientIdForProvider(Provider.Simkl),
-  };
-}
+export { simklDeps };
 
 export function exchangeSimklCode(params: {
   code: string;
@@ -64,10 +30,12 @@ export function exchangeSimklCode(params: {
   redirectUri: string;
 }): Promise<ProviderSession> {
   const tokens = {
-    ...tokenStore,
+    ...simklTokenStore,
     set: (session: ProviderSession) => connectProviderSession(Provider.Simkl, session),
   };
-  return Effect.runPromise(exchangeSimklCodeForSession({ ...simklDeps(), tokens }, params));
+  return Effect.runPromise(
+    exchangeSimklCodeForSession({ ...simklDeps(), tokens }, simklAuthFlow, params),
+  );
 }
 
 /** Best effort, before disconnect clears the session it needs. */
@@ -77,143 +45,16 @@ export function revokeSimkl(): void {
   void Effect.runPromise(revokeSimklSession(simklDeps(), session)).catch(() => {});
 }
 
-export const simklQueryKeys = {
-  all: [Provider.Simkl] as const,
-  /** The all/all key distinguishes a whole-library snapshot from a single bucket. */
-  allItems: (type?: SimklLibraryBucket, status?: SimklWatchStatus) =>
-    [...simklQueryKeys.allItemsRoot(), type ?? 'all', status ?? 'all'] as const,
-  /**
-   * Prefix over every `allItems` filter — the write-side invalidation target
-   * (plan 0031 KTD-5 precedent, like `traktQueryKeys.watchlistRoot`): a write
-   * can't know which type/status filters a surface has cached, so it names
-   * the prefix instead of guessing arguments.
-   */
-  allItemsRoot: () => [...simklQueryKeys.all, 'all-items'] as const,
-  /** `/sync/activities` — the cheap delta signal that gates `allItems`
-   *  refetches (plan 0034 KTD-5). */
-  activities: () => [...simklQueryKeys.all, 'activities'] as const,
-  calendar: (kind: SimklCalendarKind) => [...simklQueryKeys.all, 'calendar', kind] as const,
-  trending: (kind: SimklTrendingKind, interval?: 'today' | 'week' | 'month') =>
-    [...simklQueryKeys.all, 'trending', kind, interval ?? 'week'] as const,
-  /** The connected account itself — cached forever; disconnect purges the
-   *  whole `['simkl']` root, so a reconnect as another user can't reuse it. */
-  userSettings: () => [...simklQueryKeys.all, 'user-settings'] as const,
-  ratings: (lookup: SimklLookupParams | null) =>
-    [...simklQueryKeys.all, 'ratings', lookup] as const,
-};
-
-/** Writes invalidate the snapshot. Staleness covers edits made elsewhere. */
-const SIMKL_WATCHING_STALE_MS = 15 * 60_000;
+export { simklQueryKeys };
+export { findLibraryEntry, findLibraryEpisodeState, findLibraryProgress, libraryEpisodeEntries };
 
 /**
- * The `watching` snapshot's query options — one definition shared by Up
- * Next's Continue Watching gather (`up-next.ts`) and the details screen's
- * per-show entry hook below, so both ride a single cache entry: per-item
- * `status`, per-episode watched instants, and the server-computed
- * `next_to_watch` pointer with its air instant.
+ * The `watching` snapshot — one cache entry shared by Up Next's Continue
+ * Watching and the details screen: per-item `status`, per-episode watched
+ * instants, and the server-computed `next_to_watch` pointer with its air instant.
  */
 export function simklWatchingLibraryQuery() {
-  return {
-    queryKey: simklQueryKeys.allItems(undefined, 'watching'),
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<SimklLibrary> =>
-      Effect.runPromise(getAllItems(simklDeps(), { status: 'watching' }), { signal }),
-    staleTime: SIMKL_WATCHING_STALE_MS,
-  };
-}
-
-/**
- * The snapshot split into the buckets `findLibraryEntry` searches, each indexed
- * once. TMDB numbers movies and TV in **separate id spaces**, so a movie and a
- * show can legitimately share an id; the buckets keep them apart.
- */
-interface SimklLibraryIndex {
-  films: LibraryIndex<SimklLibraryEntry>;
-  shows: LibraryIndex<SimklLibraryEntry>;
-  animeShows: LibraryIndex<SimklLibraryEntry>;
-}
-
-const entryItem = (entry: SimklLibraryEntry) => entry.item;
-
-// One index per snapshot: every single-item `select` on a details screen reads the same one.
-// Never mutate a cached snapshot in place: the index would go stale. A refetch or
-// `setQueryData` must give a new object.
-const indexes = new WeakMap<SimklLibrary, SimklLibraryIndex>();
-
-function indexSimklLibrary(library: SimklLibrary): SimklLibraryIndex {
-  const known = indexes.get(library);
-  if (known != null) return known;
-  // Anime is in both lists: Simkl files anime films under its anime catalog,
-  // not `movies[]` (the same asymmetry `routing.ts` encodes for writes).
-  const animeShows = library.anime.filter((entry) => entry.item.isFilm !== true);
-  const index = {
-    films: indexLibrary(
-      [...library.movies, ...library.anime.filter((entry) => entry.item.isFilm === true)],
-      entryItem,
-    ),
-    shows: indexLibrary([...library.shows, ...animeShows], entryItem),
-    animeShows: indexLibrary(animeShows, entryItem),
-  };
-  indexes.set(library, index);
-  return index;
-}
-
-export function findLibraryEntry(
-  library: SimklLibrary,
-  item: NormalizedMediaItem,
-): SimklLibraryEntry | null {
-  return findIndexedEntry(indexSimklLibrary(library), item);
-}
-
-function findIndexedEntry(
-  index: SimklLibraryIndex,
-  item: NormalizedMediaItem,
-): SimklLibraryEntry | null {
-  const filmLike = item.type === 'MOVIE' || (item.type === 'ANIME' && item.isFilm === true);
-  const bucket = filmLike ? index.films : index.shows;
-  // Every season of an anime shares the show's TMDB id. Only a Simkl id
-  // identifies the same cour; otherwise a sibling's progress leaks through.
-  const byTmdb = !(item.type === 'ANIME' && !filmLike);
-  return (
-    // oxlint-disable-next-line shinobu/no-provider-literals -- externalIds keys, not provider ids.
-    firstRow(bucket, item, ['simkl']) ??
-    // oxlint-disable-next-line shinobu/no-provider-literals -- externalIds keys, not provider ids.
-    (item.type === 'ANIME' ? firstRow(bucket, item, ['anilist', 'mal']) : undefined) ??
-    (byTmdb ? firstRow(bucket, item, ['tmdb']) : undefined) ??
-    null
-  );
-}
-
-/** TV layouts span cours; ANIME items still resolve only their exact entry. */
-export function libraryEpisodeEntries(library: SimklLibrary, item: NormalizedMediaItem) {
-  const index = indexSimklLibrary(library);
-  const exact = findIndexedEntry(index, item);
-  const tmdbId = item.externalIds.tmdb;
-  const anime =
-    item.type === 'TV' && tmdbId != null
-      ? [...rowsWith(index.animeShows, 'tmdb', tmdbId)].map((row) => index.animeShows.rows[row])
-      : [];
-  return [...(exact == null || anime.includes(exact) ? [] : [exact]), ...anime];
-}
-
-export function findLibraryEpisodeState(library: SimklLibrary, item: NormalizedMediaItem) {
-  const entries = libraryEpisodeEntries(library, item);
-  return entries.length === 0 ? null : simklEpisodeState(entries);
-}
-
-/** Count both cours on a TV page, without counting a parallel TV entry twice. */
-export function findLibraryProgress(
-  library: SimklLibrary,
-  item: NormalizedMediaItem,
-): number | null {
-  const entries = libraryEpisodeEntries(library, item);
-  if (entries.length === 0) return null;
-  const animeProgress = entries
-    .filter((entry) => entry.item.type === 'ANIME')
-    .reduce((count, entry) => count + entry.item.currentProgress, 0);
-  const tvProgress = entries
-    .filter((entry) => entry.item.type !== 'ANIME')
-    .reduce((count, entry) => Math.max(count, entry.item.currentProgress), 0);
-  return Math.max(animeProgress, tvProgress);
+  return toQuery(simklLibraryRead(appDeps, 'watching'));
 }
 
 export function useSimklEpisodeStateQuery(params: {
@@ -227,25 +68,17 @@ export function useSimklEpisodeStateQuery(params: {
   });
 }
 
-/** Reads a library snapshot. When a log cancels the read, it reads again. */
-export async function fetchSimklLibrary<Key extends QueryKey>(
+/** Reads the whole library. When a log cancels the read, it reads again. */
+export function fetchSimklLibrary(
   queryClient: QueryClient,
-  options: FetchQueryOptions<SimklLibrary, Error, SimklLibrary, Key>,
+  options: { staleMs?: number } = {},
 ): Promise<SimklLibrary> {
-  return queryClient.fetchQuery(options).catch((error: unknown) => {
-    if (isCancelledError(error)) return fetchSimklLibrary(queryClient, options);
-    throw error;
-  });
+  return runCore(simklLibrary(appEnv(queryClient), options));
 }
 
 /** All item-level Simkl details share the unfiltered library snapshot. */
 export function simklLibraryQuery() {
-  return {
-    queryKey: simklQueryKeys.allItems(),
-    queryFn: ({ signal }: { signal: AbortSignal }): Promise<SimklLibrary> =>
-      Effect.runPromise(getAllItems(simklDeps(), {}), { signal }),
-    staleTime: SIMKL_WATCHING_STALE_MS,
-  };
+  return toQuery(simklLibraryRead(appDeps));
 }
 
 /**

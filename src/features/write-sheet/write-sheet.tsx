@@ -6,7 +6,7 @@ import { AnimatedView } from '@/components/animated-view';
 import { SectionEnter } from '@/components/section-enter';
 import { Sheet } from '@/components/sheet';
 import { SheetHeader } from '@/components/sheet-header';
-import type { ProviderWriteOutcome } from '@/features/log-media/fan-out';
+import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 import type { ProviderId } from '@/lib/providers/types';
 import { useThemeColor } from '@/lib/theme-color';

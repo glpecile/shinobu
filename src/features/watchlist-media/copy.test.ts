@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 
-import type { ProviderWriteOutcome } from '@/features/log-media/fan-out';
+import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import {

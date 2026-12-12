@@ -6,9 +6,13 @@ import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
 GlobalRegistrator.register();
-afterAll(() => GlobalRegistrator.unregister());
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { renderHook, waitFor } = await import('@testing-library/react');
+const { cleanup, renderHook, waitFor } = await import('@testing-library/react');
+afterAll(async () => {
+  cleanup();
+  await Bun.sleep(0);
+  await GlobalRegistrator.unregister();
+});
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
   createMMKV: () => ({
@@ -21,12 +25,6 @@ mock.module('react-native-mmkv', () => ({
 }));
 mock.module('react-native', () => ({
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
-}));
-mock.module('expo-crypto', () => ({
-  getRandomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
-  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
-  CryptoEncoding: { BASE64: 'base64' },
-  digestStringAsync: async () => 'unused',
 }));
 let providers: ProviderId[] = [];
 mock.module('@/state/session', () => ({

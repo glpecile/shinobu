@@ -46,7 +46,7 @@ import { routes } from '@/lib/routes';
 import { hasUpNextSources, useRefetchUnifiedFeed } from '@/state/queries/use-unified-feed';
 import { continueReadingProviders } from '@/state/queries/continue-reading';
 import { usePrefetchMediaDetails } from '@/state/queries/media-details';
-import { watchlistReadProviders } from '@/state/queries/watchlist';
+import { watchlistReadProviders } from '@/lib/core/watchlist/inputs';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { getSerializdUsername } from '@/state/session/serializd';
 import { useConnectedProviders, useHardcoverListsGranted } from '@/state/session';
@@ -261,7 +261,12 @@ export default function App() {
           name="description"
         />
       </Head>
-      <View className={cn(homeHeaderClassName, process.env.EXPO_OS === 'web' && 'h-auto pt-4 pb-1 md:hidden')}>
+      <View
+        className={cn(
+          homeHeaderClassName,
+          process.env.EXPO_OS === 'web' && 'h-auto pt-4 pb-1 md:hidden',
+        )}
+      >
         <Text className={cn(homeHeaderTitleSize, 'font-display text-foreground tracking-tight')}>
           忍 Shinobu
         </Text>

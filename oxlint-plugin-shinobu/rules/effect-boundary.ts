@@ -1,27 +1,27 @@
 import { defineRule } from '@oxlint/plugins';
 
-const ALLOWED_DIRECTORIES = ['/src/lib/providers/', '/src/lib/http/', '/src/state/queries/'];
-
-const ALLOWED_FILES = [
-  '/src/features/diary/use-edit-log.ts',
-  '/src/features/log-media/use-log-media.ts',
-  '/src/features/watchlist-media/use-watchlist-media.ts',
-  '/src/features/watchlist-media/use-unwatchlist-media.ts',
-  '/src/features/tracking-status/use-tracking-status.ts',
+const ALLOWED_DIRECTORIES = [
+  '/src/lib/core/',
+  '/src/lib/providers/',
+  '/src/lib/http/',
+  '/src/state/queries/',
 ];
+
+const ALLOWED_FILES = ['/src/state/env.ts', '/src/features/diary/use-edit-log.ts'];
 
 export default defineRule({
   meta: {
     type: 'problem',
     docs: {
       description:
-        'Effect stays in lib/providers, lib/http, state/queries and the feature write hooks.',
+        'Effect stays in lib/core, lib/providers, lib/http, state/queries, state/env, the diary edit hook and tests.',
     },
     schema: [],
   },
   create(context) {
     const filename = context.filename.replaceAll('\\', '/');
     if (
+      /\.test\.tsx?$/.test(filename) ||
       ALLOWED_DIRECTORIES.some((directory) => filename.includes(directory)) ||
       ALLOWED_FILES.some((file) => filename.endsWith(file))
     ) {

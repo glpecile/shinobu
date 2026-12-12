@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { LogMediaVariables } from '@/features/log-media/fan-out';
-import { prefetchLogReconcile } from '@/features/log-media/use-log-media';
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
+import { warmLogPlan } from '@/lib/core/log/plan';
 import type { ProviderId } from '@/lib/providers/types';
+import { appEnv, runCore } from '@/state/env';
 import { useConnectedProviders } from '@/state/session';
 
 type ReconcileVariables = Pick<
@@ -22,7 +23,7 @@ export function useLogReconcileQuery(variables: ReconcileVariables, enabled: boo
   return useQuery({
     queryKey: logReconcileQueryKeys.warm(connected, variables),
     queryFn: async () => {
-      await prefetchLogReconcile(queryClient, connected, variables);
+      await runCore(warmLogPlan(appEnv(queryClient), variables, connected)).catch(() => {});
       return null;
     },
     enabled,

@@ -6,7 +6,7 @@ import { useMangaListQuery } from '@/state/queries/anilist';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { findWatchlistRemoval, type WatchlistRemovalTarget } from './find-watchlist-removal';
-import type { WatchlistInputs } from './types';
+import type { WatchlistInputs } from '@/lib/core/watchlist/types';
 
 function subscribeNothing() {
   return () => {};

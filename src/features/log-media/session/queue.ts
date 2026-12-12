@@ -5,7 +5,7 @@ import { hasAired } from '@/lib/time/has-aired';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import type { SimklLibraryEntry } from '@/lib/providers/simkl/normalize';
 import type { TraktShowProgressResult } from '@/lib/providers/trakt/normalize';
-import type { UpNextEpisode, UpNextEpisodeEntry } from '@/features/up-next/types';
+import type { UpNextEpisode, UpNextEpisodeEntry } from '@/lib/core/up-next/types';
 import type { NormalizedEpisode, NormalizedMediaItem } from '@/types/media';
 
 export type CatchUpEpisode = Pick<UpNextEpisode, 'season' | 'number' | 'title'>;

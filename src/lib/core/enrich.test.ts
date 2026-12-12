@@ -1,6 +1,7 @@
-import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, mock, test } from 'bun:test';
+import * as Effect from 'effect/Effect';
 
+import type { ShinobuEnv } from '@/lib/core/env';
 import type { ProviderId } from '@/lib/providers/types';
 import type { AniZipIds } from '@/lib/providers/mapping/anizip';
 import type { NormalizedMediaItem } from '@/types/media';
@@ -19,69 +20,56 @@ const traktLookups: unknown[] = [];
 const simklLookups: unknown[] = [];
 let matchCalls = 0;
 
-mock.module('@/state/queries/mapping', () => ({
+mock.module('@/lib/core/mapping', () => ({
   cachedAniZipIds: (_client: unknown, lookup: unknown) => {
     calls.push(`anizip:${JSON.stringify(lookup)}`);
-    return Promise.resolve(
+    return Effect.succeed(
       anizipBridge ?? (anizipAnilistId == null ? null : { anilist: anizipAnilistId }),
     );
   },
-  cachedTmdbTvIdByTvdb: () => Promise.resolve(tmdbByTvdb),
+  cachedTmdbTvIdByTvdb: () => Effect.succeed(tmdbByTvdb),
   cachedSimklAnimeIds: (_client: unknown, lookup: unknown) => {
     simklLookups.push(lookup);
-    return Promise.resolve(simklIds);
+    return Effect.succeed(simklIds);
   },
   cachedTmdbAnimeMatch: () => {
     matchCalls += 1;
-    return Promise.resolve(tmdbAnimeMatch);
+    return Effect.succeed(tmdbAnimeMatch);
   },
   cachedAniListFilmId: (_client: unknown, params: { title: string; year?: number }) => {
     calls.push(`anilist-film:${params.title}:${params.year ?? 'any'}`);
-    return Promise.resolve(anilistFilmId);
+    return Effect.succeed(anilistFilmId);
   },
   cachedAniListIdByTitle: (_client: unknown, item: NormalizedMediaItem) => {
     calls.push(`anilist-title:${item.title}`);
-    return Promise.resolve(anilistTitleId);
+    return Effect.succeed(anilistTitleId);
   },
   cachedTraktLookup: (_client: unknown, lookup: unknown) => {
     calls.push('trakt-lookup');
     traktLookups.push(lookup);
-    return Promise.resolve(traktLookupResult);
+    return Effect.succeed(traktLookupResult);
   },
   cachedTraktTextSearch: () => {
     calls.push('trakt-search');
-    return Promise.resolve(traktSearchResult);
-  },
-  // Unused here; bun's process-wide mock.module requires every export imported by other test files.
-  cachedTmdbMovieIdByTitle: () => {
-    calls.push('tmdb-movie-search');
-    return Promise.resolve(null);
-  },
-  cachedAniZipEpisodeMap: () => {
-    calls.push('anizip-episodes');
-    return Promise.resolve(null);
-  },
-  cachedSeasonLayout: () => {
-    calls.push('season-layout');
-    return Promise.resolve(null);
+    return Effect.succeed(traktSearchResult);
   },
 }));
 
 let letterboxdFilm: Partial<NormalizedMediaItem> | null = null;
 
-mock.module('@/state/queries/letterboxd', () => ({
+mock.module('@/lib/core/reads', () => ({
   cachedLetterboxdFilm: () => {
     calls.push('letterboxd-film');
-    return Promise.resolve(letterboxdFilm);
+    return Effect.succeed(letterboxdFilm);
   },
 }));
 
 let readingBridge: { anilistId: number; volume: number | null } | null = null;
 
-mock.module('@/state/queries/reading-bridge', () => ({
+mock.module('@/lib/core/reading-bridge', () => ({
   cachedReadingBridge: () => {
     calls.push('reading-bridge');
-    return Promise.resolve(readingBridge);
+    return Effect.succeed(readingBridge);
   },
 }));
 
@@ -103,7 +91,6 @@ function chao(overrides: Partial<NormalizedMediaItem> = {}): NormalizedMediaItem
 }
 
 const ALL: readonly ProviderId[] = ['trakt', 'anilist', 'letterboxd', 'serializd'];
-const client = new QueryClient();
 
 function reset() {
   calls.length = 0;
@@ -124,7 +111,7 @@ function reset() {
 }
 
 const enrich = (item: NormalizedMediaItem, connected: readonly ProviderId[]) =>
-  enrichExternalIds(client, item, connected);
+  Effect.runPromise(enrichExternalIds({} as ShinobuEnv, item, connected));
 
 const idlessFilm = (): NormalizedMediaItem => ({
   id: 'letterboxd-hokum',

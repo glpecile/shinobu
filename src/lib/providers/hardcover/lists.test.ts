@@ -1,12 +1,7 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { HardcoverDeps } from './deps';
-
-// The auth module behind `hardcoverRequest` keeps its PKCE flow in MMKV.
-mock.module('react-native-mmkv', () => ({
-  createMMKV: () => ({ getString: () => undefined, set: () => {}, remove: () => {} }),
-}));
 
 const { getHardcoverBookLists, getHardcoverList, getHardcoverLists } = await import('./lists');
 
