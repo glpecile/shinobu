@@ -5,9 +5,10 @@ Letterboxd, Serializd and Hardcover. Check changes with `bun lint`,
 `bun typecheck` and `bun run test`.
 
 Agents may send Hardcover mutations only from the test account, `glptest`, to
-check a change works. Before the first write, confirm in the app that the
-connected Hardcover account is `glptest`. On any other account, send no Hardcover
-mutation. Automated tests and scripts use a fake `fetch`, never the live API.
+check a change works. Before the first write, confirm the name next to Hardcover
+under "Write to", or in Settings, is `glptest`. On any other account, send no
+Hardcover mutation. Automated tests and scripts use a fake `fetch`, never the
+live API.
 
 Do not add a dependency that does the job of one already installed: a second
 test runner, date library, HTTP client or state store. Use the installed one.
