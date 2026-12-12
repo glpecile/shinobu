@@ -60,6 +60,7 @@ import {
   cachedSimklNumbersMatchAniList,
   cachedTmdbTvIdByTvdb,
 } from '@/state/queries/mapping';
+import { sameProgressItem } from '@/lib/media-progress';
 import { PROVIDERS } from '@/lib/providers/registry';
 import {
   anilistMediaKind,
@@ -89,6 +90,7 @@ import { enrichExternalIds } from './enrich';
 import { removeWatchedFromWatchlist } from './remove-watched-from-watchlist';
 import { currentPlatform } from './use-log-targets';
 import { createAniListWriteQueue } from './anilist-write-queue';
+import { localDay } from '@/features/diary/edit-log';
 import { dayKeyForInstant } from '@/features/diary/merge';
 import { createSimklLogQueue } from './simkl-write-lock';
 import {
@@ -115,6 +117,8 @@ import {
   type LogMediaResult,
   type LogMediaVariables,
   type ProviderWriteOutcome,
+  type ProviderWriteReport,
+  worstWriteOutcome,
 } from './fan-out';
 
 /** Serialize AniList writes to keep two logs from regressing the same progress counter. */
@@ -139,17 +143,23 @@ function anilistProgress({
 const LOG_ADAPTERS: Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>> = {
   // Resolves a ProviderWriteResult itself: a rewatch play Trakt's own
   // "Disable Multiple Plays" setting declines comes back as a reasoned skip.
-  trakt: ({ item, episode, episodes, watchedAt }) =>
+  trakt: ({ item, episode, episodes, watchedAt, watchedAts }) =>
     Effect.runPromise(
       logToTrakt(traktDeps(), item, {
         ...(episode != null ? { episode } : {}),
-        ...(episodes != null ? { episodes } : {}),
+        ...(episodes != null
+          ? {
+              episodes: episodes.map((logged, index) =>
+                watchedAts == null ? logged : { ...logged, watchedAt: watchedAts[index] },
+              ),
+            }
+          : {}),
         ...(watchedAt != null ? { watchedAt } : {}),
       }),
     ),
   // AniList writes entry-relative episodes. Canonical tracker seasons can put a cour's episode
   // on the wrong entry.
-  anilist: ({ item, episode, episodes, entryEpisodes, rewatch, reading }) => {
+  anilist: ({ item, episode, episodes, entryEpisodes, rewatch, reading, watchedAt }) => {
     // A bridged Hardcover book writes its volume, never its page (plan 0117 B5).
     if (item.type === 'BOOK') {
       const volume = item.anilistVolume;
@@ -176,6 +186,7 @@ const LOG_ADAPTERS: Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>>
           logToAniList(anilistDeps(), item, {
             ...(progress != null ? { progress } : {}),
             ...(rewatch === true ? { rewatch: true } : {}),
+            ...(watchedAt != null ? { completedOn: localDay(new Date(watchedAt)) } : {}),
           }),
         ).then(okResult),
       rewatch === true && progress != null && mediaId != null ? `${mediaId}:false` : undefined,
@@ -346,13 +357,47 @@ export function queueSimklDateEdit(edit: SimklDateEdit): Promise<ProviderWriteRe
   return simklLogQueue.log({ edit });
 }
 
+/** One log per watch date of a batch with `watchedAts`, oldest first. */
+function logsByDate({ watchedAts, ...log }: LogMediaVariables): LogMediaVariables[] {
+  if (watchedAts == null) return [log];
+  return [...new Set(watchedAts)].sort().map((watchedAt) => {
+    const onDate = <T>(batch: T[] | undefined) =>
+      batch?.filter((_, index) => watchedAts[index] === watchedAt);
+    return {
+      ...log,
+      watchedAt,
+      episodes: onDate(log.episodes),
+      entryEpisodes: onDate(log.entryEpisodes),
+    };
+  });
+}
+
 export function logAdapters(
   queryClient: QueryClient,
 ): Partial<Record<ProviderId, WriteAdapter<LogMediaVariables>>> {
+  const simkl = simklLogAdapter(queryClient);
+  const serializd = serializdLogAdapter(queryClient);
   return {
     ...LOG_ADAPTERS,
-    simkl: simklLogAdapter(queryClient),
-    serializd: serializdLogAdapter(queryClient),
+    simkl: async (variables) => {
+      const settled = await Promise.allSettled(logsByDate(variables).map(simkl));
+      const failed = settled.find((result) => result.status === 'rejected');
+      if (failed?.status === 'rejected') throw failed.reason;
+      return worstWriteOutcome(
+        settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : [])),
+      );
+    },
+    serializd: async (variables) => {
+      const results: Awaited<ReturnType<typeof serializd>>[] = [];
+      const logs = variables.watchedAts?.map((watchedAt, index) => ({
+        ...variables,
+        watchedAt,
+        episodes: variables.episodes?.slice(index, index + 1),
+        entryEpisodes: variables.entryEpisodes?.slice(index, index + 1),
+      })) ?? [variables];
+      for (const log of logs) results.push(await serializd(log));
+      return worstWriteOutcome(results);
+    },
   };
 }
 
@@ -626,8 +671,7 @@ async function resolveLogPlan(
     );
   }
   if (entryInput == null) {
-    const simklEntryEpisodes =
-      found != null && found !== 'unmapped' ? found.simklEntry : undefined;
+    const simklEntryEpisodes = found != null && found !== 'unmapped' ? found.simklEntry : undefined;
     return {
       item,
       targets,
@@ -755,7 +799,7 @@ async function providerHasWatch(
   provider: ProviderId,
   item: NormalizedMediaItem,
   domains: LogDomains,
-  read: 'cached' | 'fresh' | 'strict' = 'cached',
+  read: 'cached' | 'fresh' | 'strict' | 'required' = 'cached',
   sent?: FirstSend,
 ): Promise<boolean | null> {
   const episodes = domains.canonical;
@@ -847,7 +891,7 @@ async function providerHasWatch(
       }
     }
   } catch (error) {
-    if (read === 'strict' && transientKind(error) != null) throw error;
+    if (read === 'required' || (read === 'strict' && transientKind(error) != null)) throw error;
     return null;
   }
 }
@@ -939,8 +983,7 @@ export function invalidateAfterLog(
       predicate: ({ state }) => {
         if (bookId == null) return true;
         const data = state.data as
-          | { pages?: { entries?: { item?: NormalizedMediaItem }[] }[] }
-          | undefined;
+          { pages?: { entries?: { item?: NormalizedMediaItem }[] }[] } | undefined;
         return (
           !Array.isArray(data?.pages) ||
           data.pages.some(
@@ -1060,6 +1103,7 @@ export async function planLogWrite(
   queryClient: QueryClient,
   variables: LogMediaVariables,
   connected: readonly ProviderId[],
+  requireFreshRead = false,
 ): Promise<LogWritePlan> {
   // Exclude manual-only targets here as well as in the sheet. Callers can pass their own
   // provider list.
@@ -1082,7 +1126,13 @@ export async function planLogWrite(
         provider,
         item,
         domains,
-        variables.replay != null ? 'strict' : retryOf != null ? 'fresh' : 'cached',
+        requireFreshRead
+          ? 'required'
+          : variables.replay != null
+            ? 'strict'
+            : retryOf != null
+              ? 'fresh'
+              : 'cached',
         retryOf?.unanswered?.includes(provider) === true ? retryOf.firstSend : undefined,
       ).catch((error: unknown) => {
         unread.set(provider, error);
@@ -1163,6 +1213,44 @@ export async function planLogWrite(
       ...(domains.entry != null ? { entryEpisodes: domains.entry } : {}),
     },
   };
+}
+
+const JUST_LOGGED_MS = 10 * 60_000;
+let justLogged: { provider: ProviderId; item: NormalizedMediaItem; at: number }[] = [];
+
+/** Whether this session wrote a log of the title to `provider` minutes ago. */
+export function wasJustLogged(provider: ProviderId, item: NormalizedMediaItem): boolean {
+  const after = Date.now() - JUST_LOGGED_MS;
+  return justLogged.some(
+    (log) => log.provider === provider && log.at > after && sameProgressItem(item, log.item),
+  );
+}
+
+/** Sends a planned log to its write targets. */
+export async function writeLogPlan(
+  queryClient: QueryClient,
+  plan: LogWritePlan,
+): Promise<ProviderWriteReport> {
+  const report = await fanOutLog(
+    withUnread(
+      withUnconfirmed(
+        withMappingSkips(
+          withSimklEntryEpisodes(logAdapters(queryClient), plan.simklEntryEpisodes),
+          plan.mappingSkips,
+        ),
+        plan.unconfirmed,
+      ),
+      plan.unread,
+    ),
+    plan.writeTargets,
+    plan.variables,
+  );
+  const at = Date.now();
+  justLogged = [
+    ...justLogged.filter((log) => log.at > at - JUST_LOGGED_MS),
+    ...report.succeeded.map((provider) => ({ provider, item: plan.item, at })),
+  ];
+  return report;
 }
 
 /**
@@ -1273,20 +1361,7 @@ export function useLogMedia() {
               at: now,
               backdate: watchedAt == null ? now : Date.parse(watchedAt),
             });
-      const result = await fanOutLog(
-        withUnread(
-          withUnconfirmed(
-            withMappingSkips(
-              withSimklEntryEpisodes(logAdapters(queryClient), plan.simklEntryEpisodes),
-              plan.mappingSkips,
-            ),
-            plan.unconfirmed,
-          ),
-          plan.unread,
-        ),
-        plan.writeTargets,
-        plan.variables,
-      );
+      const result = await writeLogPlan(queryClient, plan);
 
       const traktId = item.externalIds.trakt;
       const loggedEpisodes = plan.variables.episodes;

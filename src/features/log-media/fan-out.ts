@@ -19,6 +19,8 @@ export interface LogMediaVariables {
   entryEpisodeSource?: typeof Provider.AniList | typeof Provider.Simkl;
   /** ISO instant; omitted = providers record "now". */
   watchedAt?: string;
+  /** One ISO instant per episode, in batch order. Replaces `watchedAt` for a batch. */
+  watchedAts?: string[];
   reading?: { finished: true } | { finished: false; page: number };
   tags?: string[];
   liked?: boolean;
@@ -100,6 +102,17 @@ export function transientKind(error: unknown): 'network' | 'rate-limit' | undefi
   if (error instanceof ProviderRateLimitError) return 'rate-limit';
   if (error instanceof ProviderNetworkError && error.status == null) return 'network';
   return undefined;
+}
+
+export function worstWriteOutcome<T extends { status: string; reason?: string }>(
+  outcomes: readonly T[],
+): T {
+  return (
+    outcomes.find(({ status }) => status === 'error') ??
+    outcomes.find(({ status }) => status === 'skipped') ??
+    outcomes.find(({ reason }) => reason != null) ??
+    outcomes[0]
+  );
 }
 
 export async function runProviderWrites<V>(

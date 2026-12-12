@@ -47,7 +47,7 @@ const PAGE_SIZE = 50;
 const DIARY_STALE_MS = 5 * 60_000;
 
 /** The same RSS window serves the diary and every film's dated plays. */
-function letterboxdDiaryQuery() {
+export function letterboxdDiaryQuery() {
   return {
     queryKey: letterboxdQueryKeys.diary(getLetterboxdUsername() ?? ''),
     queryFn: ({ signal }: { signal: AbortSignal }) =>

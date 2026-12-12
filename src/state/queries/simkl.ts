@@ -184,7 +184,7 @@ function findIndexedEntry(
 }
 
 /** TV layouts span cours; ANIME items still resolve only their exact entry. */
-function libraryEpisodeEntries(library: SimklLibrary, item: NormalizedMediaItem) {
+export function libraryEpisodeEntries(library: SimklLibrary, item: NormalizedMediaItem) {
   const index = indexSimklLibrary(library);
   const exact = findIndexedEntry(index, item);
   const tmdbId = item.externalIds.tmdb;

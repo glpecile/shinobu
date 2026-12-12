@@ -312,6 +312,9 @@ function historyAt(
   );
 }
 
+/** Maximum number of films returned by the watched-movies read. */
+export const WATCHED_MOVIES_CAP = SYNC_MAX_PAGES * 250;
+
 export function getWatchedMovies(
   deps: TraktDeps,
 ): Effect.Effect<NormalizedMediaItem[], ProviderError> {

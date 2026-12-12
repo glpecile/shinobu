@@ -18,6 +18,8 @@ export interface AniListLogOptions {
    * `progress`.
    */
   rewatch?: boolean;
+  /** Local day `YYYY-MM-DD` of a film's first watch, saved as its finish date. */
+  completedOn?: string;
   /**
    * A Hardcover book bridged to this entry (plan 0117 B5): volume `number`,
    * and whether this log finishes it. Pages and chapters never convert
@@ -41,11 +43,17 @@ interface DeleteMediaListEntryResponse {
  * where no entry exists, so there is nothing stored for an omitted field to
  * null.
  */
-const SAVE_MEDIA_LIST_ENTRY = `mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int, $progressVolumes: Int, $repeat: Int) {
-        SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, progressVolumes: $progressVolumes, repeat: $repeat) {
+const SAVE_MEDIA_LIST_ENTRY = `mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int, $progressVolumes: Int, $repeat: Int, $completedAt: FuzzyDateInput) {
+        SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, progressVolumes: $progressVolumes, repeat: $repeat, completedAt: $completedAt) {
           id
         }
       }`;
+
+/** A `YYYY-MM-DD` day as AniList's `FuzzyDateInput`. */
+function fuzzyDate(value: string) {
+  const [year, month, day] = value.split('-').map(Number);
+  return { year, month, day };
+}
 
 /**
  * The AniList write adapter `useLogMedia` fans out to (todos/002). Reads the
@@ -111,7 +119,11 @@ export function logToAniList(
       variables = {
         mediaId,
         status: 'COMPLETED',
-        ...(options.rewatch === true ? { repeat: (state.entry?.repeat ?? 0) + 1 } : {}),
+        ...(options.rewatch === true
+          ? { repeat: (state.entry?.repeat ?? 0) + 1 }
+          : options.completedOn != null
+            ? { completedAt: fuzzyDate(options.completedOn) }
+            : {}),
       };
     } else {
       const progress = options.progress;
@@ -327,7 +339,7 @@ export function deleteAniListEntry(
     if (entry == null) {
       return {
         status: 'skipped',
-        reason: "wasn’t on your AniList list",
+        reason: 'wasn’t on your AniList list',
       } satisfies ProviderWriteResult;
     }
     // Branch 2 — skipped wholesale under `allowDestructive`, where the user has
@@ -371,7 +383,6 @@ export function setAniListCompletedAt(
   mediaId: number,
   day: string,
 ): Effect.Effect<void, ProviderError> {
-  const [year, month, date] = day.split('-').map(Number);
   return Effect.gen(function* () {
     const { entry } = yield* getEntryState(deps, { mediaId });
     if (entry?.id == null) {
@@ -387,7 +398,7 @@ export function setAniListCompletedAt(
           id
         }
       }`,
-      { variables: { id: entry.id, completedAt: { year, month, day: date } } },
+      { variables: { id: entry.id, completedAt: fuzzyDate(day) } },
     );
     if (result.SaveMediaListEntry?.id == null) {
       return yield* new ProviderDecodeError({
