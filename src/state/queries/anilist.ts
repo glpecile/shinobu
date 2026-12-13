@@ -58,8 +58,16 @@ export function connectAniListFromRedirect(url: string): boolean {
 // inside this window rides the cache instead of the 30 req/min budget.
 const EPISODES_STALE_MS = 5 * 60_000;
 
-function useAniListSessionRevision() {
-  return useSyncExternalStore(onSessionChange, aniListSessionRevision, () => 0);
+function subscribeNothing() {
+  return () => {};
+}
+
+function useAniListSessionRevision(active = true) {
+  return useSyncExternalStore(
+    active ? onSessionChange : subscribeNothing,
+    aniListSessionRevision,
+    () => 0,
+  );
 }
 
 export const anilistQueryKeys = {
@@ -212,13 +220,18 @@ const SEASONAL_STALE_MS = 15 * 60_000;
  * Complete metadata for an AniList card or cold link, sharing the section read.
  * `null` id: nothing to fetch, the query stays idle.
  */
-export function useAnimeByIdQuery(mediaId: number | null, type: MediaType = 'ANIME') {
+export function useAnimeByIdQuery(
+  mediaId: number | null,
+  type: MediaType = 'ANIME',
+  active = true,
+) {
   const queryClient = useQueryClient();
-  useAniListSessionRevision();
+  useAniListSessionRevision(active);
   return useQuery({
     ...anilistRelationsQuery(queryClient, { mediaId: mediaId ?? 0, type }),
     select: (result) => result.item,
-    enabled: mediaId != null,
+    enabled: mediaId != null && active,
+    subscribed: active,
   });
 }
 
