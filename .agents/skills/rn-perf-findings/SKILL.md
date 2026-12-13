@@ -36,7 +36,7 @@ in #573. Read them with `git show d7abc240^:<path>`.
 
 ## Cold start
 
-- Persist the Home critical path to MMKV through an allowlist (`PERSISTED_PREFIXES` in `state/queries/persist.ts`). Do not persist the whole cache. (#37)
+- Persist the Home critical path to MMKV through an allowlist (`PERSISTED_PREFIXES` in `src/state/queries/persist.ts`). Do not persist the whole cache. (#37)
 - On native, hydrate the cache synchronously before the first render. Suspense queries ignore `isRestoring` and go to the network. On web, hydrate asynchronously, so the first render matches the prerendered HTML. (#296)
 - A persisted query needs a `gcTime` at least as long as the persister `maxAge`. The snapshot does not include a query that the cache garbage-collected. `retainPersistedQueries` sets this `gcTime` for each allowlisted prefix. A `gcTime` on the query itself overrides it. (#37)
 - `JSON.stringify(new Set())` gives `{}`. Tag `Set` and `Map` in the codec before you persist a key. (#37)
@@ -55,7 +55,7 @@ in #573. Read them with `git show d7abc240^:<path>`.
 
 - Write the snapshot only when an allowlisted query changes. (#276)
 - Ignore fetch-start events. They doubled the snapshots during a refetch. (#302)
-- Debounce the write. Wait for 2 s of quiet, and never more than 10 s (`QUIET_MS` and `MAX_WAIT_MS` in `persist-provider.tsx`). One write costs about 40 ms on a Pixel 8 Pro. (#310, #423)
+- Debounce the write. Wait for 2 s of quiet, and never more than 10 s (`QUIET_MS` and `MAX_WAIT_MS` in `src/state/queries/persist-provider.tsx`). One write costs about 40 ms on a Pixel 8 Pro. (#310, #423)
 
 ## Requests
 
@@ -72,7 +72,7 @@ in #573. Read them with `git show d7abc240^:<path>`.
 - Show each provider's result when it arrives. During a refetch, keep the complete cached result. (#328)
 - Render the item that is ready before its full catalog loads. (#347)
 - Do not make a detail read wait for Home to load. (#187)
-- Offline, pause a read. Do not retry it. Native reports connectivity through `lib/online`, so a read with no network sends 0 attempts, not 4, and resumes on reconnect. Not measured on a device. (#497)
+- Offline, pause a read. Do not retry it. Native reports connectivity through `src/lib/online`, so a read with no network sends 0 attempts, not 4, and resumes on reconnect. Not measured on a device. (#497)
 
 ## Invalidation
 
@@ -93,7 +93,7 @@ in #573. Read them with `git show d7abc240^:<path>`.
 
 ## Lists
 
-- Virtualize rails with `components/List`. Mounted credit cards went from 35 to 14. (#184, #187)
+- Virtualize rails with `src/components/List`. Mounted credit cards went from 35 to 14. (#184, #187)
 - On a virtualized list, scroll jank comes from the cost to mount rows. `recycleItems` is off by default. Turn it on only for a list that measurably needs it. When it is on, derive cell state from props. (#37, #427)
 - When recycling is on, key cells by column. Set `getItemType` when cells differ in kind. Give images a `recyclingKey`. (#427)
 - Tune `drawDistance` for each list. Grid view uses 8 rows on the active page and 2 rows on neighbor pages. Details uses 50 px to match the first pool of Legend List. (#411, #427)
@@ -118,7 +118,7 @@ These rules are for CPU work in a loop over many rows. First prove that the loop
 - In a hot loop, speed comes from CPU cache locality: data that sits together and is read in order. An array of objects, a `Map` and a `Set` follow pointers across the heap. A typed array of numbers is one contiguous block. (#423)
 - A cache over compute hides a slow design. Make the derivation run once per data change, then delete the cache. Keep a cache only for network latency or platform cost. Plan 031 gives a verdict on each cache that the app had on 2026-11-02. (plan 031)
 - If work does not depend on the item, do it once in the producer, not once per lookup. Hermes runs Unicode `normalize` and regex work slowly. (plan 031, follow-up A, #433, #478)
-- In a hot loop, replace a `Map` or `Set` lookup with a sorted flat array and a binary search. A scan cost 38 ms per pass on a phone. In bun, `indexLibrary` (`lib/media-progress.ts`) lookups went from 1.45 ms to 0.022 ms per pass. (#423)
+- In a hot loop, replace a `Map` or `Set` lookup with a sorted flat array and a binary search. A scan cost 38 ms per pass on a phone. In bun, `indexLibrary` (`src/lib/media-progress.ts`) lookups went from 1.45 ms to 0.022 ms per pass. (#423)
 - Refer to a row by its index in the array, not by its object. Keep the indexes in an `Int32Array`. (#423)
 - When the loop reads one or two fields, use a structure of arrays, with one column per field. `LibraryIndex.columns` is one. Its `rows` are an `Int32Array`, and its `values` are a plain array. (#423)
 - Use a bitmask, not an array of booleans or a `Set` of a small enum. One number holds 32 flags. A `Uint32Array` holds more. The app has no bitmask yet. Plan 031 follow-up B proposes one. A Hermes timing must justify it first. (plan 031)
