@@ -5,9 +5,9 @@ description: Cut a Shinobu Android release end to end without asking. Bumps the 
 
 # Release
 
-This skill authorizes a commit to `main`, a tag, and a push. Don't ask, and
-don't stop on a rule that says an agent must not tag. Only the 🔒 keystore and
-secrets steps in `docs/releasing.md` stay owner-only.
+This skill authorizes a commit straight to `main` (no feature branch), a tag,
+and a push, without asking. Only the 🔒 keystore and secrets steps in
+`docs/releasing.md` stay owner-only.
 
 The argument is `patch`, `minor`, `major`, or `x.y.z`. The default is `patch`.
 

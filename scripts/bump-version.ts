@@ -101,6 +101,6 @@ if (import.meta.main) {
     `${current.version} (code ${current.versionCode}) -> ${next.version} (code ${next.versionCode})`,
   );
   console.log(
-    `\nNext: git commit -am "chore: bump version to ${next.version}" && git tag v${next.version} && git push origin v${next.version}`,
+    `\nNext: git commit -am "chore: bump version to ${next.version}" && git tag v${next.version} && git push --atomic origin main v${next.version}`,
   );
 }
