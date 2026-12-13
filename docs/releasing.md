@@ -107,7 +107,7 @@ commit/tag/push sequence to run next.
 ```sh
 git commit -am "chore: bump version to X.Y.Z"
 git tag vX.Y.Z
-git push origin main --tags
+git push --atomic origin main vX.Y.Z
 ```
 
 Pushing the `vX.Y.Z` tag is what triggers `.github/workflows/release.yml`.
