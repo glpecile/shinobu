@@ -9,7 +9,7 @@ import { Poster } from '@/components/poster';
 import { ShareButton } from '@/components/share-button';
 import { Sheet } from '@/components/sheet';
 import { SheetHeader } from '@/components/sheet-header';
-import { alternateTitles, CopyTitleOptions } from '@/features/copy-title/copy-title';
+import { CopyTitleView } from './copy-title-view';
 import { MoreActions, MoreActionsCapsule } from './more-actions';
 import { type CardActionsStep, type CardActionsView, syncStep } from './card-actions-step';
 import type { WatchlistRemovalTarget } from '@/features/watchlist/find-watchlist-removal';
@@ -222,13 +222,13 @@ export function CardActionsSheet({
         />
       )}
       {item != null && view.kind === 'copy-title' && (
-        <CopyTitleOptions
-          alternates={alternateTitles(item)}
-          onClose={back}
-          onCopied={onClose}
-          title={item.title}
-          tmdbId={item.externalIds.tmdb}
-          year={item.year}
+        <CopyTitleView
+          catalogueLoaded={details.data != null}
+          item={item}
+          key={`copy-${item.id}`}
+          onBack={back}
+          onClose={onClose}
+          open={open}
         />
       )}
       {item != null && view.kind === 'actions' && (

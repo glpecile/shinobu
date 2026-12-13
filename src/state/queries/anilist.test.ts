@@ -340,4 +340,34 @@ describe('the PLANNING gate (anilist-shared-list-query-status-gate.md)', () => {
       mangaList = undefined;
     }
   });
+
+  test('useAnimeByIdQuery pauses refetches and session updates when inactive while keeping cached data', async () => {
+    requests = 0;
+    setProviderSession('anilist', { accessToken: 'first' });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children);
+    const hook = renderHook(({ active }: { active: boolean }) => useAnimeByIdQuery(1, 'ANIME', active), {
+      initialProps: { active: true },
+      wrapper,
+    });
+    try {
+      await waitFor(() => expect(hook.result.current.data?.overview).toBe('Full synopsis'));
+      expect(requests).toBe(1);
+
+      hook.rerender({ active: false });
+      expect(hook.result.current.data?.overview).toBe('Full synopsis');
+
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: anilistQueryKeys.relations(1) });
+        setProviderSession('anilist', { accessToken: 'second' });
+      });
+      expect(requests).toBe(1);
+      expect(hook.result.current.data?.overview).toBe('Full synopsis');
+    } finally {
+      hook.unmount();
+      client.clear();
+      clearProviderSession('anilist');
+    }
+  });
 });
