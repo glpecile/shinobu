@@ -72,7 +72,7 @@ export function filmReleaseStatus(
 }
 
 export function watchlistCtaIsPrimary(
-  item: Pick<NormalizedMediaItem, 'type' | 'isFilm' | 'releaseDate' | 'year'>,
+  item: Pick<NormalizedMediaItem, 'type' | 'isFilm' | 'releaseDate' | 'releaseCalendar' | 'year'>,
   now: Date = new Date(),
 ): boolean {
   if (!isFilmLike(item)) return false;
@@ -80,7 +80,7 @@ export function watchlistCtaIsPrimary(
 }
 
 export function needsReleaseEnrichment(
-  item: Pick<NormalizedMediaItem, 'type' | 'isFilm' | 'releaseDate' | 'year'>,
+  item: Pick<NormalizedMediaItem, 'type' | 'isFilm' | 'releaseDate' | 'releaseCalendar' | 'year'>,
   now: Date = new Date(),
 ): boolean {
   if (!isFilmLike(item)) return false;
@@ -89,7 +89,7 @@ export function needsReleaseEnrichment(
 
 /** AniList lists undated episodes for both announced and back-catalogue shows. */
 export function hasStartedAiring(
-  item: Pick<NormalizedMediaItem, 'releaseDate' | 'year'>,
+  item: Pick<NormalizedMediaItem, 'releaseDate' | 'releaseCalendar' | 'year'>,
   episodes: readonly Pick<NormalizedEpisode, 'firstAired'>[],
   now: Date = new Date(),
 ): boolean {
@@ -115,7 +115,7 @@ export function seriesPremiere(
 }
 
 export function preAiringDisplay(
-  item: Pick<NormalizedMediaItem, 'type' | 'isFilm' | 'releaseDate' | 'year'>,
+  item: Pick<NormalizedMediaItem, 'type' | 'isFilm' | 'releaseDate' | 'releaseCalendar' | 'year'>,
   episodes: readonly Pick<NormalizedEpisode, 'firstAired'>[] | undefined,
   logged: number,
   now: Date = new Date(),
