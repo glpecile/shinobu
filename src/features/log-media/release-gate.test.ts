@@ -21,7 +21,7 @@ test('unreleasedFilmLabel counts the days to a future release', () => {
     [{ kind: 'theatrical', date: '2026-08-19' }, 'In theaters in 23 days'],
     [{ kind: 'theatrical', date: '2026-07-28' }, 'In theaters tomorrow'],
     [{ kind: 'theatrical', date: new Date(2026, 6, 27, 23).toISOString() }, 'In theaters today'],
-    [{ kind: 'digital', date: '2026-07-30' }, 'Streaming in 3 days'],
+    [{ kind: 'digital', date: '2026-07-30' }, 'Digital in 3 days'],
     [{ kind: 'physical', date: '2026-07-28' }, 'On disc tomorrow'],
     [undefined, 'Not yet released'],
     [{ kind: 'theatrical', date: '2026-07-26' }, 'Not yet released'],
@@ -35,6 +35,12 @@ test('firstRelease picks the earliest date and its kind', () => {
   expect(
     firstRelease({
       releaseDate: '2026-08-19',
+      releaseCalendar: { theatrical: '2026-08-19', digital: '2026-07-30' },
+    }),
+  ).toEqual({ kind: 'digital', date: '2026-07-30' });
+  expect(
+    firstRelease({
+      releaseDate: '2026-07-30',
       releaseCalendar: { theatrical: '2026-08-19', digital: '2026-07-30' },
     }),
   ).toEqual({ kind: 'digital', date: '2026-07-30' });
@@ -87,6 +93,15 @@ test('watchlistCtaIsPrimary only for film-like items with an unknown release', (
   expect(watchlistCtaIsPrimary({ type: 'TV' }, NOW)).toBe(false);
   expect(watchlistCtaIsPrimary({ type: 'MOVIE', releaseDate: '1997-01-01' }, NOW)).toBe(false);
   expect(watchlistCtaIsPrimary({ type: 'MOVIE', year: 2019 }, NOW)).toBe(false);
+});
+
+test('needsReleaseEnrichment checks partial Trakt calendar rows for earlier releases', () => {
+  expect(
+    needsReleaseEnrichment(
+      { id: 'trakt-42', type: 'MOVIE', releaseCalendar: { theatrical: '2026-08-28' } },
+      NOW,
+    ),
+  ).toBe(true);
 });
 
 test('needsReleaseEnrichment for unknown films and unreleased films without a calendar', () => {

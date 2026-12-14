@@ -11,7 +11,7 @@ export interface FilmRelease {
 
 const RELEASE_PREFIX: Record<keyof ReleaseCalendar, string> = {
   theatrical: 'In theaters',
-  digital: 'Streaming',
+  digital: 'Digital',
   physical: 'On disc',
 };
 
@@ -36,10 +36,10 @@ export function filmReleases(
 ): FilmRelease[] {
   const calendar = item.releaseCalendar;
   const releases: [keyof ReleaseCalendar, string | undefined][] = [
-    ['theatrical', item.releaseDate],
     ['theatrical', calendar?.theatrical],
     ['digital', calendar?.digital],
     ['physical', calendar?.physical],
+    ['theatrical', item.releaseDate],
   ];
   return releases.flatMap(([kind, date]) => (date == null || date === '' ? [] : [{ kind, date }]));
 }
@@ -80,12 +80,15 @@ export function watchlistCtaIsPrimary(
 }
 
 export function needsReleaseEnrichment(
-  item: Pick<NormalizedMediaItem, 'type' | 'isFilm' | 'releaseDate' | 'releaseCalendar' | 'year'>,
+  item: Pick<NormalizedMediaItem, 'type' | 'isFilm' | 'releaseDate' | 'releaseCalendar' | 'year'> & {
+    id?: string;
+  },
   now: Date = new Date(),
 ): boolean {
   if (!isFilmLike(item)) return false;
   const status = filmReleaseStatus(item, now);
-  return status === 'unknown' || (status === 'unreleased' && item.releaseCalendar == null);
+  if (status !== 'unreleased') return status === 'unknown';
+  return item.releaseCalendar == null || item.id?.startsWith('trakt-') === true;
 }
 
 /** AniList lists undated episodes for both announced and back-catalogue shows. */

@@ -215,7 +215,7 @@ function LogWatchButton({
           (isManga && anilistEntry.isFetching) ||
           busy
         }
-        morphLabel
+        morphLabel={!isFilmLike}
         onPress={() => {
           const request: LogRequest = {
             item,
