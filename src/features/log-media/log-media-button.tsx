@@ -14,7 +14,12 @@ import { useFilmPlaysQuery } from '@/state/queries/use-diary-feed';
 import { useWatchedInfo } from '@/state/queries/watched-info';
 import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
-import { filmReleaseStatus, hasStartedAiring, unreleasedFilmLabel } from './release-gate';
+import {
+  filmReleaseStatus,
+  firstReleaseDate,
+  hasStartedAiring,
+  unreleasedFilmLabel,
+} from './release-gate';
 import { LogBookButton } from './log-book-button';
 import type { LogRequest } from './log-request';
 import { useLogTargetsSplit } from './use-log-targets';
@@ -179,7 +184,7 @@ function LogWatchButton({
         : releaseStatus === 'unknown'
           ? 'No release date yet'
           : releaseStatus === 'unreleased'
-            ? unreleasedFilmLabel(item.releaseDate)
+            ? unreleasedFilmLabel(firstReleaseDate(item))
             : null;
 
   const description =

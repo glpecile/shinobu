@@ -42,6 +42,18 @@ test('filmReleaseStatus trusts a real date first, then only a past year', () => 
   expect(filmReleaseStatus({ year: 2026 }, NOW)).toBe('unknown');
   expect(filmReleaseStatus({ year: 2027 }, NOW)).toBe('unknown');
   expect(filmReleaseStatus({ year: 2019, releaseDate: '2030-01-01' }, NOW)).toBe('unreleased');
+  expect(
+    filmReleaseStatus(
+      {
+        releaseDate: '2026-07-28',
+        releaseCalendar: { theatrical: '2026-07-28', digital: '2026-07-27' },
+      },
+      NOW,
+    ),
+  ).toBe('released');
+  expect(filmReleaseStatus({ year: 2026, releaseCalendar: { physical: '2026-07-01' } }, NOW)).toBe(
+    'released',
+  );
 });
 
 test('watchlistCtaIsPrimary only for film-like items with an unknown release', () => {
