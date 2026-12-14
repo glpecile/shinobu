@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import { filmReleases } from '@/features/log-media/release-gate';
 import { hasAired, parseLocalInstant } from '@/lib/time/has-aired';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { anilistMediaKind } from '@/lib/providers/routing';
@@ -63,15 +64,6 @@ export function invalidateAfterWatchlist(
 const NOTIFICATION_WINDOW_DAYS = 7;
 const NOTIFICATION_WINDOW_MS = NOTIFICATION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
 
-function itemInstants(item: NormalizedMediaItem): string[] {
-  return [
-    item.releaseDate,
-    item.releaseCalendar?.theatrical,
-    item.releaseCalendar?.digital,
-    item.releaseCalendar?.physical,
-  ].filter((value): value is string => value != null && value !== '');
-}
-
 export function shouldRefreshNotifications(
   item: NormalizedMediaItem,
   platform: string,
@@ -79,9 +71,9 @@ export function shouldRefreshNotifications(
 ): boolean {
   if (platform === 'web') return false;
   const horizon = now.getTime() + NOTIFICATION_WINDOW_MS;
-  return itemInstants(item).some((value) => {
-    if (hasAired(value, now)) return false;
-    const instant = parseLocalInstant(value);
+  return filmReleases(item).some(({ date }) => {
+    if (hasAired(date, now)) return false;
+    const instant = parseLocalInstant(date);
     return instant != null && instant.getTime() <= horizon;
   });
 }
