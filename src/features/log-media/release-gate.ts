@@ -30,10 +30,10 @@ function isFilmLike(item: Pick<NormalizedMediaItem, 'type' | 'isFilm'>): boolean
   return item.type === 'MOVIE' || (item.type === 'ANIME' && item.isFilm === true);
 }
 
-/** The earliest of `releaseDate` (counted as theatrical) and the calendar dates. */
-export function firstRelease(
+/** `releaseDate` (counted as theatrical) and each calendar date that is set. */
+export function filmReleases(
   item: Pick<NormalizedMediaItem, 'releaseDate' | 'releaseCalendar'>,
-): FilmRelease | undefined {
+): FilmRelease[] {
   const calendar = item.releaseCalendar;
   const releases: [keyof ReleaseCalendar, string | undefined][] = [
     ['theatrical', item.releaseDate],
@@ -41,13 +41,18 @@ export function firstRelease(
     ['digital', calendar?.digital],
     ['physical', calendar?.physical],
   ];
+  return releases.flatMap(([kind, date]) => (date == null || date === '' ? [] : [{ kind, date }]));
+}
+
+export function firstRelease(
+  item: Pick<NormalizedMediaItem, 'releaseDate' | 'releaseCalendar'>,
+): FilmRelease | undefined {
   let first: FilmRelease | undefined;
   let firstTime = Infinity;
-  for (const [kind, date] of releases) {
-    if (date == null || date === '') continue;
-    const time = parseLocalInstant(date)?.getTime();
+  for (const release of filmReleases(item)) {
+    const time = parseLocalInstant(release.date)?.getTime();
     if (time != null && time < firstTime) {
-      first = { kind, date };
+      first = release;
       firstTime = time;
     }
   }
