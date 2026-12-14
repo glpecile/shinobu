@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test';
 
 import {
+  type FilmRelease,
   filmReleaseStatus,
+  firstRelease,
   hasStartedAiring,
   needsReleaseEnrichment,
   preAiringDisplay,
@@ -15,16 +17,34 @@ import {
 const NOW = new Date(2026, 6, 27, 12, 0, 0);
 
 test('unreleasedFilmLabel counts the days to a future release', () => {
-  const cases: [string | undefined, string][] = [
-    ['2026-08-19', 'In theaters in 23 days'],
-    ['2026-07-28', 'In theaters tomorrow'],
-    [new Date(2026, 6, 27, 23).toISOString(), 'In theaters today'],
+  const cases: [FilmRelease | undefined, string][] = [
+    [{ kind: 'theatrical', date: '2026-08-19' }, 'In theaters in 23 days'],
+    [{ kind: 'theatrical', date: '2026-07-28' }, 'In theaters tomorrow'],
+    [{ kind: 'theatrical', date: new Date(2026, 6, 27, 23).toISOString() }, 'In theaters today'],
+    [{ kind: 'digital', date: '2026-07-30' }, 'Streaming in 3 days'],
+    [{ kind: 'physical', date: '2026-07-28' }, 'On disc tomorrow'],
     [undefined, 'Not yet released'],
-    ['2026-07-26', 'Not yet released'],
+    [{ kind: 'theatrical', date: '2026-07-26' }, 'Not yet released'],
   ];
-  for (const [releaseDate, label] of cases) {
-    expect(unreleasedFilmLabel(releaseDate, NOW)).toBe(label);
+  for (const [release, label] of cases) {
+    expect(unreleasedFilmLabel(release, NOW)).toBe(label);
   }
+});
+
+test('firstRelease picks the earliest date and its kind', () => {
+  expect(
+    firstRelease({
+      releaseDate: '2026-08-19',
+      releaseCalendar: { theatrical: '2026-08-19', digital: '2026-07-30' },
+    }),
+  ).toEqual({ kind: 'digital', date: '2026-07-30' });
+  expect(firstRelease({ releaseDate: '2026-08-19' })).toEqual({
+    kind: 'theatrical',
+    date: '2026-08-19',
+  });
+  expect(firstRelease({ releaseDate: '', releaseCalendar: { physical: 'not a date' } })).toBe(
+    undefined,
+  );
 });
 
 test('filmReleaseStatus trusts a real date first, then only a past year', () => {

@@ -16,7 +16,7 @@ import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
 import {
   filmReleaseStatus,
-  firstReleaseDate,
+  firstRelease,
   hasStartedAiring,
   unreleasedFilmLabel,
 } from './release-gate';
@@ -184,7 +184,7 @@ function LogWatchButton({
         : releaseStatus === 'unknown'
           ? 'No release date yet'
           : releaseStatus === 'unreleased'
-            ? unreleasedFilmLabel(firstReleaseDate(item))
+            ? unreleasedFilmLabel(firstRelease(item))
             : null;
 
   const description =

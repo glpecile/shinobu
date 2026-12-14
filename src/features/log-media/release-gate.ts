@@ -1,39 +1,53 @@
 import { hasAired, parseLocalInstant } from '@/lib/time/has-aired';
 import { localDayOffset } from '@/lib/time/relative-day';
-import type { NormalizedEpisode, NormalizedMediaItem } from '@/types/media';
+import type { NormalizedEpisode, NormalizedMediaItem, ReleaseCalendar } from '@/types/media';
 
 export type FilmReleaseStatus = 'released' | 'unreleased' | 'unknown';
 
+export interface FilmRelease {
+  kind: keyof ReleaseCalendar;
+  date: string;
+}
+
+const RELEASE_PREFIX: Record<keyof ReleaseCalendar, string> = {
+  theatrical: 'In theaters',
+  digital: 'Streaming',
+  physical: 'On disc',
+};
+
 export function unreleasedFilmLabel(
-  releaseDate: string | null | undefined,
+  release: FilmRelease | undefined,
   now: Date = new Date(),
 ): string {
-  const offset = localDayOffset(releaseDate, now);
-  if (offset == null || offset < 0) return 'Not yet released';
-  if (offset > 1) return `In theaters in ${offset} days`;
-  return `In theaters ${offset === 0 ? 'today' : 'tomorrow'}`;
+  const offset = localDayOffset(release?.date, now);
+  if (release == null || offset == null || offset < 0) return 'Not yet released';
+  const prefix = RELEASE_PREFIX[release.kind];
+  if (offset > 1) return `${prefix} in ${offset} days`;
+  return `${prefix} ${offset === 0 ? 'today' : 'tomorrow'}`;
 }
 
 function isFilmLike(item: Pick<NormalizedMediaItem, 'type' | 'isFilm'>): boolean {
   return item.type === 'MOVIE' || (item.type === 'ANIME' && item.isFilm === true);
 }
 
-/** The earliest of `releaseDate` and the theatrical, digital and physical dates. */
-export function firstReleaseDate(
+/** The earliest of `releaseDate` (counted as theatrical) and the calendar dates. */
+export function firstRelease(
   item: Pick<NormalizedMediaItem, 'releaseDate' | 'releaseCalendar'>,
-): string | undefined {
-  let first: string | undefined;
-  let firstTime = Infinity;
+): FilmRelease | undefined {
   const calendar = item.releaseCalendar;
-  for (const date of [
-    item.releaseDate,
-    calendar?.theatrical,
-    calendar?.digital,
-    calendar?.physical,
-  ]) {
-    const time = date == null || date === '' ? null : parseLocalInstant(date)?.getTime();
+  const releases: [keyof ReleaseCalendar, string | undefined][] = [
+    ['theatrical', item.releaseDate],
+    ['theatrical', calendar?.theatrical],
+    ['digital', calendar?.digital],
+    ['physical', calendar?.physical],
+  ];
+  let first: FilmRelease | undefined;
+  let firstTime = Infinity;
+  for (const [kind, date] of releases) {
+    if (date == null || date === '') continue;
+    const time = parseLocalInstant(date)?.getTime();
     if (time != null && time < firstTime) {
-      first = date;
+      first = { kind, date };
       firstTime = time;
     }
   }
@@ -44,7 +58,7 @@ export function filmReleaseStatus(
   item: Pick<NormalizedMediaItem, 'releaseDate' | 'releaseCalendar' | 'year'>,
   now: Date = new Date(),
 ): FilmReleaseStatus {
-  const date = firstReleaseDate(item);
+  const date = firstRelease(item)?.date;
   if (date != null) {
     return hasAired(date, now) ? 'released' : 'unreleased';
   }
