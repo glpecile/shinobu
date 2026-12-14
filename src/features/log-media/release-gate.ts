@@ -84,7 +84,8 @@ export function needsReleaseEnrichment(
   now: Date = new Date(),
 ): boolean {
   if (!isFilmLike(item)) return false;
-  return filmReleaseStatus(item, now) === 'unknown';
+  const status = filmReleaseStatus(item, now);
+  return status === 'unknown' || (status === 'unreleased' && item.releaseCalendar == null);
 }
 
 /** AniList lists undated episodes for both announced and back-catalogue shows. */

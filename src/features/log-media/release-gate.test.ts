@@ -89,12 +89,18 @@ test('watchlistCtaIsPrimary only for film-like items with an unknown release', (
   expect(watchlistCtaIsPrimary({ type: 'MOVIE', year: 2019 }, NOW)).toBe(false);
 });
 
-test('needsReleaseEnrichment only for unknown film rows', () => {
+test('needsReleaseEnrichment for unknown films and unreleased films without a calendar', () => {
   expect(needsReleaseEnrichment({ type: 'MOVIE', year: 2026 }, NOW)).toBe(true);
   expect(needsReleaseEnrichment({ type: 'MOVIE' }, NOW)).toBe(true);
   expect(needsReleaseEnrichment({ type: 'ANIME', isFilm: true, year: 2026 }, NOW)).toBe(true);
-  expect(needsReleaseEnrichment({ type: 'MOVIE', releaseDate: '2026-08-28' }, NOW)).toBe(false);
-  expect(needsReleaseEnrichment({ type: 'MOVIE', releaseDate: '2026-12-25' }, NOW)).toBe(false);
+  expect(needsReleaseEnrichment({ type: 'MOVIE', releaseDate: '2026-08-28' }, NOW)).toBe(true);
+  expect(
+    needsReleaseEnrichment(
+      { type: 'MOVIE', releaseDate: '2026-08-28', releaseCalendar: { theatrical: '2026-08-28' } },
+      NOW,
+    ),
+  ).toBe(false);
+  expect(needsReleaseEnrichment({ type: 'MOVIE', releaseDate: '2026-07-01' }, NOW)).toBe(false);
   expect(needsReleaseEnrichment({ type: 'MOVIE', year: 2019 }, NOW)).toBe(false);
   expect(needsReleaseEnrichment({ type: 'TV' }, NOW)).toBe(false);
   expect(needsReleaseEnrichment({ type: 'ANIME', year: 2026 }, NOW)).toBe(false);
