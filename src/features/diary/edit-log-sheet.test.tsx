@@ -18,6 +18,7 @@ type EditInput = LogEditVariables & { providers: readonly ProviderId[] };
 const none = () => null;
 const slot = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
 let calls: EditInput[] = [];
+let online = true;
 let pendingWrite = Promise.withResolvers<ProviderWriteReport>();
 let toasts: Array<{ kind: 'success' | 'error'; title: string; detail?: string }> = [];
 
@@ -98,7 +99,7 @@ mock.module('@/lib/haptics', () => ({
   haptics: { confirm: none, error: none },
 }));
 mock.module('@/lib/install-letterboxd-script', () => ({ letterboxdScriptHint: () => '' }));
-mock.module('@/lib/online/use-is-online', () => ({ useIsOnline: () => true }));
+mock.module('@/lib/online/use-is-online', () => ({ useIsOnline: () => online }));
 mock.module('@/lib/providers/letterboxd/userscript-bridge', () => ({
   useLetterboxdUserscript: () => true,
   useLetterboxdUserscriptUntrusted: () => false,
@@ -172,6 +173,7 @@ function show(onDone = () => {}) {
 beforeEach(() => {
   cleanup();
   calls = [];
+  online = true;
   toasts = [];
   pendingWrite = Promise.withResolvers<ProviderWriteReport>();
 });
@@ -253,4 +255,66 @@ test('Try again retries the same providers after a thrown error without dropping
   await waitFor(() => expect(calls).toHaveLength(2));
   expect(calls[1]?.providers).toEqual([Provider.Letterboxd]);
   await waitFor(() => expect(view.getByRole('button', { name: 'Saving…' })).toBeTruthy());
+
+  await act(async () => {
+    pendingWrite.resolve({
+      outcomes: [
+        {
+          provider: Provider.Letterboxd,
+          status: 'error',
+          message: 'letterboxd: Could not read the Letterboxd log. Nothing was sent.',
+        },
+      ],
+      succeeded: [],
+      failed: [Provider.Letterboxd],
+      skipped: [],
+    });
+  });
+
+  await waitFor(() =>
+    expect(
+      view.getByText('letterboxd: Could not read the Letterboxd log. Nothing was sent.'),
+    ).toBeTruthy(),
+  );
+
+  pendingWrite = Promise.withResolvers<ProviderWriteReport>();
+  fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+
+  await act(async () => {
+    pendingWrite.reject(new Error('network down again'));
+  });
+
+  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save. Try again.'));
+  expect(
+    view.getByText('letterboxd: Could not read the Letterboxd log. Nothing was sent.'),
+  ).toBeTruthy();
+
+  pendingWrite = Promise.withResolvers<ProviderWriteReport>();
+  fireEvent.click(view.getByRole('button', { name: 'Try again' }));
+
+  await waitFor(() => expect(calls).toHaveLength(4));
+  expect(calls[3]?.providers).toEqual([Provider.Letterboxd]);
+});
+
+test('Offline report hides the retry hint when there is nothing to retry', async () => {
+  const view = show();
+
+  fireEvent.change(view.getByRole('textbox', { name: 'Tags (letterboxd)' }), {
+    target: { value: 'cinema' },
+  });
+  fireEvent.click(view.getByRole('button', { name: 'Save' }));
+
+  online = false;
+  await act(async () => {
+    pendingWrite.resolve({
+      outcomes: [{ provider: Provider.Letterboxd, status: 'skipped', reason: 'Already up to date' }],
+      succeeded: [],
+      failed: [],
+      skipped: [Provider.Letterboxd],
+    });
+  });
+
+  await waitFor(() => expect(view.getByText('skipped')).toBeTruthy());
+  expect(view.queryByRole('button', { name: 'Try again' })).toBeNull();
+  expect(view.queryByText('Edits need a connection. Try again when you are online.')).toBeNull();
 });

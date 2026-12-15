@@ -179,7 +179,7 @@ export function EditLogSheet({
             {step.state.kind === 'thrown' && (
               <WriteSheet.Error>Could not save. Try again.</WriteSheet.Error>
             )}
-            {!online && (
+            {!online && step.retry.length > 0 && (
               <SectionEnter className="mt-2">
                 <Text className="text-muted font-sans text-xs">
                   Edits need a connection. Try again when you are online.
