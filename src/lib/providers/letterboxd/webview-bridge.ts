@@ -168,7 +168,7 @@ function buildEditScript(id: string, request: LetterboxdEditWebRequest): string 
             var tags = v && Array.isArray(v.tags)
               ? v.tags.filter(function(tag){ return remove.indexOf(tag) < 0; }).concat(add.filter(function(tag){ return v.tags.indexOf(tag) < 0; }))
               : null;
-            var date = req.diaryDate || (v && v.viewingDateStr);
+            var date = req.diaryDate || (v && v.viewingDate);
             if (!v || typeof v.rewatch !== 'boolean' || (typeof req.liked !== 'boolean' && typeof v.liked !== 'boolean') || !Array.isArray(tags) || tags.some(function(tag){ return typeof tag !== 'string'; }) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date || '')) { post({ status: 0, body: 'no-viewing' }); return; }
             var lid = typeof v.viewingLid === 'string' && /^[A-Za-z0-9]+$/.test(v.viewingLid) ? v.viewingLid : req.viewingLid;
             var csrf = v.csrf || window.supermodelCSRF;
