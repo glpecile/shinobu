@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shinobu Letterboxd bridge
 // @namespace    https://shinobu.glpecile.xyz/
-// @version      0.11.0
+// @version      0.11.1
 // @description  Send Shinobu film logs, log edits, watchlist changes, new lists and custom list changes through your signed-in Letterboxd tab.
 // @match        https://shinobu.glpecile.xyz/*
 // @match        http://localhost/*
@@ -562,7 +562,7 @@
               .filter((tag) => !(request.removeTags ?? []).includes(tag))
               .concat((request.addTags ?? []).filter((tag) => !current.includes(tag)))
           : current;
-        const diaryDate = request.diaryDate ?? viewing?.viewingDateStr;
+        const diaryDate = request.diaryDate ?? viewing?.viewingDate;
         if (
           !viewing ||
           typeof viewing.rewatch !== 'boolean' ||

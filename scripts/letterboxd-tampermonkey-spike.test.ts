@@ -695,7 +695,8 @@ const logEdits = [
       tags: ['cosy'],
       liked: true,
       rewatch: true,
-      viewingDateStr: '2026-11-01',
+      viewingDate: '2026-11-01',
+      viewingDateStr: '01 Nov 2026',
     },
     body: {
       diaryDetails: { diaryDate: '2026-11-02', rewatch: true },
@@ -716,7 +717,8 @@ const logEdits = [
       tags: ['old', 'kept'],
       liked: true,
       rewatch: false,
-      viewingDateStr: '2026-11-01',
+      viewingDate: '2026-11-01',
+      viewingDateStr: '01 Nov 2026',
     },
     body: {
       diaryDetails: { diaryDate: '2026-11-01', rewatch: false },
@@ -728,14 +730,36 @@ const logEdits = [
   {
     name: 'sends nothing when the read has no tags',
     request: { diaryDate: '2026-11-02' },
-    viewing: { liked: true, rewatch: false, viewingDateStr: '2026-11-01' },
+    viewing: {
+      liked: true,
+      rewatch: false,
+      viewingDate: '2026-11-01',
+      viewingDateStr: '01 Nov 2026',
+    },
     body: null,
     message: 'Could not read the Letterboxd log',
   },
   {
     name: 'sends nothing when the read has no like and the edit sets none',
     request: { diaryDate: '2026-11-02' },
-    viewing: { tags: ['cosy'], rewatch: true, viewingDateStr: '2026-11-01' },
+    viewing: {
+      tags: ['cosy'],
+      rewatch: true,
+      viewingDate: '2026-11-01',
+      viewingDateStr: '01 Nov 2026',
+    },
+    body: null,
+    message: 'Could not read the Letterboxd log',
+  },
+  {
+    name: 'sends nothing when keeping the date and viewingDate is absent',
+    request: { diaryDate: null, addTags: ['new'], removeTags: [] },
+    viewing: {
+      tags: ['cosy'],
+      liked: true,
+      rewatch: false,
+      viewingDateStr: '01 Nov 2026',
+    },
     body: null,
     message: 'Could not read the Letterboxd log',
   },

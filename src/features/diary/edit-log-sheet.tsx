@@ -13,7 +13,9 @@ import { WatchedAtField } from '@/features/log-media/watched-at-field';
 import { isReadIntent } from '@/features/watchlist-media/copy';
 import { ProviderToggleList } from '@/features/write-sheet/provider-picker';
 import { isCleanWriteReport } from '@/features/write-sheet/is-clean-report';
+import { useReportStep } from '@/features/write-sheet/picker';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
+import type { ProviderWriteReport } from '@/lib/core/log/fan-out';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { letterboxdScriptHint } from '@/lib/install-letterboxd-script';
@@ -98,8 +100,11 @@ export function EditLogSheet({
   const tagsKnown = selected.includes(Provider.Serializd) && currentTags.isSuccess;
   const anilistLog = logOf(entry, Provider.AniList);
   const detail = formatEpisodeDetail({ ...entry, type: entry.item.type });
-  const result = editLog.data;
-  const reported = editLog.isError || (result != null && !isCleanWriteReport(result));
+  const step = useReportStep<ProviderWriteReport>((report) => {
+    toast.success('Log updated', `Saved to ${labels(report.succeeded)}.`);
+    if (shown.current) onDone();
+  });
+  const report = step.state.kind === 'form' ? null : step.state.report;
 
   const changes =
     fields.has('tags') && tagEdit != null
@@ -129,57 +134,68 @@ export function EditLogSheet({
     setTagEdit((current) => ({ shown: current?.shown ?? parseTags(shownTags), text }));
   }
 
-  function save() {
-    if (pending || !changed) return;
+  function submit(providers: readonly ProviderId[]) {
+    if (pending || providers.length === 0) return;
     haptics.confirm();
-    editLog.mutateAsync({ ...variables, providers: changedProviders }).then(
-      (report) => {
-        if (isCleanWriteReport(report)) {
-          toast.success('Log updated', `Saved to ${labels(report.succeeded)}.`);
-          if (shown.current) onDone();
-        } else if (shown.current) {
-          haptics.error();
+    editLog.mutateAsync({ ...variables, providers }).then(
+      (next) => {
+        if (isCleanWriteReport(next) || shown.current) {
+          step.callbacks.onSuccess(next);
         } else {
           toast.error(
-            `Not saved on ${labels([...report.failed, ...report.skipped])}`,
-            report.succeeded.length > 0 ? `Saved to ${labels(report.succeeded)}.` : undefined,
+            `Not saved on ${labels([...next.failed, ...next.skipped])}`,
+            next.succeeded.length > 0 ? `Saved to ${labels(next.succeeded)}.` : undefined,
           );
         }
       },
       (error: unknown) => {
-        if (shown.current) haptics.error();
+        if (shown.current) step.callbacks.onError(error, { providers });
         else
           toast.error('Could not save the log', error instanceof Error ? error.message : undefined);
       },
     );
   }
 
-  function retry() {
-    if (result != null && result.failed.length > 0) {
-      setExcluded(targets.filter((provider) => !result.failed.includes(provider)));
-    }
-    editLog.reset();
+  function save() {
+    if (!changed) return;
+    submit(changedProviders);
   }
 
   return (
     <>
       <View ref={open ? trackShown : null} />
-      <WriteSheet.Step key={reported ? 'report' : 'form'}>
-        <WriteSheet.Header done={reported} onClose={reported ? onDone : onBack}>
+      <WriteSheet.Step key={step.reported ? 'report' : 'form'}>
+        <WriteSheet.Header done={step.reported} onClose={step.reported ? onDone : onBack}>
           <WriteSheet.Title>Edit log</WriteSheet.Title>
         </WriteSheet.Header>
-        {reported ? (
+        {step.reported ? (
           <>
             <WriteSheet.Report
               item={entry.item}
-              result={result}
+              result={report ?? undefined}
               succeededLine={(succeeded) => `Saved to ${labels(succeeded)}.`}
               verb="Edit on"
             />
-            {editLog.isError && <WriteSheet.Error>Could not save. Try again.</WriteSheet.Error>}
-            {(editLog.isError || (result?.failed.length ?? 0) > 0) && (
+            {step.state.kind === 'thrown' && (
+              <WriteSheet.Error>Could not save. Try again.</WriteSheet.Error>
+            )}
+            {!online && (
+              <SectionEnter className="mt-2">
+                <Text className="text-muted font-sans text-xs">
+                  Edits need a connection. Try again when you are online.
+                </Text>
+              </SectionEnter>
+            )}
+            {step.retry.length > 0 && (
               <WriteSheet.Actions>
-                <Button icon={<Button.Icon name="refresh" />} label="Try again" onPress={retry} />
+                <Button
+                  disabled={!online || (editLog.isSuccess && isCleanWriteReport(editLog.data))}
+                  icon={<Button.Icon name="refresh" />}
+                  label="Try again"
+                  loading={pending}
+                  loadingLabel="Saving…"
+                  onPress={() => submit(step.retry)}
+                />
               </WriteSheet.Actions>
             )}
           </>

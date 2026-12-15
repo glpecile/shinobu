@@ -617,7 +617,8 @@ test('a native log edit sends back the tags and like it read, and nothing withou
         tags: ['imax'],
         liked: true,
         rewatch: false,
-        viewingDateStr: '2026-11-01',
+        viewingDate: '2026-11-01',
+        viewingDateStr: '01 Nov 2026',
         viewingLid: 'readLid',
       },
       body: {
@@ -627,29 +628,51 @@ test('a native log edit sends back the tags and like it read, and nothing withou
       },
     },
     {
-      name: 'applies tag changes to the tags it read',
-      request: { addTags: ['cosy', 'imax'], removeTags: ['cinema'] },
+      name: 'keeps the read viewingDate when only tags change',
+      request: { diaryDate: null, addTags: ['cosy', 'imax'], removeTags: ['cinema'] },
       viewing: {
         tags: ['imax', 'cinema'],
         liked: false,
         rewatch: false,
-        viewingDateStr: '2026-11-01',
+        viewingDate: '2026-11-01',
+        viewingDateStr: '01 Nov 2026',
         viewingLid: 'readLid',
       },
       body: {
-        diaryDetails: { diaryDate: '2026-11-02', rewatch: false },
+        diaryDetails: { diaryDate: '2026-11-01', rewatch: false },
         tags: ['imax', 'cosy'],
         like: false,
       },
     },
     {
       name: 'sends nothing when the read has no tags',
-      viewing: { liked: true, rewatch: false, viewingDateStr: '2026-11-01' },
+      viewing: {
+        liked: true,
+        rewatch: false,
+        viewingDate: '2026-11-01',
+        viewingDateStr: '01 Nov 2026',
+      },
       body: null,
     },
     {
       name: 'sends nothing when the read has no rewatch flag',
-      viewing: { tags: ['imax'], liked: true, viewingDateStr: '2026-11-01' },
+      viewing: {
+        tags: ['imax'],
+        liked: true,
+        viewingDate: '2026-11-01',
+        viewingDateStr: '01 Nov 2026',
+      },
+      body: null,
+    },
+    {
+      name: 'sends nothing when keeping the date and viewingDate is absent',
+      request: { diaryDate: null, addTags: ['cosy'], removeTags: [] },
+      viewing: {
+        tags: ['imax'],
+        liked: true,
+        rewatch: false,
+        viewingDateStr: '01 Nov 2026',
+      },
       body: null,
     },
   ]) {
