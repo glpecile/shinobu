@@ -62,7 +62,9 @@ retag or delete the release.
 gh release view vX.Y.Z --json url,assets -q '.url, .assets[].name'
 ```
 
-Expect `shinobu-vX.Y.Z-{universal,arm64-v8a}.apk` and their `.sha256` files.
+Expect `shinobu-vX.Y.Z-{universal,arm64-v8a}.apk`.
+Compare each download's SHA-256 with its release asset digest from
+`gh api repos/glpecile/shinobu/releases/tags/vX.Y.Z`.
 An `-unsigned-debug` suffix means the signing secrets are missing. Report it to
 the owner as a blocker.
 

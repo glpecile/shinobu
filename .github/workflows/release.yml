@@ -155,16 +155,12 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk \
             "dist/shinobu-v${{ steps.version.outputs.value }}-arm64-v8a${{ steps.signing.outputs.suffix }}.apk"
 
-      - name: Checksum artifacts
-        working-directory: dist
-        run: for f in *.apk; do sha256sum "$f" > "$f.sha256"; done
-
       - name: Upload dry-run artifacts
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: shinobu-dry-run-apks
-          path: dist/*
+          path: dist/*.apk
           retention-days: 14
 
       - name: Create/update GitHub Release
@@ -174,9 +170,9 @@ jobs:
         run: |
           TAG="$GITHUB_REF_NAME"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/*.apk --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" dist/* \
+            gh release create "$TAG" dist/*.apk \
               --repo "$GITHUB_REPOSITORY" \
               --title "$TAG" \
               --generate-notes

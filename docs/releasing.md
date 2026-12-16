@@ -124,10 +124,9 @@ On the tag push, `release.yml`:
    `shinobu-vX.Y.Z-universal.apk` (all ABIs) and
    `shinobu-vX.Y.Z-arm64-v8a.apk` (`-PreactNativeArchitectures=arm64-v8a`,
    the slim build ~all modern phones actually need).
-3. Generates a `.sha256` checksum file next to each APK.
-4. Creates the GitHub Release (or updates it, if it already exists) with
-   `gh release create --generate-notes`, categorized via
-   `.github/release.yml` into Features / Fixes / Maintenance / Other Changes.
+3. Publishes the two APKs to the GitHub Release. For new releases,
+   `gh release create --generate-notes` uses `.github/release.yml` to group
+   changes under Features, Fixes, Maintenance, and Other Changes.
    Those categories are label-based (GitHub has no title-based
    categorization) — `.github/workflows/pr-labels.yml` applies the label
    automatically from each PR's `feat:`/`fix:`/`chore:`-style title prefix,
@@ -159,12 +158,13 @@ With no signing secrets configured, this builds both APKs debug-signed
 workflow artifact — it never creates a tag or a GitHub Release. Use it to
 verify workflow changes without publishing.
 
-### 5. Verify a downloaded APK 🔒 (or anyone, really)
+### 5. Verify a downloaded APK
 
-Checksum:
+Compare the APK's SHA-256 with the asset digest GitHub shows for that file:
 
 ```sh
-sha256sum -c shinobu-vX.Y.Z-arm64-v8a.apk.sha256
+gh api repos/glpecile/shinobu/releases/tags/vX.Y.Z --jq '.assets[] | [.name, .digest] | @tsv'
+shasum -a 256 shinobu-vX.Y.Z-arm64-v8a.apk
 ```
 
 Signature (confirms it's genuinely signed with the upload key, not debug):
