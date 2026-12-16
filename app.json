@@ -87,7 +87,7 @@
     ],
     "name": "Shinobu",
     "slug": "shinobu",
-    "version": "0.15.1",
+    "version": "0.15.2",
     "ios": {
       "bundleIdentifier": "xyz.glpecile.shinobu",
       "icon": {
@@ -228,7 +228,7 @@
           ]
         }
       ],
-      "versionCode": 53,
+      "versionCode": 54,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
