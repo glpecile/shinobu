@@ -6,6 +6,11 @@ import { fontFaceCss, preloadedFonts } from '@/lib/fonts/web-faces';
 const SITE_DESCRIPTION =
   "Log a movie, show, anime, manga, or book once, and Shinobu writes it to every tracker you’ve connected.";
 
+const homeScreenLinks = [
+  ['manifest', '/manifest.webmanifest'],
+  ['apple-touch-icon', '/apple-touch-icon.png'],
+] as const;
+
 export default function Root({ children }: { children: React.ReactNode }) {
   const { bodyAttributes, bodyNodes, htmlAttributes, headNodes } = useServerDocumentContext();
 
@@ -22,6 +27,12 @@ export default function Root({ children }: { children: React.ReactNode }) {
         {/* The browser bar matches --color-background; a pinned theme rewrites both (state/prefs/theme.ts). */}
         <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
+
+        {homeScreenLinks.map(([rel, href]) => (
+          <link key={rel} rel={rel} href={href} />
+        ))}
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Shinobu" />
 
         <ScrollViewStyleReset />
 
