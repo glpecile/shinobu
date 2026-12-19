@@ -6,7 +6,8 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { openExternalUrl } from '@/lib/open-external-url';
 import { manualRowsFor } from '@/features/log-media/manual-write-links';
 import { PROVIDERS } from '@/lib/providers/registry';
-import type { ProviderId } from '@/lib/providers/types';
+import { Provider, type ProviderId } from '@/lib/providers/types';
+import { safariDetailsUrl } from '@/lib/safari-handoff';
 import { useThemeColor } from '@/lib/theme-color';
 import type { NormalizedMediaItem } from '@/types/media';
 
@@ -23,20 +24,22 @@ export function ManualWriteRows({
 }) {
   const muted = useThemeColor('--color-muted');
   const rows = manualRowsFor(manual, item);
+  const safariUrl = safariDetailsUrl(item);
 
   if (rows.length === 0) return null;
 
   return (
     <View className="mt-2 rounded-lg border border-border bg-background p-1">
-      {rows.map(({ provider, url }) => {
-        const reason = reasons?.[provider];
+      {rows.map(({ provider, url: providerUrl }) => {
+        const handoff = provider === Provider.Letterboxd && safariUrl != null;
+        const label = handoff ? 'Open in Safari' : `${verb} ${PROVIDERS[provider].label}`;
+        const reason = handoff
+          ? 'Tampermonkey sends it to Letterboxd from there'
+          : reasons?.[provider];
+        const url = handoff ? safariUrl : providerUrl;
         return (
           <PresstableOpacity
-            accessibilityLabel={
-              reason == null
-                ? `${verb} ${PROVIDERS[provider].label}`
-                : `${verb} ${PROVIDERS[provider].label}. ${reason}`
-            }
+            accessibilityLabel={reason == null ? label : `${label}. ${reason}`}
             className="flex-row items-center justify-between min-h-11 px-3 py-2.5 rounded-md"
             key={provider}
             onPress={() => openExternalUrl(url)}
@@ -45,7 +48,7 @@ export function ManualWriteRows({
               <ProviderIcon id={provider} size={18} />
               <View className="flex-1">
                 <Text className="text-muted font-sans-semibold text-sm">
-                  {verb} {PROVIDERS[provider].label}
+                  {label}
                 </Text>
                 {reason != null && (
                   <Text className="text-muted font-sans text-xs mt-0.5">{reason}</Text>
