@@ -497,11 +497,13 @@ function DetailsScreen() {
     id: resourceId,
     'media-type': resourceType,
     zoomPoster: posterParam,
+    log: logParam,
   } = useLocalSearchParams<{
     provider: string;
     id: string;
     'media-type'?: string;
     zoomPoster?: string;
+    log?: string;
   }>();
   const zoomPoster =
     process.env.EXPO_OS === 'ios' &&
@@ -865,7 +867,9 @@ function DetailsScreen() {
 
         {overview != null && <View className="md:hidden">{overview}</View>}
 
-        {!watchlistCtaIsPrimary(shown) && <LogMediaButton item={shown} />}
+        {!watchlistCtaIsPrimary(shown) && (
+          <LogMediaButton initialOpen={logParam === '1'} item={shown} />
+        )}
         <LetterboxdCompletionButton item={shown} />
         <WatchlistRow item={shown} />
 

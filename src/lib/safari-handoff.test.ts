@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'bun:test';
 
 import { safariDetailsUrl } from './safari-handoff';
 
-const film = { id: 'tmdb-603', type: 'MOVIE' as const };
+const film = { id: 'tmdb-movie-603', type: 'MOVIE' as const };
 const original = { os: process.env.EXPO_OS, navigator: globalThis.navigator };
 
 function setup(os: string | undefined, standalone: boolean | undefined) {
@@ -20,7 +20,7 @@ afterEach(() => {
 
 test('safariDetailsUrl hands off only from an iOS Home Screen web app', () => {
   setup('web', true);
-  expect(safariDetailsUrl(film)).toBe('x-safari-https://shinobu.glpecile.xyz/details/tmdb/603');
+  expect(safariDetailsUrl(film)).toBe('x-safari-https://shinobu.glpecile.xyz/details/tmdb/movie-603?log=1');
 
   setup('web', false);
   expect(safariDetailsUrl(film)).toBeNull();
