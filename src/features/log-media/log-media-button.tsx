@@ -1,6 +1,10 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { Sheet } from '@/components/sheet';
+import { LogSheetContent } from '@/features/log-media/session/catch-up-log-sheet';
 import { useCatchUpControls, useQuickLogBusy } from '@/features/log-media/session/state';
 import { anilistEpisodeNumberForAniDb } from '@/lib/providers/mapping/anizip';
 import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
@@ -33,22 +37,33 @@ import { useSeriesNextEpisode } from './use-series-next-episode';
 
 /**
  * Pass `onOpenRequest` when rendered inside a sheet to swap inline: a second
- * native bottom sheet cannot co-present over an open one.
+ * native bottom sheet cannot co-present over an open one. `initialOpen` opens
+ * the log sheet as soon as the item can be logged.
  */
 export function LogMediaButton(props: {
   item: NormalizedMediaItem;
   onOpenRequest?: (request: LogRequest) => void;
+  initialOpen?: boolean;
 }) {
-  return props.item.type === 'BOOK' ? <LogBookButton {...props} /> : <LogWatchButton {...props} />;
+  const { initialOpen, ...rest } = props;
+  return props.item.type === 'BOOK' ? (
+    <LogBookButton {...rest} />
+  ) : (
+    <LogWatchButton {...rest} initialOpen={initialOpen} />
+  );
 }
 
 function LogWatchButton({
   item,
   onOpenRequest,
+  initialOpen = false,
 }: {
   item: NormalizedMediaItem;
   onOpenRequest?: (request: LogRequest) => void;
+  initialOpen?: boolean;
 }) {
+  const router = useRouter();
+  const [handoffOpen, setHandoffOpen] = useState(initialOpen);
   const connected = useConnectedProviders();
   const { openLog } = useCatchUpControls();
   const busy = useQuickLogBusy(item.id);
@@ -200,8 +215,33 @@ function LogWatchButton({
             ? `“${item.title}” is already in your history — this logs another watch.`
             : `“${item.title}”`;
 
+  const request: LogRequest = {
+    item,
+    title: action,
+    description,
+    ...(isAnimeSeries || isManga ? { entryEpisodes: [nextEpisode] } : {}),
+    ...(simklNumbering ? { entryEpisodeSource: Provider.Simkl } : {}),
+    ...(chapterRange != null ? { chapterRange } : {}),
+    ...(isSeries && seriesNext != null
+      ? { episodes: [{ season: seriesNext.season, number: seriesNext.number }] }
+      : {}),
+  };
+  const closeHandoff = () => {
+    setHandoffOpen(false);
+    router.setParams({ log: undefined });
+  };
+
   return (
     <View className="mb-3">
+      {initialOpen && (
+        <Sheet onClose={closeHandoff} open={handoffOpen && canLog}>
+          <LogSheetContent
+            onClose={closeHandoff}
+            open={handoffOpen && canLog}
+            request={request}
+          />
+        </Sheet>
+      )}
       <Button
         variant="log"
         disabled={!canLog}
@@ -217,17 +257,6 @@ function LogWatchButton({
         }
         morphLabel={!isFilmLike}
         onPress={() => {
-          const request: LogRequest = {
-            item,
-            title: action,
-            description,
-            ...(isAnimeSeries || isManga ? { entryEpisodes: [nextEpisode] } : {}),
-            ...(simklNumbering ? { entryEpisodeSource: Provider.Simkl } : {}),
-            ...(chapterRange != null ? { chapterRange } : {}),
-            ...(isSeries && seriesNext != null
-              ? { episodes: [{ season: seriesNext.season, number: seriesNext.number }] }
-              : {}),
-          };
           if (onOpenRequest != null) {
             onOpenRequest(request);
             return;
