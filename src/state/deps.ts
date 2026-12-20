@@ -29,15 +29,32 @@ import type { SerializdDeps } from '@/lib/providers/serializd/deps';
 import { serializdBaseUrl, serializdFetch } from '@/lib/providers/serializd/transport';
 import type { SimklDeps } from '@/lib/providers/simkl/deps';
 import type { TmdbDeps } from '@/lib/providers/tmdb/deps';
-import type { TokenStore } from '@/lib/providers/token-store';
+import type { RefreshLock, TokenStore } from '@/lib/providers/token-store';
 import type { TraktDeps } from '@/lib/providers/trakt/deps';
-import { Provider } from '@/lib/providers/types';
+import { Provider, type ProviderId } from '@/lib/providers/types';
 
 import { getLetterboxdSession, getLetterboxdUsername } from './session/letterboxd';
 import { getClientIdForProvider, getClientSecretForProvider } from './session/provider-config';
 import { getSerializdSession } from './session/serializd';
 import { tmdbToken } from './session/tmdb-token';
-import { clearProviderSession, getProviderSession, setProviderSession } from './session/tokens';
+import {
+  clearProviderSession,
+  getProviderSession,
+  providerSessionEpoch,
+  setProviderSession,
+} from './session/tokens';
+
+/**
+ * Web Locks where the platform has them, which is every browser Shinobu
+ * supports and no native runtime. Session storage on web is `localStorage`,
+ * so the tab that waited reads the token the first tab stored.
+ */
+function refreshLock(provider: ProviderId): RefreshLock {
+  return (run) =>
+    typeof navigator !== 'undefined' && navigator.locks != null
+      ? (navigator.locks.request(`shinobu-${provider}-refresh`, run) as ReturnType<typeof run>)
+      : run();
+}
 
 // Trakt refresh coalesces by token-store identity. Keep this object stable across calls.
 export const traktTokenStore: TokenStore = {
@@ -55,8 +72,10 @@ export function traktDeps(): TraktDeps {
   return {
     fetch: httpFetch,
     tokens: traktTokenStore,
+    sessionEpoch: () => providerSessionEpoch(Provider.Trakt),
     clientId: getClientIdForProvider(Provider.Trakt),
     clientSecret: getClientSecretForProvider(Provider.Trakt),
+    refreshLock: refreshLock(Provider.Trakt),
   };
 }
 
@@ -157,22 +176,12 @@ export const hardcoverTokenStore: TokenStore = {
   clear: () => clearProviderSession(Provider.Hardcover),
 };
 
-/**
- * Web Locks where the platform has them, which is every browser Shinobu
- * supports and no native runtime. Session storage on web is `localStorage`,
- * so the tab that waited reads the token the first tab stored.
- */
-const refreshLock: HardcoverDeps['refreshLock'] = (run) =>
-  typeof navigator !== 'undefined' && navigator.locks != null
-    ? (navigator.locks.request('shinobu-hardcover-refresh', run) as ReturnType<typeof run>)
-    : run();
-
 export function hardcoverDeps(): HardcoverDeps {
   return {
     fetch: httpFetch,
     tokens: hardcoverTokenStore,
     clientId: getClientIdForProvider(Provider.Hardcover),
-    refreshLock,
+    refreshLock: refreshLock(Provider.Hardcover),
   };
 }
 

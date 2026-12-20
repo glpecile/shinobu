@@ -48,6 +48,7 @@ function raceDeps(options: { refreshStatus?: number } = {}) {
     tokens,
     clientId: 'id',
     clientSecret: 'secret',
+    refreshLock: (refresh) => refresh(),
     fetch: async (input, init) => {
       const path = new URL(String(input)).pathname;
       if (path === '/oauth/token') {
@@ -157,4 +158,80 @@ describe('traktAuthedRequest refresh coalescing', () => {
     }
     expect(tokens.get()).toBeNull();
   });
+
+  test('a refresh that settles after a disconnect or reconnect leaves the session as the user left it', async () => {
+    const other: ProviderSession = { accessToken: 'other', refreshToken: 'other-refresh' };
+    for (const refreshStatus of [200, 401]) {
+      for (const change of ['disconnect', 'reconnect'] as const) {
+        const { deps, tokens } = raceDeps({ refreshStatus });
+        const { fetch } = deps;
+        deps.fetch = (input, init) => {
+          const response = fetch(input, init);
+          if (String(input).includes('/oauth/token')) {
+            if (change === 'disconnect') tokens.clear();
+            else tokens.set(other);
+          }
+          return response;
+        };
+
+        expect(Result.isFailure(await run(deps))).toBe(true);
+        expect(tokens.get()).toEqual(change === 'disconnect' ? null : other);
+      }
+    }
+  });
+
+  test('two tabs that share storage and the lock spend one refresh token and stay signed in', async () => {
+    const tokens = fakeTokenStore(STALE);
+    const spent: string[] = [];
+    let held: Promise<unknown> = Promise.resolve();
+    const tab = (): TraktDeps => ({
+      ...raceDeps().deps,
+      tokens: { ...tokens },
+      refreshLock: (refresh) => {
+        const next = held.then(refresh);
+        held = next.catch(() => {});
+        return next;
+      },
+      fetch: async (input, init) => {
+        if (new URL(String(input)).pathname !== '/oauth/token') {
+          return authHeader(init) === 'Bearer fresh' ? json({ ok: true }) : json(null, 401);
+        }
+        const { refresh_token: used } = JSON.parse(String(init?.body)) as { refresh_token: string };
+        const reused = spent.includes(used);
+        spent.push(used);
+        // The refusal of a spent token arrives before the first tab's new token.
+        await Bun.sleep(0);
+        if (!reused) await Bun.sleep(0);
+        return reused
+          ? json({ error: 'invalid_grant' }, 401)
+          : json({ access_token: 'fresh', refresh_token: 'r2', expires_in: 3600, created_at: 1 });
+      },
+    });
+
+    const results = await Promise.all([run(tab()), run(tab())]);
+
+    expect(results.map(Result.isSuccess)).toEqual([true, true]);
+    expect(spent).toEqual(['r1']);
+    expect(tokens.get()).toMatchObject({ accessToken: 'fresh', refreshToken: 'r2' });
+  });
 });
+
+for (const status of [401, 429]) {
+  test(`a ${status} cannot retry a write on a replacement account`, async () => {
+    const { deps } = raceDeps();
+    let epoch = 1;
+    let calls = 0;
+    deps.sessionEpoch = () => epoch;
+    deps.fetch = async () => {
+      calls++;
+      epoch++;
+      deps.tokens.set({ accessToken: 'replacement' });
+      return new Response('{}', { status, headers: { 'Retry-After': '0' } });
+    };
+    const result = await Effect.runPromise(
+      Effect.result(traktAuthedRequest(deps, '/data', { method: 'POST' })),
+    );
+    expect(Result.isFailure(result)).toBe(true);
+    expect(calls).toBe(1);
+  });
+}

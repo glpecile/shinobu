@@ -488,3 +488,14 @@ test('pendingOutcomes reports a stopped leg’s error and a waiting leg as queue
     { provider: 'simkl', status: 'queued' },
   ]);
 });
+
+test('a leg that a manual log takes during its replay stays taken when the replay settles', () => {
+  queuePendingLog(episode5, ['trakt', 'anilist'], 'unsent', NOW);
+  const id = onlyId();
+  const sending = beginReplay(id, ['trakt'], NOW);
+  expect(takePendingLegs(episode5, ['trakt']).maybeLanded).toEqual(['trakt']);
+  settleReplay(id, sending, [
+    { provider: 'trakt', status: 'error', message: 'offline', transient: 'network' },
+  ]);
+  expect(legsOf(pendingLogs()[0])).toEqual({ anilist: { state: 'unsent', epoch: 0 } });
+});

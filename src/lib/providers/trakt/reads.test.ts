@@ -50,6 +50,7 @@ function pagedDeps(pages: unknown[][], requested: string[]) {
     tokens: TOKENS,
     clientId: 'id',
     clientSecret: 'secret',
+    refreshLock: (refresh) => refresh(),
     fetch: async (input) => {
       const url = new URL(String(input));
       requested.push(url.pathname + url.search);
@@ -84,6 +85,7 @@ function historyDeps(handler: (page: number) => Response, requested: string[]): 
     tokens: TOKENS,
     clientId: 'id',
     clientSecret: 'secret',
+    refreshLock: (refresh) => refresh(),
     fetch: async (input) => {
       const url = new URL(String(input));
       requested.push(url.pathname + url.search);
@@ -199,6 +201,7 @@ function calendarDeps(body: unknown, requested: string[]): TraktDeps {
     tokens: TOKENS,
     clientId: 'id',
     clientSecret: 'secret',
+    refreshLock: (refresh) => refresh(),
     fetch: async (input) => {
       const url = new URL(String(input));
       requested.push(url.pathname + url.search);

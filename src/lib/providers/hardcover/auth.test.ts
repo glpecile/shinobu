@@ -237,6 +237,31 @@ describe('token refresh', () => {
     expect(limited.tokenCalls()).toHaveLength(1);
     expect(limited.slot.session).toEqual(STORED);
   });
+
+  test('a refresh that settles after a disconnect or reconnect leaves the session as the user left it', async () => {
+    const other: ProviderSession = { accessToken: 'other', refreshToken: 'other-refresh' };
+    for (const answer of [
+      () => rotated(2),
+      () => Response.json({ error: 'invalid_grant' }, { status: 400 }),
+    ]) {
+      for (const session of [null, other]) {
+        const { deps, slot } = makeDeps(() => {
+          slot.session = session;
+          return answer();
+        });
+
+        const result = await Effect.runPromise(
+          Effect.result(coalescedRefreshSession(deps, 'at-1')),
+        );
+
+        expect(result).toMatchObject({
+          _tag: 'Failure',
+          failure: { _tag: 'ProviderAuthError', refreshFailed: true },
+        });
+        expect(slot.session).toEqual(session);
+      }
+    }
+  });
 });
 
 describe('a refused scope', () => {

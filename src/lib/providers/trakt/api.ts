@@ -1,3 +1,4 @@
+import { Provider } from '@/lib/providers/types';
 import * as Duration from 'effect/Duration';
 import * as Effect from 'effect/Effect';
 
@@ -5,7 +6,7 @@ import {
   RATE_LIMIT_DEFAULT_RETRY_AFTER_MS,
   RATE_LIMIT_MAX_RETRY_DELAY_MS,
 } from '@/lib/providers/rate-limits';
-import type { ProviderError } from '@/lib/providers/errors';
+import { ProviderAuthError, type ProviderError } from '@/lib/providers/errors';
 import { coalescedRefreshSession } from './auth';
 import type { TraktDeps } from './deps';
 import { traktHttp, type TraktHttpOptions } from './http';
@@ -47,24 +48,28 @@ export function traktAuthedRequest<A>(
   path: string,
   options: Omit<TraktHttpOptions, 'accessToken'> = {},
 ): Effect.Effect<A, ProviderError> {
-  // Suspended so the token is read when the effect *runs*, not when it is
-  // composed — the post-refresh retry below is built before the refresh
-  // executes and must pick up the rotated token, not the stale one.
-  const attempt = () =>
-    Effect.suspend(() =>
-      traktHttp<A>(deps, path, {
-        ...options,
-        accessToken: deps.tokens.get()?.accessToken,
+  return Effect.suspend(() => {
+    const epoch = deps.sessionEpoch?.();
+    const changed = () => deps.sessionEpoch?.() !== epoch;
+    const stopped = Effect.fail(
+      new ProviderAuthError({ provider: Provider.Trakt, refreshFailed: false }),
+    );
+    const send = (accessToken: string | undefined) =>
+      changed() ? stopped : traktHttp<A>(deps, path, { ...options, accessToken });
+
+    return withRateLimitRetry(
+      Effect.suspend(() => {
+        const accessToken = deps.tokens.get()?.accessToken;
+        return send(accessToken).pipe(
+          Effect.catchTag('ProviderAuthError', (error) =>
+            error.refreshFailed || changed()
+              ? Effect.fail(error)
+              : coalescedRefreshSession(deps, accessToken, epoch).pipe(
+                  Effect.flatMap((session) => send(session.accessToken)),
+                ),
+          ),
+        );
       }),
     );
-
-  return withRateLimitRetry(
-    attempt().pipe(
-      Effect.catchTag('ProviderAuthError', (error) =>
-        error.refreshFailed
-          ? Effect.fail(error)
-          : coalescedRefreshSession(deps).pipe(Effect.andThen(attempt())),
-      ),
-    ),
-  );
+  });
 }

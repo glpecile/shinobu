@@ -116,14 +116,12 @@ function tokenGrant(
     const granted = Array.isArray(token.scope) ? token.scope.join(' ') : token.scope;
     const scopes =
       typeof granted === 'string' ? granted.split(/[\s,]+/).filter(Boolean) : assumedScopes;
-    const session: ProviderSession = {
+    return {
       accessToken: token.access_token,
       ...(token.refresh_token != null ? { refreshToken: token.refresh_token } : {}),
       ...(token.expires_in != null ? { expiresAt: now + token.expires_in * 1000 } : {}),
       ...(scopes != null ? { scopes: [...scopes] } : {}),
     };
-    deps.tokens.set(session);
-    return session;
   });
 }
 
@@ -154,7 +152,10 @@ export function exchangeHardcoverCode(
       },
       HARDCOVER_SCOPES,
     );
-  }).pipe(Effect.ensuring(Effect.sync(() => flows.clear())));
+  }).pipe(
+    Effect.tap((session) => Effect.sync(() => deps.tokens.set(session))),
+    Effect.ensuring(Effect.sync(() => flows.clear())),
+  );
 }
 
 const refreshCooldowns = new WeakMap<TokenStore, number>();
@@ -162,14 +163,17 @@ const refreshCooldowns = new WeakMap<TokenStore, number>();
 /**
  * Hardcover rotates refresh tokens and revokes the chain on replay. A rate limit holds the
  * grant until cooldown. Refusal or unknown outcome keeps the session stored and marks it for
- * reconnect.
+ * reconnect. A session that changed while the grant ran is left alone.
  */
 function refreshSession(deps: HardcoverDeps): Effect.Effect<ProviderSession, ProviderError> {
   return Effect.gen(function* () {
     const dead = new ProviderAuthError({ provider, refreshFailed: true });
     const session = deps.tokens.get();
     if (session == null || session.reconnectNeeded === true) return yield* dead;
-    const markDead = () => deps.tokens.set({ ...session, reconnectNeeded: true });
+    const unchanged = () => deps.tokens.get()?.refreshToken === session.refreshToken;
+    const markDead = () => {
+      if (unchanged()) deps.tokens.set({ ...session, reconnectNeeded: true });
+    };
     if (session.refreshToken == null) {
       markDead();
       return yield* dead;
@@ -181,7 +185,7 @@ function refreshSession(deps: HardcoverDeps): Effect.Effect<ProviderSession, Pro
       return yield* new ProviderRateLimitError({ provider, retryAfterMs: remaining });
     }
 
-    return yield* tokenGrant(
+    const fresh = yield* tokenGrant(
       deps,
       {
         grant_type: 'refresh_token',
@@ -202,6 +206,9 @@ function refreshSession(deps: HardcoverDeps): Effect.Effect<ProviderSession, Pro
       ),
       Effect.catchTag('ProviderAuthError', () => Effect.fail(dead)),
     );
+    if (!unchanged()) return yield* dead;
+    deps.tokens.set(fresh);
+    return fresh;
   });
 }
 

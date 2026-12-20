@@ -58,6 +58,7 @@ function makeDeps(overrides: {
     tokens: store,
     clientId: overrides.clientId,
     clientSecret: overrides.clientSecret,
+    refreshLock: (refresh) => refresh(),
   };
   return { deps, store, fetchCalls };
 }

@@ -208,10 +208,17 @@ export function anilistAuthedRequest<A>(
         new ProviderAuthError({ provider: Provider.AniList, refreshFailed: true }),
       );
     }
-    return withRateLimitRetry(anilistGraphQL<A>(deps, query, { ...options, accessToken }));
-  }).pipe(
-    Effect.tapError((error) =>
-      error._tag === 'ProviderAuthError' ? Effect.sync(() => deps.tokens.clear()) : Effect.void,
-    ),
-  );
+    return withRateLimitRetry(anilistGraphQL<A>(deps, query, { ...options, accessToken })).pipe(
+      Effect.tapError((error) =>
+        Effect.sync(() => {
+          if (
+            error._tag === 'ProviderAuthError' &&
+            deps.tokens.get()?.accessToken === accessToken
+          ) {
+            deps.tokens.clear();
+          }
+        }),
+      ),
+    );
+  });
 }

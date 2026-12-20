@@ -55,7 +55,13 @@ function fakeEnv(answers: Record<string, unknown>) {
   };
   const env: ShinobuEnv = {
     http: fetch,
-    trakt: { fetch, tokens: signedIn(), clientId: 'trakt', clientSecret: 'secret' },
+    trakt: {
+      fetch,
+      tokens: signedIn(),
+      clientId: 'trakt',
+      clientSecret: 'secret',
+      refreshLock: (run) => run(),
+    },
     anilist: { fetch, tokens: signedIn() },
     simkl: { fetch, tokens: signedIn(), clientId: 'simkl' },
     letterboxd: { fetch, username: null },
@@ -140,11 +146,9 @@ test('a headless host treats Letterboxd as manual without blocking other writes'
   expect(add).toMatchObject({ succeeded: ['trakt'], failed: [], manual: ['letterboxd'] });
 
   const remove = await Effect.runPromise(
-    unwatchlistMedia(
-      env,
-      { id: item.id, item, sources: ['letterboxd'], sourceIds: [] },
-      ['letterboxd'],
-    ),
+    unwatchlistMedia(env, { id: item.id, item, sources: ['letterboxd'], sourceIds: [] }, [
+      'letterboxd',
+    ]),
   );
   expect(remove).toMatchObject({ succeeded: [], failed: [], manual: ['letterboxd'] });
   expect(requests.every(({ path }) => new URL(path).host === 'api.trakt.tv')).toBe(true);
