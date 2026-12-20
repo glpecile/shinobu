@@ -11,3 +11,10 @@ export interface TokenStore {
   set(session: ProviderSession): void;
   clear(): void;
 }
+
+/**
+ * Runs one token refresh while holding a lock shared by every tab of this
+ * browser (Web Locks), so two tabs never spend the same single-use refresh
+ * token. Native has one process and runs `run` directly.
+ */
+export type RefreshLock = <A>(run: () => Promise<A>) => Promise<A>;

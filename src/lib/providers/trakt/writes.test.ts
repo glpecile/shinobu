@@ -42,6 +42,7 @@ function capturingDeps(captured: { body: unknown }) {
     tokens: TOKENS,
     clientId: 'id',
     clientSecret: 'secret',
+    refreshLock: (refresh) => refresh(),
     fetch: async (input, init) => {
       const path = new URL(String(input)).pathname;
       if (path === '/sync/history' && init?.method === 'POST') {
@@ -116,6 +117,7 @@ function historyDeps(response: unknown): TraktDeps {
     tokens: TOKENS,
     clientId: 'id',
     clientSecret: 'secret',
+    refreshLock: (refresh) => refresh(),
     fetch: async (input, init) => {
       const path = new URL(String(input)).pathname;
       if (path !== '/sync/history' || init?.method !== 'POST') {
@@ -199,6 +201,7 @@ function watchlistDeps(responses: Array<() => Response>, calls: { bodies: unknow
     tokens: TOKENS,
     clientId: 'id',
     clientSecret: 'secret',
+    refreshLock: (refresh) => refresh(),
     fetch: async (input, init) => {
       const path = new URL(String(input)).pathname;
       if (path !== '/sync/watchlist' || init?.method !== 'POST') {
@@ -372,6 +375,7 @@ function removeDeps(responses: Array<() => Response>, calls: { bodies: unknown[]
     tokens: TOKENS,
     clientId: 'id',
     clientSecret: 'secret',
+    refreshLock: (refresh) => refresh(),
     fetch: async (input, init) => {
       const path = new URL(String(input)).pathname;
       if (path !== '/sync/watchlist/remove' || init?.method !== 'POST') {
@@ -458,6 +462,7 @@ describe('editTraktPlay', () => {
       tokens: TOKENS,
       clientId: 'id',
       clientSecret: 'secret',
+      refreshLock: (refresh) => refresh(),
       fetch: async (input, init) => {
         const url = new URL(String(input));
         calls.push(`${init?.method ?? 'GET'} ${url.pathname}`);
@@ -518,6 +523,7 @@ describe('editTraktPlay', () => {
         tokens: TOKENS,
         clientId: 'id',
         clientSecret: 'secret',
+        refreshLock: (refresh) => refresh(),
         fetch: async (input) => {
           calls.push(new URL(String(input)).pathname);
           return answer();

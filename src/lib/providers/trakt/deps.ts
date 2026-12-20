@@ -1,5 +1,5 @@
 import type { HttpFetch } from '@/lib/http/types';
-import type { TokenStore } from '@/lib/providers/token-store';
+import type { RefreshLock, TokenStore } from '@/lib/providers/token-store';
 
 /**
  * Every Trakt effect takes this as its first argument — dependency injection
@@ -11,4 +11,5 @@ export interface TraktDeps {
   tokens: TokenStore;
   clientId: string;
   clientSecret: string;
+  refreshLock: RefreshLock;
 }

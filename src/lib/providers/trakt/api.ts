@@ -47,24 +47,22 @@ export function traktAuthedRequest<A>(
   path: string,
   options: Omit<TraktHttpOptions, 'accessToken'> = {},
 ): Effect.Effect<A, ProviderError> {
-  // Suspended so the token is read when the effect *runs*, not when it is
-  // composed — the post-refresh retry below is built before the refresh
-  // executes and must pick up the rotated token, not the stale one.
-  const attempt = () =>
-    Effect.suspend(() =>
-      traktHttp<A>(deps, path, {
-        ...options,
-        accessToken: deps.tokens.get()?.accessToken,
-      }),
-    );
+  const send = (accessToken: string | undefined) =>
+    traktHttp<A>(deps, path, { ...options, accessToken });
 
+  // Suspended so the token is read when the effect *runs*, not when it is composed.
   return withRateLimitRetry(
-    attempt().pipe(
-      Effect.catchTag('ProviderAuthError', (error) =>
-        error.refreshFailed
-          ? Effect.fail(error)
-          : coalescedRefreshSession(deps).pipe(Effect.andThen(attempt())),
-      ),
-    ),
+    Effect.suspend(() => {
+      const accessToken = deps.tokens.get()?.accessToken;
+      return send(accessToken).pipe(
+        Effect.catchTag('ProviderAuthError', (error) =>
+          error.refreshFailed
+            ? Effect.fail(error)
+            : coalescedRefreshSession(deps, accessToken).pipe(
+                Effect.flatMap((session) => send(session.accessToken)),
+              ),
+        ),
+      );
+    }),
   );
 }

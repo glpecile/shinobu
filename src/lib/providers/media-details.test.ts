@@ -35,7 +35,9 @@ function deps(
   return {
     tmdb: options.tmdb === false ? null : { fetch, token: 'test-token' },
     trakt:
-      options.trakt === false ? null : { fetch, tokens, clientId: 'cid', clientSecret: 'secret' },
+      options.trakt === false
+        ? null
+        : { fetch, tokens, clientId: 'cid', clientSecret: 'secret', refreshLock: (run) => run() },
     anilist: { fetch, tokens },
     hardcover: { fetch, tokens: hardcoverTokens, clientId: 'cid', refreshLock: (run) => run() },
   };
@@ -176,7 +178,13 @@ describe('getMediaDetails', () => {
       getMediaDetails(
         {
           tmdb: { fetch: trackingFetch, token: 'test-token' },
-          trakt: { fetch: trackingFetch, tokens, clientId: 'cid', clientSecret: 's' },
+          trakt: {
+            fetch: trackingFetch,
+            tokens,
+            clientId: 'cid',
+            clientSecret: 's',
+            refreshLock: (run) => run(),
+          },
           anilist: { fetch: trackingFetch, tokens },
           hardcover: { fetch: trackingFetch, tokens, clientId: 'cid', refreshLock: (run) => run() },
         },

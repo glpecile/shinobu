@@ -53,6 +53,7 @@ export function exchangeCodeForSession(
  * `ProviderAuthError { refreshFailed: true }` — the UI's only move is
  * "reconnect Trakt". Transient failures (network, rate limit) propagate
  * unchanged and leave the session intact: a blip must not log the user out.
+ * A session that changed while the grant ran is left alone.
  */
 export function refreshSession(deps: TraktDeps): Effect.Effect<ProviderSession, ProviderError> {
   const refreshToken = deps.tokens.get()?.refreshToken;
@@ -71,6 +72,8 @@ export function refreshSession(deps: TraktDeps): Effect.Effect<ProviderSession, 
     return Effect.fail(dead);
   }
 
+  const unchanged = () => deps.tokens.get()?.refreshToken === refreshToken;
+
   return traktHttp<TraktTokenResponse>(deps, '/oauth/token', {
     method: 'POST',
     body: {
@@ -81,10 +84,15 @@ export function refreshSession(deps: TraktDeps): Effect.Effect<ProviderSession, 
     },
   }).pipe(
     Effect.map(toSession),
-    Effect.tap((session) => Effect.sync(() => deps.tokens.set(session))),
-    Effect.catchTag('ProviderAuthError', () =>
-      Effect.sync(() => deps.tokens.clear()).pipe(Effect.andThen(Effect.fail(dead))),
-    ),
+    Effect.flatMap((session) => {
+      if (!unchanged()) return Effect.fail(dead);
+      deps.tokens.set(session);
+      return Effect.succeed(session);
+    }),
+    Effect.catchTag('ProviderAuthError', () => {
+      if (unchanged()) deps.tokens.clear();
+      return Effect.fail(dead);
+    }),
   );
 }
 
@@ -102,17 +110,25 @@ const inflightRefreshes = new WeakMap<
  * stored and silently logging the user out. Keyed by token store identity
  * (one per provider session; test fakes stay isolated). Bridged through a
  * plain Promise because each query runs in its own `Effect.runPromise` fiber
- * — there is no shared runtime for `Effect.cached` to live in.
+ * — there is no shared runtime for `Effect.cached` to live in. The lock covers
+ * other tabs; a tab that waited takes the token the first one stored.
  */
 export function coalescedRefreshSession(
   deps: TraktDeps,
+  usedAccessToken: string | undefined,
 ): Effect.Effect<ProviderSession, ProviderError> {
   return Effect.promise(() => {
     let inflight = inflightRefreshes.get(deps.tokens);
     if (inflight == null) {
-      inflight = Effect.runPromise(Effect.result(refreshSession(deps))).finally(() =>
-        inflightRefreshes.delete(deps.tokens),
-      );
+      inflight = deps
+        .refreshLock(() => {
+          const stored = deps.tokens.get();
+          const rotated = stored != null && stored.accessToken !== usedAccessToken;
+          return Effect.runPromise(
+            Effect.result(rotated ? Effect.succeed(stored) : refreshSession(deps)),
+          );
+        })
+        .finally(() => inflightRefreshes.delete(deps.tokens));
       inflightRefreshes.set(deps.tokens, inflight);
     }
     return inflight;
