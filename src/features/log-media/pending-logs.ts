@@ -254,7 +254,10 @@ export function sendablePendingLog(
   return unsent.length + uncertain.length === 0 ? null : { record, unsent, uncertain };
 }
 
-/** Persist uncertainty before sending so a crash forces a check on the next replay. */
+/**
+ * Persist uncertainty before sending so a crash forces a check on the next replay. Returns the
+ * legs to send: one that was discarded, taken or stopped since the plan is absent.
+ */
 export function beginReplay(
   id: string,
   providers: readonly ProviderId[],
@@ -324,6 +327,8 @@ export function settleReplay(
   update(id, (record) => {
     const legs = { ...record.legs };
     for (const [provider, leg] of Object.entries(prior) as [ProviderId, WaitingLeg][]) {
+      // Taken or discarded while the replay ran.
+      if (legs[provider] == null) continue;
       const next = settleLeg(
         provider,
         leg,

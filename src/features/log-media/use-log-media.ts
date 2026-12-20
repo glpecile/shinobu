@@ -277,6 +277,19 @@ function queueOffline(
   };
 }
 
+function withoutTargets(plan: LogWritePlan, dropped: readonly ProviderId[]): LogWritePlan {
+  const keep = (provider: ProviderId) => !dropped.includes(provider);
+  return {
+    ...plan,
+    targets: plan.targets.filter(keep),
+    writeTargets: plan.writeTargets.filter(keep),
+    skipped: plan.skipped.filter(keep),
+  };
+}
+
+/** Settles with the last replay's write. Replays run one at a time. */
+let replayWrite: Promise<unknown> = Promise.resolve();
+
 /** Plan a log, write to every eligible provider in parallel, and report one outcome per target. */
 export function useLogMedia() {
   const connected = useConnectedProviders();
@@ -294,6 +307,8 @@ export function useLogMedia() {
         const asked = intent.providers ?? connected;
         const { maybeLanded, firstSend } = takePendingLegs(intent, asked);
         if (maybeLanded.length > 0) {
+          // Plan only after a replay that is already sending has settled.
+          await replayWrite;
           variables = {
             ...intent,
             retryOf: {
@@ -306,13 +321,15 @@ export function useLogMedia() {
         }
       }
 
-      const plan = await runCore(planLog(appEnv(queryClient), variables, connected));
-      const replayed =
-        replay == null
-          ? null
-          : beginReplay(
-              replay,
-              (variables.providers ?? []).filter((provider) => !plan.unread.has(provider)),
+      const planned = await runCore(planLog(appEnv(queryClient), variables, connected));
+      const read = (variables.providers ?? []).filter((provider) => !planned.unread.has(provider));
+      const replayed = replay == null ? null : beginReplay(replay, read);
+      const plan =
+        replayed == null
+          ? planned
+          : withoutTargets(
+              planned,
+              read.filter((provider) => replayed[provider] == null),
             );
       if (plan.targets.length === 0) {
         if (replay == null || replayed == null) {
@@ -335,7 +352,9 @@ export function useLogMedia() {
               at: now,
               backdate: watchedAt == null ? now : Date.parse(watchedAt),
             });
-      const result = await writeLogPlan(queryClient, plan);
+      const write = writeLogPlan(queryClient, plan);
+      if (replay != null) replayWrite = write.catch(() => {});
+      const result = await write;
 
       const traktId = item.externalIds.trakt;
       const loggedEpisodes = plan.variables.episodes;
