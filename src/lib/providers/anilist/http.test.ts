@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { TokenStore } from '@/lib/providers/token-store';
+import type { ProviderSession } from '@/types/session';
 import type { AniListDeps } from './deps';
 import { ANILIST_REFERER, anilistAuthedRequest, anilistGraphQL } from './http';
 
@@ -191,6 +192,25 @@ describe('anilistAuthedRequest', () => {
       anilistAuthedRequest,
     );
     expect(fetched).toBe(false);
+  });
+
+  test('a refused token does not clear the session a reconnect stored meanwhile', async () => {
+    let session: ProviderSession | null = { accessToken: 'old' };
+    const tokens: TokenStore = {
+      get: () => session,
+      set: () => {},
+      clear: () => {
+        session = null;
+      },
+    };
+    await failureOf(
+      depsReplying(() => {
+        session = { accessToken: 'new' };
+        return new Response('', { status: 401 });
+      }, tokens),
+      anilistAuthedRequest,
+    );
+    expect(tokens.get()).toEqual({ accessToken: 'new' });
   });
 
   test('a rate-limited call retries once after the advertised delay', async () => {
