@@ -1,5 +1,5 @@
 import * as Effect from 'effect/Effect';
-import type * as Result from 'effect/Result';
+import * as Result from 'effect/Result';
 
 import { Provider } from '@/lib/providers/types';
 import type { ProviderSession } from '@/types/session';
@@ -116,12 +116,20 @@ const inflightRefreshes = new WeakMap<
 export function coalescedRefreshSession(
   deps: TraktDeps,
   usedAccessToken: string | undefined,
+  epoch: number | null | undefined,
 ): Effect.Effect<ProviderSession, ProviderError> {
   return Effect.promise(() => {
     let inflight = inflightRefreshes.get(deps.tokens);
     if (inflight == null) {
       inflight = deps
         .refreshLock(() => {
+          if (deps.sessionEpoch?.() !== epoch) {
+            return Promise.resolve(
+              Result.fail(
+                new ProviderAuthError({ provider: Provider.Trakt, refreshFailed: false }),
+              ),
+            );
+          }
           const stored = deps.tokens.get();
           const rotated = stored != null && stored.accessToken !== usedAccessToken;
           return Effect.runPromise(

@@ -327,7 +327,6 @@ export function settleReplay(
   update(id, (record) => {
     const legs = { ...record.legs };
     for (const [provider, leg] of Object.entries(prior) as [ProviderId, WaitingLeg][]) {
-      // Taken or discarded while the replay ran.
       if (legs[provider] == null) continue;
       const next = settleLeg(
         provider,

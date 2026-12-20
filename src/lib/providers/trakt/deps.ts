@@ -11,5 +11,6 @@ export interface TraktDeps {
   tokens: TokenStore;
   clientId: string;
   clientSecret: string;
+  sessionEpoch?: () => number | null;
   refreshLock: RefreshLock;
 }

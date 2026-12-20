@@ -1,11 +1,12 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { notifyManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import type { ReactNode } from 'react';
 
 import type { NormalizedMediaItem } from '@/types/media';
 
 GlobalRegistrator.register();
+notifyManager.setScheduler(queueMicrotask);
 afterAll(() => GlobalRegistrator.unregister());
 
 const store = new Map<string, string>();
@@ -33,7 +34,7 @@ mock.module('@/lib/http/client', () => ({
 const { act, cleanup, renderHook } = await import('@testing-library/react');
 const { useLogMedia } = await import('./use-log-media');
 const { discardPendingLog, pendingLogs, queuePendingLog } = await import('./pending-logs');
-const { setProviderClientId, setProviderClientSecret, setProviderSession } =
+const { clearProviderSession, setProviderClientId, setProviderClientSecret, setProviderSession } =
   await import('@/state/session/tokens');
 
 const film: NormalizedMediaItem = {
@@ -135,7 +136,8 @@ test('a manual log waits for the replay of the same watch, then finds it logged'
     const replayed = replay();
     await server.posting.promise;
     const manual = log({ item: film });
-    for (let turn = 0; turn < 10; turn += 1) await Bun.sleep(0);
+    for (let turn = 0; pendingLogs().length > 0 && turn < 100; turn++) await Bun.sleep(0);
+    expect(pendingLogs()).toEqual([]);
     server.answer.reject(new TypeError('Network request failed'));
     await replayed;
     expect((await manual).skipped).toEqual(['trakt']);
@@ -143,4 +145,19 @@ test('a manual log waits for the replay of the same watch, then finds it logged'
 
   expect(server.posts).toBe(1);
   expect(pendingLogs()).toEqual([]);
+});
+
+test('a disconnect during replay planning stops the write', async () => {
+  const server = trakt();
+  const { replay } = setup();
+  await act(async () => {
+    const replayed = replay();
+    await server.reading.promise;
+    clearProviderSession('trakt');
+    server.answer.resolve(Response.json({ added: { movies: 1, episodes: 0 } }));
+    server.read.resolve();
+    await replayed;
+  });
+  expect(server.posts).toBe(0);
+  expect(pendingLogs()[0]?.legs.trakt?.state).toBe('failed');
 });

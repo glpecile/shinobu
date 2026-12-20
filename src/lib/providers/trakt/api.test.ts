@@ -215,3 +215,23 @@ describe('traktAuthedRequest refresh coalescing', () => {
     expect(tokens.get()).toMatchObject({ accessToken: 'fresh', refreshToken: 'r2' });
   });
 });
+
+for (const status of [401, 429]) {
+  test(`a ${status} cannot retry a write on a replacement account`, async () => {
+    const { deps } = raceDeps();
+    let epoch = 1;
+    let calls = 0;
+    deps.sessionEpoch = () => epoch;
+    deps.fetch = async () => {
+      calls++;
+      epoch++;
+      deps.tokens.set({ accessToken: 'replacement' });
+      return new Response('{}', { status, headers: { 'Retry-After': '0' } });
+    };
+    const result = await Effect.runPromise(
+      Effect.result(traktAuthedRequest(deps, '/data', { method: 'POST' })),
+    );
+    expect(Result.isFailure(result)).toBe(true);
+    expect(calls).toBe(1);
+  });
+}

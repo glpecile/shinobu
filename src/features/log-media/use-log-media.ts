@@ -45,13 +45,14 @@ import { simklQueryKeys } from '@/state/queries/simkl';
 import { traktQueryKeys } from '@/state/queries/trakt';
 import { upNextQueryKeys } from '@/state/queries/up-next';
 import { watchlistQueryKeys } from '@/state/queries/watchlist';
-import { useConnectedProviders } from '@/state/session';
+import { currentUsableProviders, useConnectedProviders } from '@/state/session';
 import { getSerializdUsername } from '@/state/session/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import {
   MAX_PENDING_LOGS,
   beginReplay,
+  sendablePendingLog,
   queuePendingLog,
   settleReplay,
   takePendingLegs,
@@ -307,7 +308,6 @@ export function useLogMedia() {
         const asked = intent.providers ?? connected;
         const { maybeLanded, firstSend } = takePendingLegs(intent, asked);
         if (maybeLanded.length > 0) {
-          // Plan only after a replay that is already sending has settled.
           await replayWrite;
           variables = {
             ...intent,
@@ -323,6 +323,7 @@ export function useLogMedia() {
 
       const planned = await runCore(planLog(appEnv(queryClient), variables, connected));
       const read = (variables.providers ?? []).filter((provider) => !planned.unread.has(provider));
+      if (replay != null) sendablePendingLog(replay, currentUsableProviders());
       const replayed = replay == null ? null : beginReplay(replay, read);
       const plan =
         replayed == null

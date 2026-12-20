@@ -37,7 +37,12 @@ import { getLetterboxdSession, getLetterboxdUsername } from './session/letterbox
 import { getClientIdForProvider, getClientSecretForProvider } from './session/provider-config';
 import { getSerializdSession } from './session/serializd';
 import { tmdbToken } from './session/tmdb-token';
-import { clearProviderSession, getProviderSession, setProviderSession } from './session/tokens';
+import {
+  clearProviderSession,
+  getProviderSession,
+  providerSessionEpoch,
+  setProviderSession,
+} from './session/tokens';
 
 /**
  * Web Locks where the platform has them, which is every browser Shinobu
@@ -67,6 +72,7 @@ export function traktDeps(): TraktDeps {
   return {
     fetch: httpFetch,
     tokens: traktTokenStore,
+    sessionEpoch: () => providerSessionEpoch(Provider.Trakt),
     clientId: getClientIdForProvider(Provider.Trakt),
     clientSecret: getClientSecretForProvider(Provider.Trakt),
     refreshLock: refreshLock(Provider.Trakt),
