@@ -67,8 +67,7 @@ function refreshSession(
     ),
     Effect.mapError((error) => (refusedGrant(error) ? dead() : error)),
     Effect.flatMap((fresh) => {
-      const stored = usableSimklSession(deps.tokens);
-      if (stored?.accessToken !== session.accessToken || stored.refreshToken !== session.refreshToken) {
+      if (usableSimklSession(deps.tokens)?.refreshToken !== session.refreshToken) {
         return Effect.fail(dead());
       }
       deps.tokens.set(fresh);

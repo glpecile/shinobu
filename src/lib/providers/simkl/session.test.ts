@@ -76,6 +76,25 @@ describe('simklAuthedHttp', () => {
     expect(retried.map(({ url }) => url.pathname).sort()).toEqual(['/a', '/b']);
   });
 
+  test('two tabs that refresh the same grant at once both send their request', async () => {
+    const tabs = makeDeps({ ...LIVE, expiresAt: 0 }, async (url) => {
+      if (url.pathname !== '/oauth2/token') return Response.json({ ok: true });
+      const token = `at-${tabs.calls.length}`;
+      await Bun.sleep(0);
+      return grant(token);
+    });
+    const otherTab: SimklDeps = { ...tabs.deps, tokens: { ...tabs.deps.tokens } };
+
+    const results = await Promise.all(
+      [tabs.deps, otherTab].map((deps) =>
+        Effect.runPromise(Effect.result(simklAuthedHttp(deps, '/sync/activities'))),
+      ),
+    );
+
+    expect(results.map((result) => result._tag)).toEqual(['Success', 'Success']);
+    expect(tabs.stored()).toMatchObject({ accessToken: 'at-2', refreshToken: 'rt-1' });
+  });
+
   test('an account switch mid-request never lets the old grant refresh, retry or restore', async () => {
     for (const change of ['disconnect', 'reconnect'] as const) {
       const started = Promise.withResolvers<void>();
