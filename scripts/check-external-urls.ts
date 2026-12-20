@@ -67,21 +67,34 @@ const ATTEMPTS = 3;
 const RETRY_DELAY_MS = 5_000;
 const TIMEOUT_MS = 15_000;
 
-async function probe(check: UrlCheck): Promise<{ status: number; body: string }> {
+const CHALLENGED = Symbol('Cloudflare challenge');
+
+export function isLetterboxdChallenge(check: UrlCheck, response: Response): boolean {
+  return (
+    new URL(check.url).hostname === 'letterboxd.com' &&
+    response.status === 403 &&
+    response.headers.get('cf-mitigated') === 'challenge'
+  );
+}
+
+async function probe(check: UrlCheck) {
   const response = await fetch(check.url, {
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT_MS),
     headers: { 'user-agent': 'shinobu-link-health' },
   });
+  if (isLetterboxdChallenge(check, response)) return CHALLENGED;
   const body = check.alive == null ? '' : (await response.text()).slice(0, 2_000);
   return { status: response.status, body };
 }
 
-export async function runCheck(check: UrlCheck): Promise<string | null> {
+export async function runCheck(check: UrlCheck): Promise<string | null | typeof CHALLENGED> {
   let last = '';
   for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
     try {
-      const { status, body } = await probe(check);
+      const result = await probe(check);
+      if (result === CHALLENGED) return result;
+      const { status, body } = result;
       if (!check.expect.includes(status)) {
         last = `got ${status}, expected ${check.expect.join('/')}`;
       } else if (check.alive != null && !check.alive.test(body)) {
@@ -106,8 +119,14 @@ if (import.meta.main) {
   );
 
   let rotted = 0;
+  let unverified = 0;
   for (const { check, failure } of results) {
-    if (failure == null) {
+    if (typeof failure === 'symbol') {
+      unverified++;
+      console.warn(
+        `::warning::Cloudflare challenge (403) prevented verification of ${check.name} — ${check.url}`,
+      );
+    } else if (failure == null) {
       console.log(`ok      ${check.name} — ${check.url}`);
     } else {
       rotted += 1;
@@ -122,5 +141,5 @@ if (import.meta.main) {
     );
     process.exit(1);
   }
-  console.log(`\nAll ${results.length} external URLs healthy.`);
+  console.log(`\n${results.length - unverified} external URLs healthy, ${unverified} unverified.`);
 }
