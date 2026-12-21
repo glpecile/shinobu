@@ -1,11 +1,20 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { Children, createContext, type ReactNode, useContext, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { PresstableScale } from '@/components/presstable';
+import { Rail } from '@/components/rail';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 
-const GroupContext = createContext<{ value: string; select: (next: string) => void }>({
+const OPTION_WIDTH = 84;
+const GAP = 10;
+
+const GroupContext = createContext<{
+  scrollable: boolean;
+  value: string;
+  select: (next: string) => void;
+}>({
+  scrollable: false,
   value: '',
   select: () => undefined,
 });
@@ -13,11 +22,13 @@ const CheckedContext = createContext(false);
 
 export function PreviewPicker<T extends string>({
   children,
+  initialScrollIndex,
   label,
   onSelect,
   value,
 }: {
   children: ReactNode;
+  initialScrollIndex?: number;
   label: string;
   onSelect: (next: T) => void;
   value: T;
@@ -28,16 +39,42 @@ export function PreviewPicker<T extends string>({
     onSelect(next as T);
   }
 
+  const scrollable = initialScrollIndex != null;
   return (
-    <GroupContext.Provider value={{ value, select }}>
+    <GroupContext.Provider value={{ scrollable, value, select }}>
       <View
         accessibilityLabel={label}
         accessibilityRole={process.env.EXPO_OS === 'web' ? undefined : 'radiogroup'}
-        className="w-full max-w-sm flex-row gap-2.5"
+        className={scrollable ? 'w-full' : 'w-full max-w-sm flex-row gap-2.5'}
       >
-        {children}
+        {scrollable ? (
+          <PreviewRail initialIndex={initialScrollIndex}>{children}</PreviewRail>
+        ) : (
+          children
+        )}
       </View>
     </GroupContext.Provider>
+  );
+}
+
+function PreviewRail({ children, initialIndex }: { children: ReactNode; initialIndex: number }) {
+  // Reopening the section remounts this rail. Keep it still when a visible option is tapped.
+  const [index] = useState(initialIndex);
+  const [width, setWidth] = useState(0);
+  const step = OPTION_WIDTH + GAP;
+  const maxOffset = Children.count(children) * step - GAP - width;
+  const centered = index * step - (width - OPTION_WIDTH) / 2;
+  const x = width > 0 ? Math.max(0, Math.min(centered, maxOffset)) : 0;
+
+  return (
+    <Rail
+      contentOffset={{ x, y: 0 }}
+      fadeStart
+      scrollEnabled={maxOffset > 0}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    >
+      <Rail.Content style={{ gap: GAP }}>{children}</Rail.Content>
+    </Rail>
   );
 }
 
@@ -50,7 +87,11 @@ function Option({ children, value }: { children: ReactNode; value: string }) {
       accessibilityRole={process.env.EXPO_OS === 'web' ? 'button' : 'radio'}
       accessibilityState={{ checked }}
       aria-pressed={process.env.EXPO_OS === 'web' ? checked : undefined}
-      className="flex-1 items-center gap-2 rounded-xl web:focus-visible:outline-2 web:focus-visible:outline-foreground web:focus-visible:outline-offset-2"
+      className={cn(
+        'items-center gap-2 rounded-xl web:focus-visible:outline-2 web:focus-visible:outline-foreground web:focus-visible:outline-offset-2',
+        !group.scrollable && 'flex-1',
+      )}
+      style={group.scrollable ? { width: OPTION_WIDTH } : undefined}
       onPress={() => group.select(value)}
       pressBehavior="immediate"
     >

@@ -80,6 +80,30 @@
                 "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
                 "backgroundColor": "#090909"
               }
+            },
+            "noel": {
+              "ios": "./assets/images/app-icons/noel.png",
+              "android": {
+                "foregroundImage": "./assets/images/app-icons/noel-foreground.png",
+                "monochromeImage": "./assets/images/app-icons/noel-foreground.png",
+                "backgroundColor": "#074B40"
+              }
+            },
+            "sakura": {
+              "ios": "./assets/images/app-icons/sakura.png",
+              "android": {
+                "foregroundImage": "./assets/images/app-icons/sakura-foreground.png",
+                "monochromeImage": "./assets/images/app-icons/sakura-foreground.png",
+                "backgroundColor": "#FFDEDF"
+              }
+            },
+            "eclipse": {
+              "ios": "./assets/images/app-icons/eclipse.png",
+              "android": {
+                "foregroundImage": "./assets/images/app-icons/eclipse-foreground.png",
+                "monochromeImage": "./assets/images/app-icons/eclipse-foreground.png",
+                "backgroundColor": "#17142F"
+              }
             }
           }
         }

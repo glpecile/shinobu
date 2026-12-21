@@ -15,15 +15,30 @@ const OPTIONS: { value: string; label: string; source: number }[] = [
   },
   { value: 'void', label: 'Acerola', source: require('../../../assets/images/app-icons/void.png') },
   { value: 'weird', label: 'Orion', source: require('../../../assets/images/app-icons/weird.png') },
+  { value: 'noel', label: 'Noël', source: require('../../../assets/images/app-icons/noel.png') },
+  {
+    value: 'sakura',
+    label: 'Sakura',
+    source: require('../../../assets/images/app-icons/sakura.png'),
+  },
+  {
+    value: 'eclipse',
+    label: 'Eclipse',
+    source: require('../../../assets/images/app-icons/eclipse.png'),
+  },
 ];
 const DEFAULT_DARK_SOURCE = require('../../../assets/images/ios-icon-dark.png');
 
 export function AppIconSection() {
   const { icon: current, isSupported, setIcon } = useAppIcon();
   const dark = useColorScheme() === 'dark';
-  if (!isSupported) return null;
+  if (!isSupported || current == null) return null;
 
-  const label = OPTIONS.find((option) => option.value === current)?.label ?? 'Automatic';
+  const selected = Math.max(
+    0,
+    OPTIONS.findIndex((option) => option.value === current),
+  );
+  const { label, value } = OPTIONS[selected]!;
 
   async function select(next: string) {
     try {
@@ -43,11 +58,12 @@ export function AppIconSection() {
         <PreviewPicker
           label="App icon"
           onSelect={(next) => void select(next)}
-          value={current ?? 'default'}
+          initialScrollIndex={selected}
+          value={value}
         >
           {OPTIONS.map((option) => (
             <PreviewPicker.Option key={option.value} value={option.value}>
-              <PreviewPicker.Preview>
+              <PreviewPicker.Preview className="bg-surface shadow-md">
                 <Image
                   className="aspect-square w-full"
                   source={dark && option.value === 'default' ? DEFAULT_DARK_SOURCE : option.source}
