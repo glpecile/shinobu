@@ -63,7 +63,7 @@ export function AppIconSection() {
         >
           {OPTIONS.map((option) => (
             <PreviewPicker.Option key={option.value} value={option.value}>
-              <PreviewPicker.Preview>
+              <PreviewPicker.Preview className="bg-surface shadow-md">
                 <Image
                   className="aspect-square w-full"
                   source={dark && option.value === 'default' ? DEFAULT_DARK_SOURCE : option.source}

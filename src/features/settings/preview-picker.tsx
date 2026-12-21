@@ -69,6 +69,8 @@ function PreviewRail({ children, initialIndex }: { children: ReactNode; initialI
   return (
     <Rail
       contentOffset={{ x, y: 0 }}
+      fadeStart
+      scrollEnabled={maxOffset > 0}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
     >
       <Rail.Content style={{ gap: GAP }}>{children}</Rail.Content>
