@@ -85,7 +85,7 @@ export function RefreshControl({
   useAnimatedReaction(
     () => dragged.get() > 0 && gap.get() >= PULL_TRIGGER,
     (armed, wasArmed) => {
-      if (armed && wasArmed === false) scheduleOnRN(haptics.selection);
+      if (armed && wasArmed === false) haptics.selection();
     },
   );
 

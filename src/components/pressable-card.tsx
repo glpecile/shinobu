@@ -8,7 +8,7 @@ export function PressableCard({
   className,
   ...rest
 }: Omit<ComponentProps<typeof PresstableScale>, 'minScale'>) {
-  return <PresstableScale className={cn('rounded-lg', className)} minScale={0.99} {...rest} />;
+  return <PresstableScale className={cn('rounded-lg', className)} minScale={0.98} {...rest} />;
 }
 
 function PressableCardSurface({ className, ...rest }: ViewProps) {

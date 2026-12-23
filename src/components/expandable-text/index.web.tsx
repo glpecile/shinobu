@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Text, View, type ViewInstance } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
@@ -33,13 +33,37 @@ export function ExpandableText({
   const measured = fullHeight > 0;
   const collapsed = measured ? Math.min(lines * LINE_HEIGHT, fullHeight) : lines * LINE_HEIGHT;
   const expandable = fullHeight > collapsed + 1;
+  const body = useRef<ViewInstance>(null);
+  const fromPointer = useRef(false);
+  function toggle() {
+    const pointer = fromPointer.current;
+    fromPointer.current = false;
+    if (pointer) {
+      const selection = window.getSelection();
+      const node = body.current as unknown as HTMLElement | null;
+      if (
+        selection?.isCollapsed === false &&
+        (node?.contains(selection.anchorNode) === true ||
+          node?.contains(selection.focusNode) === true)
+      ) {
+        return;
+      }
+    }
+    setExpanded(!expanded);
+  }
 
   return (
     <PressableCard
       accessibilityState={{ expanded }}
       className={cn('mb-6', className)}
       disabled={!expandable}
-      onPress={() => setExpanded(!expanded)}
+      onKeyDownCapture={() => {
+        fromPointer.current = false;
+      }}
+      onPointerDown={() => {
+        fromPointer.current = true;
+      }}
+      onPress={toggle}
       pressBehavior="immediate"
     >
       <PressableCard.Surface>
@@ -60,9 +84,14 @@ export function ExpandableText({
                 }),
           }}
         >
-          <View onLayout={(event) => setFullHeight(event.nativeEvent.layout.height)}>
+          <View
+            onLayout={(event) => setFullHeight(event.nativeEvent.layout.height)}
+            ref={body}
+          >
             {markdown == null ? (
-              <Text className="text-foreground font-sans text-base leading-relaxed">{text}</Text>
+              <Text className="text-foreground font-sans text-base leading-relaxed" selectable>
+                {text}
+              </Text>
             ) : (
               <MarkdownText text={markdown} />
             )}

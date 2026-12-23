@@ -102,3 +102,9 @@
     }
   }
 }
+
+@media (pointer: coarse) and (width < 48rem) {
+  html:has([role='main'] input:not([type='date'], [type='checkbox']):focus, [role='main'] textarea:focus) [data-shinobu-tab-bar] {
+    display: none;
+  }
+}

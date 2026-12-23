@@ -10,15 +10,15 @@ import { Image } from '@/components/image';
 import { useLightbox, useLightboxControls } from '@/components/lightbox/state';
 import { RoundIconButton } from '@/components/round-icon-button';
 import { focusControlOnReveal } from '@/lib/focus-on-reveal';
-import { EASE_OUT, fadeIn, fadeOut } from '@/lib/motion';
+import { DURATION, EASE_OUT, fadeIn, fadeOut } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 
-const ENTER_MS = 260;
-const EXIT_MS = 200;
+const ENTER_MS = DURATION.toggle;
+const EXIT_MS = DURATION.exit;
 
 const surfaceIn = fadeIn(ENTER_MS);
 const surfaceOut = fadeOut(EXIT_MS);
-const closeIn = fadeIn(200).delay(120);
+const closeIn = fadeIn(DURATION.enter);
 
 const imageScale = {
   '0%': { transform: [{ scale: 0.96 }] },
@@ -114,7 +114,11 @@ export function Lightbox() {
           )}
         </AnimatedView>
         {open && (
-          <AnimatedView className="absolute top-6 right-6" entering={closeIn} exiting={surfaceOut}>
+          <AnimatedView
+            className="absolute top-6 right-6"
+            entering={reduceMotion ? undefined : closeIn}
+            exiting={surfaceOut}
+          >
             <RoundIconButton
               icon={<Ionicons color={foreground} name="close" size={22} />}
               label="Close image viewer"

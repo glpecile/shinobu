@@ -442,3 +442,83 @@ test('web tooltip places itself, opens only on hover or visible focus, keeps one
     }
   }
 });
+
+test('web tooltip with side="right" opens beside the target, centered and clamped to the viewport', () => {
+  const clock = fakeClock();
+  const view = render(
+    <Tooltip label="Home" side="right">
+      <button type="button">Home</button>
+    </Tooltip>,
+  );
+  try {
+    const button = view.getByRole('button');
+    const wrap = button.parentElement!;
+    const bubble = document.getElementById(wrap.getAttribute('aria-describedby')!)!;
+    const { isOpen } = trackPopover(bubble);
+    focusVisible(button);
+    const place = (top: number, left = 50) => {
+      setRect(wrap, { top, left });
+      fireEvent.focus(button);
+      const placed = {
+        left: bubble.style.left,
+        top: bubble.style.top,
+        origin: bubble.style.transformOrigin,
+        side: bubble.dataset.side,
+      };
+      fireEvent.blur(button);
+      return placed;
+    };
+
+    expect(place(100)).toEqual({ left: '96px', top: '96px', origin: '0% 14px', side: 'right' });
+    expect(place(0)).toMatchObject({ top: '6px', origin: '0% 4px' });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 });
+    expect(place(100, 260)).toEqual({
+      left: '134px',
+      top: '96px',
+      origin: '100% 14px',
+      side: 'right',
+    });
+    expect(isOpen()).toBe(false);
+    fireEvent.focus(button);
+    expect(isOpen()).toBe(true);
+    view.rerender(
+      <Tooltip label="" side="right">
+        <button type="button">Home</button>
+      </Tooltip>,
+    );
+    expect(bubble.isConnected).toBe(false);
+  } finally {
+    view.unmount();
+    clock.restore();
+  }
+});
+
+test('rerenders keep scroll dismissal and one open tooltip', () => {
+  const tree = () => (
+    <div>
+      <Tooltip label="First"><button type="button">First</button></Tooltip>
+      <Tooltip label="Second"><button type="button">Second</button></Tooltip>
+    </div>
+  );
+  const view = render(tree());
+  try {
+    const [first, second] = view.getAllByRole('button');
+    const bubble = (button: HTMLElement) =>
+      document.getElementById(button.parentElement!.getAttribute('aria-describedby')!)!;
+    const firstPopover = trackPopover(bubble(first!));
+    const secondPopover = trackPopover(bubble(second!));
+    focusVisible(first!);
+    focusVisible(second!);
+    fireEvent.focus(first!);
+    view.rerender(tree());
+    window.dispatchEvent(new Event('scroll'));
+    expect(firstPopover.isOpen()).toBe(false);
+    fireEvent.focus(first!);
+    view.rerender(tree());
+    fireEvent.focus(second!);
+    expect(secondPopover.isOpen()).toBe(true);
+    expect(firstPopover.isOpen()).toBe(false);
+  } finally {
+    view.unmount();
+  }
+});

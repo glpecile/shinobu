@@ -68,12 +68,15 @@ function Report({
             name="checkmark-circle"
             size={20}
           />
-          <Text className="text-foreground font-sans text-sm leading-relaxed flex-1">
+          <Text
+            className="text-foreground font-sans text-sm leading-relaxed flex-1"
+            role="status"
+          >
             {succeededLine(result.succeeded)}
           </Text>
         </View>
       )}
-      <WriteResultReport outcomes={result.outcomes} {...report} />
+      <WriteResultReport alert outcomes={result.outcomes} {...report} />
     </SectionEnter>
   );
 }

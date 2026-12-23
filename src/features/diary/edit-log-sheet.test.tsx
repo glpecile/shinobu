@@ -19,6 +19,8 @@ const none = () => null;
 const slot = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
 let calls: EditInput[] = [];
 let online = true;
+let userscriptEdits = true;
+let safariUrl: string | null = null;
 let pendingWrite = Promise.withResolvers<ProviderWriteReport>();
 let toasts: Array<{ kind: 'success' | 'error'; title: string; detail?: string }> = [];
 
@@ -98,12 +100,17 @@ mock.module('@/features/write-sheet/write-sheet', () => ({
 mock.module('@/lib/haptics', () => ({
   haptics: { confirm: none, error: none },
 }));
-mock.module('@/lib/install-letterboxd-script', () => ({ letterboxdScriptHint: () => '' }));
+mock.module('@/lib/install-letterboxd-script', () => ({
+  installLetterboxdScript: none,
+  letterboxdScriptHint: () => '',
+}));
+mock.module('@/lib/open-external-url', () => ({ openExternalUrl: none }));
 mock.module('@/lib/online/use-is-online', () => ({ useIsOnline: () => online }));
 mock.module('@/lib/providers/letterboxd/userscript-bridge', () => ({
-  useLetterboxdUserscript: () => true,
+  useLetterboxdUserscript: () => userscriptEdits,
   useLetterboxdUserscriptUntrusted: () => false,
 }));
+mock.module('@/lib/safari-handoff', () => ({ safariDetailsUrl: () => safariUrl }));
 mock.module('@/lib/toast', () => ({
   toast: {
     success: (title: string, detail?: string) => toasts.push({ kind: 'success', title, detail }),
@@ -247,7 +254,7 @@ test('Try again retries the same providers after a thrown error without dropping
     pendingWrite.reject(new Error('network down'));
   });
 
-  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save. Try again.'));
+  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save the log.'));
 
   pendingWrite = Promise.withResolvers<ProviderWriteReport>();
   fireEvent.click(view.getByRole('button', { name: 'Try again' }));
@@ -284,7 +291,7 @@ test('Try again retries the same providers after a thrown error without dropping
     pendingWrite.reject(new Error('network down again'));
   });
 
-  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save. Try again.'));
+  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save the log.'));
   expect(
     view.getByText('letterboxd: Could not read the Letterboxd log. Nothing was sent.'),
   ).toBeTruthy();
@@ -317,4 +324,35 @@ test('Offline report hides the retry hint when there is nothing to retry', async
   await waitFor(() => expect(view.getByText('skipped')).toBeTruthy());
   expect(view.queryByRole('button', { name: 'Try again' })).toBeNull();
   expect(view.queryByText('Edits need a connection. Try again when you are online.')).toBeNull();
+});
+
+test('Letterboxd-only logs show script or Safari actions when edits are unavailable', () => {
+  const originalOS = process.env.EXPO_OS;
+  process.env.EXPO_OS = 'web';
+  userscriptEdits = false;
+  const onlyLetterboxd = {
+    ...entry,
+    providers: [Provider.Letterboxd],
+    logs: entry.logs.filter((log) => log.provider === Provider.Letterboxd),
+  };
+  try {
+    for (const standalone of [false, true]) {
+      safariUrl = standalone ? 'x-safari-https://example.test/diary' : null;
+      const view = render(
+        <QueryClientProvider client={new QueryClient()}>
+          <EditLogSheet entry={onlyLetterboxd} onBack={none} onDone={none} open />
+        </QueryClientProvider>,
+      );
+      expect(view.getByRole('button', {
+        name: standalone ? 'Open in Safari' : 'Install Letterboxd script',
+      })).toBeTruthy();
+      expect(view.getByRole('button', { name: 'Open on Letterboxd' })).toBeTruthy();
+      view.unmount();
+    }
+  } finally {
+    if (originalOS === undefined) delete process.env.EXPO_OS;
+    else process.env.EXPO_OS = originalOS;
+    userscriptEdits = true;
+    safariUrl = null;
+  }
 });

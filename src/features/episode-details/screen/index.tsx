@@ -47,7 +47,8 @@ const BOUNDARY_TOLERANCE = 2;
 
 export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenProps) {
   const view = useEpisode(item, season, number);
-  if (view.isLoading) {
+  const { pending } = useEpisodeLogs(item, season, number, view.episode?.firstAired);
+  if (view.isLoading || pending) {
     return <EpisodeScreenSkeleton onBack={onBack} />;
   }
   return (
@@ -164,7 +165,7 @@ function EpisodePage({
   number: number;
 }) {
   const view = useEpisode(item, season, number);
-  const logs = useEpisodeLogs(item, season, number, view.episode?.firstAired);
+  const { logs } = useEpisodeLogs(item, season, number, view.episode?.firstAired);
   const insets = useSafeAreaInsets();
   // `useCSSVariable`, not `useThemeColor`: composed into `${background}00`; web's `var(--token)` cannot be concatenated.
   // Fallback handles prerender with no DOM.

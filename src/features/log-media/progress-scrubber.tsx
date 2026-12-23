@@ -6,16 +6,25 @@ import {
   usePanGesture,
   useTapGesture,
 } from 'react-native-gesture-handler';
-import { useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import {
+  useAnimatedStyle,
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
+import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
 import { pageAt, percentRead, stepPage } from './reading-share';
 
 const MARKS = [25, 50, 75];
 const SNAP = 2;
+const GRAB_IN = { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT };
+const GRAB_OUT = { duration: DURATION.exit, easing: KEYFRAME_EASE_OUT };
 
 export function ProgressScrubber({
   page,
@@ -39,6 +48,13 @@ export function ProgressScrubber({
   const at = useSharedValue(share);
   const drag = useSharedValue(0);
   const [settledDrag, setSettledDrag] = useState(0);
+  const grabbed = useSharedValue(false);
+  const reduceMotion = useReducedMotion();
+  const grabStyle = useAnimatedStyle(() => {
+    if (reduceMotion) return {};
+    const active = grabbed.get();
+    return { transform: [{ scale: withTiming(active ? 1.2 : 1, active ? GRAB_IN : GRAB_OUT) }] };
+  });
   const shown = useDerivedValue(() => (drag.get() === settledDrag ? share : at.get()));
   const fillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: `${shown.get() - 100}%` }],
@@ -53,7 +69,7 @@ export function ProgressScrubber({
     if (width === 0) return;
     const place = Math.min(100, Math.max(0, ((x - left) / width) * 100));
     const mark = [0, ...MARKS, 100].find((m) => Math.abs(place - m) < SNAP) ?? null;
-    if (mark != null && mark !== snapped.get()) scheduleOnRN(haptics.selection);
+    if (mark != null && mark !== snapped.get()) haptics.selection();
     snapped.set(mark);
     const next = pageAt(mark ?? place, total);
     if (next === sent.get()) return;
@@ -68,6 +84,8 @@ export function ProgressScrubber({
 
   const tap = useTapGesture({
     enabled: !disabled,
+    maxDuration: 10_000,
+    maxDistance: 10,
     onActivate: (event) => {
       seek(event.x);
       sent.set(null);
@@ -78,12 +96,14 @@ export function ProgressScrubber({
     enabled: !disabled,
     activeOffsetX: [-8, 8],
     failOffsetY: [-8, 8],
+    onBegin: () => grabbed.set(true),
     onActivate: (event) => {
       drag.set(drag.get() + 1);
       seek(event.x);
     },
     onUpdate: (event) => seek(event.x),
     onFinalize: () => {
+      grabbed.set(false);
       snapped.set(null);
       sent.set(null);
       scheduleOnRN(setSettledDrag, drag.get());
@@ -107,7 +127,7 @@ export function ProgressScrubber({
         }}
         // Padded past the track by half the thumb, so the thumb at either end
         // sits inside the hit area. A child outside its parent gets no touches.
-        className="-mx-3 h-11 px-3"
+        className={cn('-mx-3 h-11 px-3', !disabled && 'web:cursor-grab')}
         focusable={!disabled}
         onAccessibilityAction={(event) => {
           if (!disabled) onStep(event.nativeEvent.actionName === 'increment' ? 1 : -1);
@@ -146,6 +166,7 @@ export function ProgressScrubber({
       >
         <View
           className="flex-1 justify-center"
+          style={{ direction: 'ltr' }}
           onLayout={(event) => {
             const { x, width } = event.nativeEvent.layout;
             track.set({ x, width });
@@ -168,7 +189,10 @@ export function ProgressScrubber({
             className="absolute inset-0 justify-center"
             style={[{ pointerEvents: 'none' }, thumbStyle]}
           >
-            <View className="size-6 -ml-3 rounded-full bg-foreground shadow-md" />
+            <AnimatedView
+              className="size-6 -ml-3 rounded-full bg-foreground shadow-md"
+              style={grabStyle}
+            />
           </AnimatedView>
         </View>
       </View>

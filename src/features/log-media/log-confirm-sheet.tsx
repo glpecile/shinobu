@@ -9,7 +9,7 @@ import {
   type UseFormGetValues,
 } from 'react-hook-form';
 import type { TextInputInstance } from 'react-native';
-import { Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 
 import { Button } from '@/components/button';
@@ -164,6 +164,7 @@ export function LogFormFields({
               : {}),
             ...Object.fromEntries(unmatchedTargets.map((id) => [id, unmatchedWriteReason(item)])),
           }}
+          safariHandoff={manualTargets.includes(Provider.Letterboxd)}
         />
         {showDateField && (
           <WatchedAtField
@@ -371,15 +372,15 @@ export function LogConfirmForm({
     );
     void write.then(
       (outcome) => {
+        const notLogged = `Not logged on ${labels([...outcome.failed, ...outcome.skipped])}`;
+        const logged =
+          outcome.succeeded.length > 0 ? `${labels(outcome.succeeded)} was logged.` : undefined;
         if (!openRef.current) {
           if (isCleanWriteReport(outcome)) {
             const copy = logToastCopy(outcome, repeat, span);
             toast.success(copy.title, copy.message);
           } else {
-            toast.error(
-              `Not logged on ${labels([...outcome.failed, ...outcome.skipped])}`,
-              outcome.succeeded.length > 0 ? `${labels(outcome.succeeded)} was logged.` : undefined,
-            );
+            toast.error(notLogged, logged);
           }
           return;
         }
@@ -397,7 +398,14 @@ export function LogConfirmForm({
           const copy = logToastCopy(outcome, repeat, span);
           toast.success(copy.title, copy.message);
           (onDismiss ?? onClose)();
-        } else if (outcome.failed.length > 0) haptics.error();
+        } else if (outcome.failed.length > 0) {
+          haptics.error();
+          if (Platform.OS === 'ios') {
+            AccessibilityInfo.announceForAccessibility(
+              logged == null ? `${notLogged}.` : `${notLogged}. ${logged}`,
+            );
+          }
+        }
       },
       (error: unknown) => {
         if (openRef.current) haptics.error();

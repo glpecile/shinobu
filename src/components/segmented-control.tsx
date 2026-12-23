@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { I18nManager, Text, View } from 'react-native';
 import { useAnimatedStyle, useReducedMotion, type SharedValue } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
@@ -24,6 +24,8 @@ export interface SegmentedControlProps<T extends string> {
   /** Continuous 0-based segment index (not 0–1) driving the pill position on the UI thread. */
   progress?: SharedValue<number>;
 }
+
+const DIRECTION = I18nManager.isRTL ? -1 : 1;
 
 const segmentClass = (size: 'sm' | 'md') =>
   cn('flex-1 items-center justify-center rounded-full', size === 'sm' ? 'py-1' : 'py-1.5');
@@ -53,10 +55,10 @@ function SelectionPill<T extends string>({
     options.findIndex((option) => option.value === value),
   );
   const pillFollow = useAnimatedStyle(() =>
-    progress ? { transform: [{ translateX: `${progress.get() * 100}%` }] } : {},
+    progress ? { transform: [{ translateX: `${progress.get() * 100 * DIRECTION}%` }] } : {},
   );
   const copyFollow = useAnimatedStyle(() =>
-    progress ? { transform: [{ translateX: `${(-progress.get() * 100) / options.length}%` }] } : {},
+    progress ? { transform: [{ translateX: `${(-progress.get() * 100 * DIRECTION) / options.length}%` }] } : {},
   );
   const slide = (offset: `${number}%`) => ({
     transform: [{ translateX: offset }],
@@ -79,14 +81,14 @@ function SelectionPill<T extends string>({
           width: `${100 / options.length}%` as `${number}%`,
           pointerEvents: 'none',
         },
-        progress ? pillFollow : slide(`${index * 100}%`),
+        progress ? pillFollow : slide(`${index * 100 * DIRECTION}%`),
       ]}
     >
       <AnimatedView
         className="flex-1 flex-row"
         style={[
           { width: `${options.length * 100}%` as `${number}%` },
-          progress ? copyFollow : slide(`${(-index * 100) / options.length}%`),
+          progress ? copyFollow : slide(`${(-index * 100 * DIRECTION) / options.length}%`),
         ]}
       >
         {options.map((option) => (

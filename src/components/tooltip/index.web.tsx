@@ -17,13 +17,23 @@ const MOTION_VARS = {
 let warmUntil = 0;
 let activePopover: HTMLDivElement | null = null;
 
+export function hideActiveTooltip(): void {
+  if (activePopover == null) return;
+  activePopover.toggleAttribute('data-instant', true);
+  if (activePopover.matches(':popover-open')) activePopover.hidePopover();
+  activePopover = null;
+}
+
 export function Tooltip({
   label,
   fill = false,
+  side: fixedSide,
   children,
 }: {
   label: string;
   fill?: boolean;
+  /** Opens beside the target instead of above or below it. */
+  side?: 'right';
   children: ReactNode;
 }) {
   const id = useId();
@@ -62,35 +72,57 @@ export function Tooltip({
   function show(target: HTMLDivElement, instant: boolean) {
     clearTimeout(pending.current);
     const popover = bubble.current;
-    if (popover == null || label === '') return;
+    if (popover == null || label === '' || popover.hasAttribute('data-empty')) return;
     if (activePopover != null && activePopover !== popover) {
       activePopover.toggleAttribute('data-instant', true);
       if (activePopover.matches(':popover-open')) activePopover.hidePopover();
     }
     const bounds = target.getBoundingClientRect();
-    popover.dataset.side = bounds.top - lastHeight.current - GAP >= GAP ? 'top' : 'bottom';
+    popover.dataset.side =
+      fixedSide === 'right'
+        ? 'right'
+        : bounds.top - lastHeight.current - GAP >= GAP
+          ? 'top'
+          : 'bottom';
     popover.toggleAttribute('data-instant', instant);
     popover.showPopover();
     const { offsetWidth: width, offsetHeight: height } = popover;
-    lastHeight.current = height;
-    const above = bounds.top - height - GAP;
-    const side = above >= GAP ? 'top' : 'bottom';
-    const clampedLeft = Math.max(
-      GAP,
-      Math.min(bounds.left + bounds.width / 2 - width / 2, window.innerWidth - width - GAP),
-    );
-    popover.style.left = `${clampedLeft}px`;
-    popover.style.top = `${side === 'top' ? above : bounds.bottom + GAP}px`;
-    const originX = Math.min(width, Math.max(0, bounds.left + bounds.width / 2 - clampedLeft));
-    popover.style.transformOrigin = `${originX}px ${side === 'top' ? '100%' : '0%'}`;
-    if (popover.dataset.side !== side) {
-      popover.dataset.side = side;
-      if (!instant) {
-        popover.toggleAttribute('data-instant', true);
-        popover.hidePopover();
-        popover.getBoundingClientRect();
-        popover.toggleAttribute('data-instant', false);
-        popover.showPopover();
+    if (fixedSide === 'right') {
+      const rightLeft = bounds.right + GAP;
+      const flipLeft =
+        rightLeft + width + GAP > window.innerWidth && bounds.left - width - GAP >= GAP;
+      const clampedLeft = flipLeft
+        ? bounds.left - width - GAP
+        : Math.max(GAP, Math.min(rightLeft, window.innerWidth - width - GAP));
+      const clampedTop = Math.max(
+        GAP,
+        Math.min(bounds.top + bounds.height / 2 - height / 2, window.innerHeight - height - GAP),
+      );
+      const originY = Math.min(height, Math.max(0, bounds.top + bounds.height / 2 - clampedTop));
+      popover.style.left = `${clampedLeft}px`;
+      popover.style.top = `${clampedTop}px`;
+      popover.style.transformOrigin = `${flipLeft ? '100%' : '0%'} ${originY}px`;
+    } else {
+      lastHeight.current = height;
+      const above = bounds.top - height - GAP;
+      const side = above >= GAP ? 'top' : 'bottom';
+      const clampedLeft = Math.max(
+        GAP,
+        Math.min(bounds.left + bounds.width / 2 - width / 2, window.innerWidth - width - GAP),
+      );
+      popover.style.left = `${clampedLeft}px`;
+      popover.style.top = `${side === 'top' ? above : bounds.bottom + GAP}px`;
+      const originX = Math.min(width, Math.max(0, bounds.left + bounds.width / 2 - clampedLeft));
+      popover.style.transformOrigin = `${originX}px ${side === 'top' ? '100%' : '0%'}`;
+      if (popover.dataset.side !== side) {
+        popover.dataset.side = side;
+        if (!instant) {
+          popover.toggleAttribute('data-instant', true);
+          popover.hidePopover();
+          popover.getBoundingClientRect();
+          popover.toggleAttribute('data-instant', false);
+          popover.showPopover();
+        }
       }
     }
     activePopover = popover;
@@ -149,8 +181,10 @@ export function Tooltip({
     >
       {children}
       <div
+        data-empty={label === '' ? '' : undefined}
         data-shinobu-tooltip=""
         id={id}
+        key={label === '' ? 'empty' : 'active'}
         popover="manual"
         ref={bubble}
         role="tooltip"

@@ -81,7 +81,7 @@ function RenameForm({
           accessibilityLabel="Name"
           autoCapitalize="sentences"
           autoCorrect
-          autoFocus
+          autoFocus={process.env.EXPO_OS !== 'web'}
           editable={!mutation.isPending}
           onChangeText={setName}
           onSubmitEditing={() => {

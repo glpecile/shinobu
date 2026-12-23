@@ -197,7 +197,7 @@ function EntityResultRow({
       accessibilityLabel={row.name}
       accessibilityRole="button"
       className="flex-row items-center px-6 py-2.5"
-      minScale={0.99}
+      minScale={0.98}
       onPress={() => onPress(row.href)}
     >
       {row.shape === 'face' ? (
@@ -392,6 +392,14 @@ function SearchScreen() {
     };
   }, []);
 
+  function commitQuery() {
+    setQuery(input);
+    router.setParams({ q: input.trim() === '' ? undefined : input });
+    if (process.env.EXPO_OS === 'web' && window.matchMedia('(pointer: coarse)').matches) {
+      inputRef.current?.blur();
+    }
+  }
+
   useEffect(() => {
     if (input === query) return undefined;
     const handle = setTimeout(() => {
@@ -579,6 +587,7 @@ function SearchScreen() {
           loading={fetching}
           onChangeText={setInput}
           onClear={clearSearch}
+          onSubmitEditing={commitQuery}
           placeholder={placeholder}
           ref={inputRef}
           value={input}

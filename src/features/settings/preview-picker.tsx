@@ -5,9 +5,14 @@ import { PresstableScale } from '@/components/presstable';
 import { Rail } from '@/components/rail';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
+import { useWindowDimensions } from '@/lib/window-dimensions';
 
 const OPTION_WIDTH = 84;
 const GAP = 10;
+
+function useOptionWidth(): number {
+  return OPTION_WIDTH * Math.max(1, useWindowDimensions().fontScale);
+}
 
 const GroupContext = createContext<{
   scrollable: boolean;
@@ -61,9 +66,10 @@ function PreviewRail({ children, initialIndex }: { children: ReactNode; initialI
   // Reopening the section remounts this rail. Keep it still when a visible option is tapped.
   const [index] = useState(initialIndex);
   const [width, setWidth] = useState(0);
-  const step = OPTION_WIDTH + GAP;
+  const optionWidth = useOptionWidth();
+  const step = optionWidth + GAP;
   const maxOffset = Children.count(children) * step - GAP - width;
-  const centered = index * step - (width - OPTION_WIDTH) / 2;
+  const centered = index * step - (width - optionWidth) / 2;
   const x = width > 0 ? Math.max(0, Math.min(centered, maxOffset)) : 0;
 
   return (
@@ -81,6 +87,7 @@ function PreviewRail({ children, initialIndex }: { children: ReactNode; initialI
 function Option({ children, value }: { children: ReactNode; value: string }) {
   const group = useContext(GroupContext);
   const checked = value === group.value;
+  const optionWidth = useOptionWidth();
   return (
     <PresstableScale
       // The web Presstable is always a button, so aria-pressed carries the state there.
@@ -91,7 +98,7 @@ function Option({ children, value }: { children: ReactNode; value: string }) {
         'items-center gap-2 rounded-xl web:focus-visible:outline-2 web:focus-visible:outline-foreground web:focus-visible:outline-offset-2',
         !group.scrollable && 'flex-1',
       )}
-      style={group.scrollable ? { width: OPTION_WIDTH } : undefined}
+      style={group.scrollable ? { width: optionWidth } : undefined}
       onPress={() => group.select(value)}
       pressBehavior="immediate"
     >

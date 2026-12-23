@@ -49,6 +49,7 @@ function ProviderToggle({ id, selected, onToggle, detail }: ProviderToggleProps)
       aria-pressed={selected}
       className="min-h-11 flex-row items-center justify-between px-4 py-3"
       onPress={onToggle}
+      pressBehavior="immediate"
     >
       <AnimatedView
         className="absolute inset-0 bg-accent-tonal"

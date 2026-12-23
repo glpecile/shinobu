@@ -104,6 +104,7 @@ function TagChip({
       accessibilityState={{ selected }}
       hitSlop={4}
       onPress={onToggle}
+      pressBehavior="immediate"
     >
       {/* onLayout sits on the chip's own box, not the pressable: pressto's
           wrapper does not forward it. */}
@@ -233,6 +234,7 @@ export function TagPicker({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           className="flex-row items-center gap-1 self-start mt-1 pt-2 pb-5 -mb-4 -mx-2 px-2"
+          focusable={showToggle}
           onPress={() => setExpanded(!expanded)}
           pressBehavior="immediate"
         >

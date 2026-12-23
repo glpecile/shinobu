@@ -48,12 +48,18 @@ mock.module('react-native-reanimated', () => ({
     styles.push(style);
     return {};
   },
+  useReducedMotion: () => false,
+  withTiming: (value: unknown) => value,
 }));
 mock.module('react-native-worklets', () => ({
   scheduleOnRN: (fn: (...args: never[]) => void, ...args: never[]) =>
     queue.push(() => fn(...args)),
 }));
 mock.module('@/lib/haptics', () => ({ haptics: { selection: () => {} } }));
+mock.module('@/lib/motion', () => ({
+  DURATION: { enter: 160, exit: 120 },
+  KEYFRAME_EASE_OUT: 'ease-out',
+}));
 mock.module('@/components/animated-view', () => ({ AnimatedView: View }));
 const { ProgressScrubber } = await import('./progress-scrubber');
 

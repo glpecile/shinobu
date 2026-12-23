@@ -1,4 +1,4 @@
-import { CSS_EASE_OUT } from '@/lib/motion';
+import { CSS_EASE_OUT, DURATION } from '@/lib/motion';
 
 export function dismissBootSplash() {
   const node = document.getElementById('boot-loader');
@@ -7,7 +7,7 @@ export function dismissBootSplash() {
   node.style.pointerEvents = 'none';
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const options = {
-    duration: reduced ? 120 : 300,
+    duration: reduced ? DURATION.exit : 300,
     easing: CSS_EASE_OUT,
     fill: 'forwards' as const,
   };

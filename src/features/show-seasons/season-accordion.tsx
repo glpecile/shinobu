@@ -99,7 +99,7 @@ export function EpisodeRow({
         <View className="flex-1 flex-row items-center pl-4 py-3">{label}</View>
       ) : (
         <PresstableOpacity
-          accessibilityLabel={`${season.title}, episode ${episode.number}: ${episode.title}`}
+          accessibilityLabel={`${season.title}, episode ${episode.number}: ${episode.title}${isWatched ? ', watched' : ''}`}
           className="flex-1 flex-row items-center pl-4 py-3"
           onLongPress={onActions}
           onPress={onOpen}
@@ -120,7 +120,11 @@ export function EpisodeRow({
         {aired ? (
           <Button
             icon={<Button.Icon name={isWatched ? 'eye' : 'eye-outline'} />}
-            accessibilityLabel={isWatched ? undefined : 'Mark as watched'}
+            accessibilityLabel={
+              isWatched
+                ? `Rewatch episode ${episode.number}`
+                : `Mark episode ${episode.number} as watched`
+            }
             label={isWatched ? 'Rewatch' : compact ? 'Watched' : 'Mark as watched'}
             morphLabel
             onPress={onMark}

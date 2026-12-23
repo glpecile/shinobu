@@ -10,6 +10,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { Spinner } from '@/components/spinner';
+import { hideActiveTooltip, Tooltip } from '@/components/tooltip';
 import { useDelayedBusy } from '@/components/use-delayed-busy';
 import { cn } from '@/lib/cn';
 import { emitTabReselect, useTabRefreshing } from '@/lib/navigation/tab-double-tap';
@@ -20,6 +21,7 @@ import { routes } from '@/lib/routes';
 import { toggleSidebarCollapsed, useSidebarCollapsed } from '@/state/prefs/sidebar';
 
 const RAIL_WIDTH = 64;
+const tabBarProps = { 'data-shinobu-tab-bar': '' };
 const ICON_COL = RAIL_WIDTH - 16;
 const opacityTransition = {
   transitionDuration: `${DURATION.toggle}ms`,
@@ -188,18 +190,20 @@ function SidebarToggle({
   onToggle: () => void;
 }) {
   return (
-    <PresstableOpacity
-      accessibilityLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: !collapsed }}
-      aria-expanded={!collapsed}
-      className="h-14 items-center justify-center"
-      onPress={onToggle}
-      pressBehavior="immediate"
-      style={{ width: ICON_COL }}
-    >
-      <PanelIcon color={COLOR.foreground} collapsed={collapsed} animate={animate} />
-    </PresstableOpacity>
+    <Tooltip label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} side="right">
+      <PresstableOpacity
+        accessibilityLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: !collapsed }}
+        aria-expanded={!collapsed}
+        className="h-14 items-center justify-center"
+        onPress={onToggle}
+        pressBehavior="immediate"
+        style={{ width: ICON_COL }}
+      >
+        <PanelIcon color={COLOR.foreground} collapsed={collapsed} animate={animate} />
+      </PresstableOpacity>
+    </Tooltip>
   );
 }
 
@@ -217,24 +221,26 @@ function SidebarItem({
   onPress: () => void;
 }) {
   return (
-    <PresstableOpacity
-      accessibilityLabel={item.label}
-      aria-current={active ? 'page' : undefined}
-      className="h-11 flex-row items-center rounded-xl"
-      onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
-      onPress={onPress}
-    >
-      <View className="items-center justify-center" style={{ width: ICON_COL }}>
-        <NavIcon active={active} item={item} size={22} />
-      </View>
-      <RevealLabel
-        className="font-sans-semibold text-base text-foreground"
-        collapsed={collapsed}
-        animate={animate}
+    <Tooltip label={collapsed ? item.label : ''} side="right">
+      <PresstableOpacity
+        accessibilityLabel={item.label}
+        aria-current={active ? 'page' : undefined}
+        className="h-11 flex-row items-center rounded-xl"
+        onMouseDown={item.href === routes.search ? preventMouseFocus : undefined}
+        onPress={onPress}
       >
-        {item.label}
-      </RevealLabel>
-    </PresstableOpacity>
+        <View className="items-center justify-center" style={{ width: ICON_COL }}>
+          <NavIcon active={active} item={item} size={22} />
+        </View>
+        <RevealLabel
+          className="font-sans-semibold text-base text-foreground"
+          collapsed={collapsed}
+          animate={animate}
+        >
+          {item.label}
+        </RevealLabel>
+      </PresstableOpacity>
+    </Tooltip>
   );
 }
 
@@ -267,6 +273,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Transitions arm only on user toggle so the post-hydration sync to a stored collapsed pref snaps instead of sliding.
   const [animated, setAnimated] = useState(false);
   function userToggleSidebar(animate = true): void {
+    hideActiveTooltip();
     setAnimated(animate);
     toggleSidebarCollapsed();
   }
@@ -303,8 +310,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [onSearch, router]);
 
   return (
-    <View className="flex-1 flex-col-reverse md:flex-row">
+    <View className="flex-1 flex-col-reverse md:flex-row pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
       <View
+        aria-label="Primary"
         className={cn(
           'border-t border-border bg-background overflow-hidden md:px-2',
           'pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] pt-3',
@@ -315,6 +323,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           animated && 'md:transition-[width] md:motion-reduce:transition-none',
           collapsed && 'md:w-16',
         )}
+        {...tabBarProps}
+        role="navigation"
         style={animated ? moveTiming : undefined}
         onPointerDown={() => setNavAnimated(true)}
       >
@@ -395,14 +405,16 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </View>
-        <View className="hidden md:flex mt-auto">
+        <View className="hidden md:flex mt-auto items-start">
           <SidebarToggle collapsed={collapsed} animate={animated} onToggle={userToggleSidebar} />
         </View>
       </View>
       <Text accessibilityLiveRegion="polite" style={visuallyHidden}>
         {announcement.text}
       </Text>
-      <View className="flex-1 overflow-hidden">{children}</View>
+      <View className="flex-1 overflow-hidden" role="main">
+        {children}
+      </View>
     </View>
   );
 }

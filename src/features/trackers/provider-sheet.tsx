@@ -121,7 +121,7 @@ function ProviderSheetContent({
               accessibilityLabel={a11yLabel}
               accessibilityRole="link"
               className="rounded-lg"
-              minScale={0.99}
+              minScale={0.98}
               onPress={() => openExternalUrl(profileUrl)}
             >
               {accountCard}

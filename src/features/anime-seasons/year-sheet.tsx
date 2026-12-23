@@ -1,10 +1,20 @@
+import { use } from 'react';
 import { Text, View } from 'react-native';
 
 import { Eyebrow } from '@/components/eyebrow';
 import { PresstableOpacity } from '@/components/presstable';
 import { Sheet } from '@/components/sheet';
+import { SheetTitleIdContext } from '@/components/sheet/context';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
+
+function YearHeading() {
+  return (
+    <Eyebrow nativeID={use(SheetTitleIdContext)} role="heading">
+      Jump to year
+    </Eyebrow>
+  );
+}
 
 export function YearSheet({
   open,
@@ -26,7 +36,7 @@ export function YearSheet({
   return (
     <Sheet onClose={onClose} open={open}>
       <Sheet.Header className="items-center mb-3">
-        <Eyebrow>Jump to year</Eyebrow>
+        <YearHeading />
       </Sheet.Header>
       <View className="grid grid-cols-4 gap-2">
         {years.map((year) => {

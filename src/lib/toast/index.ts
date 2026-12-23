@@ -1,8 +1,17 @@
+import { AccessibilityInfo, Platform } from 'react-native';
+
 import { haptics } from '@/lib/haptics';
 
 import { showToast } from './sonner';
 
 const DURATION_MS = { success: 4000, error: 6000 } as const;
+
+function announceOnIOS(title: string, message: string | undefined) {
+  if (Platform.OS !== 'ios') return;
+  AccessibilityInfo.announceForAccessibilityWithOptions(message ? `${title}. ${message}` : title, {
+    queue: true,
+  });
+}
 
 /**
  * Mount ToastHost once in the layout. This wrapper also plays the haptic, so call sites only
@@ -13,6 +22,7 @@ export const toast = {
   success(title: string, message?: string): void {
     haptics.success();
     showToast('success', title, message, DURATION_MS.success);
+    announceOnIOS(title, message);
   },
   /**
    * The committed action failed *and the recourse lives elsewhere*. Toasts
@@ -24,5 +34,6 @@ export const toast = {
   error(title: string, message?: string): void {
     haptics.error();
     showToast('error', title, message, DURATION_MS.error);
+    announceOnIOS(title, message);
   },
 };

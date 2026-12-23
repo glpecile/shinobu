@@ -1,5 +1,10 @@
 import { createAnimatedPressable, PressableOpacity } from 'pressto';
-import type { ComponentProps, MouseEventHandler } from 'react';
+import type {
+  ComponentProps,
+  KeyboardEventHandler,
+  MouseEventHandler,
+  PointerEventHandler,
+} from 'react';
 import { interpolate, useReducedMotion } from 'react-native-reanimated';
 
 import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
@@ -13,6 +18,7 @@ export { longPressAction, type PressBehavior } from './press-behavior';
 // on native.
 
 const PRESS_ANIMATION = { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT };
+const LONG_PRESS_DELAY: object = { delayLongPress: 500 };
 
 const PressableScale = createAnimatedPressable<{ minScale?: number; reduceMotion?: boolean }>(
   (progress, { config, metadata }) => {
@@ -41,6 +47,8 @@ export function PresstableScale({
   onPress,
   onLongPress,
   focusable: _focusable,
+  onKeyDownCapture: _onKeyDownCapture,
+  onPointerDown: _onPointerDown,
   pressBehavior = 'prevent-repeat',
   ...rest
 }: Omit<ComponentProps<typeof UniwindPressableScale>, 'metadata'> &
@@ -48,6 +56,10 @@ export function PresstableScale({
     minScale?: number;
     /** Web only: `false` takes it out of the tab order. */
     focusable?: boolean;
+    /** Web-only DOM handler. */
+    onKeyDownCapture?: KeyboardEventHandler<HTMLElement>;
+    /** Web-only DOM handler. */
+    onPointerDown?: PointerEventHandler<HTMLElement>;
   }) {
   const handlePress = usePressHandler(onPress, pressBehavior);
   const reduceMotion = useReducedMotion();
@@ -56,6 +68,7 @@ export function PresstableScale({
       animationConfig={PRESS_ANIMATION}
       animationType="timing"
       shouldCancelWhenOutside
+      {...LONG_PRESS_DELAY}
       // pressto sets no role.
       accessibilityRole="button"
       {...longPressAction(onLongPress)}
@@ -71,12 +84,15 @@ export function PresstableOpacity({
   onPress,
   onLongPress,
   onMouseDown: _onMouseDown,
+  focusable: _focusable,
   pressBehavior = 'prevent-repeat',
   ...rest
 }: ComponentProps<typeof UniwindPressableOpacity> &
   PressBehaviorProps & {
     /** Web-only DOM handler, typed here because callers type-check against this file. */
     onMouseDown?: MouseEventHandler<HTMLElement>;
+    /** Web only: `false` takes it out of the tab order. */
+    focusable?: boolean;
   }) {
   const handlePress = usePressHandler(onPress, pressBehavior);
   return (
@@ -84,6 +100,7 @@ export function PresstableOpacity({
       animationConfig={PRESS_ANIMATION}
       animationType="timing"
       shouldCancelWhenOutside
+      {...LONG_PRESS_DELAY}
       // pressto sets no role.
       accessibilityRole="button"
       {...longPressAction(onLongPress)}

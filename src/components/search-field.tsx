@@ -20,6 +20,7 @@ export function SearchField({
   value,
   onChangeText,
   onClear,
+  onSubmitEditing,
   loading,
   placeholder,
   accessibilityLabel,
@@ -30,6 +31,7 @@ export function SearchField({
   value: string;
   onChangeText: (value: string) => void;
   onClear?: () => void;
+  onSubmitEditing?: () => void;
   loading: boolean;
   placeholder: string;
   accessibilityLabel: string;
@@ -76,6 +78,7 @@ export function SearchField({
         onBlur={() => setFocused(false)}
         onChangeText={onChangeText}
         onFocus={() => setFocused(true)}
+        onSubmitEditing={onSubmitEditing}
         placeholder={placeholder}
         placeholderTextColor={muted}
         ref={inputRef}
