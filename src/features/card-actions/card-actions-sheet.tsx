@@ -52,7 +52,8 @@ import { useConnectedProviders } from '@/state/session';
 import { useTraktMediaImages } from '@/state/queries/trakt';
 import { useLetterboxdFilmQuery } from '@/state/queries/letterboxd';
 import { useMediaDetailsQuery } from '@/state/queries/media-details';
-import { EditLogSheet, useEditTargets } from '@/features/diary/edit-log-sheet';
+import { editTargets } from '@/features/diary/edit-log';
+import { EditLogSheet } from '@/features/diary/edit-log-sheet';
 import type { MergedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
 export type CardCredit = Pick<PersonCredit, 'name' | 'headshot' | 'role' | 'kind'> & {
@@ -97,7 +98,7 @@ export function CardActionsSheet({
 }: CardActionsSheetProps) {
   const pushRoute = usePushRoute();
   const connected = useConnectedProviders();
-  const canEditLog = useEditTargets(diaryEntry).length > 0;
+  const canEditLog = diaryEntry != null && editTargets(diaryEntry).length > 0;
   const muted = useThemeColor('--color-muted');
   const film = useLetterboxdFilmQuery(sourceItem?.externalIds.letterboxd ?? null, open);
   const resolved =

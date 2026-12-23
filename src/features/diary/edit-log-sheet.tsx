@@ -25,6 +25,7 @@ import {
   useLetterboxdUserscriptUntrusted,
 } from '@/lib/providers/letterboxd/userscript-bridge';
 import { Provider, type ProviderId } from '@/lib/providers/types';
+import { safariDetailsUrl } from '@/lib/safari-handoff';
 import { localDay } from '@/lib/time/relative-day';
 import { toast } from '@/lib/toast';
 import { useSerializdReviewTagsQuery } from '@/state/queries/serializd';
@@ -105,6 +106,10 @@ export function EditLogSheet({
     if (shown.current) onDone();
   });
   const report = step.state.kind === 'form' ? null : step.state.report;
+  const letterboxdHint =
+    safariDetailsUrl(entry.item) != null
+      ? 'Open Shinobu in Safari to edit Letterboxd logs.'
+      : letterboxdScriptHint(untrusted, 'edit Letterboxd logs');
 
   const changes =
     fields.has('tags') && tagEdit != null
@@ -124,7 +129,6 @@ export function EditLogSheet({
   const changed = changedProviders.length > 0;
 
   function toggle(provider: ProviderId) {
-    if (provider === Provider.Serializd) setTagEdit(null);
     setExcluded((current) =>
       current.includes(provider) ? current.filter((id) => id !== provider) : [...current, provider],
     );
@@ -177,7 +181,7 @@ export function EditLogSheet({
               verb="Edit on"
             />
             {step.state.kind === 'thrown' && (
-              <WriteSheet.Error>Could not save. Try again.</WriteSheet.Error>
+              <WriteSheet.Error>Could not save the log.</WriteSheet.Error>
             )}
             {!online && step.retry.length > 0 && (
               <SectionEnter className="mt-2">
@@ -199,6 +203,8 @@ export function EditLogSheet({
               </WriteSheet.Actions>
             )}
           </>
+        ) : targets.length === 0 ? (
+          <WriteSheet.Description>{letterboxdHint}</WriteSheet.Description>
         ) : (
           <>
             <WriteSheet.Description>
@@ -223,10 +229,13 @@ export function EditLogSheet({
               />
               {logOf(entry, Provider.Letterboxd) != null &&
                 !targets.includes(Provider.Letterboxd) && (
-                  <Text className="text-muted font-sans text-xs mt-2">
-                    {letterboxdScriptHint(untrusted, 'edit Letterboxd logs')}
-                  </Text>
+                  <Text className="text-muted font-sans text-xs mt-2">{letterboxdHint}</Text>
                 )}
+              {selected.length === 0 && (
+                <Text className="text-accent-on-tonal font-sans text-sm mt-2">
+                  Select at least one provider to save.
+                </Text>
+              )}
               {fields.has('date') && (
                 <WatchedAtField
                   label={isReadIntent(entry.item) ? 'Read on' : 'Watched on'}

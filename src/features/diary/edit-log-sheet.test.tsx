@@ -247,7 +247,7 @@ test('Try again retries the same providers after a thrown error without dropping
     pendingWrite.reject(new Error('network down'));
   });
 
-  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save. Try again.'));
+  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save the log.'));
 
   pendingWrite = Promise.withResolvers<ProviderWriteReport>();
   fireEvent.click(view.getByRole('button', { name: 'Try again' }));
@@ -284,7 +284,7 @@ test('Try again retries the same providers after a thrown error without dropping
     pendingWrite.reject(new Error('network down again'));
   });
 
-  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save. Try again.'));
+  await waitFor(() => expect(view.getByRole('alert').textContent).toBe('Could not save the log.'));
   expect(
     view.getByText('letterboxd: Could not read the Letterboxd log. Nothing was sent.'),
   ).toBeTruthy();

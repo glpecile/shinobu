@@ -16,15 +16,18 @@ export function ManualWriteRows({
   item,
   verb = 'Log manually on',
   reasons,
+  safariHandoff = false,
 }: {
   manual: readonly ProviderId[];
   item: NormalizedMediaItem;
   verb?: string;
   reasons?: Partial<Record<ProviderId, string>>;
+  /** Swaps the Letterboxd row for one that opens the log sheet in Safari from an iOS Home Screen web app. */
+  safariHandoff?: boolean;
 }) {
   const muted = useThemeColor('--color-muted');
   const rows = manualRowsFor(manual, item);
-  const safariUrl = safariDetailsUrl(item);
+  const safariUrl = safariHandoff ? safariDetailsUrl(item) : null;
 
   if (rows.length === 0) return null;
 
