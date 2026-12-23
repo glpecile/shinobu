@@ -13,6 +13,8 @@ export { longPressAction, type PressBehavior } from './press-behavior';
 // on native.
 
 const PRESS_ANIMATION = { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT };
+/** gesture-handler `Touchable` prop that pressto forwards but does not type. */
+const LONG_PRESS_DELAY: object = { delayLongPress: 500 };
 
 const PressableScale = createAnimatedPressable<{ minScale?: number; reduceMotion?: boolean }>(
   (progress, { config, metadata }) => {
@@ -56,6 +58,7 @@ export function PresstableScale({
       animationConfig={PRESS_ANIMATION}
       animationType="timing"
       shouldCancelWhenOutside
+      {...LONG_PRESS_DELAY}
       // pressto sets no role.
       accessibilityRole="button"
       {...longPressAction(onLongPress)}
@@ -71,12 +74,15 @@ export function PresstableOpacity({
   onPress,
   onLongPress,
   onMouseDown: _onMouseDown,
+  focusable: _focusable,
   pressBehavior = 'prevent-repeat',
   ...rest
 }: ComponentProps<typeof UniwindPressableOpacity> &
   PressBehaviorProps & {
     /** Web-only DOM handler, typed here because callers type-check against this file. */
     onMouseDown?: MouseEventHandler<HTMLElement>;
+    /** Web only: `false` takes it out of the tab order. */
+    focusable?: boolean;
   }) {
   const handlePress = usePressHandler(onPress, pressBehavior);
   return (
@@ -84,6 +90,7 @@ export function PresstableOpacity({
       animationConfig={PRESS_ANIMATION}
       animationType="timing"
       shouldCancelWhenOutside
+      {...LONG_PRESS_DELAY}
       // pressto sets no role.
       accessibilityRole="button"
       {...longPressAction(onLongPress)}

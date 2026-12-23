@@ -2,14 +2,16 @@ import { defineRule, type ESTree } from '@oxlint/plugins';
 
 import { nodeName } from '../utils.ts';
 
-function hasExpanded(node: ESTree.Node | null | undefined): boolean {
+const STATES = ['expanded', 'checked'];
+
+function hasDisclosureState(node: ESTree.Node | null | undefined): boolean {
   return (
     node?.type === 'ObjectExpression' &&
     node.properties.some(
       (property) =>
         property.type === 'Property' &&
-        (nodeName(property.key) === 'expanded' ||
-          (nodeName(property.key) === 'accessibilityState' && hasExpanded(property.value))),
+        (STATES.includes(nodeName(property.key) ?? '') ||
+          (nodeName(property.key) === 'accessibilityState' && hasDisclosureState(property.value))),
     )
   );
 }
@@ -17,7 +19,7 @@ function hasExpanded(node: ESTree.Node | null | undefined): boolean {
 export default defineRule({
   meta: {
     type: 'problem',
-    docs: { description: 'Require immediate presses on disclosure controls.' },
+    docs: { description: 'Require immediate presses on disclosure and checked controls.' },
     schema: [],
   },
   create(context) {
@@ -32,10 +34,10 @@ export default defineRule({
         const attributes = node.attributes.filter((attribute) => attribute.type === 'JSXAttribute');
         const expanded = attributes.some(
           (attribute) =>
-            attribute.name.name === 'aria-expanded' ||
+            ['aria-expanded', 'aria-checked'].includes(nodeName(attribute.name) ?? '') ||
             (['accessibilityState', 'accessibility'].includes(nodeName(attribute.name) ?? '') &&
               attribute.value?.type === 'JSXExpressionContainer' &&
-              hasExpanded(attribute.value.expression)),
+              hasDisclosureState(attribute.value.expression)),
         );
         if (
           expanded &&
@@ -54,7 +56,7 @@ export default defineRule({
           context.report({
             node,
             message:
-              'Disclosures must accept every press. Set pressBehavior="immediate" on the disclosure pressable.',
+              'Disclosures and toggles must accept every press. Set pressBehavior="immediate" on the pressable.',
           });
         }
       },

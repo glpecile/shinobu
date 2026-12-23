@@ -29,6 +29,7 @@ export function LikeButton({
         haptics.selection();
         onChange(!liked);
       }}
+      pressBehavior="immediate"
       pressed={liked}
       size={size}
       variant={variant}
