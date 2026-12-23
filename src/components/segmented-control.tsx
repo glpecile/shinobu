@@ -25,7 +25,6 @@ export interface SegmentedControlProps<T extends string> {
   progress?: SharedValue<number>;
 }
 
-/** Flips physical translateX to follow the start edge. */
 const DIRECTION = I18nManager.isRTL ? -1 : 1;
 
 const segmentClass = (size: 'sm' | 'md') =>

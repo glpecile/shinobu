@@ -84,6 +84,7 @@ export interface WriteResultReportProps {
   outcomes: readonly ProviderWriteOutcome[];
   item: UrlItem;
   verb?: string;
+  alert?: boolean;
   failedHeadline?: (failed: readonly ProviderId[], succeeded: readonly ProviderId[]) => string;
   reconcileLine?: (skipped: readonly ProviderId[]) => string;
 }
@@ -92,6 +93,7 @@ export function WriteResultReport({
   outcomes,
   item,
   verb,
+  alert = false,
   failedHeadline,
   reconcileLine,
 }: WriteResultReportProps) {
@@ -108,7 +110,7 @@ export function WriteResultReport({
   return (
     <>
       {failed.length > 0 && (
-        <View className="mt-3 gap-2">
+        <View className="mt-3 gap-2" role={alert ? 'alert' : undefined}>
           {failedHeadline != null && (
             <Text className="text-foreground font-sans text-sm">
               {failedHeadline(

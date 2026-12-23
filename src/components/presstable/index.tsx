@@ -1,5 +1,10 @@
 import { createAnimatedPressable, PressableOpacity } from 'pressto';
-import type { ComponentProps, MouseEventHandler } from 'react';
+import type {
+  ComponentProps,
+  KeyboardEventHandler,
+  MouseEventHandler,
+  PointerEventHandler,
+} from 'react';
 import { interpolate, useReducedMotion } from 'react-native-reanimated';
 
 import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
@@ -13,7 +18,6 @@ export { longPressAction, type PressBehavior } from './press-behavior';
 // on native.
 
 const PRESS_ANIMATION = { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT };
-/** gesture-handler `Touchable` prop that pressto forwards but does not type. */
 const LONG_PRESS_DELAY: object = { delayLongPress: 500 };
 
 const PressableScale = createAnimatedPressable<{ minScale?: number; reduceMotion?: boolean }>(
@@ -43,6 +47,8 @@ export function PresstableScale({
   onPress,
   onLongPress,
   focusable: _focusable,
+  onKeyDownCapture: _onKeyDownCapture,
+  onPointerDown: _onPointerDown,
   pressBehavior = 'prevent-repeat',
   ...rest
 }: Omit<ComponentProps<typeof UniwindPressableScale>, 'metadata'> &
@@ -50,6 +56,10 @@ export function PresstableScale({
     minScale?: number;
     /** Web only: `false` takes it out of the tab order. */
     focusable?: boolean;
+    /** Web-only DOM handler. */
+    onKeyDownCapture?: KeyboardEventHandler<HTMLElement>;
+    /** Web-only DOM handler. */
+    onPointerDown?: PointerEventHandler<HTMLElement>;
   }) {
   const handlePress = usePressHandler(onPress, pressBehavior);
   const reduceMotion = useReducedMotion();

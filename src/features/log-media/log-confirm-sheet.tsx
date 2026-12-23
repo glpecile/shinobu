@@ -9,7 +9,7 @@ import {
   type UseFormGetValues,
 } from 'react-hook-form';
 import type { TextInputInstance } from 'react-native';
-import { AccessibilityInfo, Text, View } from 'react-native';
+import { AccessibilityInfo, Platform, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 
 import { Button } from '@/components/button';
@@ -400,9 +400,11 @@ export function LogConfirmForm({
           (onDismiss ?? onClose)();
         } else if (outcome.failed.length > 0) {
           haptics.error();
-          AccessibilityInfo.announceForAccessibility(
-            logged == null ? `${notLogged}.` : `${notLogged}. ${logged}`,
-          );
+          if (Platform.OS === 'ios') {
+            AccessibilityInfo.announceForAccessibility(
+              logged == null ? `${notLogged}.` : `${notLogged}. ${logged}`,
+            );
+          }
         }
       },
       (error: unknown) => {

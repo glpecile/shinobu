@@ -16,15 +16,19 @@ import { isCleanWriteReport } from '@/features/write-sheet/is-clean-report';
 import { useReportStep } from '@/features/write-sheet/picker';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
 import type { ProviderWriteReport } from '@/lib/core/log/fan-out';
+import { SHINOBU_WEB_DOMAIN } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
-import { letterboxdScriptHint } from '@/lib/install-letterboxd-script';
+import { installLetterboxdScript, letterboxdScriptHint } from '@/lib/install-letterboxd-script';
+import { openExternalUrl } from '@/lib/open-external-url';
 import { useIsOnline } from '@/lib/online/use-is-online';
+import { providerHomeUrl, providerItemUrl } from '@/lib/providers/external-urls';
 import {
   useLetterboxdUserscript,
   useLetterboxdUserscriptUntrusted,
 } from '@/lib/providers/letterboxd/userscript-bridge';
 import { Provider, type ProviderId } from '@/lib/providers/types';
+import { routes } from '@/lib/routes';
 import { safariDetailsUrl } from '@/lib/safari-handoff';
 import { localDay } from '@/lib/time/relative-day';
 import { toast } from '@/lib/toast';
@@ -48,10 +52,8 @@ import {
 import { formatEpisodeDetail } from '@/lib/core/diary/merge';
 import { useEditLog } from './use-edit-log';
 
-/** The providers that can edit the row's log here; on web, Letterboxd needs the userscript. */
-export function useEditTargets(entry: MergedDiaryEntry | null): ProviderId[] {
+function useEditTargets(entry: MergedDiaryEntry): ProviderId[] {
   const userscriptEdits = useLetterboxdUserscript('edit');
-  if (entry == null) return [];
   const scriptMissing = process.env.EXPO_OS === 'web' && !userscriptEdits;
   return editTargets(entry).filter(
     (provider) => !(provider === Provider.Letterboxd && scriptMissing),
@@ -106,10 +108,12 @@ export function EditLogSheet({
     if (shown.current) onDone();
   });
   const report = step.state.kind === 'form' ? null : step.state.report;
-  const letterboxdHint =
-    safariDetailsUrl(entry.item) != null
-      ? 'Open Shinobu in Safari to edit Letterboxd logs.'
-      : letterboxdScriptHint(untrusted, 'edit Letterboxd logs');
+  const standaloneSafari = safariDetailsUrl(entry.item) != null;
+  const letterboxdHint = standaloneSafari
+    ? 'Open Shinobu in Safari to edit Letterboxd logs.'
+    : letterboxdScriptHint(untrusted, 'edit Letterboxd logs');
+  const letterboxdUrl =
+    providerItemUrl(Provider.Letterboxd, entry.item) ?? providerHomeUrl(Provider.Letterboxd);
 
   const changes =
     fields.has('tags') && tagEdit != null
@@ -204,7 +208,32 @@ export function EditLogSheet({
             )}
           </>
         ) : targets.length === 0 ? (
-          <WriteSheet.Description>{letterboxdHint}</WriteSheet.Description>
+          <>
+            <WriteSheet.Description>{letterboxdHint}</WriteSheet.Description>
+            <WriteSheet.Actions>
+              {standaloneSafari ? (
+                <Button
+                  icon={<Button.Icon name="open-outline" />}
+                  label="Open in Safari"
+                  onPress={() => void openExternalUrl(`x-safari-${SHINOBU_WEB_DOMAIN}${routes.diary}`)}
+                />
+              ) : (
+                !untrusted && (
+                  <Button
+                    icon={<Button.Icon name="open-outline" />}
+                    label="Install Letterboxd script"
+                    onPress={installLetterboxdScript}
+                  />
+                )
+              )}
+              <Button
+                icon={<Button.Icon name="open-outline" />}
+                label="Open on Letterboxd"
+                onPress={() => void openExternalUrl(letterboxdUrl)}
+                variant="quiet"
+              />
+            </WriteSheet.Actions>
+          </>
         ) : (
           <>
             <WriteSheet.Description>
@@ -232,9 +261,11 @@ export function EditLogSheet({
                   <Text className="text-muted font-sans text-xs mt-2">{letterboxdHint}</Text>
                 )}
               {selected.length === 0 && (
-                <Text className="text-accent-on-tonal font-sans text-sm mt-2">
-                  Select at least one provider to save.
-                </Text>
+                <SectionEnter className="mt-2">
+                  <Text className="text-accent-on-tonal font-sans text-sm">
+                    Select at least one provider to save.
+                  </Text>
+                </SectionEnter>
               )}
               {fields.has('date') && (
                 <WatchedAtField

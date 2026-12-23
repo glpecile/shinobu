@@ -18,7 +18,7 @@ const EXIT_MS = DURATION.exit;
 
 const surfaceIn = fadeIn(ENTER_MS);
 const surfaceOut = fadeOut(EXIT_MS);
-const closeIn = fadeIn(DURATION.toggle).delay(120);
+const closeIn = fadeIn(DURATION.enter);
 
 const imageScale = {
   '0%': { transform: [{ scale: 0.96 }] },
@@ -114,7 +114,11 @@ export function Lightbox() {
           )}
         </AnimatedView>
         {open && (
-          <AnimatedView className="absolute top-6 right-6" entering={closeIn} exiting={surfaceOut}>
+          <AnimatedView
+            className="absolute top-6 right-6"
+            entering={reduceMotion ? undefined : closeIn}
+            exiting={surfaceOut}
+          >
             <RoundIconButton
               icon={<Ionicons color={foreground} name="close" size={22} />}
               label="Close image viewer"

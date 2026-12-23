@@ -10,7 +10,6 @@ import { DURATION, EASE_IN_OUT, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 import { shortWeekdayName } from '@/lib/time/relative-day';
 
-/** Flips physical translateX to follow the start edge. */
 const DIRECTION = I18nManager.isRTL ? -1 : 1;
 
 export function WeekStrip({

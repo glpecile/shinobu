@@ -6,7 +6,6 @@ import { showToast } from './sonner';
 
 const DURATION_MS = { success: 4000, error: 6000 } as const;
 
-/** Reads the toast aloud on VoiceOver. */
 function announceOnIOS(title: string, message: string | undefined) {
   if (Platform.OS !== 'ios') return;
   AccessibilityInfo.announceForAccessibilityWithOptions(message ? `${title}. ${message}` : title, {

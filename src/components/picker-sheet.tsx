@@ -1,9 +1,10 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, use, useContext } from 'react';
 import { Text, View } from 'react-native';
 
 import { Eyebrow } from '@/components/eyebrow';
 import { PresstableOpacity } from '@/components/presstable';
 import { Sheet } from '@/components/sheet';
+import { SheetTitleIdContext } from '@/components/sheet/context';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 
@@ -13,6 +14,14 @@ const PickerContext = createContext<{
   value: PickerValue;
   select: (value: PickerValue) => void;
 }>({ value: null, select: () => {} });
+
+function PickerHeading({ children }: { children: string }) {
+  return (
+    <Eyebrow nativeID={use(SheetTitleIdContext)} role="heading">
+      {children}
+    </Eyebrow>
+  );
+}
 
 export function PickerSheet<T extends PickerValue>({
   open,
@@ -38,7 +47,7 @@ export function PickerSheet<T extends PickerValue>({
   return (
     <Sheet onClose={onClose} open={open}>
       <Sheet.Header className="items-center mb-3">
-        <Eyebrow>{title}</Eyebrow>
+        <PickerHeading>{title}</PickerHeading>
       </Sheet.Header>
       <PickerContext.Provider value={{ value, select }}>
         <View className="gap-1">{children}</View>

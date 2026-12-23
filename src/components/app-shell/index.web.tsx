@@ -10,7 +10,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { AnimatedView } from '@/components/animated-view';
 import { PresstableOpacity } from '@/components/presstable';
 import { Spinner } from '@/components/spinner';
-import { Tooltip } from '@/components/tooltip';
+import { hideActiveTooltip, Tooltip } from '@/components/tooltip';
 import { useDelayedBusy } from '@/components/use-delayed-busy';
 import { cn } from '@/lib/cn';
 import { emitTabReselect, useTabRefreshing } from '@/lib/navigation/tab-double-tap';
@@ -190,7 +190,7 @@ function SidebarToggle({
   onToggle: () => void;
 }) {
   return (
-    <Tooltip label={collapsed ? 'Expand sidebar ⌘B' : 'Collapse sidebar ⌘B'} side="right">
+    <Tooltip label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} side="right">
       <PresstableOpacity
         accessibilityLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         accessibilityRole="button"
@@ -273,6 +273,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Transitions arm only on user toggle so the post-hydration sync to a stored collapsed pref snaps instead of sliding.
   const [animated, setAnimated] = useState(false);
   function userToggleSidebar(animate = true): void {
+    hideActiveTooltip();
     setAnimated(animate);
     toggleSidebarCollapsed();
   }
@@ -404,7 +405,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             );
           })}
         </View>
-        <View className="hidden md:flex mt-auto">
+        <View className="hidden md:flex mt-auto items-start">
           <SidebarToggle collapsed={collapsed} animate={animated} onToggle={userToggleSidebar} />
         </View>
       </View>

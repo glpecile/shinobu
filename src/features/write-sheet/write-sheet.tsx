@@ -70,13 +70,13 @@ function Report({
           />
           <Text
             className="text-foreground font-sans text-sm leading-relaxed flex-1"
-            role="alert"
+            role="status"
           >
             {succeededLine(result.succeeded)}
           </Text>
         </View>
       )}
-      <WriteResultReport outcomes={result.outcomes} {...report} />
+      <WriteResultReport alert outcomes={result.outcomes} {...report} />
     </SectionEnter>
   );
 }

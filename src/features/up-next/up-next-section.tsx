@@ -1,5 +1,5 @@
 import { Fragment, useReducer, useState } from 'react';
-import { Platform, Text, View } from 'react-native';
+import { I18nManager, Platform, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { Keyframe, useReducedMotion, type EntryOrExitLayoutType } from 'react-native-reanimated';
 
@@ -25,7 +25,7 @@ export interface UpNextSectionProps {
   onItemActions: (item: NormalizedMediaItem) => void;
 }
 
-const DAY_CONTENT_SLIDE = 10;
+const DAY_CONTENT_SLIDE = I18nManager.isRTL ? -10 : 10;
 
 const slideFrom = (from: number) =>
   new Keyframe({

@@ -34,10 +34,21 @@ export function ExpandableText({
   const collapsed = measured ? Math.min(lines * LINE_HEIGHT, fullHeight) : lines * LINE_HEIGHT;
   const expandable = fullHeight > collapsed + 1;
   const body = useRef<ViewInstance>(null);
+  const fromPointer = useRef(false);
   function toggle() {
-    const selection = window.getSelection();
-    const node = body.current as unknown as HTMLElement | null;
-    if (selection?.isCollapsed === false && node?.contains(selection.anchorNode) === true) return;
+    const pointer = fromPointer.current;
+    fromPointer.current = false;
+    if (pointer) {
+      const selection = window.getSelection();
+      const node = body.current as unknown as HTMLElement | null;
+      if (
+        selection?.isCollapsed === false &&
+        (node?.contains(selection.anchorNode) === true ||
+          node?.contains(selection.focusNode) === true)
+      ) {
+        return;
+      }
+    }
     setExpanded(!expanded);
   }
 
@@ -46,6 +57,12 @@ export function ExpandableText({
       accessibilityState={{ expanded }}
       className={cn('mb-6', className)}
       disabled={!expandable}
+      onKeyDownCapture={() => {
+        fromPointer.current = false;
+      }}
+      onPointerDown={() => {
+        fromPointer.current = true;
+      }}
       onPress={toggle}
       pressBehavior="immediate"
     >

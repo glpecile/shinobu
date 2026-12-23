@@ -1,10 +1,10 @@
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import type { ReactNode } from 'react';
 
 GlobalRegistrator.register();
 afterAll(() => GlobalRegistrator.unregister());
-const { act, fireEvent, render } = await import('@testing-library/react');
+const { act, cleanup, fireEvent, render } = await import('@testing-library/react');
 
 type Children = { children: ReactNode };
 const Box = ({ children }: Children) => <div>{children}</div>;
@@ -41,6 +41,11 @@ Rail.Content = Box;
 mock.module('@/components/rail', () => ({ Rail }));
 
 const { PreviewPicker } = await import('./preview-picker');
+
+afterEach(() => {
+  cleanup();
+  fontScale = 1;
+});
 
 test('a reopened icon rail reveals the selection without moving under a tap', () => {
   const select = mock(() => {});
@@ -81,7 +86,6 @@ test('a reopened icon rail reveals the selection without moving under a tap', ()
   ui.rerender(picker());
   expect(ui.queryByTestId('rail')).toBeNull();
   expect(ui.getByText('0').style.width).toBe('');
-  ui.unmount();
 });
 
 test('icon rail options widen with a large font scale', () => {
@@ -98,6 +102,4 @@ test('icon rail options widen with a large font scale', () => {
   act(() => layout({ nativeEvent: { layout: { width: 300 } } }));
   expect(ui.getByText('0').style.width).toBe('126px');
   expect(Number(ui.getByTestId('rail').dataset.offset)).toBe(7 * 126 + 6 * 10 - 300);
-  ui.unmount();
-  fontScale = 1;
 });

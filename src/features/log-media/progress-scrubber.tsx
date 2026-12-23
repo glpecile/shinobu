@@ -9,6 +9,7 @@ import {
 import {
   useAnimatedStyle,
   useDerivedValue,
+  useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
@@ -22,7 +23,8 @@ import { pageAt, percentRead, stepPage } from './reading-share';
 
 const MARKS = [25, 50, 75];
 const SNAP = 2;
-const GRAB = { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT };
+const GRAB_IN = { duration: DURATION.enter, easing: KEYFRAME_EASE_OUT };
+const GRAB_OUT = { duration: DURATION.exit, easing: KEYFRAME_EASE_OUT };
 
 export function ProgressScrubber({
   page,
@@ -47,9 +49,12 @@ export function ProgressScrubber({
   const drag = useSharedValue(0);
   const [settledDrag, setSettledDrag] = useState(0);
   const grabbed = useSharedValue(false);
-  const grabStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: withTiming(grabbed.get() ? 1.2 : 1, GRAB) }],
-  }));
+  const reduceMotion = useReducedMotion();
+  const grabStyle = useAnimatedStyle(() => {
+    if (reduceMotion) return {};
+    const active = grabbed.get();
+    return { transform: [{ scale: withTiming(active ? 1.2 : 1, active ? GRAB_IN : GRAB_OUT) }] };
+  });
   const shown = useDerivedValue(() => (drag.get() === settledDrag ? share : at.get()));
   const fillStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: `${shown.get() - 100}%` }],

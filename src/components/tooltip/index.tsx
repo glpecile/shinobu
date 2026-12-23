@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+export function hideActiveTooltip(): void {}
+
 export function Tooltip({ children }: {
   label: string;
   fill?: boolean;
