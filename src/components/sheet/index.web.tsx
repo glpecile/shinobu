@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
@@ -18,7 +18,7 @@ import {
 } from '@/lib/motion';
 
 import { SHEET_GAP, sheetScrollMetrics } from './metrics';
-import { SheetCloseContext } from './context';
+import { SheetCloseContext, SheetTitleIdContext } from './context';
 import { SheetDismissHeader } from './header';
 
 export interface SheetProps {
@@ -44,8 +44,39 @@ const MAX_SHEET_FRACTION = 0.9;
 
 const PANEL_BORDER = 2;
 
+function subscribeVisualViewport(onChange: () => void): () => void {
+  const viewport = window.visualViewport;
+  viewport?.addEventListener('resize', onChange);
+  viewport?.addEventListener('scroll', onChange);
+  return () => {
+    viewport?.removeEventListener('resize', onChange);
+    viewport?.removeEventListener('scroll', onChange);
+  };
+}
+
+/** The height of the iOS keyboard over the layout viewport, or 0 while zoomed. */
+function keyboardInset(): number {
+  const viewport = window.visualViewport;
+  if (viewport == null || viewport.scale > 1) return 0;
+  return Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+}
+
+function useKeyboardInset(): number {
+  return useSyncExternalStore(subscribeVisualViewport, keyboardInset, () => 0);
+}
+
+function visibleHeight(): number {
+  return Math.round(window.visualViewport?.height ?? window.innerHeight);
+}
+
 function SheetPanel({ children, reduceMotion }: { children: ReactNode; reduceMotion: boolean }) {
-  const maxHeight = Math.round(useWindowDimensions().height * MAX_SHEET_FRACTION);
+  const windowHeight = useWindowDimensions().height;
+  const viewportHeight = useSyncExternalStore(
+    subscribeVisualViewport,
+    visibleHeight,
+    () => windowHeight,
+  );
+  const maxHeight = Math.round(viewportHeight * MAX_SHEET_FRACTION);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   const { height } = sheetScrollMetrics(
     contentHeight == null ? null : contentHeight + PANEL_BORDER,
@@ -78,6 +109,8 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
   const [mounted, setMounted] = useState(open);
   const reduceMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
+  const titleId = useId();
 
   if (open && !mounted) setMounted(true);
   const scrimOut = fadeOut(EXIT_MS).withCallback(() => scheduleOnRN(setMounted, false));
@@ -85,7 +118,13 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
   if (!mounted) return null;
 
   return (
-    <Modal animationType="none" onRequestClose={onClose} transparent visible>
+    <Modal
+      animationType="none"
+      aria-labelledby={titleId}
+      onRequestClose={onClose}
+      transparent
+      visible
+    >
       <View
         className="flex-1 justify-end"
         ref={open ? (autoFocus ? focusFieldOnReveal : focusControlOnReveal) : undefined}
@@ -100,7 +139,7 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
             {/* `box-none` doesn't survive Reanimated `AnimatedView` on web, so the scrim close target lives inside this wrapper below the panel. */}
             <AnimatedView
               className="flex-1 justify-end px-2"
-              style={{ paddingBottom: Math.max(SHEET_GAP, insets.bottom) }}
+              style={{ paddingBottom: Math.max(SHEET_GAP + keyboard, insets.bottom) }}
               entering={reduceMotion ? fadingIn : panelEntering}
               exiting={reduceMotion ? fadingOut : panelExiting}
             >
@@ -109,7 +148,9 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
                   Tab wrap. The header's Close and Escape cover keyboards. */}
               <div className="absolute inset-0" onClick={onClose} />
               <SheetCloseContext.Provider value={onClose}>
-                <SheetPanel reduceMotion={reduceMotion}>{children}</SheetPanel>
+                <SheetTitleIdContext.Provider value={titleId}>
+                  <SheetPanel reduceMotion={reduceMotion}>{children}</SheetPanel>
+                </SheetTitleIdContext.Provider>
               </SheetCloseContext.Provider>
             </AnimatedView>
           </>

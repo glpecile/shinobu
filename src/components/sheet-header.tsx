@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, use } from 'react';
 import { Text, View } from 'react-native';
 
 import { Eyebrow } from '@/components/eyebrow';
 import { Sheet } from '@/components/sheet';
+import { SheetTitleIdContext } from '@/components/sheet/context';
 
 export function SheetHeader({ children }: { children: ReactNode }) {
   return (
@@ -28,7 +29,12 @@ function SheetEyebrow({
 
 function Title({ children, numberOfLines = 3 }: { children: ReactNode; numberOfLines?: number }) {
   return (
-    <Text className="text-2xl font-display text-foreground web:text-balance" numberOfLines={numberOfLines}>
+    <Text
+      className="text-2xl font-display text-foreground web:text-balance"
+      nativeID={use(SheetTitleIdContext)}
+      numberOfLines={numberOfLines}
+      role="heading"
+    >
       {children}
     </Text>
   );

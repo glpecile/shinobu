@@ -25,7 +25,7 @@ export function MarkdownText({ text, numberOfLines }: { text: string; numberOfLi
     <MarkdownLinks>
       <EnrichedMarkdownText
         // On web a `<button>` ancestor, such as PressableCard, centers the plain `<p>`s it renders.
-        containerStyle={{ textAlign: 'start' }}
+        containerStyle={{ textAlign: 'start', userSelect: 'text' }}
         enableLinkPreview={false}
         markdown={text}
         markdownStyle={{
@@ -51,6 +51,7 @@ export function MarkdownText({ text, numberOfLines }: { text: string; numberOfLi
           const url = httpUrl(target);
           if (url != null) void openExternalUrl(url);
         }}
+        selectable
       />
     </MarkdownLinks>
   );

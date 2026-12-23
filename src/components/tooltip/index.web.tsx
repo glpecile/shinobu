@@ -20,10 +20,13 @@ let activePopover: HTMLDivElement | null = null;
 export function Tooltip({
   label,
   fill = false,
+  side: fixedSide,
   children,
 }: {
   label: string;
   fill?: boolean;
+  /** Opens beside the target instead of above or below it. */
+  side?: 'right';
   children: ReactNode;
 }) {
   const id = useId();
@@ -68,6 +71,18 @@ export function Tooltip({
       if (activePopover.matches(':popover-open')) activePopover.hidePopover();
     }
     const bounds = target.getBoundingClientRect();
+    if (fixedSide === 'right') {
+      popover.dataset.side = 'right';
+      popover.toggleAttribute('data-instant', instant);
+      popover.showPopover();
+      const { offsetHeight: height } = popover;
+      popover.style.left = `${bounds.right + GAP}px`;
+      popover.style.top = `${Math.max(GAP, Math.min(bounds.top + bounds.height / 2 - height / 2, window.innerHeight - height - GAP))}px`;
+      popover.style.transformOrigin = '0% 50%';
+      activePopover = popover;
+      watchScroll();
+      return;
+    }
     popover.dataset.side = bounds.top - lastHeight.current - GAP >= GAP ? 'top' : 'bottom';
     popover.toggleAttribute('data-instant', instant);
     popover.showPopover();

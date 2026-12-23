@@ -102,3 +102,10 @@
     }
   }
 }
+
+/* Hides the bottom tab bar on touch screens while a text field has focus. */
+@media (pointer: coarse) and (width < 48rem) {
+  html:has(input:not([type='date'], [type='checkbox']):focus, textarea:focus) [data-shinobu-tab-bar] {
+    display: none;
+  }
+}

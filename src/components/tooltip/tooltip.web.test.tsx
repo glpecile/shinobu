@@ -442,3 +442,38 @@ test('web tooltip places itself, opens only on hover or visible focus, keeps one
     }
   }
 });
+
+test('web tooltip with side="right" opens beside the target, centered and clamped to the viewport', () => {
+  const clock = fakeClock();
+  const view = render(
+    <Tooltip label="Home" side="right">
+      <button type="button">Home</button>
+    </Tooltip>,
+  );
+  try {
+    const button = view.getByRole('button');
+    const wrap = button.parentElement!;
+    const bubble = document.getElementById(wrap.getAttribute('aria-describedby')!)!;
+    const { isOpen } = trackPopover(bubble);
+    focusVisible(button);
+    const place = (top: number) => {
+      setRect(wrap, { top, left: 50 });
+      fireEvent.focus(button);
+      const placed = {
+        left: bubble.style.left,
+        top: bubble.style.top,
+        origin: bubble.style.transformOrigin,
+        side: bubble.dataset.side,
+      };
+      fireEvent.blur(button);
+      return placed;
+    };
+
+    expect(place(100)).toEqual({ left: '96px', top: '96px', origin: '0% 50%', side: 'right' });
+    expect(place(0)).toMatchObject({ top: '6px' });
+    expect(isOpen()).toBe(false);
+  } finally {
+    view.unmount();
+    clock.restore();
+  }
+});
