@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { I18nManager, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedText, AnimatedView } from '@/components/animated-view';
@@ -9,6 +9,9 @@ import type { UpNextGroup } from '@/features/up-next/group';
 import { DURATION, EASE_IN_OUT, EASE_OUT } from '@/lib/motion';
 import { useThemeColor } from '@/lib/theme-color';
 import { shortWeekdayName } from '@/lib/time/relative-day';
+
+/** Flips physical translateX to follow the start edge. */
+const DIRECTION = I18nManager.isRTL ? -1 : 1;
 
 export function WeekStrip({
   days,
@@ -43,7 +46,7 @@ export function WeekStrip({
             className="absolute top-0 bottom-0 left-0 w-14 rounded-md bg-accent-tonal"
             style={{
               pointerEvents: 'none',
-              transform: [{ translateX: `${((index * 64) / 56) * 100}%` }],
+              transform: [{ translateX: `${((index * 64) / 56) * 100 * DIRECTION}%` }],
               transitionProperty: 'transform',
               transitionDuration: reduceMotion ? 0 : DURATION.toggle,
               transitionTimingFunction: EASE_IN_OUT,
