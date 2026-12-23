@@ -1,11 +1,16 @@
 import { View } from 'react-native';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { AnimatedView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { MorphText } from '@/components/morph-text';
 import { ProgressRing } from '@/components/progress-ring';
 import { Spinner } from '@/components/spinner';
 import { Tooltip } from '@/components/tooltip';
+import { DURATION, fadeIn } from '@/lib/motion';
 import type { useMediaProgress } from '@/state/queries/media-progress';
+
+const RING_ENTER = fadeIn(DURATION.swap);
 
 export function ListProgress({
   state,
@@ -31,13 +36,17 @@ export function ListProgress({
           accessibilityLabel={`${loading ? 'Checking watch history. ' : ''}${ready ? label : countLabel}${started > 0 ? ` · ${started} started` : ''}`}
         >
           {(ready || loading) && (
-            <View className="size-5 items-center justify-center">
-              {loading ? (
-                <Spinner />
-              ) : (
-                <ProgressRing label={label} max={items.length} value={completed} />
-              )}
-            </View>
+            <LayoutAnimationConfig skipEntering>
+              <View className="size-5 items-center justify-center">
+                {loading ? (
+                  <Spinner />
+                ) : (
+                  <AnimatedView entering={RING_ENTER}>
+                    <ProgressRing label={label} max={items.length} value={completed} />
+                  </AnimatedView>
+                )}
+              </View>
+            </LayoutAnimationConfig>
           )}
           <MorphText className="font-sans text-sm text-muted tabular-nums">
             {ready ? `${completed}/${countLabel}` : countLabel}

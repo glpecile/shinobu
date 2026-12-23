@@ -11,7 +11,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
 import { Image } from '@/components/image';
-import { KEYFRAME_EASE_OUT } from '@/lib/motion';
+import { DURATION, KEYFRAME_EASE_OUT } from '@/lib/motion';
 
 import { markBootRevealed } from './revealed';
 
@@ -38,7 +38,7 @@ export function BootSplash({ ready, onPainted }: { ready: boolean; onPainted: ()
       withTiming(
         0,
         {
-          duration: reduced ? 120 : 300,
+          duration: reduced ? DURATION.exit : 300,
           easing: KEYFRAME_EASE_OUT,
           reduceMotion: ReduceMotion.Never,
         },

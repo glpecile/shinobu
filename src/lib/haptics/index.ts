@@ -1,10 +1,25 @@
 import { Presets } from 'react-native-pulsar';
 
-/** Pulsar presets are worklets, so these can be called from Reanimated/gesture worklets or JS. */
+/** Worklets: call them from Reanimated/gesture worklets or JS. */
 export const haptics = {
-  confirm: () => Presets.System.impactLight(),
-  destructive: () => Presets.System.impactMedium(),
-  success: () => Presets.System.notificationSuccess(),
-  error: () => Presets.System.notificationError(),
-  selection: () => Presets.System.selection(),
+  confirm: () => {
+    'worklet';
+    Presets.System.impactLight();
+  },
+  destructive: () => {
+    'worklet';
+    Presets.System.impactMedium();
+  },
+  success: () => {
+    'worklet';
+    Presets.System.notificationSuccess();
+  },
+  error: () => {
+    'worklet';
+    Presets.System.notificationError();
+  },
+  selection: () => {
+    'worklet';
+    Presets.System.selection();
+  },
 };
