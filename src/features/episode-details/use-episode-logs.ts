@@ -16,7 +16,7 @@ export function useEpisodeLogs(
   season: number,
   number: number,
   firstAired: string | undefined,
-): EpisodeLog[] {
+): { logs: EpisodeLog[]; pending: boolean } {
   const connected = useConnectedProviders();
   const key = `${season}-${number}`;
   const trakt = useTraktShowProgressQuery({
@@ -48,5 +48,5 @@ export function useEpisodeLogs(
   } else if (simklEpisodeIsWatched(simkl.data, season, number, firstAired)) {
     logs.push({ provider: Provider.Simkl });
   }
-  return logs;
+  return { logs, pending: trakt.isLoading || simkl.isLoading || anilist.isLoading };
 }

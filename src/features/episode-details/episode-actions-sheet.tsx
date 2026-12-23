@@ -44,7 +44,7 @@ function SheetBody({
   const { season, number } = pointer;
   const view = useEpisode(item, season, number);
   const episode = view.episode ?? pointer.episode;
-  const logs = useEpisodeLogs(item, season, number, episode.firstAired);
+  const { logs } = useEpisodeLogs(item, season, number, episode.firstAired);
   const aired = episode.firstAired == null ? (entryAired ?? false) : hasAired(episode.firstAired);
   const airsIn = aired ? null : formatRelativeDay(episode.firstAired);
 

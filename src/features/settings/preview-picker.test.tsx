@@ -10,6 +10,8 @@ type Children = { children: ReactNode };
 const Box = ({ children }: Children) => <div>{children}</div>;
 mock.module('react-native', () => ({ View: Box, Text: Box }));
 mock.module('@/lib/haptics', () => ({ haptics: { selection: () => {} } }));
+let fontScale = 1;
+mock.module('@/lib/window-dimensions', () => ({ useWindowDimensions: () => ({ fontScale }) }));
 mock.module('@/components/presstable', () => ({
   PresstableScale: ({
     children,
@@ -80,4 +82,22 @@ test('a reopened icon rail reveals the selection without moving under a tap', ()
   expect(ui.queryByTestId('rail')).toBeNull();
   expect(ui.getByText('0').style.width).toBe('');
   ui.unmount();
+});
+
+test('icon rail options widen with a large font scale', () => {
+  fontScale = 1.5;
+  const ui = render(
+    <PreviewPicker label="Preview" value="6" initialScrollIndex={6} onSelect={() => {}}>
+      {Array.from({ length: 7 }, (_, i) => (
+        <PreviewPicker.Option key={i} value={String(i)}>
+          {i}
+        </PreviewPicker.Option>
+      ))}
+    </PreviewPicker>,
+  );
+  act(() => layout({ nativeEvent: { layout: { width: 300 } } }));
+  expect(ui.getByText('0').style.width).toBe('126px');
+  expect(Number(ui.getByTestId('rail').dataset.offset)).toBe(7 * 126 + 6 * 10 - 300);
+  ui.unmount();
+  fontScale = 1;
 });

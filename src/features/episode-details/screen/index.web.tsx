@@ -42,9 +42,10 @@ const TWO_COLUMN_MIN_WIDTH = 1024;
 
 export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenProps) {
   const view = useEpisode(item, season, number);
-  const logs = useEpisodeLogs(item, season, number, view.episode?.firstAired);
+  const { logs, pending } = useEpisodeLogs(item, season, number, view.episode?.firstAired);
   const { width } = useWindowDimensions();
   const wide = width >= TWO_COLUMN_MIN_WIDTH;
+  const loading = (view.episode == null && view.isLoading) || pending;
   const title = view.episode?.title ?? '';
   const go = useGoToEpisode();
   const { prev, next } = view;
@@ -83,7 +84,7 @@ export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenPro
           <meta content={view.episode.overview} name="description" />
         )}
       </Head>
-      {view.episode == null && view.isLoading ? (
+      {loading ? (
         <EpisodeScreenSkeleton onBack={onBack} />
       ) : (
         <ScrollView className="flex-1">
@@ -151,7 +152,7 @@ export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenPro
         </ScrollView>
       )}
 
-      {!(view.episode == null && view.isLoading) && <FloatingBackButton onPress={onBack} />}
+      {!loading && <FloatingBackButton onPress={onBack} />}
       <EpisodeNavigation
         id={item.id}
         next={view.next}

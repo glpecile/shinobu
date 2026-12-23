@@ -460,7 +460,7 @@ function DetailsSkeleton({ zoomPoster, backdrop }: { zoomPoster?: string; backdr
         >
           <View className="flex-1">
             <Skeleton className="h-4 w-16 rounded" delay={staggerDelay(2)} />
-            <Skeleton className="h-9 w-48 rounded mt-1" delay={staggerDelay(2)} />
+            <Skeleton className="h-8 xs:h-9 w-48 rounded mt-1" delay={staggerDelay(2)} />
             <Skeleton className="h-5 w-32 rounded mt-1.5" delay={staggerDelay(2)} />
             {wide && <ExpandableText.Skeleton className="mt-4" />}
           </View>
@@ -561,6 +561,13 @@ function DetailsScreen() {
     item: onSimkl ? item : null,
     enabled: connected.includes(Provider.Simkl),
   });
+  const simklLibrary = useSimklLibraryEntryQuery({
+    item: item ?? null,
+    enabled:
+      item != null &&
+      PROVIDERS[Provider.Simkl].mediaTypes.includes(item.type) &&
+      connected.includes(Provider.Simkl),
+  });
   const hardcoverEntry = useHardcoverBookEntryQuery({
     bookId: item?.type === 'BOOK' ? item.externalIds.hardcover : undefined,
     enabled: connected.includes(Provider.Hardcover),
@@ -586,7 +593,15 @@ function DetailsScreen() {
   }
 
   // One-way: a fetch that resumes on reconnect must not swap shown content for the skeleton.
-  const holding = item == null ? isLoading : !revealed && online && mediaDetails.isLoading;
+  const holding =
+    item == null
+      ? isLoading
+      : !revealed &&
+        online &&
+        (mediaDetails.isLoading ||
+          anilistEntry.isLoading ||
+          simklLibrary.isLoading ||
+          hardcoverEntry.isLoading);
   if (item != null && !holding && !revealed) setRevealed(true);
   if (holding) {
     return (

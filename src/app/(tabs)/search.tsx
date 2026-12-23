@@ -197,7 +197,7 @@ function EntityResultRow({
       accessibilityLabel={row.name}
       accessibilityRole="button"
       className="flex-row items-center px-6 py-2.5"
-      minScale={0.99}
+      minScale={0.98}
       onPress={() => onPress(row.href)}
     >
       {row.shape === 'face' ? (
@@ -290,7 +290,6 @@ type SearchRow =
       shape: 'face' | 'logo';
       href: string;
     }
-  | { kind: 'loading'; key: string }
   | { kind: 'error'; key: string; retrying: boolean; onRetry: () => void };
 
 interface SectionQueryState<Hit> {
@@ -317,9 +316,6 @@ function sectionRows<Hit>(
     provider,
     label,
   };
-  if (search.isLoading) {
-    return [header, { kind: 'loading', key: `${provider}-loading` }];
-  }
   if (search.isError) {
     return [
       header,
@@ -391,6 +387,11 @@ function SearchScreen() {
       clearTimeout(handle);
     };
   }, []);
+
+  function commitQuery() {
+    setQuery(input);
+    router.setParams({ q: input.trim() === '' ? undefined : input });
+  }
 
   useEffect(() => {
     if (input === query) return undefined;
@@ -532,7 +533,7 @@ function SearchScreen() {
 
   const state = !searchable
     ? 'idle'
-    : sections.every((section) => section.search.isLoading)
+    : sections.some((section) => section.search.isLoading)
       ? 'loading'
       : sections.every((section) => section.search.isError)
         ? 'error'
@@ -579,6 +580,7 @@ function SearchScreen() {
           loading={fetching}
           onChangeText={setInput}
           onClear={clearSearch}
+          onSubmitEditing={commitQuery}
           placeholder={placeholder}
           ref={inputRef}
           value={input}
@@ -689,8 +691,6 @@ function SearchScreen() {
                         />
                       ) : row.kind === 'entity' ? (
                         <EntityResultRow onPress={pushRoute} row={row} />
-                      ) : row.kind === 'loading' ? (
-                        <ResultRowSkeleton scope={scope.value} />
                       ) : (
                         <View className="px-6 py-2 flex-row items-center justify-between gap-3">
                           <Text className="shrink text-muted font-sans text-sm">
