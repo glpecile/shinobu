@@ -27,18 +27,21 @@ export function alternateTitles(item: NormalizedMediaItem): string[] {
   return shown;
 }
 
+function titleChoice(text: string) {
+  return { label: `Copy “${text}”`, text };
+}
+
 function copyChoices({ alternates = [], title, tmdbId, year }: CopySubject) {
   const plainTitle = title
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
   return [
-    ...[
-      title,
-      ...(year != null ? [`${title} (${year})`, `${plainTitle} ${year}`] : []),
-      ...alternates,
-    ].map((text) => ({ label: `Copy “${text}”`, text })),
+    ...[title, ...(year != null ? [`${title} (${year})`, `${plainTitle} ${year}`] : [])].map(
+      titleChoice,
+    ),
     ...(tmdbId != null ? [{ label: `Copy TMDB ID (${tmdbId})`, text: String(tmdbId) }] : []),
+    ...alternates.map(titleChoice),
   ];
 }
 
