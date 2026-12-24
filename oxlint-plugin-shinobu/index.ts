@@ -5,7 +5,6 @@ import immediateDisclosures from './rules/immediate-disclosures.ts';
 import knownClasses from './rules/known-classes.ts';
 import noHardcodedRoutes from './rules/no-hardcoded-routes.ts';
 import logColorOnly from './rules/log-color-only.ts';
-import reactCompilerBailout from './rules/react-compiler-bailout.ts';
 import reanimatedNoDeps from './rules/reanimated-no-deps.ts';
 import viewToggleProps from './rules/view-toggle-props.ts';
 import webSafeEasing from './rules/web-safe-easing.ts';
@@ -38,7 +37,6 @@ export default definePlugin({
     'no-pointer-events-prop': noPointerEventsProp,
     'no-provider-literals': noProviderLiterals,
     'effect-boundary': effectBoundary,
-    'react-compiler-bailout': reactCompilerBailout,
     'prefer-switch': preferSwitch,
     'one-state-per-phase': oneStatePerPhase,
   },

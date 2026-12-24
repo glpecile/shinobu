@@ -12,6 +12,7 @@
     ".agents/skills/**",
     "src/uniwind-types.d.ts"
   ],
+  "plugins": ["unicorn", "typescript", "oxc", "react"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn"
@@ -274,7 +275,13 @@
     "typescript/no-unnecessary-type-conversion": "off",
     "typescript/no-unnecessary-type-parameters": "off",
     "typescript/no-unsafe-type-assertion": "off",
-    "typescript/unbound-method": "off"
+    "typescript/unbound-method": "off",
+    "react/react-in-jsx-scope": "off",
+    "react/no-children-prop": "off",
+    "react/no-did-update-set-state": "off",
+    "react/style-prop-object": "off",
+    "react/no-unstable-nested-components": "off",
+    "react-hooks/exhaustive-deps": "off"
   },
   "overrides": [
     {
@@ -381,16 +388,59 @@
         "shinobu/immediate-disclosures": "error",
         "shinobu/known-classes": "error",
         "shinobu/effect-boundary": "error",
-        "shinobu/react-compiler-bailout": "error",
         "shinobu/prefer-switch": "error",
-        "shinobu/one-state-per-phase": "error"
+        "shinobu/one-state-per-phase": "error",
+        "react/capitalized-calls": "error",
+        "react/error-boundaries": "error",
+        "react/exhaustive-effect-dependencies": "error",
+        "react/globals": "error",
+        "react/hooks": "error",
+        "react/immutability": "error",
+        "react/incompatible-library": "error",
+        "react/invariant": "error",
+        "react/memo-dependencies": "error",
+        "react/no-deriving-state-in-effects": "error",
+        "react/preserve-manual-memoization": "error",
+        "react/purity": "error",
+        "react/refs": "error",
+        "react/rule-suppression": "error",
+        "react/set-state-in-effect": "error",
+        "react/set-state-in-render": "error",
+        "react/static-components": "error",
+        "react/syntax": "error",
+        "react/todo": "error",
+        "react/unsupported-syntax": "error",
+        "react/use-memo": "error",
+        "react/void-use-memo": "error"
       }
     },
     {
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "design-system/one-way-imports": "off",
-        "shinobu/no-test-sleep": "error"
+        "shinobu/no-test-sleep": "error",
+        "react/capitalized-calls": "off",
+        "react/error-boundaries": "off",
+        "react/exhaustive-effect-dependencies": "off",
+        "react/globals": "off",
+        "react/hooks": "off",
+        "react/immutability": "off",
+        "react/incompatible-library": "off",
+        "react/invariant": "off",
+        "react/memo-dependencies": "off",
+        "react/no-deriving-state-in-effects": "off",
+        "react/preserve-manual-memoization": "off",
+        "react/purity": "off",
+        "react/refs": "off",
+        "react/rule-suppression": "off",
+        "react/set-state-in-effect": "off",
+        "react/set-state-in-render": "off",
+        "react/static-components": "off",
+        "react/syntax": "off",
+        "react/todo": "off",
+        "react/unsupported-syntax": "off",
+        "react/use-memo": "off",
+        "react/void-use-memo": "off"
       }
     }
   ],
