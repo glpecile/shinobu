@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import * as SplashScreen from 'expo-splash-screen';
 import {
   ReduceMotion,
@@ -33,7 +33,7 @@ export function BootSplash({ ready, onPainted }: { ready: boolean; onPainted: ()
     markBootRevealed();
   }
 
-  function reveal() {
+  const reveal = useEffectEvent(() => {
     opacity.set(
       withTiming(
         0,
@@ -47,7 +47,7 @@ export function BootSplash({ ready, onPainted }: { ready: boolean; onPainted: ()
         },
       ),
     );
-  }
+  });
 
   function painted() {
     if (laidOut.current && imageLoaded.current) onPainted();

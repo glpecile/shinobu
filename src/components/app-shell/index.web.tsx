@@ -1,7 +1,7 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { usePathname, useRouter } from 'expo-router';
 import type { MouseEvent, ReactNode } from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { TextStyle, ViewStyle } from 'react-native';
 import { Text, View } from 'react-native';
@@ -277,6 +277,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     setAnimated(animate);
     toggleSidebarCollapsed();
   }
+  const toggleSidebarFromKeyboard = useEffectEvent(() => userToggleSidebar(false));
 
   useEffect(() => {
     if (typeof document === 'undefined') return undefined;
@@ -285,7 +286,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (event.key === 'b' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         // A held ⌘B would toggle the sidebar on every key repeat.
-        if (!event.repeat) userToggleSidebar(false);
+        if (!event.repeat) toggleSidebarFromKeyboard();
       }
     }
     document.addEventListener('keydown', onKeyDown, true);
