@@ -31,7 +31,7 @@ export function DiaryWelcome({ timeZone }: { timeZone: string }) {
   const showSample = wide || height >= 600;
   const focused = useIsFocused();
   const reduceMotion = useReducedMotion();
-  const [step, setStep] = useState(0);
+  const [{ step, now }, setBeat] = useState(() => ({ step: 0, now: new Date() }));
   const done = step >= LIVE.length;
   // The sample is dated by the device's clock and time zone, and the fades
   // read a CSS variable, so both wait for hydration.
@@ -39,7 +39,10 @@ export function DiaryWelcome({ timeZone }: { timeZone: string }) {
 
   useEffect(() => {
     if (!focused || reduceMotion || done) return;
-    const timer = setInterval(() => setStep((current) => current + 1), BEAT);
+    const timer = setInterval(() => {
+      const at = new Date();
+      setBeat((current) => ({ step: current.step + 1, now: at }));
+    }, BEAT);
     return () => clearInterval(timer);
   }, [focused, reduceMotion, done]);
 
@@ -58,7 +61,7 @@ export function DiaryWelcome({ timeZone }: { timeZone: string }) {
       >
         {hydrated && showSample && (
           <DiaryList
-            days={sampleDiaryDays(new Date(), timeZone, landed)}
+            days={sampleDiaryDays(now, timeZone, landed)}
             failedProviders={[]}
             format="ALL"
             hasNextPage={false}

@@ -455,7 +455,7 @@ function SearchScreen() {
   const readingLabel = booksSearchable ? 'manga, light novels & books' : 'manga & light novels';
   const placeholder = reading ? `Search ${readingLabel}` : scope.placeholder;
   const searchable = query.trim().length >= SEARCH_MIN_QUERY_LENGTH;
-  const animeSeason = animeSeasonAt(new Date());
+  const [animeSeason] = useState(() => animeSeasonAt(new Date()));
   const sections = titleSearch
     ? [
         ...(reading || moviesTvSource == null

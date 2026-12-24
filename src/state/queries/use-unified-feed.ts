@@ -5,6 +5,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
+import { useReducer } from 'react';
 import type { SeasonalAnimePage } from '@/lib/providers/anilist/reads';
 
 import { providersForFeed } from '@/lib/providers/routing';
@@ -21,6 +22,8 @@ import {
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { anilistQueryKeys, fetchSeasonalAnime } from './anilist';
 import { LIBRARY_STALE_MS } from '@/lib/core/reads';
+import { localDayAt } from '@/lib/time/relative-day';
+import { useWakeAt } from '@/lib/time/use-wake-at';
 import { letterboxdQueryKeys, letterboxdWatchlistOptions } from './letterboxd';
 import { simklDeps, simklQueryKeys } from './simkl';
 import { serializdQueryKeys } from './serializd';
@@ -178,11 +181,17 @@ export function useRefetchUnifiedFeed() {
   return refetch;
 }
 
+function newDate(): Date {
+  return new Date();
+}
+
 /** Cache-only observer of feed rows (`enabled: false`); does not fetch unless `refetch()` is called. */
 export function useUnifiedFeed(): UnifiedFeedResult {
   const connected = useConnectedProviders();
   const queryClient = useQueryClient();
-  const animeSeason = animeSeasonAt(new Date());
+  const [now, refreshNow] = useReducer(newDate, undefined, newDate);
+  useWakeAt(localDayAt(1, now).getTime(), now, refreshNow);
+  const animeSeason = animeSeasonAt(now);
   const queries = activeFeedConfigs(connected, queryClient, animeSeason);
 
   const results = useQueries({ queries: queries.map((query) => ({ ...query, enabled: false })) });

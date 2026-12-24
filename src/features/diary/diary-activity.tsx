@@ -1,5 +1,5 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import type { ComponentProps } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { type CSSTransitionProperties, useReducedMotion } from 'react-native-reanimated';
@@ -578,7 +578,7 @@ function MixRow({
 const NO_ACTIVITY: ReadonlyMap<string, DaySummary> = new Map();
 
 export function DiaryMonthSkeleton({ reading }: Pick<DiaryMonthProps, 'reading'>) {
-  const now = new Date();
+  const [now] = useState(() => new Date());
   const today = [
     now.getFullYear(),
     `${now.getMonth() + 1}`.padStart(2, '0'),

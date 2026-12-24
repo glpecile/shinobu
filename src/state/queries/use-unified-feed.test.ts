@@ -33,6 +33,7 @@ mock.module('@/lib/http/client', () => ({
   },
 }));
 mock.module('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove() {} }) },
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
 

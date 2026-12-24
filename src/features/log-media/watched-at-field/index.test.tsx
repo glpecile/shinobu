@@ -7,7 +7,7 @@ afterAll(() => {
   setSystemTime();
   GlobalRegistrator.unregister();
 });
-const { fireEvent, render } = await import('@testing-library/react');
+const { act, fireEvent, render } = await import('@testing-library/react');
 const slot = ({ children }: { children?: ReactNode }) => <span>{children}</span>;
 let pick: ((date: Date) => void) | null = null;
 mock.module('react-native', () => ({ Platform: { OS: 'ios' }, Text: slot, View: slot }));
@@ -42,8 +42,8 @@ test('picking today means "just now", so the Now button has nothing to reset', (
   const view = render(<WatchedAtField onChange={(next) => changes.push(next)} value={yesterday} />);
   try {
     fireEvent.click(view.getByRole('button', { name: /^Watched on/ }));
-    pick?.(new Date());
-    pick?.(yesterday);
+    act(() => pick?.(new Date()));
+    act(() => pick?.(yesterday));
     expect(changes).toEqual([null, yesterday]);
   } finally {
     view.unmount();

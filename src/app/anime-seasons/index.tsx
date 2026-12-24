@@ -1,6 +1,6 @@
 import { useQueryErrorResetBoundary } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type ErrorBoundaryProps } from 'expo-router';
-import { Suspense, startTransition, useEffect, useState } from 'react';
+import { Suspense, startTransition, useEffect, useReducer, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { ErrorBoundary as QueryErrorBoundary } from 'react-error-boundary';
@@ -34,6 +34,8 @@ import {
   type AnimeSeasonWindow,
 } from '@/lib/providers/anilist/season';
 import { routes } from '@/lib/routes';
+import { localDayAt } from '@/lib/time/relative-day';
+import { useWakeAt } from '@/lib/time/use-wake-at';
 import { useVisibleItems } from '@/state/prefs/hidden-items';
 import { useWatchlistView } from '@/state/prefs/watchlist-view';
 import { DURATION, EASE_OUT } from '@/lib/motion';
@@ -197,10 +199,16 @@ function useTrailingFormat(format: AnimeFormatFilter): AnimeFormatFilter {
   return trailing;
 }
 
+function newDate(): Date {
+  return new Date();
+}
+
 export default function AnimeSeasonsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ season?: string; year?: string; format?: string }>();
-  const now = animeSeasonAt(new Date());
+  const [today, refreshToday] = useReducer(newDate, undefined, newDate);
+  useWakeAt(localDayAt(1, today).getTime(), today, refreshToday);
+  const now = animeSeasonAt(today);
   const window = parseAnimeSeasonWindow(params, now);
   const format = parseAnimeFormatFilter(params.format);
   const view = useWatchlistView();
