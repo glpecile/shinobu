@@ -40,6 +40,7 @@
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "gifEnabled": false,
+            "buildExpoModulesCoreFromSource": true,
             "webpEnabled": false,
             "extraMavenRepos": ["https://maven.mozilla.org/maven2"],
             "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }"
