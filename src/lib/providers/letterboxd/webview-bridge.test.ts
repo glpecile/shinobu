@@ -30,6 +30,7 @@ function fakeWebView() {
           1,
         );
       },
+      showPage: () => {},
     },
   };
 }

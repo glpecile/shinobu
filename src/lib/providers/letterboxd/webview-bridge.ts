@@ -1,3 +1,4 @@
+import { LETTERBOXD_BASE_URL } from './config';
 import { listCreateScript, listMembershipScript, listRenameScript } from './list-editor-scripts';
 import type {
   LetterboxdEditWebRequest,
@@ -22,6 +23,7 @@ import type {
 export interface LetterboxdWebViewHandle {
   loadPage(id: string, path: string, script: string): void;
   unloadPage(id: string): void;
+  showPage(url: string): void;
 }
 
 interface Pending {
@@ -48,6 +50,24 @@ export function registerLetterboxdWebView(ref: LetterboxdWebViewHandle | null): 
       pending.delete(id);
     }
   }
+}
+
+/**
+ * Shows a Letterboxd page in a visible WebView with the write session's cookies.
+ * False when the URL is not on Letterboxd or no WebView is mounted.
+ */
+export function showLetterboxdPage(url: string): boolean {
+  if (webView == null) return false;
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' || parsed.origin !== LETTERBOXD_BASE_URL) return false;
+  if (parsed.username !== '' || parsed.password !== '') return false;
+  webView.showPage(parsed.href);
+  return true;
 }
 
 /** Wired to `onMessage`; resolves the matching pending write. Ignores any

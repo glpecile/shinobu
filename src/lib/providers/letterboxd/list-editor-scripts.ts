@@ -40,7 +40,7 @@ export function listMembershipScript(request: LetterboxdListMembershipRequest): 
     if (!csrf) throw new Error('Missing page CSRF token. Nothing was sent.');
     async function json(path, init) {
       var response = await fetch(path, Object.assign({ credentials: 'include' }, init));
-      if (response.headers.get('cf-mitigated') === 'challenge') throw new Error('Letterboxd needs verification. Complete it in the opened tab, then retry.');
+      if (response.headers.get('cf-mitigated') === 'challenge') throw new Error('Letterboxd needs verification. Tap “Open on Letterboxd” to complete it, then try again.');
       if (!response.ok) throw new Error('Letterboxd could not save the list (HTTP ' + response.status + '). Check the list on Letterboxd before retrying.');
       return response.json();
     }

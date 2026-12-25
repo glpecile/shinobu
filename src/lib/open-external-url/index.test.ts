@@ -21,6 +21,7 @@ mock.module('expo-web-browser', () => ({
   },
 }));
 const { openExternalUrl } = await import('./index');
+const { registerLetterboxdWebView } = await import('@/lib/providers/letterboxd/webview-bridge');
 const originalPlatform = process.env.EXPO_OS;
 
 afterEach(() => {
@@ -58,6 +59,50 @@ test('iOS keeps the in-app Safari browser without Android discovery', async () =
   process.env.EXPO_OS = 'ios';
   await openExternalUrl('https://anilist.co/anime/1');
   expect(opened).toEqual([{ url: 'https://anilist.co/anime/1', options: undefined }]);
+});
+
+test('Letterboxd links open in the signed-in WebView while a write session is connected', async () => {
+  const shown: string[] = [];
+  registerLetterboxdWebView({
+    loadPage: () => {},
+    unloadPage: () => {},
+    showPage: (url) => shown.push(url),
+  });
+  try {
+    browsers = { servicePackages: ['com.android.chrome'] };
+    for (const platform of ['ios', 'android']) {
+      process.env.EXPO_OS = platform;
+      await openExternalUrl('https://letterboxd.com');
+      await openExternalUrl('https://letterboxd.com/jack/list/classics/');
+      await openExternalUrl('https://LETTERBOXD.COM/film/alien/');
+      await openExternalUrl('https://letterboxd.com.example.com/');
+      await openExternalUrl('http://letterboxd.com/film/alien/');
+      await openExternalUrl('blob:https://letterboxd.com/1234');
+      await openExternalUrl('https://user@letterboxd.com/film/alien/');
+      await openExternalUrl('https://letterboxd.com/jack/', { inApp: false });
+    }
+  } finally {
+    registerLetterboxdWebView(null);
+  }
+  expect(shown).toEqual([
+    'https://letterboxd.com/',
+    'https://letterboxd.com/jack/list/classics/',
+    'https://letterboxd.com/film/alien/',
+    'https://letterboxd.com/',
+    'https://letterboxd.com/jack/list/classics/',
+    'https://letterboxd.com/film/alien/',
+  ]);
+  expect(opened.map((entry) => entry.url)).toEqual([
+    'https://letterboxd.com.example.com/',
+    'http://letterboxd.com/film/alien/',
+    'blob:https://letterboxd.com/1234',
+    'https://user@letterboxd.com/film/alien/',
+    'https://letterboxd.com.example.com/',
+    'http://letterboxd.com/film/alien/',
+    'blob:https://letterboxd.com/1234',
+    'https://user@letterboxd.com/film/alien/',
+  ]);
+  expect(dispatched).toEqual(Array(2).fill('https://letterboxd.com/jack/'));
 });
 
 test('list and discussion links can hand off directly without presenting an in-app browser', async () => {
