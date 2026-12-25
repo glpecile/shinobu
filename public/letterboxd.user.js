@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shinobu Letterboxd bridge
 // @namespace    https://shinobu.glpecile.xyz/
-// @version      0.11.1
+// @version      0.11.2
 // @description  Send Shinobu film logs, log edits, watchlist changes, new lists and custom list changes through your signed-in Letterboxd tab.
 // @match        https://shinobu.glpecile.xyz/*
 // @match        http://localhost/*
@@ -333,11 +333,14 @@
             ],
           }),
         });
+        var error =
+          Array.isArray(receipt.messages) &&
+          receipt.messages.find(function (message) {
+            return message.type === 'Error';
+          });
+        if (error) throw new Error(error.title || 'Letterboxd rejected the change.');
         if (
           !Array.isArray(receipt.messages) ||
-          receipt.messages.some(function (message) {
-            return message.type === 'Error';
-          }) ||
           receipt.data?.id !== lid ||
           !Number.isInteger(receipt.data.version) ||
           receipt.data.version <= version

@@ -61,7 +61,9 @@ export function listMembershipScript(request: LetterboxdListMembershipRequest): 
       method: 'PATCH', headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-CSRF-TOKEN': csrf },
       body: JSON.stringify({ version: version, entries: [request.present ? { action: 'ADD', listable: film.lid } : { action: 'DELETE', position: position }] })
     });
-    if (!Array.isArray(receipt.messages) || receipt.messages.some(function(message){ return message.type === 'Error'; }) || receipt.data?.id !== lid || !Number.isInteger(receipt.data.version) || receipt.data.version <= version) throw new Error('No confirmed list receipt. Open Letterboxd before retrying.');
+    var error = Array.isArray(receipt.messages) && receipt.messages.find(function(message){ return message.type === 'Error'; });
+    if (error) throw new Error(error.title || 'Letterboxd rejected the change.');
+    if (!Array.isArray(receipt.messages) || receipt.data?.id !== lid || !Number.isInteger(receipt.data.version) || receipt.data.version <= version) throw new Error('No confirmed list receipt. Open Letterboxd before retrying.');
     return { result: true, present: request.present, filmSlug: slug };
   })()`;
 }

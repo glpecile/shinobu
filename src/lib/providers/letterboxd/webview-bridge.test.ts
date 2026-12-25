@@ -393,7 +393,7 @@ test('list membership sets the requested state from fresh entries, without repla
   }
 });
 
-test('list membership refuses owner, account, path, version, entry, conflict, challenge and receipt failures', async () => {
+test('list membership refuses owner, account, path, version, entry, conflict, challenge, rejection and receipt failures', async () => {
   for (const failure of [
     'owner',
     'account',
@@ -402,6 +402,7 @@ test('list membership refuses owner, account, path, version, entry, conflict, ch
     'incomplete',
     'conflict',
     'challenge',
+    'rejected',
     'receipt',
   ] as const) {
     const webView = fakeWebView();
@@ -432,7 +433,18 @@ test('list membership refuses owner, account, path, version, entry, conflict, ch
           ? new Response('{}', { status: 409 })
           : failure === 'challenge'
             ? new Response('Verify', { status: 403, headers: { 'cf-mitigated': 'challenge' } })
-            : Response.json({ messages: [], data: { id: 'wrong-list', version: 5 } });
+            : failure === 'rejected'
+              ? Response.json({
+                  messages: [
+                    {
+                      type: 'Error',
+                      code: 'EmptyPublicList',
+                      title: 'A public list must include at least one film.',
+                    },
+                  ],
+                  data: { id: 'listLid', version: 4 },
+                })
+              : Response.json({ messages: [], data: { id: 'wrong-list', version: 5 } });
       }
       return new Response('Forbidden', { status: 403 });
     };
@@ -459,7 +471,9 @@ test('list membership refuses owner, account, path, version, entry, conflict, ch
     const result = await pending;
     expect(result.status).toBe(0);
     if (failure === 'challenge') expect(result.body).toContain('verification');
-    expect(writes).toBe(['conflict', 'challenge', 'receipt'].includes(failure) ? 1 : 0);
+    if (failure === 'rejected')
+      expect(result.body).toBe('A public list must include at least one film.');
+    expect(writes).toBe(['conflict', 'challenge', 'rejected', 'receipt'].includes(failure) ? 1 : 0);
     dom.close();
   }
 });

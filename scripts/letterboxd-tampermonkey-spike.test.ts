@@ -126,6 +126,16 @@ const membershipWrites = [
     present: false,
   },
   {
+    name: 'surfaces the reason Letterboxd rejects a list edit',
+    username: 'gian',
+    path: '/gian/list/classics/',
+    status: 200,
+    body: '{"messages":[{"type":"Error","code":"EmptyPublicList","title":"A public list must include at least one film."}],"data":{"id":"listLid","version":4}}',
+    sent: true,
+    message: 'A public list must include at least one film.',
+    present: false,
+  },
+  {
     name: 'refuses browser membership writes to another owner',
     username: 'gian',
     path: '/jack/list/classics/',
