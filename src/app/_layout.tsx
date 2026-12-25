@@ -29,7 +29,7 @@ import { PendingLogReplayer } from '@/features/log-media/pending-log-replayer';
 import { watchConnectivity } from '@/lib/online';
 import { PageEnter } from '@/lib/page-transition';
 import { SheetProvider } from '@/components/sheet';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform, TurboModuleRegistry, useColorScheme } from 'react-native';
 // Expo TaskManager.defineTask must run at module-evaluation time for headless background launches.
 import '@/features/notifications/background-task';
 import { NotificationsRuntime } from '@/features/notifications/notifications-runtime';
@@ -38,6 +38,9 @@ import { PROVIDERS } from '@/lib/providers/registry';
 import { toast } from '@/lib/toast';
 import { onProviderConnected } from '@/state/session/tokens';
 import { applyThemePreference } from '@/state/prefs/theme';
+
+// Sets the module id that react-native-gesture-handler 3.3 reads at render. 3.4 does this itself.
+if (Platform.OS !== 'web') TurboModuleRegistry.get('RNGestureHandlerModule');
 
 SplashScreen.preventAutoHideAsync();
 

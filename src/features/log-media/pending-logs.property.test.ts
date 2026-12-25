@@ -511,7 +511,7 @@ const brief = () =>
     .join(' | ');
 
 function expectLaw(check: (r: Run) => string | undefined) {
-  fc.assert(
+  return fc.assert(
     fc.property(plans, (p) => {
       const result = run(p);
       expect(result.crash).toBeNull();
