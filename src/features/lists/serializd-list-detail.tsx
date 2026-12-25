@@ -91,7 +91,7 @@ export function SerializdListItems({
         shareHref={routes.serializdList(id)}
         metadata={
           <ListProgress
-            countLabel={`${list.itemCount} ${list.itemCount === 1 ? 'item' : 'items'}`}
+            countLabel={`${progress.items.length}${list.complete ? '' : '+'} series`}
             partial={!list.complete}
             state={progress}
           />
