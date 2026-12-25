@@ -200,17 +200,11 @@ need to:
 - Run `expo prebuild` inside that recipe (CNG's `android/` doesn't exist until
   generation time — there's no static native project to point a build recipe
   at).
-- Pass F-Droid's dependency/library scanner. `expo-notifications`
-  (docs/plans/0020, already shipped) bundles Firebase Cloud Messaging on
-  Android for local scheduling — even though Shinobu never talks to a Firebase
-  backend, the compiled APK still carries Firebase Analytics/Installations/Data
-  Transport classes, which F-Droid and IzzyOnDroid's scanners both flag
-  (confirmed against IzzyOnDroid's current scan categories, see below; F-Droid
-  applies an equivalent non-free-component check for inclusion in the main
-  repo). The named unblocker, if this is revisited: a gradle-level exclusion
-  of the unused Firebase sub-modules (`packagingOptions`/dependency
-  `exclude group:`), proven to still leave local notification scheduling
-  working, before attempting a submission.
+- Pass F-Droid's dependency/library scanner. The app schedules local
+  notifications only, so `plugins/with-trimmed-android-deps.js` keeps the
+  Firebase libraries of `expo-notifications` out of the APK. Remove that
+  exclude and the matching `-dontwarn` rules in `app.json` before you add
+  remote push notifications.
 - Meet the reproducible-builds bar
   ([F-Droid Reproducible Builds docs](https://f-droid.org/en/docs/Reproducible_Builds/)),
   which is a real, currently-open problem area for anything with native code
@@ -245,10 +239,8 @@ checked 2026-07-24):
 - **Tracker/library scan:** IzzyOnDroid scans and lists libraries, ads, and
   analytics modules per-app, disclosed as AntiFeatures rather than an
   automatic hard rejection — but proprietary/non-free components are
-  explicitly disallowed except when essential to core function. Expect
-  Firebase Cloud Messaging classes (from `expo-notifications`) to surface in
-  this scan; the same gradle-exclusion mitigation named for F-Droid above is
-  the path to a clean scan if it's flagged as more than an AntiFeature note.
+  explicitly disallowed except when essential to core function. The APK has
+  no Firebase classes.
 - **Submission is manual and owner-initiated** — via IzzyOnDroid's app-request
   process (Codeberg `IzzyOnDroid/repodata`, "New app inclusions" template),
   not an automated PR-able repo Shinobu's CI can push to.
