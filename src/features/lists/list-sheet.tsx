@@ -54,7 +54,7 @@ export function ListSheet({
           <SheetHeader>
             <SheetHeader.Content>
               <SheetHeader.Eyebrow tone="muted">{`${PROVIDERS[list.provider].label} list`}</SheetHeader.Eyebrow>
-              <CopyTitle className="min-h-11 justify-center" title={list.title}>
+              <CopyTitle className="min-h-11 justify-center" onCopied={onClose} title={list.title}>
                 <SheetHeader.Title numberOfLines={0}>{list.title}</SheetHeader.Title>
               </CopyTitle>
               <SheetHeader.Subtitle>{listMeta(list)}</SheetHeader.Subtitle>

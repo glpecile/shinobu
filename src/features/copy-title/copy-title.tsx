@@ -85,10 +85,15 @@ export function CopyTitleOptions({
 export function CopyTitle({
   children,
   className,
+  onCopied,
   ...subject
-}: CopySubject & { children?: ReactNode; className?: string }) {
+}: CopySubject & { children?: ReactNode; className?: string; onCopied?: () => void }) {
   const [open, setOpen] = useState(false);
   const single = copyChoices(subject).length === 1;
+  const copied = () => {
+    setOpen(false);
+    onCopied?.();
+  };
 
   return (
     <>
@@ -96,7 +101,11 @@ export function CopyTitle({
         accessibilityHint={single ? 'Copies it' : 'Opens copy options'}
         accessibilityRole="button"
         className={className}
-        onPress={() => (single ? copy(subject.title) : setOpen(true))}
+        onPress={() => {
+          if (!single) return setOpen(true);
+          copied();
+          void copy(subject.title);
+        }}
       >
         {children ?? (
           <Text className="text-2xl xs:text-3xl font-display text-foreground web:text-balance">
@@ -106,7 +115,7 @@ export function CopyTitle({
       </PresstableOpacity>
       {!single && (
         <Sheet onClose={() => setOpen(false)} open={open}>
-          <CopyTitleOptions {...subject} onCopied={() => setOpen(false)} />
+          <CopyTitleOptions {...subject} onCopied={copied} />
         </Sheet>
       )}
     </>
