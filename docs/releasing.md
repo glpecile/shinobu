@@ -229,11 +229,10 @@ checked 2026-07-24):
   preferred/accepted source — exactly what `release.yml` produces (R6/R7).
 - **Size:** a **~30 MB hard limit per APK** (with occasional exceptions,
   granted case by case). The **arm64-v8a** split is the submission candidate.
-  v0.15.4 was **64.5 MB**. With resource shrinking, English-only library
-  strings and no Fresco GIF/WebP decoders (`app.json`,
-  `plugins/with-english-resources.js`), a local debug-signed build is about
-  **59 MB**. The native libraries are 38 MB of that. They stay uncompressed,
-  so Android loads them from the APK and keeps no second copy.
+  v0.15.4 was **64.5 MB**. A local debug-signed build is now **51.8 MB**.
+  Largest parts: native libraries 32.5 MB (React Native 7.0 MB, Cronet
+  6.5 MB), the Hermes bundle 8.9 MB, dex 5.7 MB. The native libraries stay
+  uncompressed, so Android loads them from the APK and keeps no second copy.
   **Do not submit until a signed arm64 release build is under 30 MB, or
   IzzyOnDroid grants an exception.**
 - **Tracker/library scan:** IzzyOnDroid scans and lists libraries, ads, and
