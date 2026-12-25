@@ -17,12 +17,15 @@ const uniwindConfig = withUniwindConfig(config, {
 // Uniwind 1.13 swaps `react-native` for a re-export that lacks RN 0.88's
 // `AssetRegistry`, so expo-asset (Android tab-icon fonts) gets undefined.
 const uniwindResolveRequest = uniwindConfig.resolver.resolveRequest;
-uniwindConfig.resolver.resolveRequest = (context, moduleName, platform) =>
-  platform !== 'web' &&
-  moduleName === 'react-native' &&
-  context.originModulePath.includes(`${path.sep}node_modules${path.sep}expo-asset${path.sep}`)
+uniwindConfig.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (platform === 'web') return uniwindResolveRequest(context, moduleName, platform);
+  // Expo installs the web streams globals on native.
+  if (moduleName === 'web-streams-polyfill/dist/polyfill.js') return { type: 'empty' };
+  return moduleName === 'react-native' &&
+    context.originModulePath.includes(`${path.sep}node_modules${path.sep}expo-asset${path.sep}`)
     ? context.resolveRequest(context, moduleName, platform)
     : uniwindResolveRequest(context, moduleName, platform);
+};
 
 const getTransformOptions = uniwindConfig.transformer.getTransformOptions;
 uniwindConfig.transformer.getTransformOptions = async (...args) => {
