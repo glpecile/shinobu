@@ -40,7 +40,7 @@ export function YearStepper({
   const foreground = useThemeColor('--color-foreground');
   const muted = useThemeColor('--color-muted');
   const [sheetOpen, setSheetOpen] = useState(false);
-  const maxYear = maxAnimeYear(new Date());
+  const [maxYear] = useState(() => maxAnimeYear(new Date()));
   const tint = (enabled: boolean) => (enabled ? foreground : muted);
   const canGoBack = window.year > MIN_ANIME_YEAR;
   const canGoForward = window.year < maxYear;

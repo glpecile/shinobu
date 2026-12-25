@@ -24,6 +24,7 @@ mock.module('react-native-mmkv', () => ({
   }),
 }));
 mock.module('react-native', () => ({
+  AppState: { addEventListener: () => ({ remove() {} }) },
   Platform: { OS: 'web', select: (spec: Record<string, unknown>) => spec.web },
 }));
 let providers: ProviderId[] = [];

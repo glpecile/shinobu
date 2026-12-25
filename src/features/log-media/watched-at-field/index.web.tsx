@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export interface WatchedAtFieldProps {
   value: Date | null;
@@ -22,7 +22,7 @@ export function WatchedAtField({
   label = 'Watched on',
   children,
 }: WatchedAtFieldProps) {
-  const today = toInputValue(new Date());
+  const [today] = useState(() => toInputValue(new Date()));
   return (
     <View className="mt-4 flex-row items-center gap-2">
       <View className="h-11 flex-1 flex-row items-center justify-between gap-2 border border-border rounded-full px-3 xs:px-4">

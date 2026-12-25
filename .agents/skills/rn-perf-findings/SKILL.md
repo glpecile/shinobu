@@ -107,7 +107,7 @@ in #573. Read them with `git show d7abc240^:<path>`.
 
 ## Render cost
 
-- React Compiler can skip a component and give no warning. `shinobu/react-compiler-bailout` makes lint fail when this happens. (#411)
+- React Compiler can skip a component and give no warning. oxlint's React Compiler rules (`react/todo`, `react/unsupported-syntax` and the rest in `.oxlintrc.json`) make lint fail when this happens. (#411)
 - Create `Intl` formatters once. Hermes builds a new one on each `toLocaleDateString` call. (#296)
 - On web, render buttons with react-native-web's `Pressable`, not a gesture handler. Each pressto button ran a gesture handler and three Reanimated mappers in JS. App JS on sheet and tab flows went down by 20 % in Firefox. (#485)
 

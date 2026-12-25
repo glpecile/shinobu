@@ -19,5 +19,6 @@ export function useWakeAt(at: number, now: Date, wake: () => void): void {
       clearTimeout(timer);
       subscription.remove();
     };
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
   }, [at, now, wake]);
 }

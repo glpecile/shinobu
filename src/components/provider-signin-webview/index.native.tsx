@@ -62,6 +62,7 @@ export function ProviderSigninWebView<T>({
   const [resetOnUnmount] = useState(() => () => () => {
     session.current = null;
   });
+  // oxlint-disable-next-line react/refs
   const [hybridRef] = useState(() =>
     callback((view: NitroWebViewType) => {
       session.current = { view };
@@ -163,9 +164,11 @@ export function ProviderSigninWebView<T>({
             <View className="flex-1" ref={resetOnUnmount}>
               <NitroWebView
                 injectedJavaScript={injectUserAgent ? CAPTURE_USER_AGENT_SCRIPT : undefined}
+                /* oxlint-disable react/refs */
                 onLoadEnd={callback(() => void tryCapture())}
                 onNavigationStateChange={callback(onNavigationStateChange)}
                 onMessage={injectUserAgent ? callback(onMessage) : undefined}
+                /* oxlint-enable react/refs */
                 source={{ uri }}
                 style={{ flex: 1 }}
                 hybridRef={hybridRef}

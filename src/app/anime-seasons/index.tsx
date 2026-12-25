@@ -34,6 +34,7 @@ import {
   type AnimeSeasonWindow,
 } from '@/lib/providers/anilist/season';
 import { routes } from '@/lib/routes';
+import { useToday } from '@/lib/time/use-today';
 import { useVisibleItems } from '@/state/prefs/hidden-items';
 import { useWatchlistView } from '@/state/prefs/watchlist-view';
 import { DURATION, EASE_OUT } from '@/lib/motion';
@@ -200,7 +201,7 @@ function useTrailingFormat(format: AnimeFormatFilter): AnimeFormatFilter {
 export default function AnimeSeasonsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ season?: string; year?: string; format?: string }>();
-  const now = animeSeasonAt(new Date());
+  const now = animeSeasonAt(useToday());
   const window = parseAnimeSeasonWindow(params, now);
   const format = parseAnimeFormatFilter(params.format);
   const view = useWatchlistView();

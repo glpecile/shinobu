@@ -206,7 +206,7 @@ function WatchedLine({ item }: { item: NormalizedMediaItem }) {
   const { fontScale } = useWindowDimensions();
 
   const plays = useFilmPlaysQuery(item).data ?? [];
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   const days = [
     ...new Set(
       [...plays, ...(watched != null ? [{ watchedAt: watched.lastWatchedAt }] : [])].map((play) =>

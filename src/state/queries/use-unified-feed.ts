@@ -21,6 +21,7 @@ import {
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { anilistQueryKeys, fetchSeasonalAnime } from './anilist';
 import { LIBRARY_STALE_MS } from '@/lib/core/reads';
+import { useToday } from '@/lib/time/use-today';
 import { letterboxdQueryKeys, letterboxdWatchlistOptions } from './letterboxd';
 import { simklDeps, simklQueryKeys } from './simkl';
 import { serializdQueryKeys } from './serializd';
@@ -182,7 +183,7 @@ export function useRefetchUnifiedFeed() {
 export function useUnifiedFeed(): UnifiedFeedResult {
   const connected = useConnectedProviders();
   const queryClient = useQueryClient();
-  const animeSeason = animeSeasonAt(new Date());
+  const animeSeason = animeSeasonAt(useToday());
   const queries = activeFeedConfigs(connected, queryClient, animeSeason);
 
   const results = useQueries({ queries: queries.map((query) => ({ ...query, enabled: false })) });

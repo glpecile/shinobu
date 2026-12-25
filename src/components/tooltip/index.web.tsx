@@ -133,7 +133,8 @@ export function Tooltip({
     const popover = bubble.current;
     return () => {
       clearTimeout(pending.current);
-      cancelScroll();
+      scrollCleanup.current?.abort();
+      scrollCleanup.current = null;
       if (activePopover === popover) activePopover = null;
     };
   }, []);
