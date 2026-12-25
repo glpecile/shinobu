@@ -94,7 +94,8 @@
   },
   "enriched-markdown": {
     "enableCodeHighlight": false,
-    "enableMath": false
+    "enableMath": false,
+    "enableVideo": false
   },
   "scripts": {
     "postinstall": "uniwind generate-artifacts --css src/global.css --dts src/uniwind-types.d.ts",

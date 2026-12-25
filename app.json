@@ -43,7 +43,7 @@
             "buildExpoModulesCoreFromSource": true,
             "webpEnabled": false,
             "extraMavenRepos": ["https://maven.mozilla.org/maven2"],
-            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }"
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }\n-dontwarn androidx.media3.**"
           }
         }
       ],
@@ -53,6 +53,7 @@
       "./plugins/with-dark-adaptive-icon.js",
       "./plugins/with-english-resources.js",
       "./plugins/with-small-native-libs.js",
+      "./plugins/with-trimmed-android-deps.js",
       [
         "expo-notifications",
         {
