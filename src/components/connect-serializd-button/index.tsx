@@ -1,20 +1,13 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
-import { z } from 'zod';
 
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
 import { loginSerializd } from '@/state/queries/serializd';
 import { connectSerializd } from '@/state/session/serializd';
 
-const credentialsSchema = z.object({
-  email: z.string().trim().min(1, 'Enter your Serializd email.'),
-  password: z.string().min(1, 'Enter your password.'),
-});
-
-type CredentialsForm = z.infer<typeof credentialsSchema>;
+type CredentialsForm = { email: string; password: string };
 
 export function ConnectSerializdButton() {
   const login = useMutation({
@@ -32,10 +25,7 @@ export function ConnectSerializdButton() {
     handleSubmit,
     setFocus,
     formState: { errors },
-  } = useForm<CredentialsForm>({
-    defaultValues: { email: '', password: '' },
-    resolver: zodResolver(credentialsSchema),
-  });
+  } = useForm<CredentialsForm>({ defaultValues: { email: '', password: '' } });
 
   const submit = handleSubmit((values) => login.mutate(values));
 
@@ -62,6 +52,7 @@ export function ConnectSerializdButton() {
             value={field.value}
           />
         )}
+        rules={{ validate: (email) => email.trim() !== '' || 'Enter your Serializd email.' }}
       />
       {errors.email != null && (
         <Text className="text-accent font-sans text-xs" role="alert">{errors.email.message}</Text>
@@ -84,6 +75,7 @@ export function ConnectSerializdButton() {
             value={field.value}
           />
         )}
+        rules={{ validate: (password) => password !== '' || 'Enter your password.' }}
       />
       {errors.password != null && (
         <Text className="text-accent font-sans text-xs" role="alert">

@@ -1,10 +1,8 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
-import { z } from 'zod';
 
 import { Button } from '@/components/button';
 import { Collapsible } from '@/components/collapsible';
@@ -25,18 +23,16 @@ import {
   storedTmdbToken,
 } from '@/state/session/tmdb-token';
 
-const tokenSchema = z.object({
-  token: z
-    .string()
-    .trim()
-    .min(1, 'Paste your API Read Access Token first.')
-    .regex(
-      /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/,
-      'That looks like the short v3 API Key. Shinobu needs the long “API Read Access Token” from the same page.',
-    ),
-});
+type TokenForm = { token: string };
 
-type TokenForm = z.infer<typeof tokenSchema>;
+function validateToken(input: string) {
+  const token = input.trim();
+  if (token === '') return 'Paste your API Read Access Token first.';
+  return (
+    /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) ||
+    'That looks like the short v3 API Key. Shinobu needs the long “API Read Access Token” from the same page.'
+  );
+}
 
 async function tokenWorks(token: string): Promise<boolean> {
   const response = await fetch(`${TMDB_API_BASE_URL}/authentication`, {
@@ -58,10 +54,7 @@ export function ConnectTmdbTokenSection() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<TokenForm>({
-    defaultValues: { token: '' },
-    resolver: zodResolver(tokenSchema),
-  });
+  } = useForm<TokenForm>({ defaultValues: { token: '' } });
 
   function dropTokenlessCaches() {
     queryClient.removeQueries({ queryKey: mediaDetailsQueryKeys.all });
@@ -79,7 +72,7 @@ export function ConnectTmdbTokenSection() {
     },
   });
 
-  const submit = handleSubmit((values) => check.mutate(values.token));
+  const submit = handleSubmit((values) => check.mutate(values.token.trim()));
 
   function clear() {
     clearTmdbToken();
@@ -183,6 +176,7 @@ export function ConnectTmdbTokenSection() {
                   value={field.value}
                 />
               )}
+              rules={{ validate: validateToken }}
             />
             {errors.token != null && (
               <Text className="text-accent font-sans text-xs" role="alert">

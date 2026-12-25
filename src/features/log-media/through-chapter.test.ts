@@ -3,18 +3,14 @@ import { expect, test } from 'bun:test';
 import {
   chaptersThrough,
   stepThroughChapter,
-  throughChapterSchema,
   throughChapterText,
-} from './through-chapter-schema';
+  validateThroughChapter,
+} from './through-chapter';
 
 test('a range runs from the next chapter, and a lower one is refused', () => {
-  expect(throughChapterSchema(6).safeParse({ through: '9' }).success).toBe(true);
+  expect(validateThroughChapter('9', 6)).toBe(true);
   expect(chaptersThrough(6, 9)).toEqual([6, 7, 8, 9]);
-  expect(
-    throughChapterSchema(6)
-      .safeParse({ through: '5' })
-      .error?.issues.map((issue) => issue.message),
-  ).toEqual(['Enter chapter 6 or later.']);
+  expect(validateThroughChapter('5', 6)).toBe('Enter chapter 6 or later.');
 });
 
 test('typing and stepping stay within the total, and never below the next chapter', () => {

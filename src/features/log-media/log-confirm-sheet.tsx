@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -56,10 +55,9 @@ import { LetterboxdCompletionOffer } from './letterboxd-completion-offer';
 import {
   chaptersThrough,
   stepThroughChapter,
-  throughChapterSchema,
   throughChapterText,
-  type ThroughChapterForm,
-} from './through-chapter-schema';
+  validateThroughChapter,
+} from './through-chapter';
 
 export const DEFAULT_LOG_TAGS = 'shinobu, ';
 
@@ -209,6 +207,8 @@ export function LogFormFields({
   );
 }
 
+type ThroughChapterForm = { through: string };
+
 function ThroughChapterField({
   control,
   getValues,
@@ -222,7 +222,11 @@ function ThroughChapterField({
   total?: number;
   pending: boolean;
 }) {
-  const { field, fieldState } = useController({ control, name: 'through' });
+  const { field, fieldState } = useController({
+    control,
+    name: 'through',
+    rules: { validate: (text) => validateThroughChapter(text, from) },
+  });
 
   return (
     <StepperField
@@ -269,7 +273,6 @@ export function LogConfirmForm({
     defaultValues: { through: range == null ? '' : String(range.from) },
     mode: 'onChange',
     delayError: 500,
-    resolver: zodResolver(throughChapterSchema(range?.from ?? 1)),
   });
   const through = Number(useWatch({ control, name: 'through' }));
   const [reading, setReading] = useState(request.reading);

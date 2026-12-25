@@ -1,7 +1,5 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { Controller, useForm } from 'react-hook-form';
-import { z } from 'zod';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -9,15 +7,16 @@ import { TextField } from '@/components/text-field';
 import { validateLetterboxdUsername } from '@/state/queries/letterboxd';
 import { connectLetterboxd } from '@/state/session/letterboxd';
 
-const usernameSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(1, 'Enter your Letterboxd username first.')
-    .regex(/^[a-zA-Z0-9_-]+$/, 'Just the username — no URL or @, only letters, numbers, - and _.'),
-});
+type UsernameForm = { username: string };
 
-type UsernameForm = z.infer<typeof usernameSchema>;
+function validateUsername(input: string) {
+  const username = input.trim();
+  if (username === '') return 'Enter your Letterboxd username first.';
+  return (
+    /^[a-zA-Z0-9_-]+$/.test(username) ||
+    'Just the username — no URL or @, only letters, numbers, - and _.'
+  );
+}
 
 export function ConnectLetterboxdButton() {
   const check = useMutation({
@@ -31,12 +30,9 @@ export function ConnectLetterboxdButton() {
     control,
     handleSubmit,
     formState: { errors },
-  } = useForm<UsernameForm>({
-    defaultValues: { username: '' },
-    resolver: zodResolver(usernameSchema),
-  });
+  } = useForm<UsernameForm>({ defaultValues: { username: '' } });
 
-  const submit = handleSubmit((values) => check.mutate(values.username));
+  const submit = handleSubmit((values) => check.mutate(values.username.trim()));
 
   return (
     <View className="w-full gap-3">
@@ -59,6 +55,7 @@ export function ConnectLetterboxdButton() {
             value={field.value}
           />
         )}
+        rules={{ validate: validateUsername }}
       />
       {errors.username != null && (
         <Text className="text-accent font-sans text-xs" role="alert">

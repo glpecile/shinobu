@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -41,7 +40,7 @@ import { ListsHeader } from './list-header';
 import { ListSearch } from './list-membership-form';
 import {
   fitsProvider,
-  newListSchema,
+  newListResolver,
   type ListProvider,
   type NewListForm as NewListFormValues,
 } from './new-list-schema';
@@ -199,7 +198,7 @@ function NewListForm({
       allowsComments: false,
       items: initialItems,
     },
-    resolver: zodResolver(newListSchema),
+    resolver: newListResolver,
   });
   const [provider, sharing, isPrivate, ranked, name, picked] = useWatch({
     control,

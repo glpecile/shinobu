@@ -1,5 +1,3 @@
-import { z } from 'zod';
-
 const LAST_CHAPTER = 9999;
 
 function chapterCap(from: number, total?: number): number {
@@ -24,10 +22,6 @@ export function chaptersThrough(from: number, through: number): number[] {
   return Array.from({ length: through - from + 1 }, (_, index) => from + index);
 }
 
-export function throughChapterSchema(from: number) {
-  return z.object({
-    through: z.string().refine((text) => Number(text) >= from, `Enter chapter ${from} or later.`),
-  });
+export function validateThroughChapter(text: string, from: number): true | string {
+  return Number(text) >= from || `Enter chapter ${from} or later.`;
 }
-
-export type ThroughChapterForm = z.infer<ReturnType<typeof throughChapterSchema>>;
