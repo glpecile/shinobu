@@ -5,6 +5,7 @@ const EXCLUDES = `
 configurations.configureEach {
     if (name.endsWith('RuntimeClasspath')) {
         exclude group: 'androidx.media3'
+        exclude group: 'com.google.firebase'
     }
 }
 `;

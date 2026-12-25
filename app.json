@@ -43,7 +43,7 @@
             "buildExpoModulesCoreFromSource": true,
             "webpEnabled": false,
             "extraMavenRepos": ["https://maven.mozilla.org/maven2"],
-            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }\n-dontwarn androidx.media3.**"
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }\n-dontwarn androidx.media3.**\n-dontwarn com.google.firebase.**\n-dontwarn com.google.android.gms.**"
           }
         }
       ],
