@@ -230,8 +230,8 @@ const scrollContainers = extract((state) =>
 /** Scrolls the app's nested containers; the document body never scrolls. */
 export const scrollNested: ActionGenerator<ActionTemplate> = actions(() =>
   scrollContainers.current.flatMap(({ origin, below, above, page }): ActionTemplate[] => [
-    ...(below >= 1 ? [{ ScrollDown: { origin, distance: Math.min(page, below) } }] : []),
-    ...(above >= 1 ? [{ ScrollUp: { origin, distance: Math.min(page, above) } }] : []),
+    ...(below >= 1 ? [{ Scroll: { origin, delta: { x: 0, y: Math.min(page, below) } } }] : []),
+    ...(above >= 1 ? [{ Scroll: { origin, delta: { x: 0, y: -Math.min(page, above) } } }] : []),
   ]),
 );
 

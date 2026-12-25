@@ -126,7 +126,7 @@ Refresh the three regression fixtures with `bun scripts/fetch-franchise-fixtures
 
 Lint needs Node.js 24, which loads the TypeScript plugin natively. CI pins it.
 
-Design-system rules come from outtrue (`design-system/*`) and are configured in
+Design-system rules come from outtrue (`outtrue/*`) and are configured in
 `.oxlintrc.json`. Custom rules live in [`oxlint-plugin-shinobu/`](oxlint-plugin-shinobu/index.ts),
 one rule and its test per file in `rules/`. To add one, register it in
 `index.ts` and enable it in `.oxlintrc.json`. The test runner turns on only the
