@@ -1,12 +1,10 @@
-import { useReducer } from 'react';
-
 import { CollapsibleSection } from '@/components/collapsible-section';
 import { ProviderIcon } from '@/components/provider-icon';
 import type { SerializdUpcomingEpisode } from '@/lib/providers/serializd/upcoming';
 import { Provider } from '@/lib/providers/types';
 import { formatCalendarDate } from '@/lib/time/calendar-date';
-import { localDayAt, localDayOffset } from '@/lib/time/relative-day';
-import { useWakeAt } from '@/lib/time/use-wake-at';
+import { localDayOffset } from '@/lib/time/relative-day';
+import { useToday } from '@/lib/time/use-today';
 import { useHiddenItems, visibleByIds } from '@/state/prefs/hidden-items';
 import { useSuspenseSerializdUpcomingQuery } from '@/state/queries/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
@@ -51,10 +49,6 @@ function toEntry(episode: SerializdUpcomingEpisode): UpNextEpisodeEntry {
   };
 }
 
-function newDate(): Date {
-  return new Date();
-}
-
 export function ComingSoonRow({
   username,
   onItemActions,
@@ -66,8 +60,7 @@ export function ComingSoonRow({
 }) {
   const { data } = useSuspenseSerializdUpcomingQuery(username);
   const hidden = useHiddenItems();
-  const [now, refreshNow] = useReducer(newDate, undefined, newDate);
-  useWakeAt(localDayAt(1, now).getTime(), now, refreshNow);
+  const now = useToday();
   const byEntry = new Map<string, SerializdUpcomingEpisode>();
   const entries: UpNextEpisodeEntry[] = [];
   const shows = new Map<string, string>();
