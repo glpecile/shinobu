@@ -161,7 +161,7 @@
           {
             "name": "react",
             "importNames": ["useMemo", "useCallback"],
-            "message": "React Compiler handles memoization automatically \u2014 use plain values/functions instead. Opt out with 'use no memo' if absolutely necessary."
+            "message": "React Compiler handles memoization automatically \u2014 use plain values/functions instead. Opt out with 'use no memo' plus an oxlint-disable comment for each react/* rule that still reports."
           },
           {
             "name": "react-native-reanimated",
@@ -411,7 +411,14 @@
         "react/todo": "error",
         "react/unsupported-syntax": "error",
         "react/use-memo": "error",
-        "react/void-use-memo": "error"
+        "react/void-use-memo": "error",
+        "no-warning-comments": [
+          "error",
+          {
+            "terms": ["react-hooks/exhaustive-deps", "react-hooks/rules-of-hooks", "react-rule"],
+            "location": "anywhere"
+          }
+        ]
       }
     },
     {
@@ -419,28 +426,8 @@
       "rules": {
         "design-system/one-way-imports": "off",
         "shinobu/no-test-sleep": "error",
-        "react/capitalized-calls": "off",
-        "react/error-boundaries": "off",
-        "react/exhaustive-effect-dependencies": "off",
         "react/globals": "off",
-        "react/hooks": "off",
-        "react/immutability": "off",
-        "react/incompatible-library": "off",
-        "react/invariant": "off",
-        "react/memo-dependencies": "off",
-        "react/no-deriving-state-in-effects": "off",
-        "react/preserve-manual-memoization": "off",
-        "react/purity": "off",
-        "react/refs": "off",
-        "react/rule-suppression": "off",
-        "react/set-state-in-effect": "off",
-        "react/set-state-in-render": "off",
-        "react/static-components": "off",
-        "react/syntax": "off",
-        "react/todo": "off",
-        "react/unsupported-syntax": "off",
-        "react/use-memo": "off",
-        "react/void-use-memo": "off"
+        "react/immutability": "off"
       }
     }
   ],
