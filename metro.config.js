@@ -1,3 +1,5 @@
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
@@ -75,5 +77,10 @@ uniwindConfig.server = {
     return (req, res, next) => workerDevProxy(req, res, () => nextMiddleware(req, res, next));
   },
 };
+
+uniwindConfig.transformerPath = require.resolve('./metro.transformer.js');
+uniwindConfig.cacheVersion = createHash('sha1')
+  .update(fs.readFileSync(uniwindConfig.transformerPath))
+  .digest('hex');
 
 module.exports = uniwindConfig;
