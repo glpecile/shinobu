@@ -10,6 +10,8 @@ import { Tooltip } from '@/components/tooltip';
 import { DURATION, fadeIn } from '@/lib/motion';
 import type { useMediaProgress } from '@/state/queries/media-progress';
 
+import { watchSummary } from './watch-summary';
+
 const RING_ENTER = fadeIn(DURATION.swap);
 
 export function ListProgress({
@@ -23,9 +25,8 @@ export function ListProgress({
 }) {
   const { items, progress, connected, loading, failed, incomplete, retry } = state;
   const films = items.every((item) => item.type === 'MOVIE' || item.isFilm === true);
-  const completed = progress.filter((entry) => entry.completed).length;
-  const started = progress.filter((entry) => entry.watched && !entry.completed).length;
-  const label = `${incomplete ? 'At least ' : ''}${completed} of ${items.length}${partial ? ' loaded' : ''} ${films ? 'watched' : 'completed'}`;
+  const { seen, label: summary } = watchSummary(progress, films, partial);
+  const label = incomplete ? `At least ${summary}` : summary;
   const ready = connected && items.length > 0 && !loading && !failed;
   return (
     <View className="flex-row flex-wrap items-center gap-2">
@@ -33,7 +34,7 @@ export function ListProgress({
         <View
           accessible
           className="flex-row items-center gap-2"
-          accessibilityLabel={`${loading ? 'Checking watch history. ' : ''}${ready ? label : countLabel}${started > 0 ? ` · ${started} started` : ''}`}
+          accessibilityLabel={`${loading ? 'Checking watch history. ' : ''}${ready ? label : countLabel}`}
         >
           {(ready || loading) && (
             <LayoutAnimationConfig skipEntering>
@@ -42,14 +43,14 @@ export function ListProgress({
                   <Spinner />
                 ) : (
                   <AnimatedView entering={RING_ENTER}>
-                    <ProgressRing label={label} max={items.length} value={completed} />
+                    <ProgressRing label={label} max={items.length} value={seen} />
                   </AnimatedView>
                 )}
               </View>
             </LayoutAnimationConfig>
           )}
           <MorphText className="font-sans text-sm text-muted tabular-nums">
-            {ready ? `${completed}/${countLabel}` : countLabel}
+            {ready ? `${seen}/${countLabel}` : countLabel}
           </MorphText>
         </View>
       </Tooltip>
