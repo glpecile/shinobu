@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 
 import type { NormalizedMediaItem } from '@/types/media';
-import { newListResolver, type NewListForm } from './new-list-schema';
+import { schemaResolver } from '@/lib/schema-resolver';
+import { newListSchema, toNewList, type NewListForm } from './new-list-schema';
 
 const film = {
   id: 'tmdb-movie-550',
@@ -39,14 +40,16 @@ const form: NewListForm = {
 };
 
 async function resolve(values: Partial<NewListForm>) {
-  return newListResolver({ ...form, ...values }, undefined, {
+  return schemaResolver(newListSchema)({ ...form, ...values }, undefined, {
     fields: {},
     shouldUseNativeValidation: false,
   });
 }
 
 async function parse(values: Partial<NewListForm>) {
-  return (await resolve(values)).values;
+  const result = await resolve(values);
+  expect(result.errors).toEqual({});
+  return toNewList(result.values as NewListForm);
 }
 
 async function issues(values: Partial<NewListForm>) {

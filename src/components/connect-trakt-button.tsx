@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import * as Schema from 'effect/Schema';
 import { loadAsync, ResponseType } from 'expo-auth-session';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { Controller, useForm, type Control } from 'react-hook-form';
@@ -9,6 +10,7 @@ import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
 import { TextField } from '@/components/text-field';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { TRAKT_CREATE_APP_URL } from '@/lib/providers/external-urls';
 import { TRAKT_AUTHORIZE_URL } from '@/lib/providers/trakt/config';
 import {
@@ -26,18 +28,20 @@ const discovery = {
   tokenEndpoint: 'https://api.trakt.tv/oauth/token',
 };
 
-type CredentialsForm = { clientId: string; clientSecret: string };
-
-const CREDENTIAL_LABELS = { clientId: 'Client ID', clientSecret: 'Client Secret' };
-
-function validateHex64(label: string, input: string) {
-  const text = input.trim();
-  if (text === '') return `Paste your ${label} first.`;
-  return (
-    /^[0-9a-f]{64}$/i.test(text) ||
-    `That doesn’t look like a ${label} — it’s a 64-character hex string on your Trakt app’s page.`
+const hex64 = (label: string) =>
+  Schema.Trim.check(
+    Schema.isNonEmpty({ message: `Paste your ${label} first.` }),
+    Schema.isPattern(/^[0-9a-f]{64}$/i, {
+      message: `That doesn’t look like a ${label} — it’s a 64-character hex string on your Trakt app’s page.`,
+    }),
   );
-}
+
+const credentialsSchema = Schema.Struct({
+  clientId: hex64('Client ID'),
+  clientSecret: hex64('Client Secret'),
+});
+
+type CredentialsForm = typeof credentialsSchema.Type;
 
 function CopyValue({ value, hint }: { value: string; hint?: string }) {
   return (
@@ -81,7 +85,6 @@ function CredentialInput({
           value={field.value}
         />
       )}
-      rules={{ validate: (text) => validateHex64(CREDENTIAL_LABELS[name], text) }}
     />
   );
 }
@@ -146,11 +149,11 @@ export function ConnectTraktButton() {
       clientId: credentials?.clientId ?? '',
       clientSecret: credentials?.clientSecret ?? '',
     },
+    resolver: schemaResolver(credentialsSchema),
   });
   const submitCredentials = handleSubmit((values) => {
-    const clientId = values.clientId.trim();
-    saveCredentials({ clientId, clientSecret: values.clientSecret.trim() });
-    connect.mutate(clientId);
+    saveCredentials(values);
+    connect.mutate(values.clientId);
   });
 
   if (credentials == null) {

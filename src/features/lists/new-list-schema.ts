@@ -1,4 +1,4 @@
-import type { Resolver } from 'react-hook-form';
+import * as Schema from 'effect/Schema';
 
 import { parseTags } from '@/features/log-media/parse-tags';
 import { MAX_NEW_HARDCOVER_LIST_BOOKS } from '@/lib/providers/hardcover/config';
@@ -22,55 +22,68 @@ const HARDCOVER_PRIVACY = { Public: 1, Friends: 2, You: 3 } as const satisfies R
   HardcoverListDraft['privacy']
 >;
 
-export type NewListForm = {
-  provider: ListProvider;
-  name: string;
-  description: string;
-  tags: string;
-  sharing: 'Public' | 'Anyone' | 'Friends' | 'You';
-  isPrivate: boolean;
-  ranked: boolean;
-  allowsComments: boolean;
-  items: NormalizedMediaItem[];
-};
+const Item = Schema.declare((item): item is NormalizedMediaItem => typeof item === 'object');
+
+const NewListFields = Schema.Struct({
+  provider: Schema.Literals([Provider.Letterboxd, Provider.Serializd, Provider.Hardcover]),
+  name: Schema.Trim,
+  description: Schema.Trim,
+  tags: Schema.String,
+  sharing: Schema.Literals(['Public', 'Anyone', 'Friends', 'You']),
+  isPrivate: Schema.Boolean,
+  ranked: Schema.Boolean,
+  allowsComments: Schema.Boolean,
+  items: Schema.mutable(Schema.Array(Item)),
+});
+
+export type NewListForm = typeof NewListFields.Type;
 
 function uniqueTags(input: string) {
   return [...new Set(parseTags(input).map((tag) => tag.toLowerCase()))];
 }
 
-function listErrors(form: NewListForm) {
-  const errors: Partial<Record<keyof NewListForm, string>> = {};
-  const tags = uniqueTags(form.tags);
-  if (form.name === '') errors.name ??= 'Give the list a name.';
-  if (form.name.length > 500) errors.name ??= 'Keep the name under 500 characters.';
+function listIssues(form: NewListForm) {
+  const issues: { path: [keyof NewListForm]; issue: string }[] = [];
+  const add = (field: keyof NewListForm, issue: string) => issues.push({ path: [field], issue });
+  if (form.name === '') add('name', 'Give the list a name.');
+  if (form.name.length > 500) add('name', 'Keep the name under 500 characters.');
   if (form.description.length > 10_000)
-    errors.description ??= 'Keep the description under 10,000 characters.';
+    add('description', 'Keep the description under 10,000 characters.');
   const items = form.items.filter((item) => fitsProvider(form.provider, item));
   switch (form.provider) {
-    case Provider.Letterboxd:
-      if (tags.length > 100) errors.tags ??= 'Use up to 100 tags.';
-      if (tags.some((tag) => tag.length > 200))
-        errors.tags ??= 'Keep each tag under 200 characters.';
+    case Provider.Letterboxd: {
+      const tags = uniqueTags(form.tags);
+      if (tags.length > 100) add('tags', 'Use up to 100 tags.');
+      if (tags.some((tag) => tag.length > 200)) add('tags', 'Keep each tag under 200 characters.');
       if (form.sharing === 'Public' && items.length === 0)
-        errors.items ??= 'Public Letterboxd lists start with at least one film.';
+        add('items', 'Public Letterboxd lists start with at least one film.');
       if (items.length > MAX_NEW_LIST_FILMS)
-        errors.items ??= `Start with up to ${MAX_NEW_LIST_FILMS} films, then add the rest from the list.`;
+        add(
+          'items',
+          `Start with up to ${MAX_NEW_LIST_FILMS} films, then add the rest from the list.`,
+        );
       break;
+    }
     case Provider.Serializd:
-      if (items.length === 0) errors.items ??= 'Serializd lists start with at least one show.';
+      if (items.length === 0) add('items', 'Serializd lists start with at least one show.');
       if (items.length > MAX_SERIALIZD_LIST_ITEMS)
-        errors.items ??= `Serializd lists hold up to ${MAX_SERIALIZD_LIST_ITEMS} shows.`;
+        add('items', `Serializd lists hold up to ${MAX_SERIALIZD_LIST_ITEMS} shows.`);
       break;
     case Provider.Hardcover:
       if (form.sharing === 'Anyone')
-        errors.sharing ??= 'Hardcover has no link-only lists. Pick another.';
+        add('sharing', 'Hardcover has no link-only lists. Pick another.');
       if (items.length > MAX_NEW_HARDCOVER_LIST_BOOKS)
-        errors.items ??= `Start with up to ${MAX_NEW_HARDCOVER_LIST_BOOKS} books, then add the rest from the list.`;
+        add(
+          'items',
+          `Start with up to ${MAX_NEW_HARDCOVER_LIST_BOOKS} books, then add the rest from the list.`,
+        );
   }
-  return errors;
+  return issues;
 }
 
-function toNewList(form: NewListForm): NewList {
+export const newListSchema = NewListFields.check(Schema.makeFilter(listIssues));
+
+export function toNewList(form: NewListForm): NewList {
   const items = form.items.filter((item) => fitsProvider(form.provider, item));
   switch (form.provider) {
     case Provider.Letterboxd:
@@ -104,24 +117,10 @@ function toNewList(form: NewListForm): NewList {
           name: form.name,
           description: form.description,
           privacy:
-            form.sharing === 'Anyone'
-              ? HARDCOVER_PRIVACY.Public
-              : HARDCOVER_PRIVACY[form.sharing],
+            form.sharing === 'Anyone' ? HARDCOVER_PRIVACY.Public : HARDCOVER_PRIVACY[form.sharing],
           ranked: form.ranked,
           items,
         },
       };
   }
 }
-
-export const newListResolver: Resolver<NewListForm, unknown, NewList> = (input) => {
-  const form = { ...input, name: input.name.trim(), description: input.description.trim() };
-  const messages = Object.entries(listErrors(form));
-  if (messages.length === 0) return { values: toNewList(form), errors: {} };
-  return {
-    values: {},
-    errors: Object.fromEntries(
-      messages.map(([field, message]) => [field, { type: 'validate', message }]),
-    ),
-  };
-};

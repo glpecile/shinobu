@@ -1,5 +1,6 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import * as Schema from 'effect/Schema';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
@@ -13,6 +14,7 @@ import { TextField } from '@/components/text-field';
 import { SettingsRail } from '@/features/settings/settings-rail';
 import { TMDB_API_SETTINGS_URL } from '@/lib/providers/external-urls';
 import { TMDB_API_BASE_URL } from '@/lib/providers/tmdb/config';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { useThemeColor } from '@/lib/theme-color';
 import { mediaDetailsQueryKeys } from '@/state/queries/media-details';
 import { tmdbQueryKeys } from '@/state/queries/tmdb';
@@ -23,16 +25,17 @@ import {
   storedTmdbToken,
 } from '@/state/session/tmdb-token';
 
-type TokenForm = { token: string };
+const tokenSchema = Schema.Struct({
+  token: Schema.Trim.check(
+    Schema.isNonEmpty({ message: 'Paste your API Read Access Token first.' }),
+    Schema.isPattern(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, {
+      message:
+        'That looks like the short v3 API Key. Shinobu needs the long “API Read Access Token” from the same page.',
+    }),
+  ),
+});
 
-function validateToken(input: string) {
-  const token = input.trim();
-  if (token === '') return 'Paste your API Read Access Token first.';
-  return (
-    /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token) ||
-    'That looks like the short v3 API Key. Shinobu needs the long “API Read Access Token” from the same page.'
-  );
-}
+type TokenForm = typeof tokenSchema.Type;
 
 async function tokenWorks(token: string): Promise<boolean> {
   const response = await fetch(`${TMDB_API_BASE_URL}/authentication`, {
@@ -54,7 +57,10 @@ export function ConnectTmdbTokenSection() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<TokenForm>({ defaultValues: { token: '' } });
+  } = useForm<TokenForm>({
+    defaultValues: { token: '' },
+    resolver: schemaResolver(tokenSchema),
+  });
 
   function dropTokenlessCaches() {
     queryClient.removeQueries({ queryKey: mediaDetailsQueryKeys.all });
@@ -72,7 +78,7 @@ export function ConnectTmdbTokenSection() {
     },
   });
 
-  const submit = handleSubmit((values) => check.mutate(values.token.trim()));
+  const submit = handleSubmit((values) => check.mutate(values.token));
 
   function clear() {
     clearTmdbToken();
@@ -176,7 +182,6 @@ export function ConnectTmdbTokenSection() {
                   value={field.value}
                 />
               )}
-              rules={{ validate: validateToken }}
             />
             {errors.token != null && (
               <Text className="text-accent font-sans text-xs" role="alert">

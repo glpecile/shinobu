@@ -1,22 +1,24 @@
 import { useMutation } from '@tanstack/react-query';
+import * as Schema from 'effect/Schema';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { validateLetterboxdUsername } from '@/state/queries/letterboxd';
 import { connectLetterboxd } from '@/state/session/letterboxd';
 
-type UsernameForm = { username: string };
+const usernameSchema = Schema.Struct({
+  username: Schema.Trim.check(
+    Schema.isNonEmpty({ message: 'Enter your Letterboxd username first.' }),
+    Schema.isPattern(/^[a-zA-Z0-9_-]+$/, {
+      message: 'Just the username — no URL or @, only letters, numbers, - and _.',
+    }),
+  ),
+});
 
-function validateUsername(input: string) {
-  const username = input.trim();
-  if (username === '') return 'Enter your Letterboxd username first.';
-  return (
-    /^[a-zA-Z0-9_-]+$/.test(username) ||
-    'Just the username — no URL or @, only letters, numbers, - and _.'
-  );
-}
+type UsernameForm = typeof usernameSchema.Type;
 
 export function ConnectLetterboxdButton() {
   const check = useMutation({
@@ -30,9 +32,12 @@ export function ConnectLetterboxdButton() {
     control,
     handleSubmit,
     formState: { errors },
-  } = useForm<UsernameForm>({ defaultValues: { username: '' } });
+  } = useForm<UsernameForm>({
+    defaultValues: { username: '' },
+    resolver: schemaResolver(usernameSchema),
+  });
 
-  const submit = handleSubmit((values) => check.mutate(values.username.trim()));
+  const submit = handleSubmit((values) => check.mutate(values.username));
 
   return (
     <View className="w-full gap-3">
@@ -55,7 +60,6 @@ export function ConnectLetterboxdButton() {
             value={field.value}
           />
         )}
-        rules={{ validate: validateUsername }}
       />
       {errors.username != null && (
         <Text className="text-accent font-sans text-xs" role="alert">

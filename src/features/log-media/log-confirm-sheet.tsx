@@ -33,6 +33,7 @@ import { PROVIDERS } from '@/lib/providers/registry';
 import { unmatchedWriteReason } from '@/lib/providers/routing';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { routes } from '@/lib/routes';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { toast } from '@/lib/toast';
 import { useReadingInPages } from '@/state/prefs/reading-unit';
 import { anilistQueryKeys } from '@/state/queries/anilist';
@@ -55,9 +56,10 @@ import { LetterboxdCompletionOffer } from './letterboxd-completion-offer';
 import {
   chaptersThrough,
   stepThroughChapter,
+  throughChapterSchema,
   throughChapterText,
-  validateThroughChapter,
-} from './through-chapter';
+  type ThroughChapterForm,
+} from './through-chapter-schema';
 
 export const DEFAULT_LOG_TAGS = 'shinobu, ';
 
@@ -207,8 +209,6 @@ export function LogFormFields({
   );
 }
 
-type ThroughChapterForm = { through: string };
-
 function ThroughChapterField({
   control,
   getValues,
@@ -222,11 +222,7 @@ function ThroughChapterField({
   total?: number;
   pending: boolean;
 }) {
-  const { field, fieldState } = useController({
-    control,
-    name: 'through',
-    rules: { validate: (text) => validateThroughChapter(text, from) },
-  });
+  const { field, fieldState } = useController({ control, name: 'through' });
 
   return (
     <StepperField
@@ -273,6 +269,7 @@ export function LogConfirmForm({
     defaultValues: { through: range == null ? '' : String(range.from) },
     mode: 'onChange',
     delayError: 500,
+    resolver: schemaResolver(throughChapterSchema(range?.from ?? 1)),
   });
   const through = Number(useWatch({ control, name: 'through' }));
   const [reading, setReading] = useState(request.reading);

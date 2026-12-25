@@ -1,13 +1,20 @@
 import { useMutation } from '@tanstack/react-query';
+import * as Schema from 'effect/Schema';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { loginSerializd } from '@/state/queries/serializd';
 import { connectSerializd } from '@/state/session/serializd';
 
-type CredentialsForm = { email: string; password: string };
+const credentialsSchema = Schema.Struct({
+  email: Schema.Trim.check(Schema.isNonEmpty({ message: 'Enter your Serializd email.' })),
+  password: Schema.String.check(Schema.isNonEmpty({ message: 'Enter your password.' })),
+});
+
+type CredentialsForm = typeof credentialsSchema.Type;
 
 export function ConnectSerializdButton() {
   const login = useMutation({
@@ -25,7 +32,10 @@ export function ConnectSerializdButton() {
     handleSubmit,
     setFocus,
     formState: { errors },
-  } = useForm<CredentialsForm>({ defaultValues: { email: '', password: '' } });
+  } = useForm<CredentialsForm>({
+    defaultValues: { email: '', password: '' },
+    resolver: schemaResolver(credentialsSchema),
+  });
 
   const submit = handleSubmit((values) => login.mutate(values));
 
@@ -52,7 +62,6 @@ export function ConnectSerializdButton() {
             value={field.value}
           />
         )}
-        rules={{ validate: (email) => email.trim() !== '' || 'Enter your Serializd email.' }}
       />
       {errors.email != null && (
         <Text className="text-accent font-sans text-xs" role="alert">{errors.email.message}</Text>
@@ -75,7 +84,6 @@ export function ConnectSerializdButton() {
             value={field.value}
           />
         )}
-        rules={{ validate: (password) => password !== '' || 'Enter your password.' }}
       />
       {errors.password != null && (
         <Text className="text-accent font-sans text-xs" role="alert">
