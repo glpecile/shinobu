@@ -1,5 +1,5 @@
 import { setStringAsync } from 'expo-clipboard';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -81,9 +81,19 @@ export function CopyTitleOptions({
   );
 }
 
-export function CopyTitle({ className, ...subject }: CopySubject & { className?: string }) {
+/** `children` replaces the page-title text. */
+export function CopyTitle({
+  children,
+  className,
+  onCopied,
+  ...subject
+}: CopySubject & { children?: ReactNode; className?: string; onCopied?: () => void }) {
   const [open, setOpen] = useState(false);
   const single = copyChoices(subject).length === 1;
+  const copied = () => {
+    setOpen(false);
+    onCopied?.();
+  };
 
   return (
     <>
@@ -91,13 +101,23 @@ export function CopyTitle({ className, ...subject }: CopySubject & { className?:
         accessibilityHint={single ? 'Copies it' : 'Opens copy options'}
         accessibilityRole="button"
         className={className}
-        onPress={() => (single ? copy(subject.title) : setOpen(true))}
+        onPress={() => {
+          if (!single) return setOpen(true);
+          copied();
+          void copy(subject.title);
+        }}
       >
-        <Text className="text-2xl xs:text-3xl font-display text-foreground web:text-balance">{subject.title}</Text>
+        {children ?? (
+          <Text className="text-2xl xs:text-3xl font-display text-foreground web:text-balance">
+            {subject.title}
+          </Text>
+        )}
       </PresstableOpacity>
-      <Sheet onClose={() => setOpen(false)} open={open}>
-        <CopyTitleOptions {...subject} onCopied={() => setOpen(false)} />
-      </Sheet>
+      {!single && (
+        <Sheet onClose={() => setOpen(false)} open={open}>
+          <CopyTitleOptions {...subject} onCopied={copied} />
+        </Sheet>
+      )}
     </>
   );
 }
