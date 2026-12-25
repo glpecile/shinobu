@@ -51,6 +51,7 @@
       "expo-background-task",
       "./plugins/with-release-signing.js",
       "./plugins/with-dark-adaptive-icon.js",
+      "./plugins/with-english-resources.js",
       [
         "expo-notifications",
         {
