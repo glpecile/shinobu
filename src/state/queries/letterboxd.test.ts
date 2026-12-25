@@ -135,7 +135,7 @@ test('list likes stay unknown on a partial index, share optimistic state, and ro
     const render = () =>
       renderToString(createElement(QueryClientProvider, { client }, createElement(LikeRead)));
     let loaded = Promise.withResolvers<string>();
-    registerLetterboxdWebView({ loadPage: (id) => loaded.resolve(id), unloadPage: () => {} });
+    registerLetterboxdWebView({ loadPage: (id) => loaded.resolve(id), unloadPage: () => {}, showPage: () => {} });
     try {
       expect(render()).toContain('aria-pressed="false"');
       const like = mutation.mutateAsync(true);
@@ -388,7 +388,7 @@ test('list films resolve for details from any page, and confirmed additions stay
       return null;
     }
     const loaded = Promise.withResolvers<string>();
-    registerLetterboxdWebView({ loadPage: (id) => loaded.resolve(id), unloadPage: () => {} });
+    registerLetterboxdWebView({ loadPage: (id) => loaded.resolve(id), unloadPage: () => {}, showPage: () => {} });
     try {
       renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
       const item: NormalizedMediaItem = {

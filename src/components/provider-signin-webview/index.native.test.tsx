@@ -5,22 +5,51 @@ import type { ReactNode } from 'react';
 GlobalRegistrator.register();
 afterAll(() => GlobalRegistrator.unregister());
 
-const { render } = await import('@testing-library/react');
+const { act, fireEvent, render } = await import('@testing-library/react');
 
 type MockWebViewProps = {
+  allowsBackForwardNavigationGestures?: boolean;
   hybridRef?: {
-    f: (view: { getCookies: (domain: string) => Promise<unknown[]>; reload: () => void }) => void;
+    f: (view: {
+      getCookies: (domain: string) => Promise<unknown[]>;
+      goBack: () => void;
+      reload: () => void;
+    }) => void;
   };
   onLoadEnd?: { f: () => void };
+  onNavigationStateChange?: {
+    f: (state: {
+      url: string;
+      title: string;
+      loading: boolean;
+      canGoBack: boolean;
+      canGoForward: boolean;
+    }) => void;
+  };
   onMessage?: { f: (event: { nativeEvent: { url: string; data: string } }) => void };
 };
 
 let latestProps: MockWebViewProps | null = null;
+let latestDismiss: (() => void) | null = null;
+let latestRequestClose: (() => void) | null = null;
 let hybridRefIdentities: unknown[] = [];
+const platform = { OS: 'ios' as 'ios' | 'android' };
 
 mock.module('react-native', () => ({
-  Modal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  Platform: { OS: 'ios' },
+  Modal: ({
+    children,
+    onDismiss,
+    onRequestClose,
+  }: {
+    children: ReactNode;
+    onDismiss?: () => void;
+    onRequestClose?: () => void;
+  }) => {
+    latestDismiss = onDismiss ?? null;
+    latestRequestClose = onRequestClose ?? null;
+    return <div>{children}</div>;
+  },
+  Platform: platform,
   Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   View: ({ children, ref }: { children?: ReactNode; ref?: (node: unknown) => void }) => (
     <div ref={ref}>{children}</div>
@@ -45,8 +74,10 @@ mock.module('nitro-webview', () => ({
 }));
 mock.module('@/components/button', () => ({
   Button: Object.assign(
-    ({ label, onPress }: { label: string; onPress: () => void }) => (
-      <button onClick={onPress}>{label}</button>
+    ({ disabled, label, onPress }: { disabled?: boolean; label: string; onPress: () => void }) => (
+      <button disabled={disabled} onClick={onPress}>
+        {label}
+      </button>
     ),
     { Icon: () => null },
   ),
@@ -57,16 +88,19 @@ mock.module('@/components/sheet', () => ({
   },
 }));
 
-const { ProviderSigninWebView } = await import('./index.native');
+const { ProviderSigninWebView, ProviderWebView } = await import('./index.native');
 
 beforeEach(() => {
+  platform.OS = 'ios';
   latestProps = null;
+  latestDismiss = null;
+  latestRequestClose = null;
   hybridRefIdentities = [];
 });
 
 test('re-rendering while open keeps hybridRef stable and completes in-flight iOS capture', async () => {
   const cookies = Promise.withResolvers<Array<{ name: string; value: string }>>();
-  const nativeView = { getCookies: () => cookies.promise, reload: () => {} };
+  const nativeView = { getCookies: () => cookies.promise, goBack: () => {}, reload: () => {} };
   const captured: Array<{ token: string; userAgent?: string }> = [];
   let closed = 0;
 
@@ -114,7 +148,7 @@ test('re-rendering while open keeps hybridRef stable and completes in-flight iOS
 test('closing or unmounting during getCookies drops the capture', async () => {
   for (const dismiss of ['close', 'unmount'] as const) {
     const cookies = Promise.withResolvers<Array<{ name: string; value: string }>>();
-    const nativeView = { getCookies: () => cookies.promise, reload: () => {} };
+    const nativeView = { getCookies: () => cookies.promise, goBack: () => {}, reload: () => {} };
     const captured: string[] = [];
 
     const props = {
@@ -147,5 +181,112 @@ test('closing or unmounting during getCookies drops the capture', async () => {
       cookies.resolve([]);
       view.unmount();
     }
+  }
+});
+
+test('ProviderWebView navigates back, skips cookie reads, and keeps iOS swipe-down dismissal', () => {
+  let cookieReads = 0;
+  let backCalls = 0;
+  let closes = 0;
+  const nativeView = {
+    getCookies: async () => {
+      cookieReads += 1;
+      return [];
+    },
+    goBack: () => {
+      backCalls += 1;
+    },
+    reload: () => {},
+  };
+
+  const view = render(
+    <ProviderWebView
+      onClose={() => {
+        closes += 1;
+      }}
+      title="Letterboxd"
+      uri="https://letterboxd.com/jack/list/classics/"
+      visible
+    />,
+  );
+  try {
+    expect(latestProps?.allowsBackForwardNavigationGestures).toBe(true);
+    expect(latestProps?.onLoadEnd).toBeUndefined();
+    expect(latestProps?.onMessage).toBeUndefined();
+
+    act(() => {
+      latestProps!.hybridRef!.f(nativeView);
+    });
+    const backButton = view.getByText('Go back') as HTMLButtonElement;
+    expect(backButton.disabled).toBe(true);
+
+    act(() => {
+      latestProps!.onNavigationStateChange!.f({
+        url: 'https://letterboxd.com/jack/list/classics/edit/',
+        title: 'Edit',
+        loading: false,
+        canGoBack: true,
+        canGoForward: false,
+      });
+    });
+    expect(cookieReads).toBe(0);
+    expect(backButton.disabled).toBe(false);
+
+    fireEvent.click(backButton);
+    expect(backCalls).toBe(1);
+
+    latestRequestClose?.();
+    expect(backCalls).toBe(1);
+    expect(closes).toBe(1);
+
+    platform.OS = 'android';
+    latestRequestClose?.();
+    expect(backCalls).toBe(2);
+    expect(closes).toBe(1);
+
+    act(() => {
+      latestProps!.onNavigationStateChange!.f({
+        url: 'https://letterboxd.com/jack/list/classics/',
+        title: 'Classics',
+        loading: false,
+        canGoBack: false,
+        canGoForward: true,
+      });
+    });
+    expect(backButton.disabled).toBe(true);
+
+    latestRequestClose?.();
+    expect(closes).toBe(2);
+
+    platform.OS = 'ios';
+    act(() => {
+      latestProps!.onNavigationStateChange!.f({
+        url: 'https://letterboxd.com/film/alien/',
+        title: 'Alien',
+        loading: false,
+        canGoBack: true,
+        canGoForward: false,
+      });
+    });
+    expect(backButton.disabled).toBe(false);
+
+    view.rerender(
+      <ProviderWebView
+        onClose={() => {
+          closes += 1;
+        }}
+        title="Letterboxd"
+        uri="https://letterboxd.com/jack/list/classics/"
+        visible={false}
+      />,
+    );
+    expect(backButton.disabled).toBe(false);
+
+    act(() => {
+      latestDismiss?.();
+    });
+    expect(backButton.disabled).toBe(true);
+  } finally {
+    view.unmount();
   }
 });

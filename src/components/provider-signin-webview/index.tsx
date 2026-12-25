@@ -3,6 +3,15 @@ export interface CookiePair {
   value: string;
 }
 
+export function ProviderWebView(_props: {
+  visible: boolean;
+  onClose: () => void;
+  title: string;
+  uri: string;
+}): null {
+  return null;
+}
+
 export function ProviderSigninWebView<T>(_props: {
   visible: boolean;
   onClose: () => void;
