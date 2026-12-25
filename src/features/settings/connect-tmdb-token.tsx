@@ -1,10 +1,9 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import * as Schema from 'effect/Schema';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
-import { z } from 'zod';
 
 import { Button } from '@/components/button';
 import { Collapsible } from '@/components/collapsible';
@@ -15,6 +14,7 @@ import { TextField } from '@/components/text-field';
 import { SettingsRail } from '@/features/settings/settings-rail';
 import { TMDB_API_SETTINGS_URL } from '@/lib/providers/external-urls';
 import { TMDB_API_BASE_URL } from '@/lib/providers/tmdb/config';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { useThemeColor } from '@/lib/theme-color';
 import { mediaDetailsQueryKeys } from '@/state/queries/media-details';
 import { tmdbQueryKeys } from '@/state/queries/tmdb';
@@ -25,18 +25,17 @@ import {
   storedTmdbToken,
 } from '@/state/session/tmdb-token';
 
-const tokenSchema = z.object({
-  token: z
-    .string()
-    .trim()
-    .min(1, 'Paste your API Read Access Token first.')
-    .regex(
-      /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/,
-      'That looks like the short v3 API Key. Shinobu needs the long “API Read Access Token” from the same page.',
-    ),
+const tokenSchema = Schema.Struct({
+  token: Schema.Trim.check(
+    Schema.isNonEmpty({ message: 'Paste your API Read Access Token first.' }),
+    Schema.isPattern(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, {
+      message:
+        'That looks like the short v3 API Key. Shinobu needs the long “API Read Access Token” from the same page.',
+    }),
+  ),
 });
 
-type TokenForm = z.infer<typeof tokenSchema>;
+type TokenForm = typeof tokenSchema.Type;
 
 async function tokenWorks(token: string): Promise<boolean> {
   const response = await fetch(`${TMDB_API_BASE_URL}/authentication`, {
@@ -60,7 +59,7 @@ export function ConnectTmdbTokenSection() {
     formState: { errors },
   } = useForm<TokenForm>({
     defaultValues: { token: '' },
-    resolver: zodResolver(tokenSchema),
+    resolver: schemaResolver(tokenSchema),
   });
 
   function dropTokenlessCaches() {

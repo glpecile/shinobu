@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -34,6 +33,7 @@ import { PROVIDERS } from '@/lib/providers/registry';
 import { unmatchedWriteReason } from '@/lib/providers/routing';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { routes } from '@/lib/routes';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { toast } from '@/lib/toast';
 import { useReadingInPages } from '@/state/prefs/reading-unit';
 import { anilistQueryKeys } from '@/state/queries/anilist';
@@ -269,7 +269,7 @@ export function LogConfirmForm({
     defaultValues: { through: range == null ? '' : String(range.from) },
     mode: 'onChange',
     delayError: 500,
-    resolver: zodResolver(throughChapterSchema(range?.from ?? 1)),
+    resolver: schemaResolver(throughChapterSchema(range?.from ?? 1)),
   });
   const through = Number(useWatch({ control, name: 'through' }));
   const [reading, setReading] = useState(request.reading);

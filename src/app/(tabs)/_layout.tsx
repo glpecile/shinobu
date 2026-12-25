@@ -40,15 +40,18 @@ export default function TabsLayout() {
       {...android}
     >
       <NativeTabs.Trigger listeners={{ tabPress: () => emitTabPress('index') }} name="index">
-        <NativeTabs.Trigger.Icon md="home" sf="house.fill" />
+        <NativeTabs.Trigger.Icon sf="house.fill" src={require('../../assets/tabs/home.png')} />
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger listeners={{ tabPress: () => emitTabPress('diary') }} name="diary">
-        <NativeTabs.Trigger.Icon md="book" sf="book.fill" />
+        <NativeTabs.Trigger.Icon sf="book.fill" src={require('../../assets/tabs/book.png')} />
         <NativeTabs.Trigger.Label>Diary</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger listeners={{ tabPress: () => emitTabPress('settings') }} name="settings">
-        <NativeTabs.Trigger.Icon md="settings" sf="gearshape.fill" />
+        <NativeTabs.Trigger.Icon
+          sf="gearshape.fill"
+          src={require('../../assets/tabs/settings.png')}
+        />
         <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger
@@ -56,7 +59,10 @@ export default function TabsLayout() {
         name="search"
         role="search"
       >
-        <NativeTabs.Trigger.Icon md="search" sf="magnifyingglass" />
+        <NativeTabs.Trigger.Icon
+          sf="magnifyingglass"
+          src={require('../../assets/tabs/search.png')}
+        />
         <NativeTabs.Trigger.Label>Search</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>

@@ -14,7 +14,7 @@ export default defineRule({
     type: 'problem',
     docs: {
       description:
-        'Effect stays in lib/core, lib/providers, lib/http, state/queries, state/env, the diary edit hook and tests.',
+        'Effect stays in lib/core, lib/providers, lib/http, state/queries, state/env, the diary edit hook and tests. effect/Schema is allowed everywhere.',
     },
     schema: [],
   },
@@ -29,7 +29,7 @@ export default defineRule({
     }
     return {
       ImportDeclaration(node) {
-        if (!/^effect(\/|$)/.test(node.source.value)) return;
+        if (!/^effect(\/|$)/.test(node.source.value) || node.source.value === 'effect/Schema') return;
         context.report({
           node,
           message:

@@ -1,20 +1,20 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import * as Schema from 'effect/Schema';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
-import { z } from 'zod';
 
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { loginSerializd } from '@/state/queries/serializd';
 import { connectSerializd } from '@/state/session/serializd';
 
-const credentialsSchema = z.object({
-  email: z.string().trim().min(1, 'Enter your Serializd email.'),
-  password: z.string().min(1, 'Enter your password.'),
+const credentialsSchema = Schema.Struct({
+  email: Schema.Trim.check(Schema.isNonEmpty({ message: 'Enter your Serializd email.' })),
+  password: Schema.String.check(Schema.isNonEmpty({ message: 'Enter your password.' })),
 });
 
-type CredentialsForm = z.infer<typeof credentialsSchema>;
+type CredentialsForm = typeof credentialsSchema.Type;
 
 export function ConnectSerializdButton() {
   const login = useMutation({
@@ -34,7 +34,7 @@ export function ConnectSerializdButton() {
     formState: { errors },
   } = useForm<CredentialsForm>({
     defaultValues: { email: '', password: '' },
-    resolver: zodResolver(credentialsSchema),
+    resolver: schemaResolver(credentialsSchema),
   });
 
   const submit = handleSubmit((values) => login.mutate(values));

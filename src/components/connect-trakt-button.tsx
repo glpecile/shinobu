@@ -1,9 +1,8 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import * as Schema from 'effect/Schema';
 import { loadAsync, ResponseType } from 'expo-auth-session';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { Controller, useForm, type Control } from 'react-hook-form';
-import { z } from 'zod';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -11,6 +10,7 @@ import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
 import { TextField } from '@/components/text-field';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { TRAKT_CREATE_APP_URL } from '@/lib/providers/external-urls';
 import { TRAKT_AUTHORIZE_URL } from '@/lib/providers/trakt/config';
 import {
@@ -29,21 +29,19 @@ const discovery = {
 };
 
 const hex64 = (label: string) =>
-  z
-    .string()
-    .trim()
-    .min(1, `Paste your ${label} first.`)
-    .regex(
-      /^[0-9a-f]{64}$/i,
-      `That doesn’t look like a ${label} — it’s a 64-character hex string on your Trakt app’s page.`,
-    );
+  Schema.Trim.check(
+    Schema.isNonEmpty({ message: `Paste your ${label} first.` }),
+    Schema.isPattern(/^[0-9a-f]{64}$/i, {
+      message: `That doesn’t look like a ${label} — it’s a 64-character hex string on your Trakt app’s page.`,
+    }),
+  );
 
-const credentialsSchema = z.object({
+const credentialsSchema = Schema.Struct({
   clientId: hex64('Client ID'),
   clientSecret: hex64('Client Secret'),
 });
 
-type CredentialsForm = z.infer<typeof credentialsSchema>;
+type CredentialsForm = typeof credentialsSchema.Type;
 
 function CopyValue({ value, hint }: { value: string; hint?: string }) {
   return (
@@ -151,7 +149,7 @@ export function ConnectTraktButton() {
       clientId: credentials?.clientId ?? '',
       clientSecret: credentials?.clientSecret ?? '',
     },
-    resolver: zodResolver(credentialsSchema),
+    resolver: schemaResolver(credentialsSchema),
   });
   const submitCredentials = handleSubmit((values) => {
     saveCredentials(values);

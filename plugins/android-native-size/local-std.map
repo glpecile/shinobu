@@ -1,0 +1,8 @@
+{
+  local:
+    _ZNSt6__ndk1*;
+    _ZNKSt6__ndk1*;
+    _ZTINSt6__ndk1*;
+    _ZTSNSt6__ndk1*;
+    _ZTVNSt6__ndk1*;
+};

@@ -1,23 +1,24 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
+import * as Schema from 'effect/Schema';
 import { Controller, useForm } from 'react-hook-form';
-import { z } from 'zod';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { validateLetterboxdUsername } from '@/state/queries/letterboxd';
 import { connectLetterboxd } from '@/state/session/letterboxd';
 
-const usernameSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .min(1, 'Enter your Letterboxd username first.')
-    .regex(/^[a-zA-Z0-9_-]+$/, 'Just the username — no URL or @, only letters, numbers, - and _.'),
+const usernameSchema = Schema.Struct({
+  username: Schema.Trim.check(
+    Schema.isNonEmpty({ message: 'Enter your Letterboxd username first.' }),
+    Schema.isPattern(/^[a-zA-Z0-9_-]+$/, {
+      message: 'Just the username — no URL or @, only letters, numbers, - and _.',
+    }),
+  ),
 });
 
-type UsernameForm = z.infer<typeof usernameSchema>;
+type UsernameForm = typeof usernameSchema.Type;
 
 export function ConnectLetterboxdButton() {
   const check = useMutation({
@@ -33,7 +34,7 @@ export function ConnectLetterboxdButton() {
     formState: { errors },
   } = useForm<UsernameForm>({
     defaultValues: { username: '' },
-    resolver: zodResolver(usernameSchema),
+    resolver: schemaResolver(usernameSchema),
   });
 
   const submit = handleSubmit((values) => check.mutate(values.username));

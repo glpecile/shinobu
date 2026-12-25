@@ -1,4 +1,3 @@
-import { zodResolver } from '@hookform/resolvers/zod';
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -33,8 +32,9 @@ import {
 import { PROVIDERS } from '@/lib/providers/registry';
 import { Provider } from '@/lib/providers/types';
 import { routes } from '@/lib/routes';
+import { schemaResolver } from '@/lib/schema-resolver';
 import { toast } from '@/lib/toast';
-import { useCreateList, type NewList } from '@/state/queries/list-membership';
+import { useCreateList } from '@/state/queries/list-membership';
 import { useHasLetterboxdWriteSession } from '@/state/session/letterboxd';
 import type { NormalizedMediaItem } from '@/types/media';
 import { ListsHeader } from './list-header';
@@ -42,6 +42,7 @@ import { ListSearch } from './list-membership-form';
 import {
   fitsProvider,
   newListSchema,
+  toNewList,
   type ListProvider,
   type NewListForm as NewListFormValues,
 } from './new-list-schema';
@@ -187,7 +188,7 @@ function NewListForm({
     setValue,
     setFocus,
     formState: { errors, dirtyFields, isSubmitted },
-  } = useForm<NewListFormValues, unknown, NewList>({
+  } = useForm<NewListFormValues>({
     defaultValues: {
       provider: initialProvider,
       name: '',
@@ -199,7 +200,7 @@ function NewListForm({
       allowsComments: false,
       items: initialItems,
     },
-    resolver: zodResolver(newListSchema),
+    resolver: schemaResolver(newListSchema),
   });
   const [provider, sharing, isPrivate, ranked, name, picked] = useWatch({
     control,
@@ -370,7 +371,8 @@ function NewListForm({
   }
 
   const create = handleSubmit(
-    (list) => {
+    (form) => {
+      const list = toNewList(form);
       haptics.confirm();
       mutation.mutate(list, {
         onSuccess: (result) => {

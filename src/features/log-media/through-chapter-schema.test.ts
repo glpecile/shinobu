@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import * as Schema from 'effect/Schema';
 
 import {
   chaptersThrough,
@@ -8,13 +9,12 @@ import {
 } from './through-chapter-schema';
 
 test('a range runs from the next chapter, and a lower one is refused', () => {
-  expect(throughChapterSchema(6).safeParse({ through: '9' }).success).toBe(true);
+  const { validate } = Schema.toStandardSchemaV1(throughChapterSchema(6))['~standard'];
+  expect(validate({ through: '9' })).toEqual({ value: { through: '9' } });
   expect(chaptersThrough(6, 9)).toEqual([6, 7, 8, 9]);
-  expect(
-    throughChapterSchema(6)
-      .safeParse({ through: '5' })
-      .error?.issues.map((issue) => issue.message),
-  ).toEqual(['Enter chapter 6 or later.']);
+  expect(validate({ through: '5' })).toEqual({
+    issues: [{ path: ['through'], message: 'Enter chapter 6 or later.' }],
+  });
 });
 
 test('typing and stepping stay within the total, and never below the next chapter', () => {

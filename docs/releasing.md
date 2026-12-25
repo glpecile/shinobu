@@ -200,17 +200,11 @@ need to:
 - Run `expo prebuild` inside that recipe (CNG's `android/` doesn't exist until
   generation time — there's no static native project to point a build recipe
   at).
-- Pass F-Droid's dependency/library scanner. `expo-notifications`
-  (docs/plans/0020, already shipped) bundles Firebase Cloud Messaging on
-  Android for local scheduling — even though Shinobu never talks to a Firebase
-  backend, the compiled APK still carries Firebase Analytics/Installations/Data
-  Transport classes, which F-Droid and IzzyOnDroid's scanners both flag
-  (confirmed against IzzyOnDroid's current scan categories, see below; F-Droid
-  applies an equivalent non-free-component check for inclusion in the main
-  repo). The named unblocker, if this is revisited: a gradle-level exclusion
-  of the unused Firebase sub-modules (`packagingOptions`/dependency
-  `exclude group:`), proven to still leave local notification scheduling
-  working, before attempting a submission.
+- Pass F-Droid's dependency/library scanner. The app schedules local
+  notifications only, so `plugins/with-trimmed-android-deps.js` keeps the
+  Firebase libraries of `expo-notifications` out of the APK. Remove that
+  exclude and the matching `-dontwarn` rules in `app.json` before you add
+  remote push notifications.
 - Meet the reproducible-builds bar
   ([F-Droid Reproducible Builds docs](https://f-droid.org/en/docs/Reproducible_Builds/)),
   which is a real, currently-open problem area for anything with native code
@@ -234,40 +228,26 @@ checked 2026-07-24):
 - **Source:** GitHub tagged releases with attached APKs are an explicitly
   preferred/accepted source — exactly what `release.yml` produces (R6/R7).
 - **Size:** a **~30 MB hard limit per APK** (with occasional exceptions,
-  granted case by case). Measured against a real local debug-signed build:
-  the **universal** APK (all four ABIs) is **~160 MB**; the **arm64-v8a**
-  split (`-PreactNativeArchitectures=arm64-v8a`, KTD-3) — the realistic
-  submission candidate — is **~67 MB**, still over 2× the limit. `unzip -l`
-  on that arm64 build shows where it goes: ~52 MB across 6 `classes*.dex`
-  files, ~30 MB of `lib/arm64-v8a/*.so` (Hermes, Cronet/nitro-fetch, Reanimated,
-  the various Nitro modules), ~8 MB JS bundle, ~2 MB `resources.arsc`. The
-  single biggest lever: **R8 minification and resource shrinking are
-  currently off** — `android/app/build.gradle` reads
-  `android.enableMinifyInReleaseBuilds` / `android.enableShrinkResourcesInReleaseBuilds`
-  from gradle properties that this repo doesn't set, both defaulting to
-  `false`. Turning those on (as `true` values, either in `android/gradle.properties`
-  via an `expo-build-properties` config, or as `-P` flags in the release
-  workflow) is the concrete, standard next step before a submission attempt —
-  untested here, since it changes release-binary behavior and deserves its
-  own verification pass, not a side effect of this CI/docs plan. **Do not
-  submit until a real signed arm64 release build's measured size is actually
-  under (or granted an exception against) 30 MB.**
+  granted case by case). The **arm64-v8a** split is the submission candidate.
+  v0.15.4 was **64.5 MB**. A local debug-signed build is now **51.8 MB**.
+  Largest parts: native libraries 32.5 MB (React Native 7.0 MB, Cronet
+  6.5 MB), the Hermes bundle 8.9 MB, dex 5.7 MB. The native libraries stay
+  uncompressed, so Android loads them from the APK and keeps no second copy.
+  **Do not submit until a signed arm64 release build is under 30 MB, or
+  IzzyOnDroid grants an exception.**
 - **Tracker/library scan:** IzzyOnDroid scans and lists libraries, ads, and
   analytics modules per-app, disclosed as AntiFeatures rather than an
   automatic hard rejection — but proprietary/non-free components are
-  explicitly disallowed except when essential to core function. Expect
-  Firebase Cloud Messaging classes (from `expo-notifications`) to surface in
-  this scan; the same gradle-exclusion mitigation named for F-Droid above is
-  the path to a clean scan if it's flagged as more than an AntiFeature note.
+  explicitly disallowed except when essential to core function. The APK has
+  no Firebase classes.
 - **Submission is manual and owner-initiated** — via IzzyOnDroid's app-request
   process (Codeberg `IzzyOnDroid/repodata`, "New app inclusions" template),
   not an automated PR-able repo Shinobu's CI can push to.
 
 **Izzy submission checklist (owner, after the first real tag):**
 
-1. Confirm the tagged `shinobu-vX.Y.Z-arm64-v8a.apk` is under 30 MB (as
-   measured, it currently isn't — do the R8/shrink-resources work above
-   first, then re-measure).
+1. Confirm the tagged `shinobu-vX.Y.Z-arm64-v8a.apk` is under 30 MB (the
+   last measured build is not).
 2. Confirm `apksigner verify` on that APK shows your real upload certificate,
    not the debug one.
 3. Open an app-request issue against IzzyOnDroid's `repodata` repo on

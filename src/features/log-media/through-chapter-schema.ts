@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import * as Schema from 'effect/Schema';
 
 const LAST_CHAPTER = 9999;
 
@@ -25,9 +25,11 @@ export function chaptersThrough(from: number, through: number): number[] {
 }
 
 export function throughChapterSchema(from: number) {
-  return z.object({
-    through: z.string().refine((text) => Number(text) >= from, `Enter chapter ${from} or later.`),
+  return Schema.Struct({
+    through: Schema.String.check(
+      Schema.makeFilter((text) => Number(text) >= from || `Enter chapter ${from} or later.`),
+    ),
   });
 }
 
-export type ThroughChapterForm = z.infer<ReturnType<typeof throughChapterSchema>>;
+export type ThroughChapterForm = ReturnType<typeof throughChapterSchema>['Type'];
