@@ -51,6 +51,7 @@
       "./plugins/with-release-signing.js",
       "./plugins/with-dark-adaptive-icon.js",
       "./plugins/with-english-resources.js",
+      "./plugins/with-small-native-libs.js",
       [
         "expo-notifications",
         {
