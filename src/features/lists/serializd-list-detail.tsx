@@ -87,6 +87,7 @@ export function SerializdListItems({
         <title>{`${list.title} — Shinobu`}</title>
       </Head>
       <ListsHeader
+        copyTitle
         shareHref={routes.serializdList(id)}
         metadata={
           <ListProgress

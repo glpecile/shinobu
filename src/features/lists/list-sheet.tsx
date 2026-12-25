@@ -6,6 +6,7 @@ import { shareLink } from '@/components/share-button';
 import { Sheet } from '@/components/sheet';
 import { SheetHeader } from '@/components/sheet-header';
 import { Tooltip } from '@/components/tooltip';
+import { CopyTitle } from '@/features/copy-title/copy-title';
 import { haptics } from '@/lib/haptics';
 import { usePushRoute } from '@/lib/navigation';
 import { PROVIDERS } from '@/lib/providers/registry';
@@ -53,7 +54,9 @@ export function ListSheet({
           <SheetHeader>
             <SheetHeader.Content>
               <SheetHeader.Eyebrow tone="muted">{`${PROVIDERS[list.provider].label} list`}</SheetHeader.Eyebrow>
-              <SheetHeader.Title numberOfLines={0}>{list.title}</SheetHeader.Title>
+              <CopyTitle className="min-h-11 justify-center" title={list.title}>
+                <SheetHeader.Title numberOfLines={0}>{list.title}</SheetHeader.Title>
+              </CopyTitle>
               <SheetHeader.Subtitle>{listMeta(list)}</SheetHeader.Subtitle>
             </SheetHeader.Content>
           </SheetHeader>

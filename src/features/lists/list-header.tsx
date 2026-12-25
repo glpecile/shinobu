@@ -10,6 +10,7 @@ import { screenHeaderTopPadding } from '@/components/screen-header-spacing';
 import { Skeleton } from '@/components/skeleton';
 import { ShareButton } from '@/components/share-button';
 import { Tooltip } from '@/components/tooltip';
+import { CopyTitle } from '@/features/copy-title/copy-title';
 import { cn } from '@/lib/cn';
 import { openExternalUrl } from '@/lib/open-external-url';
 import { useLinkHandoff } from '@/lib/open-external-url/use-link-handoff';
@@ -65,6 +66,7 @@ export function ListsHeader({
   metadata,
   shareHref,
   morphTitle = false,
+  copyTitle = false,
 }: {
   provider: ProviderId;
   title?: string;
@@ -72,8 +74,19 @@ export function ListsHeader({
   metadata?: ReactNode;
   shareHref?: string;
   morphTitle?: boolean;
+  /** Pressing the title copies it. For a list's own name, not "New list" or "Your Lists". */
+  copyTitle?: boolean;
 }) {
   const router = useRouter();
+  const titleText = (
+    <Text
+      className={cn('font-display text-foreground text-xl', !copyTitle && 'flex-1 min-w-0')}
+      ellipsizeMode="tail"
+      numberOfLines={1}
+    >
+      {title}
+    </Text>
+  );
   return (
     <View className={cn('flex-row items-center gap-3 px-6 pb-4', screenHeaderTopPadding)}>
       <BackButton
@@ -95,14 +108,12 @@ export function ListsHeader({
             </View>
           ) : morphTitle ? (
             <MorphText className="font-display text-foreground text-2xl">{title}</MorphText>
+          ) : copyTitle ? (
+            <CopyTitle className="shrink min-w-0" title={title}>
+              {titleText}
+            </CopyTitle>
           ) : (
-            <Text
-              className="font-display text-foreground text-xl flex-1 min-w-0"
-              ellipsizeMode="tail"
-              numberOfLines={1}
-            >
-              {title}
-            </Text>
+            titleText
           )}
         </View>
         {(subtitle != null || metadata != null) && (

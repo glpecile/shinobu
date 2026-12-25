@@ -145,6 +145,7 @@ export function HardcoverListItems({ id }: { id: number }) {
         <title>{`${list.title} — Shinobu`}</title>
       </Head>
       <ListsHeader
+        copyTitle
         shareHref={routes.hardcoverList(list.id)}
         metadata={
           <ReadProgress

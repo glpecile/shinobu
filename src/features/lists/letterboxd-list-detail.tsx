@@ -86,6 +86,7 @@ export function LetterboxdListFilms({
         <title>{`${title} — Shinobu`}</title>
       </Head>
       <ListsHeader
+        copyTitle
         shareHref={shareHref}
         metadata={
           <ListProgress
