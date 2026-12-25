@@ -37,7 +37,6 @@
             "deploymentTarget": "16.4"
           },
           "android": {
-            "useLegacyPackaging": true,
             "enableMinifyInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true,
             "gifEnabled": false,
