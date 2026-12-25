@@ -238,9 +238,9 @@ checked 2026-07-24):
   v0.15.4 was **64.5 MB**. With compressed native libraries, resource
   shrinking, English-only library strings and no Fresco GIF/WebP decoders
   (`app.json`, `plugins/with-english-resources.js`), a local debug-signed
-  build is **36.2 MB**. Largest parts of that build: native libraries 13.0 MB
-  (Cronet 3.2 MB), the uncompressed Hermes bundle 10.5 MB, dex 6.5 MB,
-  `res/` 5.0 MB, `resources.arsc` 0.6 MB. Android extracts the native
+  build is **33.6 MB**. Largest parts of that build: native libraries 13.0 MB
+  (Cronet 3.2 MB), the uncompressed Hermes bundle 9.6 MB, dex 6.5 MB,
+  `res/` 3.2 MB, `resources.arsc` 0.6 MB. Android extracts the native
   libraries at install, so they use about 38 MB more on the device.
   **Do not submit until a signed arm64 release build is under 30 MB, or
   IzzyOnDroid grants an exception.**
