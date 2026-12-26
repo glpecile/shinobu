@@ -16,6 +16,8 @@ import { useThemeColor } from '@/lib/theme-color';
 const ENTER_MS = DURATION.toggle;
 const EXIT_MS = DURATION.exit;
 
+const openProps = { 'data-status-bar': 'black' };
+
 const surfaceIn = fadeIn(ENTER_MS);
 const surfaceOut = fadeOut(EXIT_MS);
 const closeIn = fadeIn(DURATION.enter);
@@ -66,7 +68,11 @@ export function Lightbox() {
 
   return (
     <Modal animationType="none" onRequestClose={closeLightbox} transparent visible>
-      <View className="flex-1" ref={open ? focusControlOnReveal : undefined}>
+      <View
+        className="flex-1"
+        {...(open ? openProps : null)}
+        ref={open ? focusControlOnReveal : undefined}
+      >
         {open && (
           <>
             {/* A plain div, for the same reason as the web Sheet's scrim. */}

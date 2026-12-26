@@ -1,7 +1,7 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { usePathname, useRouter } from 'expo-router';
 import type { MouseEvent, ReactNode } from 'react';
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import type { TextStyle, ViewStyle } from 'react-native';
 import { Text, View } from 'react-native';
@@ -13,6 +13,7 @@ import { Spinner } from '@/components/spinner';
 import { hideActiveTooltip, Tooltip } from '@/components/tooltip';
 import { useDelayedBusy } from '@/components/use-delayed-busy';
 import { cn } from '@/lib/cn';
+import { pageHasWindowControls, subscribeWindowResize } from '@/lib/ipad-window';
 import { emitTabReselect, useTabRefreshing } from '@/lib/navigation/tab-double-tap';
 import { emitSearchFocusRequest } from '@/lib/search-focus-signal';
 import { CSS_EASE_IN_OUT, CSS_EASE_OUT, DURATION, EASE_IN_OUT } from '@/lib/motion';
@@ -250,6 +251,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pushRoute = usePushRoute();
   const collapsed = useSidebarCollapsed();
   const reduceMotion = useReducedMotion();
+  const windowControls = useSyncExternalStore(
+    subscribeWindowResize,
+    pageHasWindowControls,
+    () => false,
+  );
   const [navAnimated, setNavAnimated] = useState(true);
   const activeIndex = NAV_ITEMS.findIndex((item) => isActive(pathname, item.href));
   const activeTab = activeIndex >= 0 ? tabFor(NAV_ITEMS[activeIndex]) : '';
@@ -311,7 +317,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [onSearch, router]);
 
   return (
-    <View className="flex-1 flex-col-reverse md:flex-row pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]">
+    <View
+      className={cn(
+        'flex-1 flex-col-reverse md:flex-row bg-background pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)]',
+        windowControls && 'pt-7',
+      )}
+    >
       <View
         aria-label="Primary"
         className={cn(

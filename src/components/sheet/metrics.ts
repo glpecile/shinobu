@@ -31,3 +31,21 @@ export function sheetScrollMetrics(
 }
 
 export const SHEET_GAP = 8;
+
+// Portrait iPhone display radii in CSS pixels.
+const SCREEN_CORNERS: Record<string, number> = {
+  '375x812@3': 44,
+  '390x844@3': 47.33,
+  '393x852@3': 55,
+  '402x874@3': 62,
+  '414x896@2': 41.5,
+  '414x896@3': 39,
+  '420x912@3': 62,
+  '428x926@3': 53.33,
+  '430x932@3': 55,
+  '440x956@3': 62,
+};
+
+export function screenCornerRadius(width: number, height: number, pixelRatio: number): number | null {
+  return SCREEN_CORNERS[`${width}x${height}@${pixelRatio}`] ?? null;
+}
