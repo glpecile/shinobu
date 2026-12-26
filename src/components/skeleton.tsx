@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { useReducedMotion } from 'react-native-reanimated';
+import { Easing, useReducedMotion } from 'react-native-reanimated';
 
 import { AnimatedView } from '@/components/animated-view';
 import { cn } from '@/lib/cn';
+import { useHydrated } from '@/lib/hydrated';
 import { DURATION } from '@/lib/motion';
 
 const pulse = {
@@ -10,6 +11,13 @@ const pulse = {
   '50%': { opacity: 1 },
   '100%': { opacity: 0.5 },
 };
+
+const easeInOut = Easing.bezierFn(0.42, 0, 0.58, 1);
+
+function initialOpacity(elapsed: number) {
+  const progress = elapsed / DURATION.pulse;
+  return 0.5 + 0.5 * easeInOut(1 - Math.abs(2 * progress - 1));
+}
 
 /** Phase offset in ms for the `index`-th block of a group. */
 export function staggerDelay(index: number): number {
@@ -26,24 +34,27 @@ export function Skeleton({
   delay?: number;
   animated?: boolean;
 }) {
+  const hydrated = useHydrated();
   const reduceMotion = useReducedMotion();
   const [phase] = useState(() => performance.now() % DURATION.pulse);
+
+  if (!hydrated || reduceMotion || !animated) {
+    return <AnimatedView className={cn('bg-muted/20', className)} style={{ opacity: 0.75 }} />;
+  }
+
+  const elapsed = (((phase - delay) % DURATION.pulse) + DURATION.pulse) % DURATION.pulse;
 
   return (
     <AnimatedView
       className={cn('bg-muted/20', className)}
-      style={
-        reduceMotion || !animated
-          ? { opacity: 0.75 }
-          : {
-              opacity: 0.5,
-              animationName: pulse,
-              animationDuration: `${DURATION.pulse}ms`,
-              animationDelay: `${delay - phase}ms`,
-              animationIterationCount: 'infinite',
-              animationTimingFunction: 'ease-in-out',
-            }
-      }
+      style={{
+        opacity: initialOpacity(elapsed),
+        animationName: pulse,
+        animationDuration: `${DURATION.pulse}ms`,
+        animationDelay: `${-elapsed}ms`,
+        animationIterationCount: 'infinite',
+        animationTimingFunction: 'ease-in-out',
+      }}
     />
   );
 }
