@@ -1,12 +1,13 @@
 import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { AnimatedView } from '@/components/animated-view';
 import { RailFadeColor } from '@/components/rail';
+import { cn } from '@/lib/cn';
 import { focusControlOnReveal, focusFieldOnReveal } from '@/lib/focus-on-reveal';
+import { subscribeWindowResize } from '@/lib/ipad-window';
 import {
   DURATION,
   EASE_IN_OUT,
@@ -16,7 +17,7 @@ import {
   KEYFRAME_EASE_OUT,
 } from '@/lib/motion';
 
-import { SHEET_GAP, sheetScrollMetrics } from './metrics';
+import { SHEET_GAP, screenCornerRadius, sheetScrollMetrics } from './metrics';
 import { SheetCloseContext, SheetTitleIdContext } from './context';
 import { SheetDismissHeader } from './header';
 
@@ -43,6 +44,10 @@ const MAX_SHEET_FRACTION = 0.9;
 
 const PANEL_BORDER = 2;
 
+const SAFE_BOTTOM_GAP = `max(${SHEET_GAP}px, env(safe-area-inset-bottom, 0px))`;
+
+const openProps = { 'data-status-bar': 'scrim' };
+
 function subscribeVisualViewport(onChange: () => void): () => void {
   const viewport = window.visualViewport;
   viewport?.addEventListener('resize', onChange);
@@ -67,18 +72,25 @@ function visibleHeight(): number {
   return Math.round(window.visualViewport?.height ?? window.innerHeight);
 }
 
+function homeScreenCorner(): number | null {
+  const { standalone } = navigator as Navigator & { standalone?: boolean };
+  if (standalone !== true || window.innerWidth !== window.screen.width) return null;
+  return screenCornerRadius(window.screen.width, window.screen.height, window.devicePixelRatio);
+}
+
 function SheetPanel({
   children,
   reduceMotion,
-  baseBottom,
+  screenCorner,
 }: {
   children: ReactNode;
   reduceMotion: boolean;
-  baseBottom: number;
+  screenCorner: number | null;
 }) {
   const viewportHeight = useSyncExternalStore(subscribeVisualViewport, visibleHeight, () => 0);
   const keyboard = useKeyboardInset();
-  const keyboardLift = Math.max(0, SHEET_GAP + keyboard - baseBottom);
+  const bottomGap = screenCorner == null ? SAFE_BOTTOM_GAP : `${SHEET_GAP}px`;
+  const bottomRadius = screenCorner == null ? undefined : screenCorner - SHEET_GAP;
   const maxHeight = Math.round(viewportHeight * MAX_SHEET_FRACTION);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   const { height } = sheetScrollMetrics(
@@ -89,12 +101,23 @@ function SheetPanel({
   return (
     <View
       className="w-full"
-      style={keyboardLift > 0 ? { transform: [{ translateY: -keyboardLift }] } : undefined}
+      style={
+        keyboard > 0
+          ? {
+              transform: [
+                { translateY: `min(0px, calc(${bottomGap} - ${SHEET_GAP + keyboard}px))` },
+              ],
+            }
+          : undefined
+      }
     >
       <AnimatedView
-        className="w-full max-w-xl self-center max-h-9/10 bg-surface border border-border rounded-4xl overflow-hidden"
+        className="w-full max-w-xl self-center bg-surface border border-border rounded-4xl overflow-hidden"
         style={{
+          borderBottomLeftRadius: bottomRadius,
+          borderBottomRightRadius: bottomRadius,
           height,
+          maxHeight,
           transitionProperty: 'height',
           transitionDuration: reduceMotion || keyboard > 0 ? 0 : DURATION.swap,
           transitionTimingFunction: EASE_IN_OUT,
@@ -102,7 +125,10 @@ function SheetPanel({
       >
         <ScrollView
           className="flex-1"
-          contentContainerClassName="p-6"
+          contentContainerClassName={cn(
+            'p-6',
+            screenCorner != null && 'pb-[max(24px,calc(env(safe-area-inset-bottom,0px)-8px))]',
+          )}
           keyboardShouldPersistTaps="handled"
           onContentSizeChange={(_width, contentSize) => setContentHeight(Math.ceil(contentSize))}
         >
@@ -116,8 +142,7 @@ function SheetPanel({
 export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
   const [mounted, setMounted] = useState(open);
   const reduceMotion = useReducedMotion();
-  const insets = useSafeAreaInsets();
-  const baseBottom = Math.max(SHEET_GAP, insets.bottom);
+  const screenCorner = useSyncExternalStore(subscribeWindowResize, homeScreenCorner, () => null);
   const titleId = useId();
 
   if (open && !mounted) setMounted(true);
@@ -135,6 +160,7 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
     >
       <View
         className="flex-1 justify-end"
+        {...(open ? openProps : null)}
         ref={open ? (autoFocus ? focusFieldOnReveal : focusControlOnReveal) : undefined}
       >
         {open && (
@@ -146,8 +172,10 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
             />
             {/* `box-none` doesn't survive Reanimated `AnimatedView` on web, so the scrim close target lives inside this wrapper below the panel. */}
             <AnimatedView
-              className="flex-1 justify-end px-2"
-              style={{ paddingBottom: baseBottom }}
+              className={cn(
+                'flex-1 justify-end px-2',
+                screenCorner == null ? 'pb-[max(8px,env(safe-area-inset-bottom,0px))]' : 'pb-2',
+              )}
               entering={reduceMotion ? fadingIn : panelEntering}
               exiting={reduceMotion ? fadingOut : panelExiting}
             >
@@ -157,7 +185,7 @@ export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
               <div className="absolute inset-0" onClick={onClose} />
               <SheetCloseContext.Provider value={onClose}>
                 <SheetTitleIdContext.Provider value={titleId}>
-                  <SheetPanel baseBottom={baseBottom} reduceMotion={reduceMotion}>
+                  <SheetPanel reduceMotion={reduceMotion} screenCorner={screenCorner}>
                     {children}
                   </SheetPanel>
                 </SheetTitleIdContext.Provider>
