@@ -68,6 +68,7 @@ uses the OS font on purpose.
 | A loading block | `Skeleton` inside `SuspenseSection` | `if (isLoading)` |
 | A full-screen empty or error state | `CenteredNotice` | A hand-built centered `View` |
 | Text input | `TextField`, `SearchField` | A bare `TextInput` |
+| An error under a field or button | `FieldError`, and its `id` as the field's `errorId` | `Text` in `text-accent` |
 | A two-to-four way choice | `SegmentedControl` | A row of `Button`s |
 | An image | `Image` from `@/components/image` | React Native `Image` |
 | Text that changes from user state, like a progress count | `MorphText` | `Text`. Static text and text that changes constantly stay `Text`. |

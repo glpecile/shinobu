@@ -1,9 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import * as Schema from 'effect/Schema';
+import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { TextField } from '@/components/text-field';
 import { schemaResolver } from '@/lib/schema-resolver';
 import { loginSerializd } from '@/state/queries/serializd';
@@ -17,6 +19,7 @@ const credentialsSchema = Schema.Struct({
 type CredentialsForm = typeof credentialsSchema.Type;
 
 export function ConnectSerializdButton() {
+  const errorId = useId();
   const login = useMutation({
     // Never paused offline: the persister writes paused mutations to storage,
     // and these variables carry the password.
@@ -53,6 +56,7 @@ export function ConnectSerializdButton() {
             accessibilityLabel="Serializd email"
             autoComplete="email"
             editable={!login.isPending}
+            errorId={errors.email && `${errorId}-email`}
             keyboardType="email-address"
             onBlur={field.onBlur}
             onChangeText={field.onChange}
@@ -64,7 +68,7 @@ export function ConnectSerializdButton() {
         )}
       />
       {errors.email != null && (
-        <Text className="text-accent font-sans text-xs" role="alert">{errors.email.message}</Text>
+        <FieldError id={`${errorId}-email`}>{errors.email.message}</FieldError>
       )}
       <Controller
         control={control}
@@ -74,6 +78,7 @@ export function ConnectSerializdButton() {
             accessibilityLabel="Serializd password"
             autoComplete="current-password"
             editable={!login.isPending}
+            errorId={errors.password && `${errorId}-password`}
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             onSubmitEditing={() => submit()}
@@ -86,14 +91,12 @@ export function ConnectSerializdButton() {
         )}
       />
       {errors.password != null && (
-        <Text className="text-accent font-sans text-xs" role="alert">
-          {errors.password.message}
-        </Text>
+        <FieldError id={`${errorId}-password`}>{errors.password.message}</FieldError>
       )}
       {login.error != null && (
-        <Text className="text-accent font-sans text-xs" role="alert">
+        <FieldError>
           {loginErrorText(login.error.message)}
-        </Text>
+        </FieldError>
       )}
       <Button
         icon={<Button.Icon name="link-outline" />}

@@ -1,8 +1,9 @@
-import { type ComponentProps, createContext, type ReactNode, useContext } from 'react';
+import { type ComponentProps, createContext, type ReactNode, useContext, useId } from 'react';
 import { type Control, Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { TextField } from '@/components/text-field';
 import type { ProviderId } from '@/lib/providers/types';
 import { useConnectedProviders } from '@/state/session';
@@ -54,6 +55,7 @@ function Field({
   'onBlur' | 'onChangeText' | 'onSubmitEditing' | 'returnKeyType' | 'value'
 > & { validate: (clientId: string) => true | string }) {
   const form = useContext(ClientIdFormContext);
+  const errorId = useId();
   if (form == null) throw new Error('ClientIdSetup.Field renders inside ClientIdSetup');
 
   return (
@@ -64,6 +66,7 @@ function Field({
         <>
           <TextField
             {...props}
+            errorId={fieldState.error && errorId}
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             onSubmitEditing={form.submit}
@@ -71,9 +74,7 @@ function Field({
             value={field.value}
           />
           {fieldState.error != null && (
-            <Text className="text-accent font-sans text-xs" role="alert">
-              {fieldState.error.message}
-            </Text>
+            <FieldError id={errorId}>{fieldState.error.message}</FieldError>
           )}
         </>
       )}

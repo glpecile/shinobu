@@ -1,9 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import * as Schema from 'effect/Schema';
+import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { TextField } from '@/components/text-field';
 import { schemaResolver } from '@/lib/schema-resolver';
 import { validateLetterboxdUsername } from '@/state/queries/letterboxd';
@@ -21,6 +23,7 @@ const usernameSchema = Schema.Struct({
 type UsernameForm = typeof usernameSchema.Type;
 
 export function ConnectLetterboxdButton() {
+  const errorId = useId();
   const check = useMutation({
     mutationFn: validateLetterboxdUsername,
     onSuccess: (exists, username) => {
@@ -37,6 +40,12 @@ export function ConnectLetterboxdButton() {
     resolver: schemaResolver(usernameSchema),
   });
 
+  const fieldError =
+    errors.username?.message ??
+    (check.data === false
+      ? 'No Letterboxd member with that username — check the spelling.'
+      : undefined);
+
   const submit = handleSubmit((values) => check.mutate(values.username));
 
   return (
@@ -52,8 +61,12 @@ export function ConnectLetterboxdButton() {
           <TextField
             accessibilityLabel="Letterboxd username"
             editable={!check.isPending}
+            errorId={fieldError && errorId}
             onBlur={field.onBlur}
-            onChangeText={field.onChange}
+            onChangeText={(text) => {
+              check.reset();
+              field.onChange(text);
+            }}
             onSubmitEditing={() => submit()}
             placeholder="Letterboxd username"
             returnKeyType="done"
@@ -61,20 +74,11 @@ export function ConnectLetterboxdButton() {
           />
         )}
       />
-      {errors.username != null && (
-        <Text className="text-accent font-sans text-xs" role="alert">
-          {errors.username.message}
-        </Text>
-      )}
-      {check.data === false && (
-        <Text className="text-accent font-sans text-xs" role="alert">
-          No Letterboxd member with that username — check the spelling.
-        </Text>
-      )}
+      {fieldError != null && <FieldError id={errorId}>{fieldError}</FieldError>}
       {check.isError && (
-        <Text className="text-accent font-sans text-xs" role="alert">
+        <FieldError>
           Could not reach Letterboxd. Try again.
-        </Text>
+        </FieldError>
       )}
       <Button
         icon={<Button.Icon name="link-outline" />}

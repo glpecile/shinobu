@@ -52,6 +52,7 @@ function Mark({ item, state, poster = false, showProgress = false }: WatchedMark
           // A parent row reads its children's labels even through aria-hidden.
           accessibilityLabel={watched ? watchedLabel(item) : undefined}
           aria-hidden={!watched}
+          role={watched ? 'img' : undefined}
           className={cn(
             'w-4 items-end',
             poster &&

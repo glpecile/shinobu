@@ -17,7 +17,7 @@ export function ErrorFallback({ error, resetErrorBoundary }: FallbackProps) {
     <View className="flex-1 bg-background">
       <CenteredNotice>
         <CenteredNotice.Glyph>忍</CenteredNotice.Glyph>
-        <CenteredNotice.Title>Something broke</CenteredNotice.Title>
+        <CenteredNotice.Title level={1}>Something broke</CenteredNotice.Title>
         <CenteredNotice.Body>{message}</CenteredNotice.Body>
         <CenteredNotice.Action
           icon={<Button.Icon name="refresh" />}

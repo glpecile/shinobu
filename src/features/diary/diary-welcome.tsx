@@ -116,8 +116,9 @@ export function DiaryWelcome({ timeZone }: { timeZone: string }) {
           </HeroEnter>
           <HeroEnter delay={COPY_STAGGER}>
             <Text
-              accessibilityRole="header"
+              aria-level={2}
               className="font-display text-foreground tracking-tight text-4xl md:text-6xl"
+              role="heading"
             >
               {'Every watch,\nday by day.'}
             </Text>

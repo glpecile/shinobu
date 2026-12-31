@@ -80,6 +80,7 @@ export function ListsHeader({
   const router = useRouter();
   const titleText = (
     <Text
+      {...(!copyTitle && { 'aria-level': 1, role: 'heading' })}
       className={cn('font-display text-foreground text-xl', !copyTitle && 'flex-1 min-w-0')}
       ellipsizeMode="tail"
       numberOfLines={1}
@@ -107,11 +108,13 @@ export function ListsHeader({
               <Skeleton className="absolute inset-0 rounded-full" />
             </View>
           ) : morphTitle ? (
-            <MorphText className="font-display text-foreground text-2xl">{title}</MorphText>
+            <View aria-level={1} role="heading">
+              <MorphText className="font-display text-foreground text-2xl">{title}</MorphText>
+            </View>
           ) : copyTitle ? (
-            <CopyTitle className="shrink min-w-0" title={title}>
-              {titleText}
-            </CopyTitle>
+            <View aria-level={1} className="shrink min-w-0" role="heading">
+              <CopyTitle title={title}>{titleText}</CopyTitle>
+            </View>
           ) : (
             titleText
           )}

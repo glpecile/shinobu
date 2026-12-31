@@ -95,10 +95,17 @@ function Content({ children }: { children: ReactNode }) {
   );
 }
 
+/** Wraps the page's title, which is its `h1` on web. */
 function Anchor({ children, className }: { children: ReactNode; className?: string }) {
   const { anchorRef, measure } = useScrolledTitleContext('ScrolledTitle.Anchor');
   return (
-    <View className={className} onLayout={measure} ref={anchorRef}>
+    <View
+      aria-level={1}
+      className={className}
+      onLayout={measure}
+      ref={anchorRef}
+      role="heading"
+    >
       {children}
     </View>
   );

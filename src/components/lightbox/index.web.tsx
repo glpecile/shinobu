@@ -67,7 +67,13 @@ export function Lightbox() {
   const image = shown.images[shown.index];
 
   return (
-    <Modal animationType="none" onRequestClose={closeLightbox} transparent visible>
+    <Modal
+      animationType="none"
+      aria-label="Image viewer"
+      onRequestClose={closeLightbox}
+      transparent
+      visible
+    >
       <View
         className="flex-1"
         {...(open ? openProps : null)}
@@ -121,7 +127,7 @@ export function Lightbox() {
         </AnimatedView>
         {open && (
           <AnimatedView
-            className="absolute top-6 right-6"
+            className="absolute top-[max(24px,env(safe-area-inset-top,0px))] right-[max(24px,env(safe-area-inset-right,0px))]"
             entering={reduceMotion ? undefined : closeIn}
             exiting={surfaceOut}
           >

@@ -41,7 +41,11 @@ function SettingsScreen() {
         <title>Settings — Shinobu</title>
       </Head>
       <View className={homeHeaderClassName}>
-        <Text className={cn(homeHeaderTitleSize, 'font-display text-foreground tracking-tight')}>
+        <Text
+          aria-level={1}
+          className={cn(homeHeaderTitleSize, 'font-display text-foreground tracking-tight')}
+          role="heading"
+        >
           Settings
         </Text>
       </View>

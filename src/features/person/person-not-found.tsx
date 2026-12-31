@@ -27,7 +27,7 @@ export function PersonNotFound({
           <title>{`${title} — Shinobu`}</title>
         </Head>
         <CenteredNotice.Glyph>忍</CenteredNotice.Glyph>
-        <CenteredNotice.Title>{title}</CenteredNotice.Title>
+        <CenteredNotice.Title level={1}>{title}</CenteredNotice.Title>
         {detail != null && <CenteredNotice.Body>{detail}</CenteredNotice.Body>}
         <CenteredNotice.Actions>
           {onRetry != null && (

@@ -216,7 +216,9 @@ export default function WatchlistScreen() {
       </Head>
       <View className={cn('flex-row items-center gap-3 px-6', screenHeaderTopPadding, 'pb-4')}>
         <BackButton className="-ml-2" onPress={goBack} />
-        <Text className="text-2xl font-display text-foreground">Watchlist</Text>
+        <Text aria-level={1} className="text-2xl font-display text-foreground" role="heading">
+          Watchlist
+        </Text>
       </View>
       <Suspense
         fallback={
@@ -237,7 +239,7 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
   return (
     <View className="flex-1 bg-background">
       <CenteredNotice>
-        <CenteredNotice.Title>Couldn’t display your watchlist</CenteredNotice.Title>
+        <CenteredNotice.Title level={1}>Couldn’t display your watchlist</CenteredNotice.Title>
         <CenteredNotice.Action
           icon={<Button.Icon name="refresh" />}
           label="Try again"

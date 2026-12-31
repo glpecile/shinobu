@@ -1,5 +1,5 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { useRouter } from 'expo-router';
+import { type Href, Link, useRouter } from 'expo-router';
 import { createContext, use, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,7 +24,7 @@ import {
 } from '@/features/person';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
-import { usePushRoute } from '@/lib/navigation';
+import { allowRoutePush, usePushRoute } from '@/lib/navigation';
 import { PROVIDERS } from '@/lib/providers/registry';
 import { routes } from '@/lib/routes';
 import { useThemeColor } from '@/lib/theme-color';
@@ -74,24 +74,41 @@ export function EpisodeHeading({
 }) {
   const pushRoute = usePushRoute();
   const centered = align === 'center';
+  const series = routes.details(id, 'TV');
   function goToSeries() {
-    if (pushRoute(routes.details(id, 'TV'))) haptics.selection();
+    if (pushRoute(series)) haptics.selection();
   }
   return (
     <View className={cn(centered && 'items-center')}>
       <Eyebrow className={cn(centered && 'text-center')} numberOfLines={1}>
         {episodeCode(season, number)} ·{' '}
-        <Text accessibilityRole="link" onPress={goToSeries}>
-          {showTitle}
-        </Text>
+        <Text onPress={goToSeries}>{showTitle}</Text>
       </Eyebrow>
-      <Text
-        accessibilityRole="link"
-        className={cn('text-3xl font-display text-foreground mt-1 web:text-balance', centered && 'text-center')}
-        onPress={goToSeries}
-      >
-        {episode.title}
-      </Text>
+      <View aria-level={1} className="mt-1" role="heading">
+        <Link
+          asChild
+          href={series as Href}
+          onPress={(event) => {
+            const opensElsewhere =
+              'metaKey' in event &&
+              (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
+            if (opensElsewhere) return;
+            if (allowRoutePush(series)) haptics.selection();
+            else event.preventDefault();
+          }}
+          push
+        >
+          <Text
+            accessibilityLabel={`${episode.title}. Go to ${showTitle}`}
+            className={cn(
+              'text-3xl font-display text-foreground web:text-balance',
+              centered && 'text-center',
+            )}
+          >
+            {episode.title}
+          </Text>
+        </Link>
+      </View>
       <MetaLine
         align={align}
         className="mt-1.5"

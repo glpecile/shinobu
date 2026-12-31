@@ -23,29 +23,20 @@ export function ProviderCard({
   const { label } = PROVIDERS[id];
   const muted = useThemeColor('--color-muted');
 
-  let status;
-  if (connected) {
-    status = (
-      <View className="flex-row items-center gap-1.5">
-        <View className="size-1.5 rounded-full bg-success mt-0.5" />
-        <View className="flex-1 min-w-0">
-          <SettingsRail.Subtitle>{username ?? 'Connected'}</SettingsRail.Subtitle>
-        </View>
-      </View>
-    );
-  } else if (reconnectReason != null) {
-    status = (
-      <SettingsRail.Subtitle lines={2}>
-        {`${reconnectReason} Reconnect to resume syncing.`}
-      </SettingsRail.Subtitle>
-    );
-  } else {
-    status = <SettingsRail.Subtitle>Not connected</SettingsRail.Subtitle>;
-  }
+  let statusText = 'Not connected';
+  if (connected) statusText = username ?? 'Connected';
+  else if (reconnectReason != null)
+    statusText = `${reconnectReason} Reconnect to resume syncing.`;
+
+  const subtitle = (
+    <SettingsRail.Subtitle lines={connected || reconnectReason == null ? undefined : 2}>
+      {statusText}
+    </SettingsRail.Subtitle>
+  );
 
   return (
     <SettingsRail.Row>
-      <SettingsRail.Target accessibilityLabel={`${label} settings`} onPress={onOpenSheet}>
+      <SettingsRail.Target accessibilityLabel={`${label} settings, ${statusText}`} onPress={onOpenSheet}>
         <SettingsRail.Lead>
           <View className="size-9 rounded-md bg-background border border-border items-center justify-center">
             <ProviderIcon id={id} size={22} />
@@ -53,7 +44,14 @@ export function ProviderCard({
         </SettingsRail.Lead>
         <SettingsRail.Text>
           <SettingsRail.Title>{label}</SettingsRail.Title>
-          {status}
+          {connected ? (
+            <View className="flex-row items-center gap-1.5">
+              <View className="size-1.5 rounded-full bg-success mt-0.5" />
+              <View className="flex-1 min-w-0">{subtitle}</View>
+            </View>
+          ) : (
+            subtitle
+          )}
         </SettingsRail.Text>
         <Ionicons color={muted} name="chevron-forward" size={18} />
       </SettingsRail.Target>

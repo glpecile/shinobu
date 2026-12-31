@@ -10,14 +10,17 @@ import { useThemeColor } from '@/lib/theme-color';
 /**
  * `size="sm"` is `ios:h-8` (32pt) to match SwiftUI's small segmented control height.
  * Autofill is off unless the caller names a token, such as `autoComplete="current-password"`.
+ * `errorId` is the `FieldError` id, set only while the field has an error.
  * A `returnKeyType="next"` field submits without a blur, so the keyboard stays open for the next field.
  */
 export function TextField({
   size = 'md',
+  errorId,
   ...props
 }: Omit<TextInputProps, 'className'> & {
   ref?: Ref<TextInputInstance>;
   size?: 'sm' | 'md';
+  errorId?: string;
 }) {
   const [focused, setFocused] = useState(false);
   const muted = useThemeColor('--color-muted');
@@ -42,6 +45,7 @@ export function TextField({
       selectionHandleColor={accent}
       textAlignVertical={props.multiline ? 'top' : undefined}
       {...props}
+      {...(errorId != null && { 'aria-invalid': true, 'aria-describedby': errorId })}
       submitBehavior={
         dismissOnDone
           ? 'submit'

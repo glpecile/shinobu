@@ -17,7 +17,7 @@ const THEME_COLOR_ROLES = {
   '--color-accent-foreground': 'Text and glyphs on a solid accent fill.',
   '--color-accent-tonal':
     'A soft red background: an accent badge, a selected labelled toggle, an error toast.',
-  '--color-accent-on-tonal': 'Text on accent-tonal.',
+  '--color-accent-on-tonal': 'Text on accent-tonal, and error text.',
   '--color-series-1': 'The first category of a data series (the diary month mix: movies).',
   '--color-series-2': 'The second category. One hue with series-1, each step toward foreground.',
   '--color-series-3': 'The third category.',

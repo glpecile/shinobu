@@ -20,6 +20,9 @@ const DEFAULT_TRANSITION: ImageProps['transition'] = {
  */
 const DEFAULT_CACHE_POLICY: ImageProps['cachePolicy'] = 'memory-disk';
 
+/** The web `alt`. Empty marks a decorative image. */
+const DEFAULT_LABEL = process.env.EXPO_OS === 'web' ? '' : undefined;
+
 const LETTERBOXD_POSTER_PREFIX = 'https://a.ltrbxd.com/resized/film-poster/';
 
 type ImageComponentProps = ComponentProps<typeof StyledImage>;
@@ -41,6 +44,7 @@ export function Image(props: ImageComponentProps) {
       cachePolicy={DEFAULT_CACHE_POLICY}
       transition={DEFAULT_TRANSITION}
       draggable={false}
+      accessibilityLabel={props.alt ?? DEFAULT_LABEL}
       {...props}
     />
   );
@@ -56,6 +60,7 @@ function LetterboxdPosterImage(props: ImageComponentProps) {
       cachePolicy={DEFAULT_CACHE_POLICY}
       transition={DEFAULT_TRANSITION}
       draggable={false}
+      accessibilityLabel={props.alt ?? DEFAULT_LABEL}
       {...props}
       source={
         poster != null ? (typeof source === 'object' ? { ...source, uri: poster } : poster) : source

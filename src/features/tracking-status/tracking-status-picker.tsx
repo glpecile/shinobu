@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { FieldLabel } from '@/components/field-label';
 import { currentPlatform } from '@/features/log-media/use-log-targets';
 import { failedOnSentence, providerLabelList } from '@/features/watchlist-media/copy';
@@ -124,7 +125,7 @@ export function TrackingStatusPicker({
         {writable.length > 0 && (
           <View className="mt-2 min-h-5">
             {selected.length === 0 && (
-              <Text className="text-accent font-sans text-sm">Select at least one provider.</Text>
+              <FieldError>Select at least one provider.</FieldError>
             )}
           </View>
         )}

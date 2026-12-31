@@ -540,13 +540,24 @@ function MixRow({
     <View
       accessible={onPress == null}
       accessibilityLabel={accessibilityLabel}
-      className={cn('flex-row items-center gap-2 min-h-11', value === 0 && 'opacity-50')}
+      className="flex-row items-center gap-2 min-h-11"
     >
-      <View className={cn('size-2 rounded-full', value == null ? 'bg-border' : shade)} />
+      <View
+        className={cn(
+          'size-2 rounded-full',
+          value == null ? 'bg-border' : shade,
+          value === 0 && 'opacity-50',
+        )}
+      />
       {value == null ? (
         <Skeleton className="h-5 w-8 rounded" />
       ) : (
-        <MorphText className="text-foreground font-sans-semibold text-base tabular-nums">{`${formatCount(value)}${atLeast ? '+' : ''}`}</MorphText>
+        <MorphText
+          className={cn(
+            'font-sans-semibold text-base tabular-nums',
+            value === 0 ? 'text-muted' : 'text-foreground',
+          )}
+        >{`${formatCount(value)}${atLeast ? '+' : ''}`}</MorphText>
       )}
       <Text className={cn('font-sans text-sm', selected ? 'text-foreground' : 'text-muted')}>
         {label}

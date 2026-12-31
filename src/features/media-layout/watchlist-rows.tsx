@@ -47,7 +47,11 @@ function ProviderCluster({ providers }: { providers: readonly ProviderId[] }) {
   if (providers.length === 0) return null;
   const names = providers.map((id) => PROVIDERS[id].label).join(', ');
   return (
-    <View accessibilityLabel={`On ${names}`} className="flex-row items-center gap-1.5">
+    <View
+      accessibilityLabel={`On ${names}`}
+      className="flex-row items-center gap-1.5"
+      role="img"
+    >
       {providers.map((id) => (
         <ProviderIcon id={id} key={id} size={16} />
       ))}

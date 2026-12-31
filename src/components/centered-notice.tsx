@@ -40,11 +40,13 @@ function CenteredNoticeIcon({ name }: { name: ComponentProps<typeof Ionicons>['n
   );
 }
 
-function CenteredNoticeTitle({ children }: { children: ReactNode }) {
+/** `level={1}` is for a notice that is the whole page, with no other title. */
+function CenteredNoticeTitle({ level = 2, children }: { level?: 1 | 2; children: ReactNode }) {
   return (
     <Text
-      accessibilityRole="header"
+      aria-level={level}
       className="text-2xl font-display text-foreground text-center max-w-full web:wrap-anywhere web:text-balance"
+      role="heading"
     >
       {children}
     </Text>

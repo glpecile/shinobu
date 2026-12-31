@@ -151,24 +151,31 @@ export function CollapsibleSection({
         onLayout={(event) => headerHeight.set(event.nativeEvent.layout.height)}
         style={sticky}
       >
-        <PresstableOpacity
-          accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${title}`}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: !collapsed }}
-          className={cn(
-            'flex-row items-center gap-2 shrink',
-            action ? 'min-h-11' : "web:pointer-coarse:before:absolute web:pointer-coarse:before:inset-x-0 web:pointer-coarse:before:-inset-y-2 web:pointer-coarse:before:content-['']",
-          )}
-          hitSlop={action ? undefined : TITLE_HIT_SLOP}
-          onPress={toggle}
-          pressBehavior="immediate"
+        <View
+          aria-label={process.env.EXPO_OS === 'web' ? title : undefined}
+          aria-level={2}
+          className="shrink"
+          role="heading"
         >
-          {leading}
-          <Text className="text-xl font-display text-foreground shrink" numberOfLines={1}>
-            {title}
-          </Text>
-          <DisclosureChevron open={!collapsed} size={18} />
-        </PresstableOpacity>
+          <PresstableOpacity
+            accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${title}`}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: !collapsed }}
+            className={cn(
+              'flex-row items-center gap-2',
+              action ? 'min-h-11' : "web:pointer-coarse:before:absolute web:pointer-coarse:before:inset-x-0 web:pointer-coarse:before:-inset-y-2 web:pointer-coarse:before:content-['']",
+            )}
+            hitSlop={action ? undefined : TITLE_HIT_SLOP}
+            onPress={toggle}
+            pressBehavior="immediate"
+          >
+            {leading}
+            <Text className="text-xl font-display text-foreground shrink" numberOfLines={1}>
+              {title}
+            </Text>
+            <DisclosureChevron open={!collapsed} size={18} />
+          </PresstableOpacity>
+        </View>
         {!collapsed && action}
       </AnimatedView>
       <Collapse open={!collapsed}>{children}</Collapse>

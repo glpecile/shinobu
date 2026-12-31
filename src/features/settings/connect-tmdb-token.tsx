@@ -1,11 +1,12 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Schema from 'effect/Schema';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { RailHead } from '@/components/rail-head';
@@ -48,6 +49,7 @@ async function tokenWorks(token: string): Promise<boolean> {
 }
 
 export function ConnectTmdbTokenSection() {
+  const errorId = useId();
   const [saved, setSaved] = useState<string | null>(() => storedTmdbToken());
   const queryClient = useQueryClient();
   const muted = useThemeColor('--color-muted');
@@ -170,6 +172,7 @@ export function ConnectTmdbTokenSection() {
                 <TextField
                   accessibilityLabel="TMDB API Read Access Token"
                   editable={!check.isPending}
+                  errorId={errors.token != null || check.data === false ? errorId : undefined}
                   onBlur={field.onBlur}
                   onChangeText={(text) => {
                     check.reset();
@@ -184,19 +187,17 @@ export function ConnectTmdbTokenSection() {
               )}
             />
             {errors.token != null && (
-              <Text className="text-accent font-sans text-xs" role="alert">
-                {errors.token.message}
-              </Text>
+              <FieldError id={errorId}>{errors.token.message}</FieldError>
             )}
-            {check.data === false && (
-              <Text className="text-accent font-sans text-xs" role="alert">
+            {errors.token == null && check.data === false && (
+              <FieldError id={errorId}>
                 TMDB rejected that token. Copy the API Read Access Token again.
-              </Text>
+              </FieldError>
             )}
             {check.isError && (
-              <Text className="text-accent font-sans text-xs" role="alert">
+              <FieldError>
                 Couldn’t reach TMDB to check that token. Try again in a moment.
-              </Text>
+              </FieldError>
             )}
             <Button
               icon={<Button.Icon name="checkmark" />}

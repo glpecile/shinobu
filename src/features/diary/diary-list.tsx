@@ -229,6 +229,7 @@ function ProviderMarks({ providers }: { providers: ProviderId[] }) {
     <View
       accessibilityLabel={`Logged via ${names}`}
       className="flex-row items-center gap-1 flex-none"
+      role="img"
     >
       {providers.map((id) => (
         <ProviderIcon id={id} key={id} size={12} />
@@ -273,7 +274,7 @@ function RowTrailing({
   return (
     <View className="flex-row items-center gap-2.5 pl-3">
       {liked && (
-        <View accessible accessibilityLabel="Liked">
+        <View accessible accessibilityLabel="Liked" role="img">
           <Ionicons name="heart" size={14} color={accent} />
         </View>
       )}
