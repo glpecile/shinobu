@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { FieldLabel } from '@/components/field-label';
 import { ProviderIcon } from '@/components/provider-icon';
 import { Sheet } from '@/components/sheet';
@@ -176,7 +177,7 @@ export function WatchlistAddPicker({
         {writable.length > 0 && (
           <View className="mt-2 min-h-5">
             {selected.length === 0 && (
-              <Text className="text-accent-on-tonal font-sans text-sm">Select at least one provider.</Text>
+              <FieldError>Select at least one provider.</FieldError>
             )}
           </View>
         )}
@@ -350,7 +351,7 @@ export function WatchlistRemovePicker({
         {split.targets.length > 0 && (
           <View className="mt-2 min-h-5">
             {selected.length === 0 && (
-              <Text className="text-accent-on-tonal font-sans text-sm">Select at least one provider.</Text>
+              <FieldError>Select at least one provider.</FieldError>
             )}
           </View>
         )}

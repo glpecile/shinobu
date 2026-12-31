@@ -3,6 +3,7 @@ import { use, useEffect, useRef, useState, useTransition } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { MorphText } from '@/components/morph-text';
 import { Sheet } from '@/components/sheet';
 import { SheetTitleIdContext } from '@/components/sheet/context';
@@ -605,9 +606,9 @@ function ChainReport({
 
       <View className="gap-1">
         {thrown.map((message) => (
-          <Text className="text-accent-on-tonal font-sans text-xs mt-3" key={message}>
-            {message}
-          </Text>
+          <View className="mt-3" key={message}>
+            <FieldError>{message}</FieldError>
+          </View>
         ))}
         <WriteResultReport
           item={item}

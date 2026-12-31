@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import Head from '@/components/head';
+import { FieldError } from '@/components/field-error';
 import { HiddenHeading } from '@/components/hidden-heading';
 import { Platform, type ScrollViewInstance, Text, View } from 'react-native';
 
@@ -93,9 +94,7 @@ function EmptyFeed({ connectFailed }: { connectFailed: boolean }) {
             </HeroEnter>
             {connectFailed && (
               <HeroEnter className="mt-4" delay={COPY_STAGGER * 3}>
-                <Text className="text-accent-on-tonal font-sans text-sm">
-                  Couldn’t connect your tracker. Try again.
-                </Text>
+                <FieldError>Couldn’t connect your tracker. Try again.</FieldError>
               </HeroEnter>
             )}
             <HeroEnter delay={COPY_STAGGER * 3}>

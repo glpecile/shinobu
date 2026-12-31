@@ -25,7 +25,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
 
-        {/* What every exported page starts with. `Head` takes over `data-rh` tags after hydration. */}
+        {/* `data-rh`: `Head` replaces the tag after hydration. */}
         <title>Shinobu</title>
         <meta name="description" content={SITE_DESCRIPTION} data-rh="true" />
 

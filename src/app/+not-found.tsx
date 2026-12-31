@@ -19,7 +19,7 @@ export default function NotFoundRoute() {
       </Head>
       <CenteredNotice>
         <CenteredNotice.Glyph>忍</CenteredNotice.Glyph>
-        <CenteredNotice.Title>Page not found</CenteredNotice.Title>
+        <CenteredNotice.Title level={1}>Page not found</CenteredNotice.Title>
         <CenteredNotice.Body>Nothing lives at this address. Check the link, or go home.</CenteredNotice.Body>
         <CenteredNotice.Action
           icon={<Button.Icon name="home-outline" />}

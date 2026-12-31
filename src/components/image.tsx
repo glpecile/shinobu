@@ -20,7 +20,7 @@ const DEFAULT_TRANSITION: ImageProps['transition'] = {
  */
 const DEFAULT_CACHE_POLICY: ImageProps['cachePolicy'] = 'memory-disk';
 
-/** expo-image writes `accessibilityLabel` to the web `alt`. An empty one marks a decorative image. */
+/** The web `alt`. Empty marks a decorative image. */
 const DEFAULT_LABEL = process.env.EXPO_OS === 'web' ? '' : undefined;
 
 const LETTERBOXD_POSTER_PREFIX = 'https://a.ltrbxd.com/resized/film-poster/';

@@ -28,21 +28,11 @@ export function ProviderCard({
   else if (reconnectReason != null)
     statusText = `${reconnectReason} Reconnect to resume syncing.`;
 
-  let status = (
-    <SettingsRail.Subtitle lines={reconnectReason == null ? undefined : 2}>
+  const subtitle = (
+    <SettingsRail.Subtitle lines={connected || reconnectReason == null ? undefined : 2}>
       {statusText}
     </SettingsRail.Subtitle>
   );
-  if (connected) {
-    status = (
-      <View className="flex-row items-center gap-1.5">
-        <View className="size-1.5 rounded-full bg-success mt-0.5" />
-        <View className="flex-1 min-w-0">
-          <SettingsRail.Subtitle>{statusText}</SettingsRail.Subtitle>
-        </View>
-      </View>
-    );
-  }
 
   return (
     <SettingsRail.Row>
@@ -54,7 +44,14 @@ export function ProviderCard({
         </SettingsRail.Lead>
         <SettingsRail.Text>
           <SettingsRail.Title>{label}</SettingsRail.Title>
-          {status}
+          {connected ? (
+            <View className="flex-row items-center gap-1.5">
+              <View className="size-1.5 rounded-full bg-success mt-0.5" />
+              <View className="flex-1 min-w-0">{subtitle}</View>
+            </View>
+          ) : (
+            subtitle
+          )}
         </SettingsRail.Text>
         <Ionicons color={muted} name="chevron-forward" size={18} />
       </SettingsRail.Target>

@@ -622,7 +622,7 @@ function DetailsScreen() {
             <Head>
               <title>Select media type — Shinobu</title>
             </Head>
-            <CenteredNotice.Title>Movie or TV show?</CenteredNotice.Title>
+            <CenteredNotice.Title level={1}>Movie or TV show?</CenteredNotice.Title>
             <CenteredNotice.Body>
               This older Trakt link doesn’t specify its media type.
             </CenteredNotice.Body>
@@ -660,7 +660,7 @@ function DetailsScreen() {
           <Head>
             <title>{`${notFoundTitle} — Shinobu`}</title>
           </Head>
-          <CenteredNotice.Title>{notFoundTitle}</CenteredNotice.Title>
+          <CenteredNotice.Title level={1}>{notFoundTitle}</CenteredNotice.Title>
           {provider === Provider.Trakt ? (
             <CenteredNotice.Body>
               Trakt links need your own client credentials in Settings.

@@ -21,6 +21,7 @@ const FEEDBACK = {
   transitionProperty: 'opacity, transform',
   transitionTimingFunction: CSS_EASE_OUT,
   userSelect: 'none',
+  WebkitTouchCallout: 'none',
 } as ViewStyle;
 
 type PresstableProps = Omit<
@@ -56,10 +57,7 @@ function WebPresstable({
       aria-pressed={state?.selected}
       {...rest}
       tabIndex={focusable === false ? -1 : undefined}
-      // `focusable={false}` marks a pointer-only surface that repeats another control.
-      // The rest are always a button: react-native-web skips Enter on a `link` div and Space
-      // on any role but button. It also drops `accessibilityActions`, so the
-      // long-press action is native only.
+      // `focusable={false}`: a pointer-only repeat of another control.
       accessibilityRole={focusable === false ? undefined : 'button'}
       onLongPress={mouse ? undefined : onLongPress}
       onPointerDown={(event) => {

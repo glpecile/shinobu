@@ -151,7 +151,12 @@ export function CollapsibleSection({
         onLayout={(event) => headerHeight.set(event.nativeEvent.layout.height)}
         style={sticky}
       >
-        <View aria-level={2} className="shrink" role="heading">
+        <View
+          aria-label={process.env.EXPO_OS === 'web' ? title : undefined}
+          aria-level={2}
+          className="shrink"
+          role="heading"
+        >
           <PresstableOpacity
             accessibilityLabel={`${collapsed ? 'Expand' : 'Collapse'} ${title}`}
             accessibilityRole="button"

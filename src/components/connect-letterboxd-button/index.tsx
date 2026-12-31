@@ -40,6 +40,12 @@ export function ConnectLetterboxdButton() {
     resolver: schemaResolver(usernameSchema),
   });
 
+  const fieldError =
+    errors.username?.message ??
+    (check.data === false
+      ? 'No Letterboxd member with that username — check the spelling.'
+      : undefined);
+
   const submit = handleSubmit((values) => check.mutate(values.username));
 
   return (
@@ -55,9 +61,12 @@ export function ConnectLetterboxdButton() {
           <TextField
             accessibilityLabel="Letterboxd username"
             editable={!check.isPending}
-            errorId={errors.username != null || check.data === false ? errorId : undefined}
+            errorId={fieldError && errorId}
             onBlur={field.onBlur}
-            onChangeText={field.onChange}
+            onChangeText={(text) => {
+              check.reset();
+              field.onChange(text);
+            }}
             onSubmitEditing={() => submit()}
             placeholder="Letterboxd username"
             returnKeyType="done"
@@ -65,14 +74,7 @@ export function ConnectLetterboxdButton() {
           />
         )}
       />
-      {errors.username != null && (
-        <FieldError id={errorId}>{errors.username.message}</FieldError>
-      )}
-      {errors.username == null && check.data === false && (
-        <FieldError id={errorId}>
-          No Letterboxd member with that username — check the spelling.
-        </FieldError>
-      )}
+      {fieldError != null && <FieldError id={errorId}>{fieldError}</FieldError>}
       {check.isError && (
         <FieldError>
           Could not reach Letterboxd. Try again.
