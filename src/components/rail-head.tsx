@@ -33,17 +33,19 @@ export function RailHead({
   children: ReactNode;
 }) {
   return (
-    <PresstableOpacity
-      accessibilityHint={open ? 'Hides these rows' : 'Shows these rows'}
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ expanded: open }}
-      className={ROW}
-      onPress={onToggle}
-      pressBehavior="immediate"
-    >
-      <OpenContext.Provider value={open}>{children}</OpenContext.Provider>
-    </PresstableOpacity>
+    <View aria-level={2} role="heading">
+      <PresstableOpacity
+        accessibilityHint={open ? 'Hides these rows' : 'Shows these rows'}
+        accessibilityLabel={label}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        className={ROW}
+        onPress={onToggle}
+        pressBehavior="immediate"
+      >
+        <OpenContext.Provider value={open}>{children}</OpenContext.Provider>
+      </PresstableOpacity>
+    </View>
   );
 }
 

@@ -43,8 +43,9 @@ function CenteredNoticeIcon({ name }: { name: ComponentProps<typeof Ionicons>['n
 function CenteredNoticeTitle({ children }: { children: ReactNode }) {
   return (
     <Text
-      accessibilityRole="header"
+      aria-level={1}
       className="text-2xl font-display text-foreground text-center max-w-full web:wrap-anywhere web:text-balance"
+      role="heading"
     >
       {children}
     </Text>

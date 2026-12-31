@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import Head from '@/components/head';
+import { HiddenHeading } from '@/components/hidden-heading';
 import { Platform, type ScrollViewInstance, Text, View } from 'react-native';
 
 import {
@@ -78,8 +79,9 @@ function EmptyFeed({ connectFailed }: { connectFailed: boolean }) {
             </HeroEnter>
             <HeroEnter delay={COPY_STAGGER}>
               <Text
-                accessibilityRole="header"
+                aria-level={1}
                 className="font-display text-foreground tracking-tight text-4xl md:text-6xl"
+                role="heading"
               >
                 {'One log.\nEvery tracker.'}
               </Text>
@@ -91,7 +93,7 @@ function EmptyFeed({ connectFailed }: { connectFailed: boolean }) {
             </HeroEnter>
             {connectFailed && (
               <HeroEnter className="mt-4" delay={COPY_STAGGER * 3}>
-                <Text className="text-accent font-sans text-sm">
+                <Text className="text-accent-on-tonal font-sans text-sm">
                   Couldn’t connect your tracker. Try again.
                 </Text>
               </HeroEnter>
@@ -279,7 +281,10 @@ export default function App() {
           <EmptyFeed connectFailed={oauthStatus === 'error'} />
         )
       ) : (
-        <FeedScreen />
+        <>
+          <HiddenHeading>Home</HiddenHeading>
+          <FeedScreen />
+        </>
       )}
     </View>
   );

@@ -21,6 +21,7 @@ import { CollapsibleSection } from '@/components/collapsible-section';
 import { CenteredNotice } from '@/components/centered-notice';
 import { Eyebrow } from '@/components/eyebrow';
 import { Fab } from '@/components/fab';
+import { HiddenHeading } from '@/components/hidden-heading';
 import { Image } from '@/components/image';
 import { KeyboardAvoidingView } from '@/components/keyboard-avoiding-view';
 import { List } from '@/components/List';
@@ -575,6 +576,7 @@ function SearchScreen() {
       <Head>
         <title>Search — Shinobu</title>
       </Head>
+      <HiddenHeading>Search</HiddenHeading>
       <View
         className="relative z-20 flex-row items-center px-2 pb-2 web:px-4"
         style={{ paddingTop: insets.top + 8 }}

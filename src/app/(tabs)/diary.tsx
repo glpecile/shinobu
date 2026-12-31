@@ -47,7 +47,11 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 function DiaryHeader({ children }: { children?: React.ReactNode }) {
   return (
     <View className={cn(homeHeaderClassName, 'ios:flex-wrap android:flex-wrap gap-x-4 gap-y-2')}>
-      <Text className={cn(homeHeaderTitleSize, 'font-display text-foreground tracking-tight')}>
+      <Text
+        aria-level={1}
+        className={cn(homeHeaderTitleSize, 'font-display text-foreground tracking-tight')}
+        role="heading"
+      >
         Diary
       </Text>
       {children}
