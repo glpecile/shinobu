@@ -11,6 +11,7 @@ import {
   getUserSettings,
   lookupByExternalId,
   simklNumbersFromOne,
+  simklNumbersMatchSchedule,
 } from './reads';
 
 interface RecordedCall {
@@ -216,5 +217,75 @@ describe('simklNumbersFromOne', () => {
       simklNumbersFromOne([episode(1, '2026-10-01'), { episode: 1, type: 'special', date: null }]),
     ).toBe(false);
     expect(simklNumbersFromOne([])).toBe(false);
+  });
+});
+
+describe('simklNumbersMatchSchedule', () => {
+  const episode = (n: number, date: string) => ({ episode: n, type: 'episode', date });
+  const special = (date: string) => ({ episode: 1, type: 'special', date });
+  const scheduleOf = (...days: string[]) => ({
+    episodes: null,
+    airing: days.map((day, index) => ({ episode: index + 1, airingAt: Date.parse(day) / 1000 })),
+  });
+
+  test('a recap that AniList does not count keeps the numbers, a counted prologue shifts them', () => {
+    const rows = [
+      special('2026-10-01'),
+      episode(1, '2026-10-08'),
+      episode(2, '2026-10-15'),
+      episode(3, '2026-10-22'),
+    ];
+    const recap = scheduleOf('2026-10-08', '2026-10-15', '2026-10-22');
+    expect(simklNumbersMatchSchedule(rows, recap, [1, 2, 3])).toBe(true);
+    const prologue = scheduleOf('2026-10-01', '2026-10-08', '2026-10-15', '2026-10-22');
+    for (const n of [1, 2, 3, 4]) {
+      expect([n, simklNumbersMatchSchedule(rows, prologue, [n])]).toEqual([n, false]);
+    }
+  });
+
+  test('an AniList list that leaves out episodes matches only before the gap', () => {
+    const rows = [
+      episode(1, '2026-01-20'),
+      episode(2, '2026-02-20'),
+      episode(3, '2026-03-20'),
+      episode(4, '2026-04-20'),
+    ];
+    const gap = scheduleOf('2026-01-20', '2026-03-20');
+    expect(simklNumbersMatchSchedule(rows, gap, [1])).toBe(true);
+    expect(simklNumbersMatchSchedule(rows, gap, [2])).toBe(false);
+    expect(simklNumbersMatchSchedule(rows, gap, [1, 2])).toBe(false);
+    expect(simklNumbersMatchSchedule(rows, gap, [4])).toBe(false);
+  });
+
+  test('episodes a day apart match the closest date only', () => {
+    const rows = [
+      episode(1, '2026-01-05'),
+      episode(2, '2026-02-05'),
+      episode(3, '2026-03-05'),
+      episode(4, '2026-04-05'),
+    ];
+    const bunched = scheduleOf('2026-01-05', '2026-03-04', '2026-03-05', '2026-03-06');
+    expect(simklNumbersMatchSchedule(rows, bunched, [3])).toBe(true);
+    expect(simklNumbersMatchSchedule(rows, bunched, [2])).toBe(false);
+    expect(simklNumbersMatchSchedule(rows, bunched, [4])).toBe(false);
+  });
+
+  test('dates that cannot settle a number leave it to the specials', () => {
+    const batch = [episode(1, '2026-10-01'), episode(2, '2026-10-01')];
+    const sameDay = scheduleOf('2026-10-01', '2026-10-01');
+    expect(simklNumbersMatchSchedule(batch, sameDay, [2])).toBe(true);
+    expect(simklNumbersMatchSchedule([special('2026-10-01'), ...batch], sameDay, [2])).toBe(false);
+    expect(simklNumbersMatchSchedule(batch, scheduleOf(), [2])).toBe(true);
+    expect(simklNumbersMatchSchedule([], scheduleOf(), [1])).toBe(false);
+  });
+
+  test('disjoint air dates for the same episode number do not match', () => {
+    const rows = [episode(1, '2026-10-08')];
+    const earlier = scheduleOf('2026-10-01');
+    expect(simklNumbersMatchSchedule(rows, earlier, [1])).toBe(false);
+    const otherYear = [episode(1, '2025-04-01'), episode(2, '2025-04-08')];
+    expect(simklNumbersMatchSchedule(otherYear, scheduleOf('2026-04-01', '2026-04-08'), [1])).toBe(
+      false,
+    );
   });
 });

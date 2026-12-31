@@ -71,7 +71,11 @@ export function tableOffset(
   if (regular.length === 0) return undefined;
   const premiere = Date.parse(table['1']?.airDate ?? '');
   const specials = Object.entries(table).filter(([key]) => key === '0' || /^S\d+$/.test(key));
-  if (!specials.some(([, row]) => Date.parse(row?.airDate ?? '') <= premiere)) return 0;
+  const early = specials.some(([, row]) => {
+    const day = Date.parse(row?.airDate ?? '');
+    return Number.isFinite(day) && !(day > premiere);
+  });
+  if (!early) return 0;
   if (schedule.episodes == null || schedule.airing.length !== schedule.episodes) return undefined;
   for (const offset of [0, 1]) {
     if (schedule.episodes !== regular.length + offset) continue;

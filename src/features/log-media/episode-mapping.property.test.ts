@@ -11,7 +11,11 @@ import {
 } from '@/lib/providers/mapping/anizip';
 import { placeInLayout } from '@/lib/providers/mapping/season-layout';
 
-import { simklNumbersFromOne, type SimklEpisodeRow } from '@/lib/providers/simkl/reads';
+import {
+  simklNumbersFromOne,
+  simklNumbersMatchSchedule,
+  type SimklEpisodeRow,
+} from '@/lib/providers/simkl/reads';
 import fixture from './hard-franchises.fixture.json';
 
 globalThis.fetch = (async () => {
@@ -84,11 +88,13 @@ mock.module('@/lib/core/mapping', () => ({
       : Effect.promise(() => buildAniZipEpisodeMap(c.zipEpisodes, async () => c));
   },
   cachedSeasonLayout: () => Effect.succeed(world.layout),
-  cachedSimklNumbersMatchAniList: (_c: unknown, anilistId: number) =>
-    Effect.succeed(
-      courOf(anilistId)?.simklIds?.anilist === anilistId &&
-        simklNumbersFromOne(courOf(anilistId)?.simklEpisodes ?? []),
-    ),
+  cachedSimklNumbersMatchAniList: (_c: unknown, anilistId: number, numbers: readonly number[]) => {
+    const c = courOf(anilistId);
+    return Effect.succeed(
+      c?.simklIds?.anilist === anilistId &&
+        simklNumbersMatchSchedule(c.simklEpisodes ?? [], c, numbers),
+    );
+  },
   cachedAniListPrequel: (_c: unknown, anilistId: number) =>
     Effect.succeed(courOf(anilistId)?.prequel ?? null),
   cachedAniListLaterCours: (_c: unknown, anilistId: number) =>
@@ -487,7 +493,13 @@ describe('R4: pinned real TMDB places', () => {
 
     const publicAligned = {
       ...tableless,
-      simklEpisodes: [{ type: 'episode', episode: 1, date: airDate(0) }],
+      simklEpisodes: [
+        {
+          type: 'episode',
+          episode: 1,
+          date: new Date(partOne.airing[0].airingAt * 1000).toISOString(),
+        },
+      ],
     };
     const aligned = await plan(
       { ...mushoku, cours: [publicAligned] },
@@ -567,6 +579,30 @@ describe('R4: pinned real TMDB places', () => {
     expect(simklUnverified.mappingSkips.has('anilist')).toBe(true);
     expect(simklUnverified.mappingSkips.has('simkl')).toBe(false);
     expect(simklUnverified.simklEntryEpisodes).toEqual([4]);
+  });
+
+  test('a Simkl item that links another show logs to the show of its ani.zip table', async () => {
+    for (const externalIds of [
+      { simkl: 999, anilist: partOne.anilist, tmdb: 292554, tvdb: 464142 },
+      { simkl: 999, anilist: partOne.anilist, tmdb: 292554 },
+      { simkl: 999, anilist: partOne.anilist, tmdb: 292554, tvdb: partOne.tvdb! },
+    ]) {
+      const { variables: out } = await plan(
+        mushoku,
+        {
+          item: { ...animeItem(partOne), id: 'simkl-999', externalIds },
+          entryEpisodes: [4],
+          entryEpisodeSource: 'simkl',
+        },
+        ['anilist', 'serializd', 'simkl'],
+      );
+      expect(out.item.externalIds).toMatchObject({
+        simkl: 999,
+        tmdb: mushoku.tmdb,
+        tvdb: partOne.tvdb!,
+      });
+      expect(out.episodes).toEqual([{ season: 2, number: 4 }]);
+    }
   });
 
   test('Simkl diary episode numbers use the AniDB rows before TMDB placement', async () => {

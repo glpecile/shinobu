@@ -27,7 +27,7 @@ import {
   getSimklAnimeEpisodes,
   getSimklItem,
   lookupByExternalId as lookupSimklByExternalId,
-  simklNumbersFromOne,
+  simklNumbersMatchSchedule,
   type SimklLookupParams,
 } from '@/lib/providers/simkl/reads';
 import { usableSimklSession } from '@/lib/providers/simkl/session';
@@ -574,24 +574,39 @@ export const cachedSimklAnimeIds = Effect.fnUntraced(function* (
 });
 
 /**
- * Whether Simkl's own record for the AniList entry numbers its episodes as
- * AniList does. False on any miss.
+ * Whether Simkl's own record for the AniList entry gives these episodes the
+ * numbers AniList does. False on any miss.
  */
 export const cachedSimklNumbersMatchAniList = Effect.fnUntraced(function* (
   env: ShinobuEnv,
   anilistId: number,
+  entryNumbers: readonly number[],
 ): Effect.fn.Return<boolean, unknown> {
   const ids = yield* cachedSimklAnimeIds(env, { anilist: anilistId });
   const simklId = ids?.anilist === anilistId ? ids.simkl : undefined;
   if (simklId == null) return false;
-  const rows = yield* orNull(
-    env.cache.getOrFetch({
-      key: mappingQueryKeys.simklEpisodes(simklId),
-      run: () => Effect.andThen(simklSlot, getSimklAnimeEpisodes(env.simkl, { simklId })),
-      ...EPISODE_MAP,
-    }),
+  const [rows, schedule] = yield* Effect.all(
+    [
+      orNull(
+        env.cache.getOrFetch({
+          key: mappingQueryKeys.simklEpisodes(simklId),
+          run: () => Effect.andThen(simklSlot, getSimklAnimeEpisodes(env.simkl, { simklId })),
+          ...EPISODE_MAP,
+        }),
+      ),
+      orNull(
+        env.cache.getOrFetch({
+          key: mappingQueryKeys.anilistSchedule(anilistId),
+          run: () => getEpisodeSchedule(env.anilist, anilistId),
+          ...EPISODE_MAP,
+        }),
+      ),
+    ],
+    { concurrency: 'unbounded' },
   );
-  return rows != null && simklNumbersFromOne(rows);
+  return (
+    rows != null && schedule != null && simklNumbersMatchSchedule(rows, schedule, entryNumbers)
+  );
 });
 
 /** A Simkl record with every id it links. Needs no Simkl session. */
