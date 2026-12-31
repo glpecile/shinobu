@@ -39,7 +39,9 @@ export function ProgressRing({
     <View
       accessibilityLabel={label}
       accessibilityRole="progressbar"
-      accessibilityValue={{ min: 0, max, now: Math.min(value, max) }}
+      aria-valuemax={max}
+      aria-valuemin={0}
+      aria-valuenow={Math.min(value, max)}
     >
       <Svg height={size} width={size} viewBox={`0 0 ${size} ${size}`}>
         <Circle

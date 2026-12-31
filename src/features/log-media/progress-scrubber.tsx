@@ -118,13 +118,11 @@ export function ProgressScrubber({
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         accessibilityLabel="Progress"
         accessibilityRole="adjustable"
-        accessibilityState={{ disabled }}
-        accessibilityValue={{
-          min: 0,
-          max: 100,
-          now: percent,
-          text: `${percent}%, page ${page} of ${total}`,
-        }}
+        aria-disabled={disabled}
+        aria-valuemax={100}
+        aria-valuemin={0}
+        aria-valuenow={percent}
+        aria-valuetext={`${percent}%, page ${page} of ${total}`}
         // Padded past the track by half the thumb, so the thumb at either end
         // sits inside the hit area. A child outside its parent gets no touches.
         className={cn('-mx-3 h-11 px-3', !disabled && 'web:cursor-grab')}

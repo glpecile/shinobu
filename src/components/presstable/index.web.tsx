@@ -56,10 +56,11 @@ function WebPresstable({
       aria-pressed={state?.selected}
       {...rest}
       tabIndex={focusable === false ? -1 : undefined}
-      // Always a button: react-native-web skips Enter on a `link` div and Space
+      // `focusable={false}` marks a pointer-only surface that repeats another control.
+      // The rest are always a button: react-native-web skips Enter on a `link` div and Space
       // on any role but button. It also drops `accessibilityActions`, so the
       // long-press action is native only.
-      accessibilityRole="button"
+      accessibilityRole={focusable === false ? undefined : 'button'}
       onLongPress={mouse ? undefined : onLongPress}
       onPointerDown={(event) => {
         setMouse(event.nativeEvent.pointerType === 'mouse');

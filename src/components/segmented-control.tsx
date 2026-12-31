@@ -134,6 +134,7 @@ export function SegmentedControl<T extends string>({
     <View
       accessibilityLabel={accessibilityLabel}
       className={cn('flex-row rounded-full border border-border p-0.5', className)}
+      role="group"
     >
       {options.map((option) => (
         <PresstableOpacity

@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { use, useEffect, useRef, useState, useTransition } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { MorphText } from '@/components/morph-text';
 import { Sheet } from '@/components/sheet';
+import { SheetTitleIdContext } from '@/components/sheet/context';
 import type { LogMediaResult, LogMediaVariables } from '@/lib/core/log/fan-out';
 import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 import {
@@ -273,6 +274,7 @@ function CatchUpForm({
   const queue = frozen ?? live;
   const current = queue?.[index] ?? first;
   const code = catchUpEpisodeCode(current);
+  const titleId = use(SheetTitleIdContext);
   const remaining = queue == null ? null : queue.length - index - 1;
   const lastConfirmed =
     frozen != null && ledger.some((row) => sameEpisode(row.episode, frozen[frozen.length - 1]));
@@ -497,9 +499,11 @@ function CatchUpForm({
       ) : (
         <>
           <WriteSheet.Header done={ledger.length > 0} onClose={onClose}>
-            <MorphText className="text-2xl font-display text-foreground self-start tabular-nums">
-              {`Log ${code}`}
-            </MorphText>
+            <View className="self-start" nativeID={titleId} role="heading">
+              <MorphText className="text-2xl font-display text-foreground tabular-nums">
+                {`Log ${code}`}
+              </MorphText>
+            </View>
             <View className="flex-row flex-wrap items-baseline gap-x-1 mt-2">
               <Text className="text-muted font-sans text-sm leading-relaxed">“{item.title}”</Text>
               {remainingCopy != null && (
@@ -601,7 +605,7 @@ function ChainReport({
 
       <View className="gap-1">
         {thrown.map((message) => (
-          <Text className="text-accent font-sans text-xs mt-3" key={message}>
+          <Text className="text-accent-on-tonal font-sans text-xs mt-3" key={message}>
             {message}
           </Text>
         ))}
