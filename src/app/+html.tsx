@@ -1,10 +1,7 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 
-import { SHINOBU_WEB_DOMAIN } from '@/lib/config';
+import { SHINOBU_WEB_DOMAIN, SITE_DESCRIPTION } from '@/lib/config';
 import { fontFaceCss, preloadedFonts } from '@/lib/fonts/web-faces';
-
-const SITE_DESCRIPTION =
-  "Log a movie, show, anime, manga, or book once, and Shinobu writes it to every tracker you’ve connected.";
 
 const homeScreenLinks = [
   ['manifest', '/manifest.webmanifest'],
@@ -27,6 +24,10 @@ export default function Root({ children }: { children: React.ReactNode }) {
         {/* The browser bar matches --color-background; a pinned theme rewrites both (state/prefs/theme.ts). */}
         <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
+
+        {/* What every exported page starts with. `Head` takes over `data-rh` tags after hydration. */}
+        <title>Shinobu</title>
+        <meta name="description" content={SITE_DESCRIPTION} data-rh="true" />
 
         {homeScreenLinks.map(([rel, href]) => (
           <link key={rel} rel={rel} href={href} />
@@ -53,6 +54,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
                 color-scheme: light dark;
                 /* The app scrolls in its own views; a vertical pull past the top would reload the page (Android) or bounce the whole shell (iOS). Vertical only, so trackpad back/forward swipes still work. */
                 overscroll-behavior-y: none;
+                font-synthesis: none;
               }
               html, body {
                 background-color: #0a0a0a;

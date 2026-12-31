@@ -12,6 +12,8 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { AppShell } from '@/components/app-shell';
 import { BootSplash, dismissBootSplash } from '@/components/boot-splash';
 import { ErrorFallback } from '@/components/error-fallback';
+import Head from '@/components/head';
+import { SITE_DESCRIPTION } from '@/lib/config';
 import { reloadOnStaleBundle } from '@/lib/stale-bundle';
 import { endLaunchReplay } from '@/lib/http/client';
 import { fonts } from '@/lib/fonts';
@@ -90,6 +92,9 @@ export default function Layout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      <Head>
+        <meta content={SITE_DESCRIPTION} name="description" />
+      </Head>
       <PersistQueryClientProvider client={queryClient} persister={persister}>
         {appReady && (
           <ErrorBoundary FallbackComponent={ErrorFallback} onError={reloadOnStaleBundle}>

@@ -518,8 +518,7 @@ export async function withPageMeta(
   if (source == null) return page;
   const found = new Response(page.body, { status: 200, headers: page.headers });
   const card = await cachedCard(source, url, env, ctx);
-  // The shell has no <title>, and some apps (Telegram) drop a preview without one,
-  // so an unresolved item still previews as the site card under the app's name.
+  // An unresolved item previews as the site card under the app's name.
   const tags =
     card == null
       ? '<title>Shinobu</title><meta property="og:title" content="Shinobu" />'
