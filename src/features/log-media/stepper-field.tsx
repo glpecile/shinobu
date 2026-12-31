@@ -1,5 +1,5 @@
 import Ionicons from '@react-native-vector-icons/ionicons/static';
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { TextInputInstance } from 'react-native';
 import { Text, View } from 'react-native';
 
@@ -41,7 +41,8 @@ export function StepperField({
 }) {
   const input = useRef<TextInputInstance>(null);
   const muted = useThemeColor('--color-muted');
-  const accent = useThemeColor('--color-accent');
+  const accent = useThemeColor('--color-accent-on-tonal');
+  const errorId = useId();
   const line = error ?? note;
 
   const back = useHoldRepeat(() => onStep(-1), !pending && canStepBack);
@@ -71,6 +72,7 @@ export function StepperField({
             accessibilityHint={note}
             accessibilityLabel={label}
             editable={!pending}
+            errorId={error != null ? errorId : undefined}
             inputMode="numeric"
             onBlur={onBlur}
             onChangeText={onChangeText}
@@ -103,7 +105,8 @@ export function StepperField({
             size={16}
           />
           <Text
-            className={cn('flex-1 font-sans text-xs', error == null ? 'text-muted' : 'text-accent')}
+            className={cn('flex-1 font-sans text-xs', error == null ? 'text-muted' : 'text-accent-on-tonal')}
+            nativeID={error != null ? errorId : undefined}
             role={error == null ? undefined : 'alert'}
           >
             {line}

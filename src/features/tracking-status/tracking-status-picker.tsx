@@ -124,7 +124,7 @@ export function TrackingStatusPicker({
         {writable.length > 0 && (
           <View className="mt-2 min-h-5">
             {selected.length === 0 && (
-              <Text className="text-accent font-sans text-sm">Select at least one provider.</Text>
+              <Text className="text-accent-on-tonal font-sans text-sm">Select at least one provider.</Text>
             )}
           </View>
         )}

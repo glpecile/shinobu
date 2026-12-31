@@ -2,10 +2,12 @@ import { useMutation } from '@tanstack/react-query';
 import * as Schema from 'effect/Schema';
 import { loadAsync, ResponseType } from 'expo-auth-session';
 import { openAuthSessionAsync } from 'expo-web-browser';
+import { useId } from 'react';
 import { Controller, useForm, type Control } from 'react-hook-form';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
 import { Steps } from '@/components/steps';
@@ -61,12 +63,14 @@ function CredentialInput({
   name,
   placeholder,
   returnKeyType,
+  errorId,
   onSubmit,
 }: {
   control: Control<CredentialsForm>;
   name: keyof CredentialsForm;
   placeholder: string;
   returnKeyType: 'next' | 'done';
+  errorId?: string;
   onSubmit: () => void;
 }) {
   return (
@@ -76,6 +80,7 @@ function CredentialInput({
       render={({ field }) => (
         <TextField
           accessibilityLabel={placeholder}
+          errorId={errorId}
           onBlur={field.onBlur}
           onChangeText={field.onChange}
           onSubmitEditing={onSubmit}
@@ -136,6 +141,7 @@ function useTraktConnect() {
 }
 
 export function ConnectTraktButton() {
+  const errorId = useId();
   const { connect, credentials, saveCredentials, clearCredentials, redirectUri } =
     useTraktConnect();
 
@@ -232,27 +238,29 @@ export function ConnectTraktButton() {
 
         <CredentialInput
           control={control}
+          errorId={errors.clientId && `${errorId}-id`}
           name="clientId"
           onSubmit={() => setFocus('clientSecret')}
           placeholder="Trakt Client ID"
           returnKeyType="next"
         />
         {errors.clientId != null && (
-          <Text className="text-accent font-sans text-xs" role="alert">
+          <FieldError id={`${errorId}-id`}>
             {errors.clientId.message}
-          </Text>
+          </FieldError>
         )}
         <CredentialInput
           control={control}
+          errorId={errors.clientSecret && `${errorId}-secret`}
           name="clientSecret"
           onSubmit={() => submitCredentials()}
           placeholder="Trakt Client Secret"
           returnKeyType="done"
         />
         {errors.clientSecret != null && (
-          <Text className="text-accent font-sans text-xs" role="alert">
+          <FieldError id={`${errorId}-secret`}>
             {errors.clientSecret.message}
-          </Text>
+          </FieldError>
         )}
         <Button
           icon={<Button.Icon name="link-outline" />}
@@ -268,9 +276,9 @@ export function ConnectTraktButton() {
   return (
     <View className="items-center gap-3">
       {connect.isError && (
-        <Text className="text-accent font-sans text-sm text-center" role="alert">
+        <FieldError>
           Could not connect. Tap Connect to try again.
-        </Text>
+        </FieldError>
       )}
       <Button
         icon={<Button.Icon name="link-outline" />}

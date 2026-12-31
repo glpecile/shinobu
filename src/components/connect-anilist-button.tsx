@@ -3,6 +3,7 @@ import { openAuthSessionAsync } from 'expo-web-browser';
 import { Platform, Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { ClientIdSetup, EditClientIdButton } from '@/components/client-id-setup';
 import { Collapsible } from '@/components/collapsible';
 import { InlineLink } from '@/components/inline-link';
@@ -130,9 +131,9 @@ export function ConnectAniListButton() {
         device — your password is never sent to Shinobu.
       </Text>
       {connect.isError && (
-        <Text className="text-accent font-sans text-xs" role="alert">
+        <FieldError>
           Could not connect. Tap Connect to try again.
-        </Text>
+        </FieldError>
       )}
       <Button
         icon={<Button.Icon name="link-outline" />}

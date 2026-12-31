@@ -1,6 +1,7 @@
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { useSimklConnect } from '@/components/connect-simkl-button';
 import { ProviderIcon } from '@/components/provider-icon';
 import { cn } from '@/lib/cn';
@@ -34,9 +35,9 @@ function Banner({ className }: { className?: string }) {
         </Text>
       </View>
       {connect.isError && (
-        <Text className="font-sans text-xs text-accent" role="alert">
+        <FieldError>
           Could not connect. Try again.
-        </Text>
+        </FieldError>
       )}
       <Button
         className="self-start"

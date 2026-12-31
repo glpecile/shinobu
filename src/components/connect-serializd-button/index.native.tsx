@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { ProviderSigninWebView, type CookiePair } from '@/components/provider-signin-webview';
 import { SERIALIZD_SIGN_IN_URL, SERIALIZD_WEB_ORIGIN } from '@/lib/providers/serializd/config';
 import {
@@ -29,9 +30,9 @@ export function ConnectSerializdButton() {
         only the resulting access token on this device — your password is never sent to Shinobu.
       </Text>
       {verify.isError && (
-        <Text className="text-accent font-sans text-xs" role="alert">
+        <FieldError>
           Could not verify your Serializd session. Try signing in again.
-        </Text>
+        </FieldError>
       )}
       <Button
         icon={<Button.Icon name="link-outline" />}

@@ -1,9 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import * as Schema from 'effect/Schema';
+import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { TextField } from '@/components/text-field';
 import { schemaResolver } from '@/lib/schema-resolver';
 import { validateLetterboxdUsername } from '@/state/queries/letterboxd';
@@ -21,6 +23,7 @@ const usernameSchema = Schema.Struct({
 type UsernameForm = typeof usernameSchema.Type;
 
 export function ConnectLetterboxdButton() {
+  const errorId = useId();
   const check = useMutation({
     mutationFn: validateLetterboxdUsername,
     onSuccess: (exists, username) => {
@@ -52,6 +55,7 @@ export function ConnectLetterboxdButton() {
           <TextField
             accessibilityLabel="Letterboxd username"
             editable={!check.isPending}
+            errorId={errors.username != null || check.data === false ? errorId : undefined}
             onBlur={field.onBlur}
             onChangeText={field.onChange}
             onSubmitEditing={() => submit()}
@@ -62,19 +66,17 @@ export function ConnectLetterboxdButton() {
         )}
       />
       {errors.username != null && (
-        <Text className="text-accent font-sans text-xs" role="alert">
-          {errors.username.message}
-        </Text>
+        <FieldError id={errorId}>{errors.username.message}</FieldError>
       )}
-      {check.data === false && (
-        <Text className="text-accent font-sans text-xs" role="alert">
+      {errors.username == null && check.data === false && (
+        <FieldError id={errorId}>
           No Letterboxd member with that username — check the spelling.
-        </Text>
+        </FieldError>
       )}
       {check.isError && (
-        <Text className="text-accent font-sans text-xs" role="alert">
+        <FieldError>
           Could not reach Letterboxd. Try again.
-        </Text>
+        </FieldError>
       )}
       <Button
         icon={<Button.Icon name="link-outline" />}

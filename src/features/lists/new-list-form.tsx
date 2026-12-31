@@ -1,9 +1,10 @@
 import { usePreventRemove, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { FieldError } from '@/components/field-error';
 import { FieldLabel } from '@/components/field-label';
 import { CenteredNotice } from '@/components/centered-notice';
 import { GroupedList } from '@/components/grouped-list';
@@ -96,27 +97,19 @@ const HARDCOVER_SHARING_NOTE: Record<LetterboxdListSharing, string> = {
   You: 'Only you.',
 };
 
-function FieldError({ children }: { children: ReactNode }) {
-  return (
-    <SectionEnter>
-      <Text className="text-accent font-sans text-xs" role="alert">
-        {children}
-      </Text>
-    </SectionEnter>
-  );
-}
-
 function Field({
   label,
   onLabelPress,
   note,
   error,
+  errorId,
   children,
 }: {
   label: string;
   onLabelPress?: () => void;
   note?: string;
   error?: string;
+  errorId?: string;
   children: ReactNode;
 }) {
   return (
@@ -124,7 +117,9 @@ function Field({
       <FieldLabel onPress={onLabelPress}>{label}</FieldLabel>
       {children}
       {error != null ? (
-        <FieldError>{error}</FieldError>
+        <SectionEnter>
+          <FieldError id={errorId}>{error}</FieldError>
+        </SectionEnter>
       ) : (
         note != null && <Text className="text-muted font-sans text-xs">{note}</Text>
       )}
@@ -181,6 +176,7 @@ function NewListForm({
   initialItems: NormalizedMediaItem[];
 }) {
   const router = useRouter();
+  const errorId = useId();
   const {
     control,
     handleSubmit,
@@ -437,7 +433,12 @@ function NewListForm({
             )}
           />
         )}
-        <Field error={errors.name?.message} label="Name" onLabelPress={() => setFocus('name')}>
+        <Field
+          error={errors.name?.message}
+          errorId={`${errorId}-name`}
+          label="Name"
+          onLabelPress={() => setFocus('name')}
+        >
           <Controller
             control={control}
             name="name"
@@ -447,6 +448,7 @@ function NewListForm({
                 autoCapitalize="sentences"
                 autoCorrect
                 editable={!busy}
+                errorId={errors.name && `${errorId}-name`}
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
                 onSubmitEditing={() => setFocus('description')}
@@ -460,6 +462,7 @@ function NewListForm({
         </Field>
         <Field
           error={errors.description?.message}
+          errorId={`${errorId}-description`}
           label="Description"
           onLabelPress={() => setFocus('description')}
         >
@@ -472,6 +475,7 @@ function NewListForm({
                 autoCapitalize="sentences"
                 autoCorrect
                 editable={!busy}
+                errorId={errors.description && `${errorId}-description`}
                 multiline
                 onBlur={field.onBlur}
                 onChangeText={field.onChange}
@@ -483,7 +487,12 @@ function NewListForm({
           />
         </Field>
         {provider === Provider.Letterboxd && (
-          <Field error={errors.tags?.message} label="Tags" onLabelPress={() => setFocus('tags')}>
+          <Field
+            error={errors.tags?.message}
+            errorId={`${errorId}-tags`}
+            label="Tags"
+            onLabelPress={() => setFocus('tags')}
+          >
             <Controller
               control={control}
               name="tags"
@@ -492,6 +501,7 @@ function NewListForm({
                   <TextField
                     accessibilityLabel="Tags"
                     editable={!busy}
+                    errorId={errors.tags && `${errorId}-tags`}
                     onBlur={field.onBlur}
                     onChangeText={field.onChange}
                     placeholder="tags, comma separated"
@@ -608,7 +618,11 @@ function NewListForm({
               />
             </View>
           )}
-          {errors.items?.message != null && <FieldError>{errors.items.message}</FieldError>}
+          {errors.items?.message != null && (
+            <SectionEnter>
+              <FieldError>{errors.items.message}</FieldError>
+            </SectionEnter>
+          )}
         </View>
         <View className="gap-3">
           {!writable && (
