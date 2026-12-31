@@ -48,7 +48,7 @@ export function WatchedAtField({
                   setOpen(false);
                 }}
               >
-                <Text className="text-accent font-sans-semibold text-sm">Now</Text>
+                <Text className="text-accent-text font-sans-semibold text-sm">Now</Text>
               </PresstableOpacity>
             )}
             <PresstableOpacity

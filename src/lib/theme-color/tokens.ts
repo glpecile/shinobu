@@ -13,11 +13,12 @@ const THEME_COLOR_ROLES = {
   '--color-hairline': 'The edge around a poster, still, or nested card.',
   '--color-scrim': 'The dark layer under text on an image, or a sheet backdrop.',
   '--color-on-scrim': 'Text on scrim, and text over a poster gradient.',
-  '--color-accent': 'Links, a selected toggle, the caret, small marks. Never a filled button.',
+  '--color-accent': 'A selected toggle, the caret, small marks. Never a filled button or small text.',
   '--color-accent-foreground': 'Text and glyphs on a solid accent fill.',
   '--color-accent-tonal':
     'A soft red background: an accent badge, a selected labelled toggle, an error toast.',
   '--color-accent-on-tonal': 'Text on accent-tonal, and error text.',
+  '--color-accent-text': 'Red text under 24px on background or surface: links, small labels.',
   '--color-series-1': 'The first category of a data series (the diary month mix: movies).',
   '--color-series-2': 'The second category. One hue with series-1, each step toward foreground.',
   '--color-series-3': 'The third category.',

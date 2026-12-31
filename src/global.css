@@ -50,6 +50,7 @@
       --color-accent-foreground: #ffffff;
       --color-accent-tonal: #fee2e2;
       --color-accent-on-tonal: #991b1b;
+      --color-accent-text: #b91c1c;
       --color-series-1: oklch(0.577 0.215 27.3);
       --color-series-2: oklch(0.5 0.19 27.3);
       --color-series-3: oklch(0.42 0.15 27.3);
@@ -82,6 +83,7 @@
       --color-accent-foreground: #ffffff;
       --color-accent-tonal: #450a0a;
       --color-accent-on-tonal: #fecaca;
+      --color-accent-text: #f87171;
       --color-series-1: oklch(0.577 0.215 27.3);
       --color-series-2: oklch(0.68 0.17 27.3);
       --color-series-3: oklch(0.78 0.11 27.3);

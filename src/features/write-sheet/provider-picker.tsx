@@ -99,7 +99,7 @@ export interface ProviderPickerProps {
 
 function NoTargets({ onConnect }: { onConnect?: () => void }) {
   const connected = useConnectedProviders();
-  const accent = useThemeColor('--color-accent');
+  const accent = useThemeColor('--color-accent-text');
   return (
     <View className="rounded-xl border border-border bg-surface px-4 py-3 flex-row items-center justify-between gap-3">
       <Text className="text-muted font-sans text-sm flex-1" numberOfLines={2}>
@@ -113,7 +113,7 @@ function NoTargets({ onConnect }: { onConnect?: () => void }) {
           className="min-h-11 -my-3 flex-row items-center gap-1"
           onPress={onConnect}
         >
-          <Text className="text-accent font-sans-semibold text-sm">Connect one</Text>
+          <Text className="text-accent-text font-sans-semibold text-sm">Connect one</Text>
           <Ionicons color={accent} name="arrow-forward" size={14} />
         </PresstableOpacity>
       )}

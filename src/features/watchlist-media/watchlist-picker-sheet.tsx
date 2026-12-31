@@ -282,7 +282,7 @@ export function WatchlistRemovePicker({
                 <Text
                   className={cn(
                     'flex-1 font-sans text-sm leading-relaxed',
-                    line.destructive ? 'text-accent' : 'text-foreground',
+                    line.destructive ? 'text-accent-text' : 'text-foreground',
                   )}
                 >
                   <Text className="font-sans-semibold">{PROVIDERS[provider].label}</Text>
