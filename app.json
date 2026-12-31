@@ -12,7 +12,12 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      ["expo-router", { "sitemap": false }],
+      [
+        "expo-router",
+        {
+          "sitemap": false
+        }
+      ],
       "expo-status-bar",
       "react-native-nitro-fetch",
       [
@@ -119,7 +124,7 @@
     ],
     "name": "Shinobu",
     "slug": "shinobu",
-    "version": "0.15.4",
+    "version": "0.15.5",
     "ios": {
       "bundleIdentifier": "xyz.glpecile.shinobu",
       "icon": {
@@ -260,7 +265,7 @@
           ]
         }
       ],
-      "versionCode": 56,
+      "versionCode": 57,
       "softwareKeyboardLayoutMode": "resize",
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
