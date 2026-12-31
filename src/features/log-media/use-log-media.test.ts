@@ -308,6 +308,7 @@ describe('planLog — entry → canonical translation (plan 0027 U3)', () => {
       episodeMap = null;
       prequel = { id: 20, episodes: 12 };
       prequelIds = { tvdb };
+      courIds = new Map([[185660, { tvdb: targetTvdb }]]);
       prequelTmdb = tmdb;
       prequelMap = new Map(
         Array.from({ length: 12 }, (_, i) => [

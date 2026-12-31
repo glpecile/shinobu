@@ -67,6 +67,8 @@ test('a prologue consumes an AniList episode and cannot be sent as Simkl regular
   };
   const offset = tableOffset(schedule, table);
   expect(offset).toBe(1);
+  const undatedPremiere = { ...table, '1': { ...table['1'], airDate: null } };
+  expect(tableOffset({ ...schedule, episodes: null }, undatedPremiere)).toBeUndefined();
   expect(
     canonicalPlace(
       {

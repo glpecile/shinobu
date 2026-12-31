@@ -281,6 +281,7 @@ export const mappingQueryKeys = {
     ['mapping', 'anilist-film-search', title, year ?? 'any'] as const,
   anilistTitleSearch: (type: string, title: string, year: number | undefined) =>
     ['mapping', 'anilist-title-search', type, title, year ?? 'any'] as const,
+  anilistSchedule: (anilistId: number) => ['mapping', 'anilist-schedule', anilistId] as const,
   anilistNeighbours: (anilistId: number) => ['mapping', 'anilist-neighbours', anilistId] as const,
 };
 

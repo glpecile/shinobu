@@ -190,6 +190,30 @@ const canonicalCourEntry = Effect.fnUntraced(function* (
   return tvdb == null ? null : 'unmapped';
 });
 
+const withoutForeignShow = Effect.fnUntraced(function* (
+  env: ShinobuEnv,
+  item: NormalizedMediaItem,
+): Effect.fn.Return<NormalizedMediaItem, unknown> {
+  const { anilist, tvdb, tmdb } = item.externalIds;
+  if (
+    item.type !== 'ANIME' ||
+    item.isFilm === true ||
+    anilist == null ||
+    (tvdb == null && tmdb == null)
+  ) {
+    return item;
+  }
+  const own = yield* cachedAniZipIds(env, { anilistId: anilist });
+  if (own?.tvdb == null) return item;
+  const tvdbForeign = tvdb != null && own.tvdb !== tvdb;
+  const resolvedTmdb =
+    !tvdbForeign && tmdb != null ? yield* cachedTmdbTvIdByTvdb(env, own.tvdb) : null;
+  const ownTmdb = resolvedTmdb ?? (tvdb == null ? own.tmdb : undefined);
+  if (!tvdbForeign && (ownTmdb == null || ownTmdb === tmdb)) return item;
+  const { trakt: _trakt, tmdb: _tmdb, tvdb: _tvdb, imdb: _imdb, ...externalIds } = item.externalIds;
+  return { ...item, externalIds };
+});
+
 /**
  * Resolve identity, targets, and both episode numberings before reconciliation. The prefetch
  * follows the same path.
@@ -199,7 +223,11 @@ const resolveLogPlan = Effect.fnUntraced(function* (
   variables: LogMediaVariables,
   connected: readonly ProviderId[],
 ): Effect.fn.Return<LogPlan, unknown> {
-  let item = yield* enrichExternalIds(env, variables.item, connected);
+  const requested =
+    variables.entryEpisodes != null && variables.entryEpisodes.length > 0
+      ? yield* withoutForeignShow(env, variables.item)
+      : variables.item;
+  let item = yield* enrichExternalIds(env, requested, connected);
 
   const film = item.isFilm === true;
   const canonicalInput = film ? null : intendedEpisodes(variables);
@@ -320,7 +348,7 @@ const resolveLogPlan = Effect.fnUntraced(function* (
     own !== 'unverified' &&
     anilistId != null &&
     crossEntryDomains &&
-    (yield* cachedSimklNumbersMatchAniList(env, anilistId));
+    (yield* cachedSimklNumbersMatchAniList(env, anilistId, entryInput));
   const knownMap = verifiedMap ?? (simklAligned ? new Map() : null);
   const entrySkip = 'ani.zip could not verify episode alignment for this entry';
   if (legacySimklReplay && (verifiedMap == null || isShiftedMap(verifiedMap))) {

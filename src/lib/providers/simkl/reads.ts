@@ -2,6 +2,7 @@ import * as Clock from 'effect/Clock';
 import * as Effect from 'effect/Effect';
 
 import { Provider } from '@/lib/providers/types';
+import type { AniListEpisodeSchedule } from '@/lib/providers/anilist/episodes';
 import type { NormalizedMediaItem, NormalizedRating } from '@/types/media';
 import { ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
 import { SIMKL_CDN_BASE_URL } from './config';
@@ -311,4 +312,57 @@ export function simklNumbersFromOne(rows: readonly SimklEpisodeRow[]): boolean {
     const day = Date.parse(row.date ?? '');
     return Number.isFinite(day) && day > premiere;
   });
+}
+
+const HOUR_MS = 3_600_000;
+
+function closestByDate<T>(rows: readonly T[], at: number, dateOf: (row: T) => number): T[] {
+  const distance = (row: T) => Math.abs(dateOf(row) - at);
+  const near = rows.filter((row) => distance(row) <= 36 * HOUR_MS);
+  const best = Math.min(...near.map(distance));
+  return near.filter((row) => distance(row) - best < 6 * HOUR_MS);
+}
+
+function sameEpisodeByDate(
+  rows: readonly SimklEpisodeRow[],
+  schedule: AniListEpisodeSchedule,
+  n: number,
+): boolean | undefined {
+  const simklDate = (row: SimklEpisodeRow | undefined) => Date.parse(row?.date ?? '');
+  const row = rows.find((candidate) => candidate.type === 'episode' && candidate.episode === n);
+  const airing = schedule.airing.find((candidate) => candidate.episode === n);
+  const rowAt = simklDate(row);
+  const airedAt = (airing?.airingAt ?? Number.NaN) * 1000;
+  const onSimkl = closestByDate(rows, airedAt, simklDate);
+  const onAniList = closestByDate(
+    schedule.airing,
+    rowAt,
+    (candidate) => candidate.airingAt * 1000,
+  );
+  if (row != null && airing != null && onSimkl.includes(row) && onAniList.includes(airing)) {
+    return onSimkl.length === 1 && onAniList.length === 1 ? true : undefined;
+  }
+  return (Number.isFinite(rowAt) && Number.isFinite(airedAt)) ||
+    onSimkl.length > 0 ||
+    onAniList.length > 0
+    ? false
+    : undefined;
+}
+
+/**
+ * Whether each number names the same episode on Simkl and AniList. A number the air dates
+ * cannot settle passes when Simkl counts from one and no scheduled episode disagrees.
+ */
+export function simklNumbersMatchSchedule(
+  rows: readonly SimklEpisodeRow[],
+  schedule: AniListEpisodeSchedule,
+  numbers: readonly number[],
+): boolean {
+  const verdicts = numbers.map((n) => sameEpisodeByDate(rows, schedule, n));
+  if (verdicts.includes(false)) return false;
+  if (!verdicts.includes(undefined)) return true;
+  return (
+    simklNumbersFromOne(rows) &&
+    schedule.airing.every(({ episode }) => sameEpisodeByDate(rows, schedule, episode) !== false)
+  );
 }

@@ -37,11 +37,6 @@ const simklDeps = { ...deps, clientId: process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID! 
 const pinned = [
   213805, 203275, 146065, 207191, 198727, 213658, 163134, 176301, 182255, 185660, 195539, 166873,
 ];
-const knownWrongSkips = new Map([
-  [198727, 626],
-  [213658, 626],
-]);
-const knownSeen = new Set<number>();
 type Media = { id: number; title: { romaji: string }; episodes: number | null; status: string };
 const shows = new Map<number, Media>();
 async function page(query: string, variables: Record<string, unknown>) {
@@ -96,7 +91,7 @@ const checkedPins = new Set<number>();
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: Infinity } },
 });
-for (const media of shows.values()) {
+async function checkShow(media: Media) {
   try {
     const schedule = await Effect.runPromise(getEpisodeSchedule(deps, media.id));
     if (schedule == null) throw new Error('AniList schedule is missing');
@@ -107,7 +102,7 @@ for (const media of shows.values()) {
         : Math.max(0, ...aired.map((row) => row.episode));
     if (latest < 1) {
       if (pinned.includes(media.id)) throw new Error('Pinned entry has no aired episodes');
-      continue;
+      return;
     }
     const raw = await zip(media.id);
     const simklId = await publicSimklId(media.id);
@@ -118,10 +113,16 @@ for (const media of shows.values()) {
     const rows =
       simklId == null ? [] : await Effect.runPromise(getSimklAnimeEpisodes(simklDeps, { simklId }));
     const tmdbDeps = { fetch: readOnlyFetch, token: process.env.EXPO_PUBLIC_TMDB_TOKEN! };
-    const tvdb = raw?.mappings?.thetvdb_id ?? simklItem?.externalIds.tvdb;
+    const ownTvdb = raw?.mappings?.thetvdb_id;
+    const tvdb = ownTvdb ?? simklItem?.externalIds.tvdb;
     const resolved =
       tvdb == null ? null : await Effect.runPromise(findByTvdbId(tmdbDeps, { tvdbId: tvdb }));
-    const tmdb = resolved ?? (Number(raw?.mappings?.themoviedb_id) || simklItem?.externalIds.tmdb);
+    const simklTmdb =
+      ownTvdb == null || simklItem?.externalIds.tvdb === ownTvdb
+        ? simklItem?.externalIds.tmdb
+        : undefined;
+    const tmdb =
+      resolved ?? ((ownTvdb != null ? Number(raw?.mappings?.themoviedb_id) : 0) || simklTmdb);
     const layout =
       tmdb == null ? [] : await Effect.runPromise(getTvSeasonLayout(tmdbDeps, { tmdbId: tmdb }));
     const table = raw?.episodes ?? {};
@@ -210,6 +211,16 @@ for (const media of shows.values()) {
         ),
       );
       cases++;
+      const planTmdb = plan.variables.item.externalIds.tmdb;
+      if (
+        tmdb != null &&
+        plan.targets.includes('serializd') &&
+        !plan.mappingSkips.has('serializd') &&
+        planTmdb !== tmdb
+      )
+        problems.push(
+          `${media.id} ${media.title.romaji} | ${sample.origin} e${sample.n} -> serializd | wrong-show: expected TMDB ${tmdb}, got ${planTmdb}`,
+        );
       const ani = sample.origin === 'anilist' ? sample.n : anilistTruth(schedule, rows, sample.n);
       const expectedSimkl =
         sample.origin === 'simkl' ? sample.n : entryTruth(schedule, rows, sample.n);
@@ -228,10 +239,7 @@ for (const media of shows.values()) {
         ],
       ] as const) {
         const skipped = plan.mappingSkips.has(provider) || !plan.targets.includes(provider);
-        const judged = verdict(expected, actual, skipped, requireMapping);
-        const known = judged === 'wrong-skip' && knownWrongSkips.has(media.id);
-        if (known) knownSeen.add(media.id);
-        const result = known ? `known #${knownWrongSkips.get(media.id)}` : judged;
+        const result = verdict(expected, actual, skipped, requireMapping);
         const reason = plan.mappingSkips.get(provider) ?? (skipped ? 'target absent' : result);
         const key = `${result} | ${provider} | ${reason}`;
         summary.set(key, (summary.get(key) ?? 0) + 1);
@@ -253,10 +261,12 @@ for (const media of shows.values()) {
     failures.push(`${media.id} ${media.title.romaji}: ${String(error)}`);
   }
 }
+const queue = shows.values();
+const work = async () => {
+  for (const media of queue) await checkShow(media);
+};
+await Promise.all([work(), work(), work(), work()]);
 client.clear();
-for (const [id, issue] of knownWrongSkips)
-  if (!knownSeen.has(id))
-    failures.push(`Known issue #${issue} no longer skips ${id}: remove it from knownWrongSkips`);
 for (const id of [213805, 203275, 146065])
   if (!checkedPins.has(id)) failures.push(`No proved cross-provider plan for pinned entry ${id}`);
 if (checked === 0) failures.push('No plans were checked');
