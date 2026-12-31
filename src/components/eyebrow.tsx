@@ -22,7 +22,7 @@ export function Eyebrow({
     <Text
       className={cn(
         'font-sans-semibold text-xs uppercase tracking-wider',
-        tone === 'accent' ? 'text-accent' : 'text-muted',
+        tone === 'accent' ? 'text-accent-text' : 'text-muted',
         className,
       )}
       nativeID={nativeID}

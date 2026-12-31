@@ -128,6 +128,8 @@ Its confirm step is `primary` with `trash-outline`. Never make it red.
 ## Color rules
 
 - `accent` is `#DC2626` in both themes.
+- Red text under 24px, such as a link, is `accent-text`. It keeps 4.5:1 on
+  `background` and `surface`.
 - Solid red (`#DC2625`, `--color-log`) is only for the `log` Button variant.
   Keep the red loading logo and the softer red tints.
 - Dark is the designed mode, but light must render correctly.

@@ -19,7 +19,7 @@ export function InlineLink({
   return (
     <Text
       accessibilityRole="link"
-      className="text-accent font-sans-semibold underline"
+      className="text-accent-text font-sans-semibold underline"
       {...(Platform.OS === 'web'
         ? { href: url, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }
         : { onPress: () => void openExternalUrl(url, { inApp }) })}

@@ -19,7 +19,7 @@ function StepItem({ children }: { children: ReactNode }) {
   const number = useContext(StepNumberContext);
   return (
     <View className="flex-row gap-3">
-      <Text className="text-accent font-sans-semibold text-sm">{number}</Text>
+      <Text className="text-accent-text font-sans-semibold text-sm">{number}</Text>
       <View className="flex-1 gap-2">{children}</View>
     </View>
   );

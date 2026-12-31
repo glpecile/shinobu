@@ -43,7 +43,7 @@ function Stop({ stop, first, last }: { stop: ReleaseStop; first: boolean; last: 
       <Text
         className={cn(
           'font-sans text-sm ml-3',
-          stop.upcoming ? 'text-accent font-sans-semibold' : 'text-muted',
+          stop.upcoming ? 'text-accent-text font-sans-semibold' : 'text-muted',
         )}
         numberOfLines={1}
       >
