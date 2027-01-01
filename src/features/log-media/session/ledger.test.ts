@@ -6,6 +6,7 @@ import { uncoveredSkip, isCleanRow, withoutSavedLater, type LedgerRow } from './
 
 const done = (number: number, ...outcomes: ProviderWriteOutcome[]): LedgerRow => ({
   episode: { number },
+  providers: outcomes.map(({ provider }) => provider),
   status: 'done',
   result: {
     outcomes,
@@ -56,6 +57,13 @@ test('a failed episode 2 is the only problem, and other skips stay', () => {
 test('closing after a settled part reports only a missing final log', () => {
   const first = done(1, saved, note);
   expect(uncoveredSkip([first])).toMatchObject(first);
-  expect(uncoveredSkip([first, { episode: { number: 2 }, status: 'pending' }])).toBeUndefined();
+  const second = { episode: { number: 2 }, status: 'pending' } as const;
+  expect(uncoveredSkip([first, { ...second, providers: ['anilist', 'simkl'] }])).toBeUndefined();
+  expect(uncoveredSkip([first, { ...second, providers: ['anilist'] }])).toMatchObject(first);
   expect(uncoveredSkip([done(1, saved)])).toBeUndefined();
+});
+
+test('a retry of episode 2 on another tracker keeps the skip covered', () => {
+  const retried: LedgerRow = { ...done(2, saved), providers: ['anilist', 'simkl'] };
+  expect(clean([done(1, saved, note), retried])).toEqual([true, true]);
 });

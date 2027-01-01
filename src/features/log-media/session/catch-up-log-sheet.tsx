@@ -265,12 +265,13 @@ function CatchUpForm({
 
   const ledgerRef = useRef<LedgerRow[]>([]);
   const lastFiredRef = useRef(false);
+  const reportedRef = useRef(false);
   const openRef = useRef(open);
   useEffect(() => {
     openRef.current = open;
     return () => {
       openRef.current = false;
-      if (!open || lastFiredRef.current) return;
+      if (!open || reportedRef.current) return;
       const row = uncoveredSkip(ledgerRef.current);
       if (row?.status === 'done') {
         const copy = episodeNoticeToastCopy(
@@ -310,7 +311,10 @@ function CatchUpForm({
     if (!lastFiredRef.current) return;
     if (!openRef.current) return;
     if (rows.some((row) => row.status === 'pending')) return;
-    if (!withoutSavedLater(rows, []).every(isCleanRow)) return;
+    if (!withoutSavedLater(rows, []).every(isCleanRow)) {
+      reportedRef.current = true;
+      return;
+    }
     const followUp = completion(rows.map((row) => row.episode));
     if (followUp != null) {
       setCompletionOffer({
@@ -375,10 +379,16 @@ function CatchUpForm({
     };
   }
 
-  function record(episode: CatchUpEpisode, row: LedgerOutcome) {
+  function record(
+    episode: CatchUpEpisode,
+    outcome: LedgerOutcome,
+    sentTo: readonly ProviderId[] = [],
+  ) {
+    const previous = ledgerRef.current.find((row) => sameEpisode(row.episode, episode));
+    const providers = [...new Set([...(previous?.providers ?? []), ...sentTo])];
     const rows = [
-      ...ledgerRef.current.filter((existing) => !sameEpisode(existing.episode, episode)),
-      { episode, ...row },
+      ...ledgerRef.current.filter((row) => row !== previous),
+      { episode, providers, ...outcome },
     ];
     ledgerRef.current = rows;
     setLedger(rows);
@@ -391,7 +401,7 @@ function CatchUpForm({
     chain: readonly CatchUpEpisode[] = [],
   ) {
     const episodeCode = capitalize(catchUpEpisodeCode(episode));
-    record(episode, { status: 'pending' });
+    record(episode, { status: 'pending' }, variables.providers);
     const write = logMedia.mutateAsync(variables);
     trackLog(
       loggedWatch(variables),
@@ -433,7 +443,7 @@ function CatchUpForm({
       },
       (error: unknown) => {
         const message = error instanceof Error ? error.message : 'Could not log.';
-        record(episode, { status: 'error', message });
+        finishIfSettled(record(episode, { status: 'error', message }));
         if (openRef.current) haptics.error();
         else toast.error(`${episodeCode} was not logged`, message);
       },

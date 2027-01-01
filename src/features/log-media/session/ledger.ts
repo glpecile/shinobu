@@ -1,4 +1,5 @@
 import type { LogMediaResult, ProviderWriteOutcome } from '@/lib/core/log/fan-out';
+import type { ProviderId } from '@/lib/providers/types';
 import { isCleanWriteReport } from '@/features/write-sheet/is-clean-report';
 
 import type { CatchUpEpisode } from './queue';
@@ -8,7 +9,11 @@ export type LedgerOutcome =
   | { status: 'done'; result: LogMediaResult }
   | { status: 'error'; message: string };
 
-export type LedgerRow = LedgerOutcome & { episode: CatchUpEpisode };
+export type LedgerRow = LedgerOutcome & {
+  episode: CatchUpEpisode;
+  /** Every tracker that the logs of this episode were sent to, retries included. */
+  providers: readonly ProviderId[];
+};
 
 /**
  * The ledger without the skips that a later log of the chain saves. `ahead` lists the
@@ -23,11 +28,7 @@ export function withoutSavedLater(
     const isSaver = ({ season, number }: CatchUpEpisode) =>
       season == null && number === outcome.savedWith;
     const saver = ledger.find(({ episode }) => isSaver(episode));
-    if (saver == null) return ahead.some(isSaver);
-    return (
-      saver.status !== 'done' ||
-      saver.result.outcomes.some(({ provider }) => provider === outcome.provider)
-    );
+    return saver?.providers.includes(outcome.provider) ?? ahead.some(isSaver);
   };
   return ledger.map((row) =>
     row.status === 'done'
