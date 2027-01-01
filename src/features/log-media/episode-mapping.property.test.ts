@@ -766,5 +766,30 @@ describe('R6: a release that Simkl lists as one episode', () => {
       ['simkl', 'Simkl has this release as one episode. Log episode 2 to save it there'],
     ]);
     expect(first.variables.entryEpisodes).toEqual([1]);
+    expect(first.simklSavedWith).toBe(2);
+    expect((await log([1, 2])).simklSavedWith).toBeUndefined();
+
+    const layout = [{ season: 1, episodeCount: 2 }];
+    for (const connected of [
+      ['anilist', 'simkl', 'serializd'],
+      ['simkl', 'serializd'],
+    ] as const) {
+      const fromSimkl = await plan(
+        { ...franchise, layout, cours: [{ ...cour, prequel: 'none' }] },
+        {
+          item: { ...animeItem(cour), externalIds: { ...cour.simklIds!, tmdb: 46195 } },
+          entryEpisodes: [1],
+          entryEpisodeSource: 'simkl',
+        },
+        connected,
+      );
+      expect([...fromSimkl.mappingSkips]).toEqual([]);
+      expect(fromSimkl.variables.entryEpisodes).toEqual([1, 2]);
+      expect(fromSimkl.simklEntryEpisodes).toEqual([1]);
+      expect(fromSimkl.variables.episodes).toEqual([
+        { season: 1, number: 1 },
+        { season: 1, number: 2 },
+      ]);
+    }
   });
 });

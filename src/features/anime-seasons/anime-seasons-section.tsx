@@ -23,7 +23,12 @@ import { EpisodeActionsSheet, type EpisodePointer } from '@/features/episode-det
 import { usePushRoute } from '@/lib/navigation';
 import { placeInLayout } from '@/lib/providers/mapping/season-layout';
 import { routes } from '@/lib/routes';
-import { useAniZipEpisodeMapQuery, useSeasonLayoutQuery } from '@/state/queries/mapping';
+import {
+  useAniZipEpisodeMapQuery,
+  useSeasonLayoutQuery,
+  useSimklCombinedProgressQuery,
+} from '@/state/queries/mapping';
+import { useSimklLibraryEntryQuery } from '@/state/queries/simkl';
 import { useConnectedProviders } from '@/state/session';
 import { preAiringDisplay } from '@/features/log-media/release-gate';
 import { canonicalSeasonTitle } from './season-label';
@@ -79,7 +84,16 @@ function AnimeDetailsList({
 
   const { openLog: openLogSession } = useCatchUpControls();
 
-  const progress = entryState?.entry?.progress ?? item.currentProgress;
+  const { data: simklEntry } = useSimklLibraryEntryQuery({
+    item,
+    enabled: connected.includes(Provider.Simkl),
+  });
+  const { data: combinedProgress } = useSimklCombinedProgressQuery({
+    entry: connected.includes(Provider.Simkl) ? simklEntry : null,
+    anilistId: mediaId,
+    anilistTotal: season?.episodes.length,
+  });
+  const progress = entryState?.entry?.progress ?? combinedProgress ?? item.currentProgress;
   const watched = withLoggedKeys(watchedKeys(progress), item, useLoggedWatches());
   const aired = new Set(
     airedAnimeEpisodes(item, season?.episodes ?? [], null).map((episode) => episode.number),

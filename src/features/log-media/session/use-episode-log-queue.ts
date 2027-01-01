@@ -3,7 +3,10 @@ import { simklEpisodeIsWatched } from '@/lib/providers/simkl/episode-state';
 import { Provider } from '@/lib/providers/types';
 import { hasAired } from '@/lib/time/has-aired';
 import { useAniListEntryStateQuery, useAniListEpisodesQuery } from '@/state/queries/anilist';
-import { useAniListEpisodeWatchedQuery } from '@/state/queries/mapping';
+import {
+  useAniListEpisodeWatchedQuery,
+  useSimklCombinedProgressQuery,
+} from '@/state/queries/mapping';
 import { useShowSeasonsQuery, useShowSeasonsSource } from '@/state/queries/show-seasons';
 import { useSimklEpisodeStateQuery, useSimklLibraryEntryQuery } from '@/state/queries/simkl';
 import { useTraktShowProgressQuery } from '@/state/queries/trakt';
@@ -42,6 +45,12 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
     item: !canonical ? item : null,
     enabled: connected.includes(Provider.Simkl),
   });
+  const combined = useSimklCombinedProgressQuery({
+    entry:
+      !canonical && !simklNumbering && connected.includes(Provider.Simkl) ? simklAnime.data : null,
+    anilistId: item.externalIds.anilist,
+    anilistTotal: anime.data?.episodes.length,
+  });
 
   if (
     seasons.isLoading ||
@@ -50,6 +59,7 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
     trakt.isLoading ||
     simkl.isLoading ||
     simklAnime.isLoading ||
+    combined.isLoading ||
     canonicalAnilist.isLoading
   )
     return null;
@@ -90,9 +100,9 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
 
   const progress =
     !simklNumbering && connected.includes(Provider.AniList) && anilist.data != null
-      ? (anilist.data.entry?.progress ?? 0)
+      ? (anilist.data.entry?.progress ?? combined.data ?? 0)
       : connected.includes(Provider.Simkl) && simklAnime.data != null
-        ? simklAnime.data.item.currentProgress
+        ? (combined.data ?? simklAnime.data.item.currentProgress)
         : item.currentProgress;
   const entry = connected.includes(Provider.Simkl) ? simklAnime.data : null;
   const total = entry?.item.totalEpisodes;

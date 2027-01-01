@@ -295,6 +295,28 @@ test('a replay marks the legs it sends uncertain, settles each on its own outcom
   expect(pendingLogs()).toEqual([]);
 });
 
+test('a replayed skip goes away only while the log that saves it still waits', () => {
+  const part = (number: number) => ({ item, entryEpisodes: [number] });
+  const replayFirst = () => {
+    const id = pendingLogs()[0]?.id ?? '';
+    settleReplay(id, beginReplay(id, ['simkl'], NOW), [
+      { provider: 'simkl', status: 'skipped', reason: 'Log episode 2', savedWith: 2 },
+    ]);
+  };
+  queuePendingLog(part(1), ['simkl'], 'unsent', NOW);
+  queuePendingLog(part(2), ['simkl'], 'unsent', NOW);
+  replayFirst();
+  expect(pendingLogs().map(({ variables }) => variables.entryEpisodes)).toEqual([[2]]);
+
+  clearQueue();
+  queuePendingLog(part(1), ['simkl'], 'unsent', NOW);
+  queuePendingLog(part(2), ['trakt'], 'unsent', NOW);
+  replayFirst();
+  expect(legsOf(pendingLogs()[0])).toEqual({
+    simkl: { state: 'failed', message: 'Log episode 2', sent: false },
+  });
+});
+
 test('checkLegs stops a leg that is too old, from another session or unusable, and remembers whether it was sent', () => {
   const record: PendingLog = {
     id: 'r1',

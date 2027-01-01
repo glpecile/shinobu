@@ -97,6 +97,7 @@ import {
   useAniListEpisodesQuery,
   useSuspenseAniListRelationsQuery,
 } from '@/state/queries/anilist';
+import { useSimklCombinedProgressQuery } from '@/state/queries/mapping';
 import {
   mediaDetailsQueryKeys,
   useMediaDetailsQuery,
@@ -568,6 +569,11 @@ function DetailsScreen() {
       PROVIDERS[Provider.Simkl].mediaTypes.includes(item.type) &&
       connected.includes(Provider.Simkl),
   });
+  const combinedProgress = useSimklCombinedProgressQuery({
+    entry: connected.includes(Provider.Simkl) ? simklLibrary.data : null,
+    anilistId,
+    anilistTotal: item?.totalEpisodes,
+  });
   const hardcoverEntry = useHardcoverBookEntryQuery({
     bookId: item?.type === 'BOOK' ? item.externalIds.hardcover : undefined,
     enabled: connected.includes(Provider.Hardcover),
@@ -721,7 +727,10 @@ function DetailsScreen() {
       : hardcoverEntry.data?.openRead?.progressPages;
   const displayedProgress =
     shown.type === 'ANIME' && shown.isFilm !== true
-      ? (anilistEntry.data?.entry?.progress ?? simklProgress.data ?? shown.currentProgress)
+      ? (anilistEntry.data?.entry?.progress ??
+        combinedProgress.data ??
+        simklProgress.data ??
+        shown.currentProgress)
       : ((onAniList ? anilistEntry.data?.entry?.progress : undefined) ??
         simklProgress.data ??
         hardcoverPages ??

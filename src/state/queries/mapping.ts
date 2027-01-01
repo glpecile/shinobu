@@ -11,6 +11,8 @@ import {
   movieSearchRead,
   movieSearchVia,
   seasonLayoutRead,
+  simklCombinedRead,
+  simklEpisodesRead,
   simklItemRead,
   simklLookupRead,
   simklVia,
@@ -25,7 +27,7 @@ import {
 } from '@/lib/core/query-keys';
 import { aniZipTmdbKind } from '@/lib/providers/mapping/anizip';
 import { watchedKeysInLayout } from '@/lib/providers/mapping/season-layout';
-import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
+import { parseSimklItemId, type SimklLibraryEntry } from '@/lib/providers/simkl/normalize';
 import type { SimklLookupParams } from '@/lib/providers/simkl/reads';
 import { Provider } from '@/lib/providers/types';
 import { appDeps, appEnv, toQuery } from '@/state/env';
@@ -186,6 +188,39 @@ export function useAniListEpisodeWatchedQuery(params: {
       anilistProgress == null && parseSimklItemId(item.id) != null,
     ),
   };
+}
+
+export function useSimklEpisodeDateQuery(simklId: number | null, number: number) {
+  return useQuery({
+    ...toQuery(simklEpisodesRead(appEnv(useQueryClient()), simklId ?? -1)),
+    enabled: simklId != null,
+    select: (rows) => rows.find((row) => row.type === 'episode' && row.episode === number)?.date,
+  });
+}
+
+/**
+ * The AniList progress behind a watched Simkl `entry` that is one episode there and
+ * `anilistTotal` on AniList. Null for every other entry.
+ */
+export function useSimklCombinedProgressQuery(params: {
+  entry: SimklLibraryEntry | null | undefined;
+  anilistId: number | undefined;
+  anilistTotal: number | undefined;
+}) {
+  const { entry, anilistId, anilistTotal = 0 } = params;
+  const env = appEnv(useQueryClient());
+  const simklId = entry?.item.externalIds.simkl;
+  const enabled =
+    anilistId != null &&
+    simklId != null &&
+    anilistTotal > 1 &&
+    entry?.item.totalEpisodes === 1 &&
+    entry.item.currentProgress === 1;
+  const { data, isLoading } = useQuery({
+    ...toQuery(simklCombinedRead(env, anilistId ?? -1, simklId ?? -1)),
+    enabled,
+  });
+  return { data: enabled ? (data ?? null) : null, isLoading };
 }
 
 /**

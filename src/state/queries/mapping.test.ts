@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 
 import type { ShinobuEnv } from '@/lib/core/env';
+import type { SimklLibraryEntry } from '@/lib/providers/simkl/normalize';
 import type { NormalizedMediaItem } from '@/types/media';
 
 process.env.EXPO_OS = 'web';
@@ -76,6 +77,7 @@ const {
   useSimklLookupQuery,
   useAniListIdByTmdbQuery,
   useMovieCatalogueQuery,
+  useSimklCombinedProgressQuery,
   mappingQueryKeys,
   useTraktIdentityQuery,
 } = await import('./mapping');
@@ -969,4 +971,39 @@ describe('mappingQueryKeys', () => {
       'any',
     ]);
   });
+});
+
+test('useSimklCombinedProgressQuery reads one watched Simkl episode as every AniList part', () => {
+  const entryOf = (currentProgress: number, totalEpisodes: number): SimklLibraryEntry => ({
+    item: {
+      id: 'simkl-70',
+      title: 'Two Parts',
+      type: 'ANIME',
+      coverImage: '',
+      currentProgress,
+      totalEpisodes,
+      progressUnit: 'episode',
+      lastUpdated: '',
+      externalIds: { simkl: 70, anilist: 8001 },
+    },
+    status: 'watching',
+    watchedKeys: new Set(),
+    watchedEpisodes: [],
+  });
+  const client = freshClient();
+  client.setQueryData(mappingQueryKeys.simklCombined(8001, 70), 2);
+  const read = (entry: SimklLibraryEntry, anilistTotal: number) => {
+    const seen: (number | null)[] = [];
+    function Read() {
+      seen.push(useSimklCombinedProgressQuery({ entry, anilistId: 8001, anilistTotal }).data);
+      return null;
+    }
+    renderToString(createElement(QueryClientProvider, { client }, createElement(Read)));
+    return seen.at(-1);
+  };
+  expect(read(entryOf(1, 1), 2)).toBe(2);
+  expect(read(entryOf(0, 1), 2)).toBeNull();
+  expect(read(entryOf(1, 1), 1)).toBeNull();
+  expect(read(entryOf(1, 12), 12)).toBeNull();
+  client.clear();
 });

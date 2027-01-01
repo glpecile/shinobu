@@ -362,4 +362,22 @@ test('a combined Simkl release keeps its last-episode rule beside a special and 
   const last = await plan(2);
   expect([...last.mappingSkips]).toEqual([]);
   expect(last.simklEntryEpisodes).toEqual([1]);
+
+  const first = await Effect.runPromise(logMedia(env, { item, entryEpisodes: [1] }, ['simkl']));
+  expect(first.outcomes).toMatchObject([{ provider: 'simkl', status: 'skipped', savedWith: 2 }]);
+
+  const fromSimkl = await Effect.runPromise(
+    planLog(
+      env,
+      {
+        item: { ...item, externalIds: { simkl: 70, anilist: 8001 } },
+        entryEpisodes: [1],
+        entryEpisodeSource: 'simkl',
+      },
+      ['anilist', 'simkl'],
+    ),
+  );
+  expect([...fromSimkl.mappingSkips]).toEqual([]);
+  expect(fromSimkl.variables.entryEpisodes).toEqual([1, 2]);
+  expect(fromSimkl.simklEntryEpisodes).toEqual([1]);
 });

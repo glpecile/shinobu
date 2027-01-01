@@ -74,7 +74,13 @@ export type ProviderWriteOutcome =
     }
   | { provider: ProviderId; status: 'queued' }
   /** Absent `reason` means already in sync (reconcile); a `reason` is an adapter skip. */
-  | { provider: ProviderId; status: 'skipped'; reason?: string };
+  | {
+      provider: ProviderId;
+      status: 'skipped';
+      reason?: string;
+      /** The entry episode whose log also saves this one. */
+      savedWith?: number;
+    };
 
 export interface ProviderWriteReport {
   /** One entry per applicable provider (skips included), in routing order. */

@@ -11,7 +11,11 @@ import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
 import { Provider } from '@/lib/providers/types';
 import { hasAired } from '@/lib/time/has-aired';
 import { useAniListEntryStateQuery, useAniListEpisodesQuery } from '@/state/queries/anilist';
-import { useAniZipEpisodeMapQuery } from '@/state/queries/mapping';
+import {
+  useAniZipEpisodeMapQuery,
+  useSimklCombinedProgressQuery,
+  useSimklEpisodeDateQuery,
+} from '@/state/queries/mapping';
 import { useShowSeasonsQuery, useShowSeasonsSource } from '@/state/queries/show-seasons';
 import { useSimklLibraryEntryQuery } from '@/state/queries/simkl';
 import { useFilmPlaysQuery } from '@/state/queries/use-diary-feed';
@@ -87,6 +91,15 @@ function LogWatchButton({
     item: isAnimeSeries && item.externalIds.simkl != null ? item : null,
     enabled: connected.includes(Provider.Simkl),
   });
+  const simklOwnEntry = useSimklLibraryEntryQuery({
+    item: isAnimeSeries ? item : null,
+    enabled: connected.includes(Provider.Simkl),
+  });
+  const combinedProgress = useSimklCombinedProgressQuery({
+    entry: connected.includes(Provider.Simkl) ? simklOwnEntry.data : null,
+    anilistId: item.externalIds.anilist,
+    anilistTotal: item.totalEpisodes,
+  });
   const anilistProgress = anilistEntry.data?.entry?.progress;
   const simklNumbering =
     isAnimeSeries &&
@@ -107,14 +120,6 @@ function LogWatchButton({
   const upcomingNeeded = isSeries && (seriesNext?.rewatch === true || seriesNext?.unaired === true);
   const seasons = useShowSeasonsQuery(upcomingNeeded ? seasonsSource : null);
   const upcoming = upcomingNeeded ? firstUnairedEpisode(seasons.data) : null;
-  if (
-    (!isFilmLike && !isAnimeSeries && !isSeries && !isManga) ||
-    (targets.length === 0 && manualTargets.length === 0) ||
-    (isSeries && seriesNextState.status === 'unavailable')
-  ) {
-    return null;
-  }
-
   const seriesLabel = seriesNext == null ? '' : seriesEpisodeLabel(seriesNext);
   const seriesAction =
     seriesNext == null ? 'Log next episode' : seriesNext.rewatch ? 'Rewatch' : `Log ${seriesLabel}`;
@@ -131,7 +136,10 @@ function LogWatchButton({
     ? (simklAnimeEntry.data?.item.totalEpisodes ?? item.totalEpisodes)
     : (anilistEntry.data?.total ?? item.totalEpisodes);
   const currentProgress =
-    anilistProgress ?? simklAnimeEntry.data?.item.currentProgress ?? item.currentProgress;
+    anilistProgress ??
+    simklAnimeEntry.data?.item.currentProgress ??
+    combinedProgress.data ??
+    item.currentProgress;
   const entryRepeat =
     (isAnimeSeries || isManga) && total != null && total > 0 && currentProgress >= total;
   const nextEpisode = entryRepeat ? 1 : currentProgress + 1;
@@ -139,6 +147,19 @@ function LogWatchButton({
     isManga && !entryRepeat && (total == null || total > nextEpisode)
       ? { from: nextEpisode, ...(total != null ? { total } : {}) }
       : null;
+
+  const unmapped = simklNumbering && simklAnimeEntry.data == null && episodeMap.data?.size === 0;
+  const simklDate = useSimklEpisodeDateQuery(
+    unmapped ? parseSimklItemId(item.id) : null,
+    nextEpisode,
+  );
+  if (
+    (!isFilmLike && !isAnimeSeries && !isSeries && !isManga) ||
+    (targets.length === 0 && manualTargets.length === 0) ||
+    (isSeries && seriesNextState.status === 'unavailable')
+  ) {
+    return null;
+  }
 
   const anilistNumber = simklNumbering
     ? anilistEpisodeNumberForAniDb(episodeMap.data, nextEpisode)
@@ -152,13 +173,15 @@ function LogWatchButton({
           { currentProgress, totalEpisodes: total },
           simklAnimeEntry.data,
         )
-      : item.externalIds.anilist == null
-        ? hasStartedAiring(item, [])
-        : anilistEpisodes.status === 'success' &&
-          episodeData != null &&
-          (episodeData.firstAired == null
-            ? hasStartedAiring(item, anilistEpisodes.data.episodes)
-            : hasAired(episodeData.firstAired)));
+      : unmapped
+        ? hasAired(simklDate.data)
+        : item.externalIds.anilist == null
+          ? hasStartedAiring(item, [])
+          : anilistEpisodes.status === 'success' &&
+            episodeData != null &&
+            (episodeData.firstAired == null
+              ? hasStartedAiring(item, anilistEpisodes.data.episodes)
+              : hasAired(episodeData.firstAired)));
 
   const releaseStatus = isFilmLike ? filmReleaseStatus(item) : 'released';
   const released = releaseStatus === 'released';
@@ -235,11 +258,7 @@ function LogWatchButton({
     <View className="mb-3">
       {initialOpen && (
         <Sheet onClose={closeHandoff} open={handoffOpen && canLog}>
-          <LogSheetContent
-            onClose={closeHandoff}
-            open={handoffOpen && canLog}
-            request={request}
-          />
+          <LogSheetContent onClose={closeHandoff} open={handoffOpen && canLog} request={request} />
         </Sheet>
       )}
       <Button
@@ -251,6 +270,8 @@ function LogWatchButton({
           seriesNextState.status === 'loading' ||
           (upcomingNeeded && seasons.isLoading) ||
           simklAnimeEntry.isLoading ||
+          combinedProgress.isLoading ||
+          simklDate.isLoading ||
           episodeMap.isLoading ||
           (isManga && anilistEntry.isFetching) ||
           busy
