@@ -12,7 +12,6 @@ import { renderToString } from 'react-dom/server';
 import type { ShinobuEnv } from '@/lib/core/env';
 import type { NormalizedMediaItem } from '@/types/media';
 
-
 process.env.EXPO_OS = 'web';
 const store = new Map<string, string>();
 mock.module('react-native-mmkv', () => ({
@@ -31,7 +30,7 @@ let onFetch: (() => void) | undefined;
 const requestedUrls: string[] = [];
 let publicId: number | null = null;
 mock.module('@/lib/http/client', () => ({
-  httpFetch: async (input: RequestInfo | URL): Promise<Response> => {
+  httpFetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     requestedUrls.push(url);
     if (url.includes('/api/simkl/public-id')) return Response.json({ simklId: publicId });
@@ -40,7 +39,8 @@ mock.module('@/lib/http/client', () => ({
       pendingResponse.started();
       return pendingResponse.promise;
     }
-    const hit = routes.find(([match]) => url.includes(match));
+    const body = typeof init?.body === 'string' ? init.body : '';
+    const hit = routes.find(([match]) => url.includes(match) || body.includes(match));
     if (hit == null) return new Response('{}', { status: 404 });
     return new Response(JSON.stringify(hit[1]), {
       status: hit[2] ?? 200,
@@ -87,6 +87,7 @@ const onClient =
   ) =>
   (client: QueryClient, ...args: Args): Promise<A> =>
     runCore(read(appEnv(client), ...args));
+const cachedAiredPlacement = onClient(core.cachedAiredPlacement);
 const cachedAniListIdByTitle = onClient(core.cachedAniListIdByTitle);
 const cachedAniZipEpisodeMap = onClient(core.cachedAniZipEpisodeMap);
 const cachedAniZipIds = onClient(core.cachedAniZipIds);
@@ -796,6 +797,93 @@ test('cachedTmdbAnimeMatch searches the English title without its year once it h
   });
   routes = [['/search/multi', { results: [] }]];
   expect(await cachedTmdbAnimeMatch(freshClient(), entry)).toBeNull();
+});
+
+test('cachedAiredPlacement places an unmapped special in its prequel show by air date', async () => {
+  const season = (days: string[]) => ({
+    origin_country: ['JP'],
+    seasons: [{ season_number: 5, episode_count: 16 }],
+    'season/5': {
+      episodes: days.map((air_date, index) => ({ episode_number: 14 + index, air_date })),
+    },
+  });
+  const serve = (days: string[]) => {
+    routes = [
+      [
+        'graphql.anilist.co',
+        {
+          data: {
+            Media: {
+              episodes: 2,
+              airingSchedule: {
+                edges: [
+                  { node: { episode: 1, airingAt: 1798718400 } },
+                  { node: { episode: 2, airingAt: 1798720200 } },
+                ],
+              },
+              relations: {
+                edges: [
+                  {
+                    relationType: 'PREQUEL',
+                    node: { id: 173533, type: 'ANIME', format: 'ONA', episodes: 14 },
+                  },
+                ],
+              },
+            },
+          },
+        },
+      ],
+      ['anilist_id=173533', { mappings: { anilist_id: 173533, thetvdb_id: 102261 } }],
+      ['/find/102261', { tv_results: [{ id: 46195 }] }],
+      ['/tv/46195', season(days)],
+    ];
+  };
+  serve(['2024-10-19', '2026-12-31', '2026-12-31']);
+  expect(await cachedAiredPlacement(freshClient(), 195448)).toBeNull();
+  withTmdbToken();
+  expect(await cachedAiredPlacement(freshClient(), 195448)).toEqual({
+    tvdb: 102261,
+    tmdb: 46195,
+    episodes: new Map([
+      [1, { season: 5, number: 15 }],
+      [2, { season: 5, number: 16 }],
+    ]),
+  });
+  routes.unshift([
+    'anilist_id=195448',
+    { mappings: { anilist_id: 195448 }, episodes: { 1: { seasonNumber: 1, episodeNumber: 1 } } },
+  ]);
+  expect(await cachedAiredPlacement(freshClient(), 195448)).toBeNull();
+  for (const broken of ['anilist_id=195448', 'anilist_id=173533', '/find/102261', '/tv/46195']) {
+    serve(['2024-10-19', '2026-12-31', '2026-12-31']);
+    routes.unshift([broken, {}, 503]);
+    expect(await cachedAiredPlacement(freshClient(), 195448)).toBeNull();
+  }
+  serve(['2024-10-19', '2026-12-31', '2026-12-31']);
+  routes.unshift(['anilist_id=195448', { mappings: { anilist_id: 195448, thetvdb_id: 77 } }]);
+  expect(await cachedAiredPlacement(freshClient(), 195448)).toBeNull();
+  const nextSpecial = {
+    episodes: 1,
+    airingSchedule: { edges: [{ node: { episode: 1, airingAt: 1814443200 } }] },
+    relations: {
+      edges: [{ relationType: 'PREQUEL', node: { id: 195448, type: 'ANIME', format: 'SPECIAL' } }],
+    },
+  };
+  serve(['2026-12-31', '2026-12-31', '2027-07-01']);
+  routes.unshift(['"id":221861', { data: { Media: nextSpecial } }]);
+  expect((await cachedAiredPlacement(freshClient(), 221861))?.episodes).toEqual(
+    new Map([[1, { season: 5, number: 16 }]]),
+  );
+  routes.unshift(['anilist_id=195448', {}, 503]);
+  expect(await cachedAiredPlacement(freshClient(), 221861)).toBeNull();
+  for (const days of [
+    ['2024-10-19', '2026-12-31'],
+    ['2026-12-31', '2026-12-31', '2026-12-31'],
+    ['2024-10-19', '2027-01-07', '2027-01-14'],
+  ]) {
+    serve(days);
+    expect(await cachedAiredPlacement(freshClient(), 195448)).toBeNull();
+  }
 });
 
 test('cachedTmdbMovieIdByTitle drops the year filter only after a miss and re-resolves once a token is saved', async () => {

@@ -730,13 +730,18 @@ interface SeriesRelationsResponse {
  * known episode count (`'none'` when the entry is the first series, null when
  * it can't be used), and every other related series. AniList doesn't always
  * label a later cour `SEQUEL`, as Cyberpunk: Edgerunners 2 is `OTHER`, so
- * `later` takes any non-prequel series.
+ * `later` takes any non-prequel series. `before` is the prequel entry in any
+ * format, or null when several could be it or one is hidden.
  */
 export function getSeriesNeighbours(
   deps: AniListDeps,
   params: { mediaId: number },
 ): Effect.Effect<
-  { prequel: { id: number; episodes: number } | 'none' | null; later: number[] | null },
+  {
+    prequel: { id: number; episodes: number } | 'none' | null;
+    later: number[] | null;
+    before: number | null;
+  },
   ProviderError
 > {
   return anilistRequest<SeriesRelationsResponse>(
@@ -750,7 +755,7 @@ export function getSeriesNeighbours(
   ).pipe(
     Effect.map((data) => {
       const edges = data.Media?.relations?.edges;
-      if (edges == null) return { prequel: null, later: null };
+      if (edges == null) return { prequel: null, later: null, before: null };
       const series = edges.flatMap((edge) =>
         edge?.node != null &&
         edge.node.type === 'ANIME' &&
@@ -758,10 +763,15 @@ export function getSeriesNeighbours(
           ? [{ relation: edge.relationType, id: edge.node.id, episodes: edge.node.episodes }]
           : [],
       );
-      const prequels = series.flatMap((node) =>
-        node.relation === 'PREQUEL' && node.episodes != null
-          ? [{ id: node.id, episodes: node.episodes }]
-          : [],
+      const seriesBefore = series.filter((node) => node.relation === 'PREQUEL');
+      const prequels = seriesBefore.flatMap(({ id, episodes }) =>
+        episodes != null ? [{ id, episodes }] : [],
+      );
+      const before = edges.flatMap((edge) =>
+        edge?.relationType === 'PREQUEL' && edge.node?.type === 'ANIME' ? [edge.node.id] : [],
+      );
+      const hasHiddenPrequel = edges.some(
+        (edge) => edge?.node == null && edge?.relationType === 'PREQUEL',
       );
       // A later cour can be OTHER, so only an entry whose every anime relation
       // is a SEQUEL counts as first. Any missing field leaves it unknown.
@@ -775,6 +785,13 @@ export function getSeriesNeighbours(
       return {
         prequel: isFirstSeries ? 'none' : prequels.length === 1 ? prequels[0] : null,
         later: later.length === 0 && hasHiddenLater ? null : later,
+        before: hasHiddenPrequel
+          ? null
+          : seriesBefore.length === 1
+            ? seriesBefore[0].id
+            : before.length === 1
+              ? before[0]
+              : null,
       };
     }),
   );

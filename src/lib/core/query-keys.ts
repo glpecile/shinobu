@@ -267,6 +267,7 @@ export const mappingQueryKeys = {
   traktSearch: (title: string, year: number | undefined, via: MovieSearchVia) =>
     ['mapping', 'trakt-search', title, year ?? 'any', via] as const,
   tmdbFind: (tvdbId: number, via: TmdbVia) => ['mapping', 'tmdb-find', tvdbId, via] as const,
+  tmdbSeasons: (tmdbId: number, via: TmdbVia) => ['mapping', 'tmdb-seasons', tmdbId, via] as const,
   tmdbImdbFind: (imdbId: string, via: TmdbVia) =>
     ['mapping', 'tmdb-imdb-find', imdbId, via] as const,
   tmdbMovieSearch: (title: string, year: number | undefined, via: TmdbVia) =>

@@ -4,6 +4,7 @@ import type { AniZipEpisodeMap } from './anizip';
 import {
   continuePrequelTable,
   entryNumberFor,
+  placeByAirDate,
   translateEntryEpisodes,
 } from './episode-translation';
 import type { SeasonLayout } from './season-layout';
@@ -162,5 +163,63 @@ describe('continuePrequelTable', () => {
       ],
     });
     expect(translated.ok).toBe(false);
+  });
+});
+
+describe('placeByAirDate', () => {
+  const season = (number: number, first: number, days: string[]) => ({
+    number,
+    title: `Season ${number}`,
+    episodes: days.map((firstAired, index) => ({
+      number: first + index,
+      title: `Episode ${first + index}`,
+      firstAired,
+    })),
+  });
+  const oneEpisode = {
+    episodes: 1,
+    airing: [{ episode: 1, airingAt: Date.parse('2026-10-03T14:00:00Z') / 1000 }],
+  };
+
+  test('places a special that airs apart from the rest of its season', () => {
+    const seasons = [season(5, 14, ['2024-10-19', '2026-10-03'])];
+    expect(placeByAirDate(oneEpisode, seasons)).toEqual(new Map([[1, { season: 5, number: 15 }]]));
+  });
+
+  test('skips a special that airs next to a weekly episode of the show', () => {
+    const premiere = season(2, 1, ['2026-10-04', '2026-10-11']);
+    const finale = season(2, 11, ['2026-09-26', '2026-10-03']);
+    expect(placeByAirDate(oneEpisode, [premiere])).toBeNull();
+    expect(placeByAirDate(oneEpisode, [finale])).toBeNull();
+  });
+
+  test('skips a run that starts a season or belongs to a monthly run', () => {
+    const undatedNext = season(2, 1, ['2026-10-04', '']);
+    const monthly = season(2, 1, ['2026-09-04', '2026-10-04', '2026-11-04']);
+    const undatedBetween = season(2, 12, ['2025-12-20', '2026-10-03', '', '2026-10-17']);
+    for (const seasons of [
+      [season(2, 1, ['2026-10-04'])],
+      [undatedNext],
+      [monthly],
+      [undatedBetween],
+    ])
+      expect(placeByAirDate(oneEpisode, seasons)).toBeNull();
+  });
+
+  test('places a special when the next episode has no date', () => {
+    const seasons = [season(5, 14, ['2024-10-19', '2026-10-03', ''])];
+    expect(placeByAirDate(oneEpisode, seasons)).toEqual(new Map([[1, { season: 5, number: 15 }]]));
+  });
+
+  test('skips a show whose specials have no data, and ignores an announced season', () => {
+    const placed = season(5, 14, ['2024-10-19', '2026-10-03']);
+    expect(placeByAirDate(oneEpisode, [placed, season(0, 1, [])])).toBeNull();
+    expect(placeByAirDate(oneEpisode, [placed, season(6, 1, [])])?.size).toBe(1);
+  });
+
+  test('skips a special that TMDB files in season 0', () => {
+    const special = season(0, 3, ['2026-10-03']);
+    expect(placeByAirDate(oneEpisode, [special])).toBeNull();
+    expect(placeByAirDate(oneEpisode, [season(2, 1, ['2026-10-04']), special])).toBeNull();
   });
 });

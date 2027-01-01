@@ -75,17 +75,20 @@ function categoryFor(item: NormalizedMediaItem): SimklCategory | null {
  * otherwise movies/TV write by `tmdb`/`imdb` and anime by `mal` — the AniDB/MAL
  * id space is what Simkl's anime catalog is keyed by, and `externalIds` carries
  * no `anidb` slot today, so `mal` is the whole anime tier. An anime with
- * neither falls back to the bridge ids the docs list as accepted write keys
- * (anilist/tmdb/imdb — "send every ID you have, Simkl picks the first that
- * resolves", api.simkl.org add-to-history, fetched 2026-07-31); Open Question 2
- * (are `anilist` ids honoured in writes?) makes that tier best-effort, which is
- * fine: an unresolved id comes back in `not_found`, never as a wrong match.
+ * neither sends its `anilist` id alone when it is a series, whose `tmdb` and
+ * `imdb` name the whole show. A film falls back to the bridge ids the docs list
+ * as accepted write keys (anilist/tmdb/imdb — "send every ID you have, Simkl
+ * picks the first that resolves", api.simkl.org add-to-history, fetched
+ * 2026-07-31); Open Question 2 (are `anilist` ids honoured in writes?) makes
+ * that tier best-effort, which is fine: an unresolved id comes back in
+ * `not_found`, never as a wrong match.
  */
 function idsFor(item: NormalizedMediaItem): SimklWriteIds | null {
   const { simkl, tmdb, imdb, mal, anilist } = item.externalIds;
   if (simkl != null) return { simkl };
   if (item.type === 'ANIME') {
     if (mal != null) return { mal };
+    if (anilist != null && item.isFilm !== true) return { anilist };
     if (anilist == null && tmdb == null && imdb == null) return null;
     return {
       ...(anilist != null ? { anilist } : {}),

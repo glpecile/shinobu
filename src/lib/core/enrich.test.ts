@@ -12,6 +12,7 @@ let anilistFilmId: number | null = null;
 let anilistTitleId: number | null = null;
 let anizipBridge: AniZipIds | null = null;
 let tmdbByTvdb: number | null = null;
+let airedPlacement: { tvdb: number; tmdb: number } | null = null;
 let simklIds: NormalizedMediaItem['externalIds'] | null = null;
 let tmdbAnimeMatch: { tmdbId: number; isFilm: boolean } | null = null;
 let traktLookupResult: Partial<NormalizedMediaItem> | null = null;
@@ -27,6 +28,7 @@ mock.module('@/lib/core/mapping', () => ({
       anizipBridge ?? (anizipAnilistId == null ? null : { anilist: anizipAnilistId }),
     );
   },
+  cachedAiredPlacement: () => Effect.succeed(airedPlacement),
   cachedTmdbTvIdByTvdb: () => Effect.succeed(tmdbByTvdb),
   cachedSimklAnimeIds: (_client: unknown, lookup: unknown) => {
     simklLookups.push(lookup);
@@ -102,6 +104,7 @@ function reset() {
   anilistTitleId = null;
   anizipBridge = null;
   tmdbByTvdb = null;
+  airedPlacement = null;
   simklIds = null;
   tmdbAnimeMatch = null;
   traktLookupResult = null;
@@ -658,4 +661,20 @@ describe('enrichExternalIds', () => {
       tvdb: 7,
     });
   });
+});
+
+test('an anime that no bridge links takes the show its air dates name, and a linked one keeps its own', async () => {
+  reset();
+  airedPlacement = { tvdb: 102261, tmdb: 46195 };
+  tmdbByTvdb = 46195;
+  anizipBridge = { anilist: 195448, imdb: 'tt1' };
+  const special = chao({ type: 'ANIME', totalEpisodes: 2, externalIds: { anilist: 195448 } });
+  expect((await enrich(special, ['serializd'])).externalIds).toStrictEqual({
+    anilist: 195448,
+    tvdb: 102261,
+    tmdb: 46195,
+  });
+  anizipBridge = { anilist: 195448, tvdb: 7 };
+  tmdbByTvdb = 8;
+  expect((await enrich(special, ['serializd'])).externalIds).toMatchObject({ tvdb: 7, tmdb: 8 });
 });

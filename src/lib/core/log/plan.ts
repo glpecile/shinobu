@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect';
 import { enrichExternalIds } from '@/lib/core/enrich';
 import { ReadCancelled, type CachedRead, type ShinobuEnv } from '@/lib/core/env';
 import {
+  cachedAiredPlacement,
   cachedAniListLaterCours,
   cachedAniListPrequel,
   cachedAniZipEpisodeMap,
@@ -108,9 +109,9 @@ interface LogPlan {
 }
 
 /**
- * The entry's ani.zip table. When ani.zip hasn't mapped the entry yet, a first
- * series counts from S1E1, and a second cour continues its prequel's table
- * over `entryNumbers`.
+ * The entry's ani.zip table. When ani.zip hasn't mapped the entry yet, the air
+ * dates in its prequel's show place it. Failing that, a first series counts
+ * from S1E1, and a second cour continues its prequel's table over `entryNumbers`.
  */
 const entryEpisodeMap = Effect.fnUntraced(function* (
   env: ShinobuEnv,
@@ -122,6 +123,10 @@ const entryEpisodeMap = Effect.fnUntraced(function* (
   if (anilistId == null) return null;
   if (own === 'unverified') return own;
   if (own != null && own.size > 0) return own;
+  const aired = yield* cachedAiredPlacement(env, anilistId);
+  if (aired != null && aired.tmdb === item.externalIds.tmdb) {
+    return entryNumbers.every((n) => aired.episodes.has(n)) ? aired.episodes : own;
+  }
   const [prequel, later] = yield* Effect.all(
     [cachedAniListPrequel(env, anilistId), cachedAniListLaterCours(env, anilistId)],
     { concurrency: 'unbounded' },

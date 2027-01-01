@@ -6,6 +6,7 @@ import type { NormalizedMediaItem } from '@/types/media';
 
 import type { ShinobuEnv } from './env';
 import {
+  cachedAiredPlacement,
   cachedAniListFilmId,
   cachedAniListIdByTitle,
   cachedAniZipIds,
@@ -126,15 +127,19 @@ export const enrichExternalIds = Effect.fnUntraced(function* (
         ? bridged?.tmdb
         : undefined;
     const match = isFilm && bridgedTmdb == null ? yield* cachedTmdbAnimeMatch(env, item) : null;
+    const placed =
+      !isFilm && singleMovieId == null && bridged?.tvdb == null && bridged?.tmdb == null
+        ? yield* cachedAiredPlacement(env, externalIds.anilist)
+        : null;
     // A film's TVDB id names its parent show, never the film.
-    const tvdb = isFilm ? undefined : bridged?.tvdb;
+    const tvdb = isFilm ? undefined : (bridged?.tvdb ?? placed?.tvdb);
     // ani.zip's themoviedb_id can point to a nonexistent TMDB id (e.g. a sequel cour), so prefer TVDB → TMDB.
     const tmdb =
       match?.tmdbId ??
       (tvdb != null ? ((yield* cachedTmdbTvIdByTvdb(env, tvdb)) ?? bridgedTmdb) : bridgedTmdb);
     // A record's IMDb id names the same work as its TVDB id: a film's only
     // without one, a series' only with one.
-    const imdb = (isFilm ? bridged?.tvdb == null : tvdb != null) ? bridged?.imdb : undefined;
+    const imdb = (bridged?.tvdb == null) === isFilm ? bridged?.imdb : undefined;
     if (singleMovieId != null) {
       filedAsFilm = true;
       externalIds = {

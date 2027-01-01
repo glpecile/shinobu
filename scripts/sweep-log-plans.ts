@@ -36,7 +36,10 @@ const deps = { fetch: readOnlyFetch, tokens: { get: () => null, set() {}, clear(
 const simklDeps = { ...deps, clientId: process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID! };
 const pinned = [
   213805, 203275, 146065, 207191, 198727, 213658, 163134, 176301, 182255, 185660, 195539, 166873,
+  195448,
 ];
+/** TMDB places for pinned entries that ani.zip does not map. `first` is episode 1. */
+const pinnedPlaces = new Map([[195448, { tmdb: 46195, season: 5, first: 15 }]]);
 type Media = { id: number; title: { romaji: string }; episodes: number | null; status: string };
 const shows = new Map<number, Media>();
 async function page(query: string, variables: Record<string, unknown>) {
@@ -121,14 +124,19 @@ async function checkShow(media: Media) {
       ownTvdb == null || simklItem?.externalIds.tvdb === ownTvdb
         ? simklItem?.externalIds.tmdb
         : undefined;
+    const pinnedPlace = pinnedPlaces.get(media.id);
     const tmdb =
-      resolved ?? ((ownTvdb != null ? Number(raw?.mappings?.themoviedb_id) : 0) || simklTmdb);
+      pinnedPlace?.tmdb ??
+      resolved ??
+      ((ownTvdb != null ? Number(raw?.mappings?.themoviedb_id) : 0) || simklTmdb);
     const layout =
       tmdb == null ? [] : await Effect.runPromise(getTvSeasonLayout(tmdbDeps, { tmdbId: tmdb }));
     const table = raw?.episodes ?? {};
     const offset = tableOffset(schedule, table);
     let canonical = (n: number): Truth => canonicalPlace(table, offset, n, layout);
-    if (Object.keys(table).length === 0 && raw != null && tmdb != null) {
+    if (pinnedPlace != null) {
+      canonical = (n) => ({ season: pinnedPlace.season, number: pinnedPlace.first + n - 1 });
+    } else if (Object.keys(table).length === 0 && raw != null && tmdb != null) {
       const neighbours = await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: media.id }));
       if (
         neighbours.later?.length === 0 &&
@@ -267,7 +275,7 @@ const work = async () => {
 };
 await Promise.all([work(), work(), work(), work()]);
 client.clear();
-for (const id of [213805, 203275, 146065])
+for (const id of [213805, 203275, 146065, 195448])
   if (!checkedPins.has(id)) failures.push(`No proved cross-provider plan for pinned entry ${id}`);
 if (checked === 0) failures.push('No plans were checked');
 console.log('\nPer-reason summary:');

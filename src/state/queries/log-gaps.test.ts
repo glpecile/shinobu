@@ -58,6 +58,7 @@ mock.module('@/lib/core/mapping', () => ({
   cachedSimklNumbersMatchAniList: () => Effect.succeed(false),
   cachedTmdbAnimeMatch: nothing,
   cachedAniListLaterCours: () => Effect.succeed([]),
+  cachedAiredPlacement: () => Effect.succeed(null),
   cachedTmdbTvIdByTvdb: nothing,
 }));
 
