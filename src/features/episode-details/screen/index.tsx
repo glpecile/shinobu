@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useDeferredValue, useRef, useState } from 'react';
+import { type ReactNode, useDeferredValue, useRef, useState } from 'react';
 import { Platform, type ScrollViewInstance, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -8,12 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 // oxlint-disable-next-line no-restricted-imports -- one composed colour, see the call site.
 import { useCSSVariable } from 'uniwind';
 
-import { AnimatedView, GestureScrollView } from '@/components/animated-view';
+import { AnimatedView, GestureScrollView, OffsetScrollView } from '@/components/animated-view';
 import { BlurEnter } from '@/components/blur-enter';
 import { ExpandableText } from '@/components/expandable-text';
 import { FloatingBackButton } from '@/components/floating-back-button';
 import { Image } from '@/components/image';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
+import { ScrolledTitle, useScrolledTitle } from '@/components/scrolled-title';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { haptics } from '@/lib/haptics';
 import { DURATION, fadeOut } from '@/lib/motion';
@@ -44,6 +45,8 @@ export interface EpisodeScreenProps {
 }
 
 const BOUNDARY_TOLERANCE = 2;
+/** Hero height minus the heading's overlap. */
+const HERO_CONTENT_TOP = 216;
 
 export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenProps) {
   const view = useEpisode(item, season, number);
@@ -155,6 +158,23 @@ function EpisodePager({
   );
 }
 
+function EpisodeScroll({ title, children }: { title: string; children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const { scrollY } = useScrolledTitle();
+  return (
+    <>
+      <OffsetScrollView
+        className="flex-1"
+        contentContainerStyle={{ paddingBottom: insets.bottom }}
+        offset={scrollY}
+      >
+        <ScrolledTitle.Content>{children}</ScrolledTitle.Content>
+      </OffsetScrollView>
+      <ScrolledTitle.Bar contentTop={HERO_CONTENT_TOP} title={title} />
+    </>
+  );
+}
+
 function EpisodePage({
   item,
   season,
@@ -166,7 +186,6 @@ function EpisodePage({
 }) {
   const view = useEpisode(item, season, number);
   const { logs } = useEpisodeLogs(item, season, number, view.episode?.firstAired);
-  const insets = useSafeAreaInsets();
   // `useCSSVariable`, not `useThemeColor`: composed into `${background}00`; web's `var(--token)` cannot be concatenated.
   // Fallback handles prerender with no DOM.
   const backgroundVariable = useCSSVariable('--color-background');
@@ -174,56 +193,60 @@ function EpisodePage({
   const hero = view.still || item.backdropImage || '';
 
   return (
-    <GestureScrollView className="flex-1" contentContainerStyle={{ paddingBottom: insets.bottom }}>
-      <BlurEnter>
-        <View className="h-64 relative">
-          {hero === '' ? (
-            <PosterPlaceholder className="size-full" />
-          ) : (
-            <Image
-              className="size-full"
-              contentFit="cover"
-              loading="eager"
-              priority="high"
-              source={{ uri: hero }}
+    <ScrolledTitle>
+      <EpisodeScroll title={view.episode?.title ?? ''}>
+        <BlurEnter>
+          <View className="h-64 relative">
+            <ScrolledTitle.Artwork contentTop={HERO_CONTENT_TOP}>
+              {hero === '' ? (
+                <PosterPlaceholder className="size-full" />
+              ) : (
+                <Image
+                  className="size-full"
+                  contentFit="cover"
+                  loading="eager"
+                  priority="high"
+                  source={{ uri: hero }}
+                />
+              )}
+            </ScrolledTitle.Artwork>
+            <LinearGradient
+              colors={[`${background}00`, background]}
+              style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 160 }}
             />
-          )}
-          <LinearGradient
-            colors={[`${background}00`, background]}
-            style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 160 }}
-          />
-        </View>
+          </View>
 
-        <View className="px-6 -mt-10 pb-44">
-          {view.episode == null ? (
-            <Text className="text-muted font-sans">This episode isn’t listed.</Text>
-          ) : (
-            <>
-              <EpisodeHeading
-                episode={view.episode}
-                id={item.id}
-                number={number}
-                season={season}
-                showTitle={item.title}
-              />
-              <EpisodeLogs className="mt-3" logs={logs} />
-              <EpisodeLogButton
-                className="mt-5"
-                episode={view.episode}
-                item={item}
-                number={number}
-                season={season}
-                watched={logs.length > 0}
-              />
-              <EpisodeOverview className="mt-6" episode={view.episode} />
-            </>
-          )}
-          <EpisodeCreditsSection number={number} season={season} tmdbId={view.tmdbId} />
-          <DiscussionSection episode={{ season, number }} item={item} />
-          <RatingsSection episode={{ season, number, ratings: view.ratings }} item={item} />
-        </View>
-      </BlurEnter>
-    </GestureScrollView>
+          <View className="px-6 -mt-10 pb-44">
+            {view.episode == null ? (
+              <Text className="text-muted font-sans">This episode isn’t listed.</Text>
+            ) : (
+              <>
+                <EpisodeHeading
+                  episode={view.episode}
+                  id={item.id}
+                  number={number}
+                  season={season}
+                  showTitle={item.title}
+                />
+                <EpisodeLogs className="mt-3" logs={logs} />
+                <EpisodeLogButton
+                  className="mt-5"
+                  episode={view.episode}
+                  item={item}
+                  number={number}
+                  season={season}
+                  watched={logs.length > 0}
+                />
+                <EpisodeOverview className="mt-6" episode={view.episode} />
+              </>
+            )}
+            <EpisodeCreditsSection number={number} season={season} tmdbId={view.tmdbId} />
+            <DiscussionSection episode={{ season, number }} item={item} />
+            <RatingsSection episode={{ season, number, ratings: view.ratings }} item={item} />
+          </View>
+        </BlurEnter>
+      </EpisodeScroll>
+    </ScrolledTitle>
   );
 }
 

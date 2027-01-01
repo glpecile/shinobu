@@ -1,5 +1,5 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 
@@ -8,6 +8,7 @@ import { BlurEnter } from '@/components/blur-enter';
 import { ExpandableText } from '@/components/expandable-text';
 import { FloatingBackButton } from '@/components/floating-back-button';
 import { useLightbox } from '@/components/lightbox/state';
+import { ScrolledTitle, useScrolledTitle } from '@/components/scrolled-title';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { ZoomableImage } from '@/components/zoomable-image';
 import { DURATION, fadeOut } from '@/lib/motion';
@@ -39,6 +40,22 @@ export interface EpisodeScreenProps {
 }
 
 const TWO_COLUMN_MIN_WIDTH = 1024;
+
+function EpisodeScroll({ title, children }: { title: string; children: ReactNode }) {
+  const { scrollY } = useScrolledTitle();
+  return (
+    <>
+      <ScrollView
+        className="flex-1"
+        onScroll={(event) => scrollY.set(event.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
+      >
+        <ScrolledTitle.Content>{children}</ScrolledTitle.Content>
+      </ScrollView>
+      <ScrolledTitle.Bar title={title} />
+    </>
+  );
+}
 
 export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenProps) {
   const view = useEpisode(item, season, number);
@@ -87,69 +104,71 @@ export function EpisodeScreen({ item, season, number, onBack }: EpisodeScreenPro
       {loading ? (
         <EpisodeScreenSkeleton onBack={onBack} />
       ) : (
-        <ScrollView className="flex-1">
-          <BlurEnter className="w-full max-w-4xl self-center px-6 pt-24 pb-44">
-            <View className={cn(wide ? 'flex-row gap-8 items-start' : 'flex-col-reverse gap-5')}>
-              <View className="flex-1">
-                {view.episode == null ? (
-                  <Text className="text-muted font-sans">This episode isn’t listed.</Text>
-                ) : (
-                  <>
-                    <EpisodeHeading
-                      episode={view.episode}
-                      id={item.id}
-                      number={number}
-                      season={season}
-                      showTitle={item.title}
-                    />
-                    <EpisodeLogs className="mt-3" logs={logs} />
-                    {wide && (
-                      <EpisodeOverview
-                        className="mt-4"
+        <ScrolledTitle>
+          <EpisodeScroll title={title}>
+            <BlurEnter className="w-full max-w-4xl self-center px-6 pt-24 pb-44">
+              <View className={cn(wide ? 'flex-row gap-8 items-start' : 'flex-col-reverse gap-5')}>
+                <View className="flex-1">
+                  {view.episode == null ? (
+                    <Text className="text-muted font-sans">This episode isn’t listed.</Text>
+                  ) : (
+                    <>
+                      <EpisodeHeading
                         episode={view.episode}
-                        key={`${season}-${number}`}
+                        id={item.id}
+                        number={number}
+                        season={season}
+                        showTitle={item.title}
                       />
-                    )}
-                  </>
-                )}
-              </View>
-              <ZoomableImage
-                alt={title}
-                className={cn(
-                  'aspect-video rounded-lg border border-hairline bg-surface',
-                  wide ? 'w-80' : 'w-full',
-                )}
-                contentFit="cover"
-                loading="eager"
-                priority="high"
-                type="image"
-                uri={view.still}
-              />
-            </View>
-            {view.episode != null && (
-              <>
-                <EpisodeLogButton
-                  className="mt-6"
-                  episode={view.episode}
-                  item={item}
-                  number={number}
-                  season={season}
-                  watched={logs.length > 0}
+                      <EpisodeLogs className="mt-3" logs={logs} />
+                      {wide && (
+                        <EpisodeOverview
+                          className="mt-4"
+                          episode={view.episode}
+                          key={`${season}-${number}`}
+                        />
+                      )}
+                    </>
+                  )}
+                </View>
+                <ZoomableImage
+                  alt={title}
+                  className={cn(
+                    'aspect-video rounded-lg border border-hairline bg-surface',
+                    wide ? 'w-80' : 'w-full',
+                  )}
+                  contentFit="cover"
+                  loading="eager"
+                  priority="high"
+                  type="image"
+                  uri={view.still}
                 />
-                {!wide && (
-                  <EpisodeOverview
+              </View>
+              {view.episode != null && (
+                <>
+                  <EpisodeLogButton
                     className="mt-6"
                     episode={view.episode}
-                    key={`${season}-${number}`}
+                    item={item}
+                    number={number}
+                    season={season}
+                    watched={logs.length > 0}
                   />
-                )}
-              </>
-            )}
-            <EpisodeCreditsSection number={number} season={season} tmdbId={view.tmdbId} />
-            <DiscussionSection episode={{ season, number }} item={item} />
-            <RatingsSection episode={{ season, number, ratings: view.ratings }} item={item} />
-          </BlurEnter>
-        </ScrollView>
+                  {!wide && (
+                    <EpisodeOverview
+                      className="mt-6"
+                      episode={view.episode}
+                      key={`${season}-${number}`}
+                    />
+                  )}
+                </>
+              )}
+              <EpisodeCreditsSection number={number} season={season} tmdbId={view.tmdbId} />
+              <DiscussionSection episode={{ season, number }} item={item} />
+              <RatingsSection episode={{ season, number, ratings: view.ratings }} item={item} />
+            </BlurEnter>
+          </EpisodeScroll>
+        </ScrolledTitle>
       )}
 
       {!loading && <FloatingBackButton onPress={onBack} />}
