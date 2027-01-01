@@ -22,9 +22,9 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 2.5G
-      # Lets ccache store files that use precompiled headers.
+      # Enable caching with precompiled headers.
       CCACHE_SLOPPINESS: pch_defines,time_macros
-      # Read by plugins/android-native-size/size.cmake. Saved with the ccache entry.
+      # Linker cache for plugins/android-native-size/size.cmake.
       THINLTO_CACHE_DIR: ${{ github.workspace }}/.ccache/thinlto
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
@@ -135,11 +135,10 @@ jobs:
             echo "ORG_GRADLE_PROJECT_SHINOBU_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      # android-warm.yml runs the release lint checks that this build skips.
       - name: Build release APKs
         working-directory: android
         run: >-
-          ./gradlew :app:assembleRelease -I ../.github/abi-splits.init.gradle -x lintVitalRelease
+          ./gradlew :app:assembleRelease -I ../.github/abi-splits.init.gradle
           --build-cache -Dorg.gradle.jvmargs="-Xmx8g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC"
 
       - name: Print ccache stats
@@ -156,11 +155,13 @@ jobs:
 
       - name: Check that each ABI has the same native libraries
         run: |
-          libs() { unzip -Z1 "$1" "lib/$2/*" | cut -d/ -f3 | sort; }
-          universal=$(ls dist/*-universal*.apk)
-          arm64=$(ls dist/*-arm64-v8a*.apk)
+          set -o pipefail
+          libs() { unzip -Z1 "$1" "lib/$2/*.so" | cut -d/ -f3 | sort; }
+          libs dist/*-arm64-v8a*.apk arm64-v8a > "$RUNNER_TEMP/arm64-libs"
+          test -s "$RUNNER_TEMP/arm64-libs"
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            diff <(libs "$arm64" arm64-v8a) <(libs "$universal" "$abi") || { echo "::error::$abi libraries differ"; exit 1; }
+            libs dist/*-universal*.apk "$abi" > "$RUNNER_TEMP/universal-libs"
+            diff "$RUNNER_TEMP/arm64-libs" "$RUNNER_TEMP/universal-libs" || { echo "::error::$abi libraries differ"; exit 1; }
           done
 
       - name: Upload dry-run artifacts

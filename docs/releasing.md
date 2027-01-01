@@ -122,8 +122,9 @@ On the tag push, `release.yml`:
 1. Checks the tag against `expo.version` (fails fast on mismatch).
 2. Decodes the keystore secret (if configured) and builds two release APKs —
    `shinobu-vX.Y.Z-universal.apk` (all ABIs) and
-   `shinobu-vX.Y.Z-arm64-v8a.apk` (`-PreactNativeArchitectures=arm64-v8a`,
-   the slim build ~all modern phones actually need).
+   `shinobu-vX.Y.Z-arm64-v8a.apk` (the slim build ~all modern phones actually
+   need). One Gradle run makes both with `.github/abi-splits.init.gradle`. The
+   workflow fails if an ABI lacks a native library that arm64-v8a has.
 3. Publishes the two APKs to the GitHub Release. For new releases,
    `gh release create --generate-notes` uses `.github/release.yml` to group
    changes under Features, Fixes, Maintenance, and Other Changes.
@@ -132,8 +133,9 @@ On the tag push, `release.yml`:
    automatically from each PR's `feat:`/`fix:`/`chore:`-style title prefix,
    so nobody has to hand-label PRs for this to work.
 
-A warm run takes **~12 minutes**; a cold one takes **~38**. The difference is
-the Gradle + ccache state that `.github/workflows/android-warm.yml` keeps warm
+Allow **~10 minutes** for a warm run and **~40 minutes** for a cold one.
+The difference is the Gradle, ccache and ThinLTO state that
+`.github/workflows/android-warm.yml` keeps warm
 on `main` — tag runs can only restore caches from the default branch, never
 from another tag. It stays
 warm on its own via a weekly schedule, with one exception: **GitHub disables
@@ -143,6 +145,10 @@ been quiet that long, warm it before tagging, or just accept the slow release:
 ```sh
 gh workflow run android-warm.yml --ref main
 ```
+
+A version bump commit does not start the warm workflow. After you merge a native
+change, let the warm run finish before you tag. `ccache -s` in the release log
+shows the state: a warm run has 0 misses and fewer than 100 uncacheable calls.
 
 ### 4. Dry-run verification (agent-verifiable, no secrets needed)
 

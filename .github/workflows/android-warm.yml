@@ -27,16 +27,15 @@ permissions:
 
 jobs:
   warm:
-    # Skips version bump commits.
     if: "${{ !startsWith(github.event.head_commit.message, 'chore: bump version') }}"
     runs-on: ubuntu-latest
     env:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
       CCACHE_MAXSIZE: 2.5G
-      # Lets ccache store files that use precompiled headers.
+      # Enable caching with precompiled headers.
       CCACHE_SLOPPINESS: pch_defines,time_macros
-      # Read by plugins/android-native-size/size.cmake. Saved with the ccache entry.
+      # Linker cache for plugins/android-native-size/size.cmake.
       THINLTO_CACHE_DIR: ${{ github.workspace }}/.ccache/thinlto
       CMAKE_C_COMPILER_LAUNCHER: ccache
       CMAKE_CXX_COMPILER_LAUNCHER: ccache
