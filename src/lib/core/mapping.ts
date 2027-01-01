@@ -558,14 +558,16 @@ function cachedAniListNeighbours(env: ShinobuEnv, anilistId: number) {
   );
 }
 
+function anilistScheduleRead(env: ProviderDeps, anilistId: number) {
+  return {
+    key: mappingQueryKeys.anilistSchedule(anilistId),
+    run: () => getEpisodeSchedule(env.anilist, anilistId),
+    ...EPISODE_MAP,
+  };
+}
+
 function cachedAniListSchedule(env: ShinobuEnv, anilistId: number) {
-  return orNull(
-    env.cache.getOrFetch({
-      key: mappingQueryKeys.anilistSchedule(anilistId),
-      run: () => getEpisodeSchedule(env.anilist, anilistId),
-      ...EPISODE_MAP,
-    }),
-  );
+  return orNull(env.cache.getOrFetch(anilistScheduleRead(env, anilistId)));
 }
 
 const MAX_PREQUEL_HOPS = 3;
@@ -631,6 +633,48 @@ export const cachedSimklAnimeIds = Effect.fnUntraced(function* (
   return item?.externalIds ?? null;
 });
 
+export function simklEpisodesRead(env: ProviderDeps, simklId: number) {
+  return {
+    key: mappingQueryKeys.simklEpisodes(simklId),
+    run: () => Effect.andThen(simklSlot, getSimklAnimeEpisodes(env.simkl, { simklId })),
+    ...EPISODE_MAP,
+  };
+}
+
+/** The last AniList episode of a release that Simkl lists as one episode, or null. */
+export function simklCombinedRead(
+  env: ShinobuEnv,
+  anilistId: number,
+  simklId: number,
+): CachedRead<number | null> {
+  return {
+    key: mappingQueryKeys.simklCombined(anilistId, simklId),
+    run: () =>
+      Effect.gen(function* () {
+        const [rows, schedule] = yield* Effect.all(
+          [
+            env.cache.getOrFetch(simklEpisodesRead(env, simklId)),
+            env.cache.getOrFetch(anilistScheduleRead(env, anilistId)),
+          ],
+          { concurrency: 'unbounded' },
+        );
+        if (
+          schedule == null ||
+          schedule.airing.length < 2 ||
+          rows.filter((row) => row.type === 'episode').length !== 1
+        )
+          return null;
+        const minutes = yield* env.cache.getOrFetch({
+          key: mappingQueryKeys.anizipSoleMinutes(anilistId),
+          run: () => fromPromise(() => fetchAniZipSoleEpisodeMinutes(env.http, { anilistId })),
+          ...EPISODE_MAP,
+        });
+        return simklCombinedRelease(rows, schedule, minutes);
+      }),
+    ...EPISODE_MAP,
+  };
+}
+
 /**
  * Whether Simkl's own record for the AniList entry gives these episodes the
  * numbers AniList does. False on any miss. `lastEpisode` is set for a release
@@ -646,29 +690,16 @@ export const cachedSimklNumbersMatchAniList = Effect.fnUntraced(function* (
   if (simklId == null) return false;
   const [rows, schedule] = yield* Effect.all(
     [
-      orNull(
-        env.cache.getOrFetch({
-          key: mappingQueryKeys.simklEpisodes(simklId),
-          run: () => Effect.andThen(simklSlot, getSimklAnimeEpisodes(env.simkl, { simklId })),
-          ...EPISODE_MAP,
-        }),
-      ),
+      orNull(env.cache.getOrFetch(simklEpisodesRead(env, simklId))),
       cachedAniListSchedule(env, anilistId),
     ],
     { concurrency: 'unbounded' },
   );
   if (rows == null || schedule == null) return false;
-  if (rows.filter((row) => row.type === 'episode').length === 1 && schedule.airing.length > 1) {
-    const minutes = yield* orNull(
-      env.cache.getOrFetch({
-        key: mappingQueryKeys.anizipSoleMinutes(anilistId),
-        run: () => fromPromise(() => fetchAniZipSoleEpisodeMinutes(env.http, { anilistId })),
-        ...EPISODE_MAP,
-      }),
-    );
-    const lastEpisode = simklCombinedRelease(rows, schedule, minutes);
-    if (lastEpisode != null) return { lastEpisode };
-  }
+  const lastEpisode = yield* orNull(
+    env.cache.getOrFetch(simklCombinedRead(env, anilistId, simklId)),
+  );
+  if (lastEpisode != null) return { lastEpisode };
   return simklNumbersMatchSchedule(rows, schedule, entryNumbers);
 });
 

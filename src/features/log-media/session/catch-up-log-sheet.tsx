@@ -7,7 +7,7 @@ import { FieldError } from '@/components/field-error';
 import { MorphText } from '@/components/morph-text';
 import { Sheet } from '@/components/sheet';
 import { SheetTitleIdContext } from '@/components/sheet/context';
-import type { LogMediaResult, LogMediaVariables } from '@/lib/core/log/fan-out';
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
 import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 import {
   DEFAULT_LOG_TAGS,
@@ -25,7 +25,6 @@ import { useLetterboxdCompletion } from '@/features/log-media/use-letterboxd-com
 import { LetterboxdCompletionOffer } from '@/features/log-media/letterboxd-completion-offer';
 import type { UpNextEpisodeEntry } from '@/lib/core/up-next/types';
 import { resolveQuickLog } from '@/features/up-next/ui/quick-log-state';
-import { isCleanWriteReport } from '@/features/write-sheet/is-clean-report';
 import { loggedWatch } from '@/features/log-media/optimistic';
 import { WriteResultReport } from '@/features/write-sheet/write-result-report';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
@@ -39,17 +38,17 @@ import { providerSessionEpoch } from '@/state/session/tokens';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { chainFailure, chainLabel } from './chain-copy';
+import {
+  uncoveredSkip,
+  isCleanRow,
+  withoutSavedLater,
+  type LedgerOutcome,
+  type LedgerRow,
+} from './ledger';
 import { catchUpEpisodeCode, catchUpQueue, type CatchUpEpisode } from './queue';
 import { useCatchUpControls, useCatchUpLog } from './state';
 import { useCatchUpEvidence } from './use-catch-up-evidence';
 import { useEpisodeLogQueue } from './use-episode-log-queue';
-
-type LedgerOutcome =
-  | { status: 'pending' }
-  | { status: 'done'; result: LogMediaResult }
-  | { status: 'error'; message: string };
-
-type LedgerRow = LedgerOutcome & { episode: CatchUpEpisode };
 
 const resultOf = (row: LedgerRow) => (row.status === 'done' ? row.result : undefined);
 
@@ -262,16 +261,28 @@ function CatchUpForm({
   const [watchedAt, setWatchedAt] = useState<Date | null>(null);
   const [frozen, setFrozen] = useState<CatchUpEpisode[] | null>(null);
   const [index, setIndex] = useState(0);
-  const [ledger, setLedger] = useState<LedgerRow[]>([]);
+  const [rawLedger, setLedger] = useState<LedgerRow[]>([]);
 
+  const ledgerRef = useRef<LedgerRow[]>([]);
+  const lastFiredRef = useRef(false);
   const openRef = useRef(open);
   useEffect(() => {
     openRef.current = open;
     return () => {
       openRef.current = false;
+      if (!open || lastFiredRef.current) return;
+      const row = uncoveredSkip(ledgerRef.current);
+      if (row?.status === 'done') {
+        const copy = episodeNoticeToastCopy(
+          capitalize(catchUpEpisodeCode(row.episode)),
+          row.result,
+        );
+        toast[copy.tone](copy.title, copy.message);
+      }
     };
   }, [open]);
 
+  const ledger = withoutSavedLater(rawLedger, frozen ?? []);
   const queue = frozen ?? live;
   const current = queue?.[index] ?? first;
   const code = catchUpEpisodeCode(current);
@@ -281,10 +292,9 @@ function CatchUpForm({
     frozen != null && ledger.some((row) => sameEpisode(row.episode, frozen[frozen.length - 1]));
   const currentRow = ledger.find((row) => sameEpisode(row.episode, current));
   const awaiting = findingSequel || (lastConfirmed && currentRow?.status === 'pending');
-  const currentLanded = currentRow?.status === 'done' && isCleanWriteReport(currentRow.result);
+  const currentLanded = currentRow != null && isCleanRow(currentRow);
   const allSettled = lastConfirmed && ledger.every((row) => row.status !== 'pending');
-  const allClean =
-    allSettled && ledger.every((row) => row.status === 'done' && isCleanWriteReport(row.result));
+  const allClean = allSettled && ledger.every(isCleanRow);
 
   useLogReconcileQuery(
     {
@@ -294,16 +304,13 @@ function CatchUpForm({
     open,
   );
 
-  const ledgerRef = useRef<LedgerRow[]>([]);
-  const lastFiredRef = useRef(false);
   const sequelEpochRef = useRef<number | null>(null);
 
   function finishIfSettled(rows: LedgerRow[]) {
     if (!lastFiredRef.current) return;
     if (!openRef.current) return;
     if (rows.some((row) => row.status === 'pending')) return;
-    const clean = rows.every((row) => row.status === 'done' && isCleanWriteReport(row.result));
-    if (!clean) return;
+    if (!withoutSavedLater(rows, []).every(isCleanRow)) return;
     const followUp = completion(rows.map((row) => row.episode));
     if (followUp != null) {
       setCompletionOffer({
@@ -378,7 +385,11 @@ function CatchUpForm({
     return rows;
   }
 
-  function fire(episode: CatchUpEpisode, variables: LogMediaVariables) {
+  function fire(
+    episode: CatchUpEpisode,
+    variables: LogMediaVariables,
+    chain: readonly CatchUpEpisode[] = [],
+  ) {
     const episodeCode = capitalize(catchUpEpisodeCode(episode));
     record(episode, { status: 'pending' });
     const write = logMedia.mutateAsync(variables);
@@ -402,8 +413,12 @@ function CatchUpForm({
 
     write.then(
       (result) => {
-        finishIfSettled(record(episode, { status: 'done', result }));
-        const clean = isCleanWriteReport(result);
+        const rows = record(episode, { status: 'done', result });
+        finishIfSettled(rows);
+        const row = withoutSavedLater(rows, openRef.current ? chain : []).find((candidate) =>
+          sameEpisode(candidate.episode, episode),
+        );
+        const clean = row != null && isCleanRow(row);
         if (openRef.current) {
           if (!clean) haptics.error();
           return;
@@ -444,7 +459,7 @@ function CatchUpForm({
       }
     }
     const next = plan[index + 1];
-    fire(episode, { ...variablesFor(episode), ...(next != null ? { next } : {}) });
+    fire(episode, { ...variablesFor(episode), ...(next != null ? { next } : {}) }, plan);
 
     if (index >= plan.length - 1) return;
     setIndex(index + 1);
@@ -466,12 +481,12 @@ function CatchUpForm({
         ? 'last one'
         : `${remaining} more after this`;
 
-  const problems = ledger.filter(
-    (row) => row.status === 'error' || (row.status === 'done' && !isCleanWriteReport(row.result)),
-  );
-  const clean = ledger.filter((row) => row.status === 'done' && isCleanWriteReport(row.result));
+  const problems = ledger.filter((row) => row.status !== 'pending' && !isCleanRow(row));
+  const clean = ledger.filter(isCleanRow);
   const landed = clean.filter((row) => (resultOf(row)?.succeeded.length ?? 0) > 0).length;
-  const saved = clean.length - landed;
+  const saved = clean.filter(
+    (row) => resultOf(row)?.succeeded.length === 0 && resultOf(row)?.queued.length !== 0,
+  ).length;
   const sending = ledger.filter((row) => row.status === 'pending').length;
 
   const [reported, setReported] = useState(false);

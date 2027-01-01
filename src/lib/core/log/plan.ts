@@ -106,6 +106,8 @@ interface LogPlan {
   domains: LogDomains;
   mappingSkips: Map<ProviderId, string>;
   simklEntryEpisodes?: number[];
+  /** The entry episode whose Simkl log also saves the skipped ones. */
+  simklSavedWith?: number;
 }
 
 /**
@@ -325,7 +327,9 @@ const resolveLogPlan = Effect.fnUntraced(function* (
   const crossEntryDomains =
     item.type === 'ANIME' &&
     anilistId != null &&
-    targets.includes(simklOrigin ? Provider.AniList : Provider.Simkl);
+    (simklOrigin
+      ? targets.includes(Provider.AniList) || canonicalTargets.length > 0
+      : targets.includes(Provider.Simkl));
   const legacySimklReplay =
     anilistId != null &&
     variables.replay != null &&
@@ -363,9 +367,11 @@ const resolveLogPlan = Effect.fnUntraced(function* (
   }
   const remappedAniList =
     simklOrigin && anilistId != null
-      ? knownMap == null
-        ? 'missing'
-        : anilistEntryNumbers(knownMap, entryInput)
+      ? combined != null && entryInput.includes(1)
+        ? Array.from({ length: combined.lastEpisode }, (_, index) => index + 1)
+        : knownMap == null
+          ? 'missing'
+          : anilistEntryNumbers(knownMap, entryInput)
       : null;
   const anilistEntry = remappedAniList === 'missing' ? null : (remappedAniList ?? entryInput);
   const simklEntry = simklOrigin
@@ -431,6 +437,9 @@ const resolveLogPlan = Effect.fnUntraced(function* (
     },
     mappingSkips,
     ...(Array.isArray(simklEntry) ? { simklEntryEpisodes: simklEntry } : {}),
+    ...(combined != null && simklEntry === 'missing'
+      ? { simklSavedWith: combined.lastEpisode }
+      : {}),
   };
 });
 
@@ -558,6 +567,7 @@ export interface LogWritePlan {
   skipped: ProviderId[];
   mappingSkips: ReadonlyMap<ProviderId, string>;
   simklEntryEpisodes?: number[];
+  simklSavedWith?: number;
   /** Retries with no proof an earlier write missed. */
   unconfirmed: ProviderId[];
   /** Replays waiting on an unanswered read. */
@@ -576,11 +586,8 @@ export const planLog = Effect.fnUntraced(function* (
   connected: readonly ProviderId[],
   requireFreshRead = false,
 ): Effect.fn.Return<LogWritePlan, unknown> {
-  const { item, targets, domains, mappingSkips, simklEntryEpisodes } = yield* resolveLogPlan(
-    env,
-    variables,
-    connected,
-  );
+  const { item, targets, domains, mappingSkips, simklEntryEpisodes, simklSavedWith } =
+    yield* resolveLogPlan(env, variables, connected);
 
   const reconcileTargets = targets.filter((provider) => !mappingSkips.has(provider));
   const retryOf = variables.retryOf;
@@ -661,6 +668,7 @@ export const planLog = Effect.fnUntraced(function* (
     skipped,
     mappingSkips,
     ...(simklEntryEpisodes != null ? { simklEntryEpisodes } : {}),
+    ...(simklSavedWith != null ? { simklSavedWith } : {}),
     unconfirmed,
     unread,
     rewatch,
@@ -694,15 +702,16 @@ export function planOutcomes(
   plan: LogWritePlan,
   report: ProviderWriteReport,
 ): ProviderWriteOutcome[] {
-  return plan.targets.map((provider) =>
-    plan.skipped.includes(provider)
-      ? { provider, status: 'skipped' }
-      : (report.outcomes.find((outcome) => outcome.provider === provider) ?? {
-          provider,
-          status: 'error',
-          message: 'missing outcome',
-        }),
-  );
+  return plan.targets.map((provider): ProviderWriteOutcome => {
+    if (plan.skipped.includes(provider)) return { provider, status: 'skipped' };
+    const outcome = report.outcomes.find((candidate) => candidate.provider === provider);
+    if (outcome == null) return { provider, status: 'error', message: 'missing outcome' };
+    return provider === Provider.Simkl &&
+      outcome.status === 'skipped' &&
+      plan.simklSavedWith != null
+      ? { ...outcome, savedWith: plan.simklSavedWith }
+      : outcome;
+  });
 }
 
 export function noLogTarget(item: Pick<NormalizedMediaItem, 'title'>): Error {

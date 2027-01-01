@@ -30,7 +30,8 @@ const { planLog } = await import('@/lib/core/log/plan');
 const { appEnv, runCore } = await import('@/state/env');
 const { getEpisodeSchedule } = await import('@/lib/providers/anilist/episodes');
 const { getSeriesNeighbours } = await import('@/lib/providers/anilist/reads');
-const { getSimklItem, getSimklAnimeEpisodes } = await import('@/lib/providers/simkl/reads');
+const { getSimklItem, getSimklAnimeEpisodes, simklCombinedRelease } =
+  await import('@/lib/providers/simkl/reads');
 const { findByTvdbId, getTvSeasonLayout } = await import('@/lib/providers/tmdb/reads');
 const deps = { fetch: readOnlyFetch, tokens: { get: () => null, set() {}, clear() {} } };
 const simklDeps = { ...deps, clientId: process.env.EXPO_PUBLIC_SIMKL_CLIENT_ID! };
@@ -132,6 +133,12 @@ async function checkShow(media: Media) {
     const layout =
       tmdb == null ? [] : await Effect.runPromise(getTvSeasonLayout(tmdbDeps, { tmdbId: tmdb }));
     const table = raw?.episodes ?? {};
+    const regular = Object.keys(table).filter((key) => /^[1-9]\d*$/.test(key));
+    const parts = simklCombinedRelease(
+      rows,
+      schedule,
+      regular.length === 1 ? (table[regular[0]]?.length ?? null) : null,
+    );
     const offset = tableOffset(schedule, table);
     let canonical = (n: number): Truth => canonicalPlace(table, offset, n, layout);
     if (pinnedPlace != null) {
@@ -229,21 +236,38 @@ async function checkShow(media: Media) {
         problems.push(
           `${media.id} ${media.title.romaji} | ${sample.origin} e${sample.n} -> serializd | wrong-show: expected TMDB ${tmdb}, got ${planTmdb}`,
         );
-      const ani = sample.origin === 'anilist' ? sample.n : anilistTruth(schedule, rows, sample.n);
+      const ani =
+        sample.origin === 'anilist' ? sample.n : (parts ?? anilistTruth(schedule, rows, sample.n));
       const expectedSimkl =
-        sample.origin === 'simkl' ? sample.n : entryTruth(schedule, rows, sample.n);
+        sample.origin === 'simkl'
+          ? sample.n
+          : parts == null
+            ? entryTruth(schedule, rows, sample.n)
+            : sample.n === parts
+              ? 1
+              : 'special';
+      /** The last of all the parts that one combined Simkl episode logs. */
+      const lastPart = <T>(batch: readonly T[] | undefined) =>
+        sample.origin === 'simkl' && parts != null && batch?.length === parts
+          ? batch.slice(-1)
+          : batch;
       const expectedCanonical = typeof ani === 'number' ? canonical(ani) : undefined;
       const proven = entryMappingProven(schedule, table, rows, ani ?? 0, now);
       const actualAni = plan.variables.entryEpisodes;
       const actualSimkl = plan.simklEntryEpisodes ?? plan.variables.entryEpisodes;
       for (const [provider, expected, actual, requireMapping] of [
-        ['anilist', ani, actualAni, sample.origin === 'anilist' || proven],
+        [
+          'anilist',
+          ani,
+          lastPart(actualAni),
+          sample.origin === 'anilist' || proven || parts != null,
+        ],
         ['simkl', expectedSimkl, actualSimkl, sample.origin === 'simkl' || proven],
         [
           'serializd',
           expectedCanonical,
-          plan.variables.episodes,
-          sample.origin === 'anilist' || proven,
+          lastPart(plan.variables.episodes),
+          sample.origin === 'anilist' || proven || parts != null,
         ],
       ] as const) {
         const skipped = plan.mappingSkips.has(provider) || !plan.targets.includes(provider);

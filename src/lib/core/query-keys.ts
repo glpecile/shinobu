@@ -265,8 +265,7 @@ export type SeasonLayoutVia = 'tmdb+trakt' | 'tmdb' | typeof Provider.Trakt | 'n
 export const mappingQueryKeys = {
   anizip: (lookup: AniZipLookup) => ['mapping', 'anizip', lookup] as const,
   anizipEpisodes: (anilistId: number) => ['mapping', 'anilist-episodes', anilistId] as const,
-  anizipSoleMinutes: (anilistId: number) =>
-    ['mapping', 'anizip-sole-minutes', anilistId] as const,
+  anizipSoleMinutes: (anilistId: number) => ['mapping', 'anizip-sole-minutes', anilistId] as const,
   seasonLayout: (tmdbId: number | null, traktId: number | null, via: SeasonLayoutVia) =>
     ['mapping', 'season-layout', tmdbId, traktId, via] as const,
   traktLookup: (source: string, id: number | string, kind: string, via: IdentityLookupVia) =>
@@ -285,6 +284,8 @@ export const mappingQueryKeys = {
     ['mapping', 'simkl-lookup', params, via] as const,
   simklItem: (simklId: number) => ['mapping', 'simkl-item', simklId] as const,
   simklEpisodes: (simklId: number) => ['mapping', 'simkl-episodes', simklId] as const,
+  simklCombined: (anilistId: number, simklId: number) =>
+    ['mapping', 'simkl-combined', anilistId, simklId] as const,
   anilistFilmSearch: (title: string, year: number | undefined) =>
     ['mapping', 'anilist-film-search', title, year ?? 'any'] as const,
   anilistTitleSearch: (type: string, title: string, year: number | undefined) =>

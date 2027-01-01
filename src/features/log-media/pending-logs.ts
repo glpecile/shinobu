@@ -324,15 +324,25 @@ export function settleReplay(
   prior: Partial<Record<ProviderId, WaitingLeg>>,
   outcomes: readonly ProviderWriteOutcome[],
 ): void {
+  const records = read();
   update(id, (record) => {
     const legs = { ...record.legs };
+    const savedLater = (provider: ProviderId, number: number) =>
+      records.some(
+        ({ id: other, variables, legs: waiting }) =>
+          other !== id &&
+          variables.item.id === record.variables.item.id &&
+          variables.entryEpisodes?.includes(number) === true &&
+          waiting[provider] != null,
+      );
     for (const [provider, leg] of Object.entries(prior) as [ProviderId, WaitingLeg][]) {
       if (legs[provider] == null) continue;
-      const next = settleLeg(
-        provider,
-        leg,
-        outcomes.find((outcome) => outcome.provider === provider),
-      );
+      const outcome = outcomes.find((candidate) => candidate.provider === provider);
+      const covered =
+        outcome?.status === 'skipped' &&
+        outcome.savedWith != null &&
+        savedLater(provider, outcome.savedWith);
+      const next = covered ? undefined : settleLeg(provider, leg, outcome);
       if (next == null) delete legs[provider];
       else legs[provider] = next;
     }
