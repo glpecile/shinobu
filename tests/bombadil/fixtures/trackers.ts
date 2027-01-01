@@ -262,6 +262,9 @@ const serializd: Fixture = ({ url }) => {
     }));
     return { reviews, totalPages: 1 };
   }
+  if (/^\/mobile\/page\/show_v2_part_1\/\d+$/.test(path)) {
+    return { averageRating: 8.4, ratings: [{ rating: 8, ratingCount: 12345 }] };
+  }
   if (path === '/search/upcoming_episodes_v3') {
     const items = range(3).map((i) => ({
       showId: 3000 + i,

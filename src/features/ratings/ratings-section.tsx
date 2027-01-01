@@ -16,6 +16,7 @@ import {
   useSuspenseLetterboxdFilmQuery,
   useSuspenseLetterboxdSlugQuery,
 } from '@/state/queries/letterboxd';
+import { useSuspenseSerializdScoreQuery } from '@/state/queries/serializd';
 import { useSuspenseSimklRatingsQuery } from '@/state/queries/simkl';
 import { useSuspenseWikidataRatingsQuery } from '@/state/queries/wikidata';
 import { useConnectedProviders } from '@/state/session';
@@ -28,6 +29,7 @@ const SOURCE_NAMES: Record<RatingSource, string> = {
   mal: 'MyAnimeList',
   anilist: 'AniList',
   letterboxd: 'Letterboxd',
+  serializd: 'Serializd',
   hardcover: 'Hardcover',
   rottenTomatoes: 'Rotten Tomatoes',
   metacritic: 'Metacritic',
@@ -165,6 +167,17 @@ function LetterboxdScore(props: ChipProps & { url: string; tmdbId: number }) {
   );
 }
 
+function SerializdScore(props: ChipProps & { url: string; tmdbId: number }) {
+  const { data } = useSuspenseSerializdScoreQuery(props.tmdbId);
+  return (
+    <ProviderScore
+      provider={Provider.Serializd}
+      ratings={data == null ? undefined : [data]}
+      {...props}
+    />
+  );
+}
+
 function ProviderRating({
   provider,
   url,
@@ -196,8 +209,10 @@ function ProviderRating({
       break;
     case Provider.Hardcover:
       return <ProviderScore item={item} provider={provider} ratings={item.ratings} url={url} />;
-    case Provider.Trakt:
     case Provider.Serializd:
+      score = tmdb == null ? null : <SerializdScore item={item} tmdbId={tmdb} url={url} />;
+      break;
+    case Provider.Trakt:
       score = null;
   }
   if (score == null) return link;

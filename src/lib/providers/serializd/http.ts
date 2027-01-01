@@ -10,6 +10,7 @@ import {
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
+import { serializdRequestUrl } from './config';
 import type { SerializdDeps } from './deps';
 
 const provider = Provider.Serializd;
@@ -44,7 +45,7 @@ export function serializdHttp(
 
     const response = yield* Effect.tryPromise({
       try: (signal) =>
-        deps.fetch(`${deps.baseUrl}${path}`, {
+        deps.fetch(serializdRequestUrl(deps.baseUrl, path), {
           signal,
           method,
           headers: {
