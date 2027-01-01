@@ -38,7 +38,6 @@ interface ShellProps {
 
 const NoShell = ({ children }: ShellProps) => children;
 
-/** An open sheet that says "Loading…" until its content loads. */
 function PendingShell({ open, onClose, children }: ShellProps) {
   return (
     <Sheet onClose={onClose} open={open}>
@@ -72,10 +71,11 @@ export function lazySheet<Props extends { open: boolean; onClose: () => void }>(
   preloadOnFirstInput(loadContent);
 
   function createChunk() {
-    if (loaded != null) return { Shell: NoShell, Content: loaded };
+    if (loaded != null) return { Shell: NoShell, Content: loaded, failed: false };
     const content = loadContent();
     const pending = new Promise((resolve) => setTimeout(resolve, PENDING_DELAY_MS));
-    return {
+    const chunk = {
+      failed: false,
       Shell: lazy(() =>
         Promise.race([content.then(() => NoShell), pending.then(() => PendingShell)]).then(
           (shell) => ({ default: shell }),
@@ -83,12 +83,16 @@ export function lazySheet<Props extends { open: boolean; onClose: () => void }>(
       ),
       Content: lazy(() => content.then((component) => ({ default: component }))),
     };
+    content.catch(() => (chunk.failed = true));
+    return chunk;
   }
 
   return function LazySheet(props: Props) {
     const { open, onClose } = props;
     const [chunk, setChunk] = useState(() => (open ? createChunk() : null));
-    if (open && chunk == null) setChunk(createChunk());
+    const [wasOpen, setWasOpen] = useState(open);
+    if (open !== wasOpen) setWasOpen(open);
+    if (open && (chunk == null || (!wasOpen && chunk.failed))) setChunk(createChunk());
     if (chunk == null) return null;
     const { Shell, Content } = chunk;
 

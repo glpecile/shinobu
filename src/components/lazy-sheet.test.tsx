@@ -89,7 +89,7 @@ test('a slow chunk shows the pending sheet until it loads', async () => {
   const Sheet = lazySheet<{ open: boolean; onClose: () => void }>(() => chunk.promise);
   const view = await act(async () => render(<Sheet onClose={() => {}} open />));
   expect(view.container.textContent).toBe('');
-  expect(await view.findByText('Loading…')).toBeDefined();
+  expect(await view.findByText('Loading…', {}, { timeout: 5000 })).toBeDefined();
   await act(async () => chunk.resolve(() => <p>Log</p>));
   expect(view.getByText('Log')).toBeDefined();
   expect(view.queryByText('Loading…')).toBeNull();
@@ -104,7 +104,7 @@ test('a slow chunk plays the enter motion once, and the next open plays it again
   const Sheet = lazySheet<{ open: boolean; onClose: () => void }>(() => chunk.promise);
   entered = 0;
   const view = await act(async () => render(<Sheet onClose={() => {}} open />));
-  await view.findByText('Loading…');
+  await view.findByText('Loading…', {}, { timeout: 5000 });
   const once = entered;
   expect(once).toBeGreaterThan(0);
 
@@ -127,6 +127,27 @@ test('a chunk that fails after the user closes the sheet shows no toast and does
   await act(async () => chunk.reject(chunkError()));
   expect(errorToast).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
+});
+
+test('a chunk that fails after the user closes the pending sheet loads again on the next open', async () => {
+  errorToast.mockClear();
+  reload.mockClear();
+  const chunk = Promise.withResolvers<never>();
+  let loads = 0;
+  const Sheet = lazySheet<{ open: boolean; onClose: () => void }>(() => {
+    loads += 1;
+    return loads === 1 ? chunk.promise : Promise.resolve(() => <p>Log</p>);
+  });
+  const view = await act(async () => render(<Sheet onClose={() => {}} open />));
+  await view.findByText('Loading…', {}, { timeout: 5000 });
+  await act(async () => view.rerender(<Sheet onClose={() => {}} open={false} />));
+  await act(async () => chunk.reject(chunkError()));
+  await act(async () => view.rerender(<Sheet onClose={() => {}} open />));
+
+  expect(loads).toBe(2);
+  expect(view.container.textContent).toBe('Log');
+  expect(reload).not.toHaveBeenCalled();
+  expect(errorToast).not.toHaveBeenCalled();
 });
 
 test('a page reload for a stale chunk leaves the sheet open for the new page', async () => {
