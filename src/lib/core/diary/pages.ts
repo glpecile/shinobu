@@ -50,8 +50,10 @@ export interface DiaryPage {
   slices: Partial<Record<ProviderId, DiarySlice>>;
 }
 
-function postureOf(slice: DiarySlice, firstPage: boolean): DiaryPosture {
-  if (slice.error != null && firstPage) return { kind: 'failed', error: slice.error };
+function postureOf(slice: DiarySlice, firstSlice: boolean): DiaryPosture {
+  if (slice.error != null && slice.next === 1 && (!firstSlice || slice.entries.length === 0)) {
+    return { kind: 'failed', error: slice.error };
+  }
   if (slice.next == null) return { kind: 'done' };
   return { kind: 'paging', next: slice.next, error: slice.error };
 }
@@ -59,9 +61,11 @@ function postureOf(slice: DiarySlice, firstPage: boolean): DiaryPosture {
 /**
  * Folds the loaded pages into one state per provider for the merge: every
  * entry fetched so far, and the pagination posture from its latest slice. A
- * provider whose first page threw drops out (`failed`); one whose later page
- * threw keeps its entries and its place in the watermark, so the next advance
- * retries that page instead of exposing a gap.
+ * provider whose first page threw drops out (`failed`). One whose first page
+ * failed in part (Letterboxd with only its RSS logs) gets one retry, then drops
+ * out of the watermark with its entries. One whose later page threw keeps its
+ * entries and its place in the watermark, so the next advance retries that page
+ * instead of exposing a gap.
  */
 export function diaryStates(pages: readonly DiaryPage[]): DiaryProviderState[] {
   const byProvider = new Map<ProviderId, DiaryProviderState>();
@@ -122,25 +126,26 @@ const letterboxdSlice = Effect.fnUntraced(function* (
   env: ShinobuEnv,
   page: number,
 ): Effect.fn.Return<DiarySlice, unknown> {
-  const history = getDiaryPage(env.letterboxd, page).pipe(
+  const none: DiarySlice = { entries: [], next: undefined };
+  const history: Effect.Effect<DiarySlice, unknown> = getDiaryPage(env.letterboxd, page).pipe(
     Effect.map(({ entries, hasNextPage }) => ({
       entries,
       next: hasNextPage ? page + 1 : undefined,
       readTo: entries.at(-1)?.watchedAt,
     })),
+    Effect.catchTag('ProviderNetworkError', (error) =>
+      error.status === 403 ? Effect.succeed(none) : Effect.fail(error),
+    ),
   );
-  const none: DiarySlice = { entries: [], next: undefined };
-  if (page > 1) {
-    return yield* history.pipe(
-      Effect.catchTag('ProviderNetworkError', (error) =>
-        error.status === 403 ? Effect.succeed(none) : Effect.fail(error),
-      ),
-    );
-  }
+  if (page > 1) return yield* history;
   const [recent, first] = yield* Effect.all(
     [
       Effect.result(env.cache.getOrFetch(letterboxdDiaryRead(env))),
-      env.platform === 'web' ? Effect.succeed(none) : Effect.orElseSucceed(history, () => none),
+      env.platform === 'web'
+        ? Effect.succeed(none)
+        : Effect.catch(history, (error) =>
+            Effect.succeed<DiarySlice>({ entries: [], next: page, error: failureMessage(error) }),
+          ),
     ],
     { concurrency: 'unbounded' },
   );

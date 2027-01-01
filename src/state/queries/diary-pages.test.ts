@@ -3,6 +3,7 @@ import { QueryClient } from '@tanstack/react-query';
 
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry } from '@/types/media';
+import { mergeDiaryEntries } from '@/lib/core/diary/merge';
 import { diaryStates, nextDiaryCursor, type DiaryPage } from '@/lib/core/diary/pages';
 
 import { DIARY_QUERY_ROOT, findInDiaryCache } from './diary-pages';
@@ -83,6 +84,35 @@ test('diary paging advances the watermark provider and keeps a failed page retry
     { slices: { anilist: { entries: [], next: 3, readTo: '2026-07-12T00:00:00.000Z' } } },
   ]);
   expect(oldest.readTo).toBe('2026-07-10T00:00:00.000Z');
+});
+
+test('a first page that fails beside its RSS logs gets one retry, then stops holding back the others', () => {
+  const rss = diaryEntry('rss', 'letterboxd', '2026-07-20');
+  const older = diaryEntry('older', 'trakt', '2026-07-01T00:00:00Z');
+  const failed = { entries: [rss], next: 1, error: 'boom' };
+  const first: DiaryPage = {
+    slices: { letterboxd: failed, trakt: { entries: [older], next: 2 } },
+  };
+  const shown = (pages: DiaryPage[]) =>
+    mergeDiaryEntries(diaryStates(pages)).map(({ item }) => item.id);
+
+  expect(diaryStates([first])[0].posture).toEqual({ kind: 'paging', next: 1, error: 'boom' });
+  expect(nextDiaryCursor([first])).toEqual({ letterboxd: 1 });
+
+  const html = diaryEntry('html', 'letterboxd', '2026-06-20');
+  const recovered: DiaryPage[] = [
+    first,
+    { slices: { letterboxd: { entries: [rss, html], next: 2, readTo: '2026-06-20' } } },
+  ];
+  expect(diaryStates(recovered)[0].posture).toEqual({ kind: 'paging', next: 2, error: undefined });
+  expect(shown(recovered)).toEqual(['rss', 'older']);
+
+  for (const again of [failed, { ...failed, entries: [] }]) {
+    const gaveUp: DiaryPage[] = [first, { slices: { letterboxd: again } }];
+    expect(diaryStates(gaveUp)[0].posture).toEqual({ kind: 'failed', error: 'boom' });
+    expect(shown(gaveUp)).toEqual(['rss', 'older']);
+    expect(nextDiaryCursor(gaveUp)).toEqual({ trakt: 2 });
+  }
 });
 
 test('findInDiaryCache takes the first copy in cache order and survives malformed rows', () => {

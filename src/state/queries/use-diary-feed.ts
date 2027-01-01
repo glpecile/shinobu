@@ -127,7 +127,9 @@ export function useDiaryFeedQuery(): DiaryFeedResult {
     withFilmTmdbIds(withShowTmdbIds(merged, tmdbByAniList), tmdbBySlug),
     mangaList,
   );
-  const allFailed = active.length > 0 && states.every((state) => state.posture.kind === 'failed');
+  const allFailed =
+    active.length > 0 &&
+    states.every(({ posture, entries }) => posture.kind === 'failed' && entries.length === 0);
   const errors = states.flatMap(({ provider, posture }) =>
     posture.kind === 'done' || posture.error == null ? [] : [{ provider, message: posture.error }],
   );

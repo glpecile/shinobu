@@ -243,7 +243,22 @@ test('the Letterboxd diary goes past RSS, and a challenge ends it at what was re
     next: 2,
     readTo: '2026-12-01',
   });
-  expect(await read(1, 'android', challenged)).toMatchObject({ ids: ['9'], next: undefined });
+  const blocked = await read(1, 'android', challenged);
+  expect(blocked).toMatchObject({ ids: ['9'], next: undefined });
+  expect(blocked).not.toHaveProperty('error');
+  for (const answer of [
+    () => new Response('', { status: 500 }),
+    () => new Response('', { status: 429 }),
+    () => {
+      throw new TypeError('Network request failed');
+    },
+  ]) {
+    expect(await read(1, 'ios', answer)).toMatchObject({
+      ids: ['9'],
+      next: 1,
+      error: expect.any(String),
+    });
+  }
   expect(await read(1, 'ios', () => new Response(html), 'bad feed')).toMatchObject({
     ids: ['9', '8'],
     next: 2,

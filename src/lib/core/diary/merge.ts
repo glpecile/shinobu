@@ -11,8 +11,9 @@ import type {
   ReadingEvent,
 } from '@/types/media';
 
-/** `failed`: the first page threw, so the provider has no entries. `paging`
- *  keeps the error of a later page that threw, and `next` retries it. */
+/** `failed`: the first page threw, so the provider has no entries, or only the
+ *  ones it read beside that page. `paging` keeps the error of a page that threw,
+ *  and `next` retries it. */
 export type DiaryPosture =
   | { kind: 'failed'; error: string }
   | { kind: 'paging'; next: number; error?: string }

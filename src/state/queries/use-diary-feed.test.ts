@@ -311,3 +311,32 @@ test('diary reads spend no extra request on pagination, an added IMDb id, or a m
     }
   }
 });
+
+test('a failed Letterboxd page 1 keeps the RSS logs on screen with an error, before and after its retry', () => {
+  providers = ['letterboxd'];
+  setProviderSession('letterboxd', { accessToken: '', username: 'first' });
+  const failed = {
+    slices: {
+      letterboxd: { entries: [{ ...entry, provider: 'letterboxd' }], next: 1, error: 'boom' },
+    },
+  };
+  for (const pages of [[failed], [failed, failed]]) {
+    const { client, wrapper } = setup();
+    client.setQueryData(diaryQueryKeys.feed(['letterboxd'], 'first', ''), {
+      pages,
+      pageParams: pages.map(() => ({ letterboxd: 1 })),
+    });
+    const read = renderHook(() => useDiaryFeedQuery(), { wrapper });
+    try {
+      expect(read.result.current).toMatchObject({
+        allFailed: false,
+        entryCount: 1,
+        hasNextPage: pages.length === 1,
+        errors: [{ provider: 'letterboxd', message: 'boom' }],
+      });
+    } finally {
+      read.unmount();
+      client.clear();
+    }
+  }
+});
