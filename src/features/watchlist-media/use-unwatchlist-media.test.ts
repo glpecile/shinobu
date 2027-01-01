@@ -133,7 +133,7 @@ describe('runWatchlistRemove — the write follows `sources` (R35, KTD-5)', () =
       client,
       entryFor(series(), ['trakt']),
       CONNECTED,
-      [],
+      [{ provider: 'serializd', message: '502' }],
       {},
       fakeDeps(),
     );

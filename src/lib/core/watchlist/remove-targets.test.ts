@@ -97,10 +97,22 @@ describe('hasWatchlistReadLeg — who can prove absence (R35)', () => {
 
 describe('splitWatchlistRemoveTargets — writes follow `sources` (R35)', () => {
   test('writes only to sources, marks unread legs unknown, and skips proven-absent ones silently', () => {
-    const show = splitWatchlistRemoveTargets(series(), ['trakt'], CONNECTED, 'ios', []);
+    const show = splitWatchlistRemoveTargets(series(), ['trakt'], CONNECTED, 'ios', [
+      { provider: 'serializd', message: '502' },
+    ]);
     expect(show.targets).toEqual(['trakt']);
     expect(show.manual).toEqual([]);
     expect(show.unknown).toEqual(['serializd']);
+
+    const held = splitWatchlistRemoveTargets(
+      series(),
+      ['trakt', 'serializd'],
+      CONNECTED,
+      'ios',
+      [],
+    );
+    expect(held.targets).toEqual(['trakt', 'serializd']);
+    expect(held.unknown).toEqual([]);
 
     const absent = splitWatchlistRemoveTargets(film(), ['trakt'], CONNECTED, 'ios', []);
     expect(absent.targets).toEqual(['trakt']);
@@ -149,7 +161,9 @@ describe('shouldOfferWatchlistAdd — R12 as amended for /watchlist', () => {
     const both = ['trakt', 'letterboxd'] as ProviderId[];
     expect(shouldOfferWatchlistAdd(entryFor(film(), both), both, 'ios')).toBe(false);
     expect(shouldOfferWatchlistAdd(entryFor(film(), ['letterboxd']), both, 'ios')).toBe(true);
-    expect(shouldOfferWatchlistAdd(entryFor(series(), ['trakt']), CONNECTED, 'ios')).toBe(false);
+    const held = entryFor(series(), ['trakt', 'serializd']);
+    expect(shouldOfferWatchlistAdd(held, CONNECTED, 'ios')).toBe(false);
+    expect(shouldOfferWatchlistAdd(entryFor(series(), ['trakt']), CONNECTED, 'ios')).toBe(true);
 
     const traktOnly = entryFor(film(), ['trakt']);
     expect(shouldOfferWatchlistAdd(traktOnly, both, 'ios')).toBe(true);

@@ -10,7 +10,7 @@ import { decodeSerializdJson, serializdHttp } from './http';
 
 const Username = Schema.String.check(Schema.isPattern(/^(?!.*\.\.)[A-Za-z0-9_.-]{1,100}$/));
 export const Id = Schema.Int.check(Schema.isGreaterThan(0));
-const WatchedPage = Schema.Struct({
+const ShowsPage = Schema.Struct({
   items: Schema.Array(
     Schema.Struct({
       showId: Id,
@@ -54,11 +54,25 @@ export const readShowPages = Effect.fnUntraced(function* <
   return [first, ...rest];
 });
 
+function showItem(show: (typeof ShowsPage.Type)['items'][number]): NormalizedMediaItem {
+  return {
+    id: `serializd-${show.showId}`,
+    title: show.showName,
+    coverImage: show.bannerImage ? `https://image.tmdb.org/t/p/w342${show.bannerImage}` : '',
+    type: 'TV',
+    // The snapshot records seasons, not an episode count.
+    currentProgress: 0,
+    progressUnit: 'episode',
+    lastUpdated: show.dateAdded,
+    externalIds: { tmdb: show.showId },
+  };
+}
+
 /** One shared snapshot: Serializd retired per-show progress, so membership needs every page. */
 export const getSerializdWatchedShows = Effect.fn('serializd.getWatchedShows')(function* (
   deps: SerializdDeps,
 ) {
-  const pages = yield* readShowPages(deps, 'watchedpage_v2', WatchedPage);
+  const pages = yield* readShowPages(deps, 'watchedpage_v2', ShowsPage);
   const items: SerializdWatchedShow[] = [];
   for (const result of pages) {
     for (const show of result.items) {
@@ -66,19 +80,29 @@ export const getSerializdWatchedShows = Effect.fn('serializd.getWatchedShows')(f
       items.push({
         watchedSeasons: new Set(show.seasonIds).size,
         totalSeasons: show.numSeasons,
-        item: {
-          id: `serializd-${show.showId}`,
-          title: show.showName,
-          coverImage: show.bannerImage ? `https://image.tmdb.org/t/p/w342${show.bannerImage}` : '',
-          type: 'TV',
-          // The snapshot records seasons, not an episode count.
-          currentProgress: 0,
-          progressUnit: 'episode',
-          lastUpdated: show.dateAdded,
-          externalIds: { tmdb: show.showId },
-        },
+        item: showItem(show),
       });
     }
   }
   return items;
+});
+
+export interface SerializdWatchlistShow {
+  /** `lastUpdated` is when the show was added. */
+  item: NormalizedMediaItem;
+  /** The seasons on the watchlist. A removal names them. */
+  seasonIds: readonly number[];
+}
+
+/** Every show on the user's watchlist, newest first. */
+export const getSerializdWatchlist = Effect.fn('serializd.getWatchlist')(function* (
+  deps: SerializdDeps,
+) {
+  const pages = yield* readShowPages(deps, 'watchlistpage_v2', ShowsPage);
+  return pages.flatMap((page) =>
+    page.items.map((show): SerializdWatchlistShow => ({
+      item: showItem(show),
+      seasonIds: show.seasonIds,
+    })),
+  );
 });

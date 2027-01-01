@@ -139,6 +139,7 @@ interface Scenario {
   /** `/sync/all-items?status=plantowatch` — bucket doesn't matter to the leg. */
   simkl?: Array<{ item: NormalizedMediaItem; addedToWatchlistAt?: string }>;
   hardcover?: HardcoverLibraryEntry[];
+  serializd?: Array<{ item: NormalizedMediaItem; seasonIds: number[] }>;
   failing?: Array<'trakt' | 'anilist' | 'letterboxd' | 'simkl'>;
 }
 
@@ -161,6 +162,7 @@ function fakeClient(scenario: Scenario) {
       return { shows: scenario.simkl ?? [], movies: [], anime: [] };
     }
     if (root === 'hardcover' && kind === 'library') return scenario.hardcover ?? [];
+    if (root === 'serializd' && kind === 'watchlist') return scenario.serializd ?? [];
     throw new Error(`unexpected query: ${queryKey.join('/')}`);
   };
   const fetchInfiniteQuery = async ({ queryKey }: { queryKey: readonly unknown[] }) => {
@@ -181,7 +183,7 @@ function fakeClient(scenario: Scenario) {
 test('each watchlist leg stamps its source in one read, and only readable providers contribute', async () => {
   expect(watchlistReadProviders(['trakt'])).toEqual(['trakt']);
   expect(watchlistReadProviders(['anilist'])).toEqual(['anilist']);
-  expect(watchlistReadProviders(['serializd'])).toEqual([]);
+  expect(watchlistReadProviders(['serializd'])).toEqual(['serializd']);
 
   const trakt = fakeClient({ trakt: [traktFilm(1, 'Heat', '2026-07-01T00:00:00.000Z')] });
   const traktInputs = await fetchWatchlistInputs(trakt.client, ['trakt']);
@@ -194,6 +196,16 @@ test('each watchlist leg stamps its source in one read, and only readable provid
   ]);
   expect(traktInputs.errors).toEqual([]);
   expect(trakt.requested).toEqual(['trakt/watchlist/all/added/desc']);
+
+  const show = {
+    ...film('serializd-1396', 'Breaking Bad', 2008),
+    type: 'TV' as const,
+    lastUpdated: '2026-10-27T13:11:59Z',
+  };
+  const serializd = fakeClient({ serializd: [{ item: show, seasonIds: [3572] }] });
+  expect((await fetchWatchlistInputs(serializd.client, ['serializd'])).inputs).toEqual([
+    { item: show, source: 'serializd', addedAt: '2026-10-27T13:11:59Z' },
+  ]);
 
   const anilist = fakeClient({
     anime: [plannedAnime(1), { ...plannedAnime(2), status: 'CURRENT' }],

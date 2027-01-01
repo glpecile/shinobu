@@ -10,6 +10,7 @@ import { decodeSerializdJson, serializdHttp } from './http';
 import { isYearBasedSeason, resolveSeasonId } from './season-id';
 import { getSerializdShow } from './show';
 import { resumeOnSerializd } from './tracking';
+import { getSerializdWatchlist } from './watched';
 
 export interface SerializdLogOptions {
   /** Single episode watch. Mutually exclusive with `episodes`. */
@@ -203,6 +204,32 @@ export function addToSerializdWatchlist(
     yield* serializdHttp(deps, serializdRoutes.updateWatchlist.request(), {
       auth: true,
       body: { show_id: tmdbId, season_ids: seasonIds },
+    });
+    return { status: 'ok' } satisfies ProviderWriteResult;
+  });
+}
+
+/**
+ * Removes the seasons that a fresh read of the watchlist returns for the show.
+ * Watched seasons and diary entries stay.
+ */
+export function removeFromSerializdWatchlist(
+  deps: SerializdDeps,
+  item: NormalizedMediaItem,
+): Effect.Effect<ProviderWriteResult, ProviderError> {
+  const tmdbId = item.externalIds.tmdb;
+  if (tmdbId == null) {
+    return Effect.succeed(
+      skip(`"${item.title}" has no TMDB id — Serializd needs it as the join key`),
+    );
+  }
+  return Effect.gen(function* () {
+    const shows = yield* getSerializdWatchlist(deps);
+    const listed = shows.find((show) => show.item.externalIds.tmdb === tmdbId);
+    if (listed == null) return skip('was not on your watchlist');
+    yield* serializdHttp(deps, serializdRoutes.removeWatchlist.request(), {
+      auth: true,
+      body: { show_id: tmdbId, season_ids: listed.seasonIds, async: false },
     });
     return { status: 'ok' } satisfies ProviderWriteResult;
   });

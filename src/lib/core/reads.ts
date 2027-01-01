@@ -30,6 +30,7 @@ import {
 } from '@/lib/providers/serializd/tracking';
 import {
   getSerializdWatchedShows,
+  getSerializdWatchlist,
   type SerializdWatchedShow,
 } from '@/lib/providers/serializd/watched';
 import type { SimklLibrary, SimklWatchStatus } from '@/lib/providers/simkl/normalize';
@@ -336,6 +337,14 @@ export function serializdWatchedShowsRead(env: ProviderDeps, username: string | 
     run: () => getSerializdWatchedShows(serializdFor(env, username)),
     staleMs: 5 * 60_000,
     retry: false as const,
+  };
+}
+
+export function serializdWatchlistRead(env: ProviderDeps, username: string | null) {
+  return {
+    key: serializdQueryKeys.watchlist(username ?? ''),
+    run: () => getSerializdWatchlist(serializdFor(env, username)),
+    staleMs: LIBRARY_STALE_MS,
   };
 }
 

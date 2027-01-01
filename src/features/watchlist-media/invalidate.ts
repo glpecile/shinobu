@@ -7,11 +7,13 @@ import { anilistMediaKind } from '@/lib/providers/routing';
 import { anilistQueryKeys } from '@/state/queries/anilist';
 import { hardcoverQueryKeys } from '@/state/queries/hardcover';
 import { letterboxdQueryKeys } from '@/state/queries/letterboxd';
+import { serializdQueryKeys } from '@/state/queries/serializd';
 import { simklQueryKeys } from '@/state/queries/simkl';
 import { traktQueryKeys } from '@/state/queries/trakt';
 import { upNextQueryKeys } from '@/state/queries/up-next';
 import { watchlistQueryKeys } from '@/state/queries/watchlist';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
+import { getSerializdUsername } from '@/state/session/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
 
 export function invalidateAfterWatchlist(
@@ -46,6 +48,12 @@ export function invalidateAfterWatchlist(
       queryClient.invalidateQueries({
         queryKey: letterboxdQueryKeys.watchlistPages(username),
       });
+    }
+  }
+  if (succeeded.includes(Provider.Serializd)) {
+    const username = getSerializdUsername();
+    if (username != null) {
+      queryClient.invalidateQueries({ queryKey: serializdQueryKeys.watchlist(username) });
     }
   }
   if (succeeded.includes(Provider.Simkl)) {
