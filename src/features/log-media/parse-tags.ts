@@ -63,3 +63,19 @@ export function filterTagSuggestions(suggestions: readonly string[], fragment: s
   }
   return [...prefix, ...contains];
 }
+
+/** The trackers' tags by total use, folding case, then the recent tags they do not have. */
+export function mergeTagSuggestions(
+  used: readonly { name: string; count: number }[],
+  recentTags: readonly string[],
+): string[] {
+  const tags = new Map<string, { name: string; count: number }>();
+  for (const { name, count } of used) {
+    const key = name.toLowerCase();
+    if (key === '') continue;
+    const known = tags.get(key);
+    tags.set(key, { name: known?.name ?? name, count: (known?.count ?? 0) + count });
+  }
+  const merged = [...tags.values()].toSorted((a, b) => b.count - a.count).map(({ name }) => name);
+  return [...merged, ...recentTags.filter((tag) => tag !== '' && !tags.has(tag.toLowerCase()))];
+}

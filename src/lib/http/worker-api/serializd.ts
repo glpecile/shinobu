@@ -85,6 +85,10 @@ export const serializdRoutes = {
     `/user/${USER}/diary`,
     ['page'],
   ),
+  userTags: read(
+    (username: string) => `/user/${encodeURIComponent(username)}/tags`,
+    `/user/${USER}/tags`,
+  ),
   userLists: read(
     (username: string, kind: 'created' | 'liked', page: number) => {
       const list =

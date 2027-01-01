@@ -37,6 +37,7 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
     ['/api/serializd/show/1396', 'GET'],
     ['/api/serializd/show/1396/season/0', 'GET'],
     ['/api/serializd/user/gian/diary?page=3', 'GET'],
+    ['/api/serializd/user/gian/tags', 'GET'],
     ['/api/serializd/user/gian/lists?sort_by=date_created_desc&page=2', 'GET'],
     ['/api/serializd/user/gian.b_c-d/liked_lists?sort_by=liked_on_desc&page=1', 'GET'],
     ['/api/serializd/user/gian/watchedpage_v2/2?sort_by=date_added_desc', 'GET'],
