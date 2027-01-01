@@ -152,6 +152,15 @@ jobs:
               "dist/shinobu-v${{ steps.version.outputs.value }}-$abi${{ steps.signing.outputs.suffix }}.apk"
           done
 
+      - name: Check that each ABI has the same native libraries
+        run: |
+          libs() { unzip -Z1 "$1" "lib/$2/*" | cut -d/ -f3 | sort; }
+          universal=$(ls dist/*-universal*.apk)
+          arm64=$(ls dist/*-arm64-v8a*.apk)
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            diff <(libs "$arm64" arm64-v8a) <(libs "$universal" "$abi") || { echo "::error::$abi libraries differ"; exit 1; }
+          done
+
       - name: Upload dry-run artifacts
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
