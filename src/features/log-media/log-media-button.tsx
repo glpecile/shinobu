@@ -214,7 +214,10 @@ function LogWatchButton({
     : isAnimeSeries
       ? nextEpisodeAired
         ? null
-        : unairedEpisodeLabel(`Episode ${nextEpisode}`, episodeData?.firstAired)
+        : unairedEpisodeLabel(
+            `Episode ${nextEpisode}`,
+            unmapped ? simklDate.data : episodeData?.firstAired,
+          )
       : isManga
         ? !mangaProgressKnown && anilistEntry.isError
           ? 'Couldn’t load your progress'

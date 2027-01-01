@@ -1,4 +1,5 @@
 import type { LogMediaResult, ProviderWriteOutcome } from '@/lib/core/log/fan-out';
+import type { ProviderId } from '@/lib/providers/types';
 import { isCleanWriteReport } from '@/features/write-sheet/is-clean-report';
 
 import type { CatchUpEpisode } from './queue';
@@ -8,7 +9,41 @@ export type LedgerOutcome =
   | { status: 'done'; result: LogMediaResult }
   | { status: 'error'; message: string };
 
-export type LedgerRow = LedgerOutcome & { episode: CatchUpEpisode };
+export type LedgerRow = LedgerOutcome & {
+  episode: CatchUpEpisode;
+  /** The trackers that the last log of this episode was sent to. */
+  sentTo: readonly ProviderId[];
+  /** The trackers that an earlier log of this episode reached. */
+  reached: readonly ProviderId[];
+};
+
+function reachedBy(row: LedgerRow): ProviderId[] {
+  const outcomes = row.status === 'done' ? row.result.outcomes : [];
+  const landed = outcomes.filter(
+    (outcome) =>
+      outcome.status === 'ok' ||
+      outcome.status === 'queued' ||
+      (outcome.status === 'skipped' && outcome.reason == null),
+  );
+  return [...new Set([...row.reached, ...landed.map(({ provider }) => provider)])];
+}
+
+/** The row that replaces `previous`. Pass `sentTo` when a new log starts, not when it ends. */
+export function nextRow(
+  previous: LedgerRow | undefined,
+  episode: CatchUpEpisode,
+  outcome: LedgerOutcome,
+  sentTo?: readonly ProviderId[],
+): LedgerRow {
+  if (sentTo != null)
+    return { episode, sentTo, reached: previous == null ? [] : reachedBy(previous), ...outcome };
+  return {
+    episode,
+    sentTo: previous?.sentTo ?? [],
+    reached: previous?.reached ?? [],
+    ...outcome,
+  };
+}
 
 /**
  * The ledger without the skips that a later log of the chain saves. `ahead` lists the
@@ -24,10 +59,7 @@ export function withoutSavedLater(
       season == null && number === outcome.savedWith;
     const saver = ledger.find(({ episode }) => isSaver(episode));
     if (saver == null) return ahead.some(isSaver);
-    return (
-      saver.status !== 'done' ||
-      saver.result.outcomes.some(({ provider }) => provider === outcome.provider)
-    );
+    return [...saver.sentTo, ...saver.reached].includes(outcome.provider);
   };
   return ledger.map((row) =>
     row.status === 'done'

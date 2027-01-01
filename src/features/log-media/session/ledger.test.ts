@@ -2,10 +2,19 @@ import { expect, test } from 'bun:test';
 
 import type { ProviderWriteOutcome } from '@/lib/core/log/fan-out';
 
-import { uncoveredSkip, isCleanRow, withoutSavedLater, type LedgerRow } from './ledger';
+import {
+  isCleanRow,
+  nextRow,
+  uncoveredSkip,
+  withoutSavedLater,
+  type LedgerOutcome,
+  type LedgerRow,
+} from './ledger';
 
 const done = (number: number, ...outcomes: ProviderWriteOutcome[]): LedgerRow => ({
   episode: { number },
+  sentTo: outcomes.map(({ provider }) => provider),
+  reached: [],
   status: 'done',
   result: {
     outcomes,
@@ -56,6 +65,38 @@ test('a failed episode 2 is the only problem, and other skips stay', () => {
 test('closing after a settled part reports only a missing final log', () => {
   const first = done(1, saved, note);
   expect(uncoveredSkip([first])).toMatchObject(first);
-  expect(uncoveredSkip([first, { episode: { number: 2 }, status: 'pending' }])).toBeUndefined();
+  const second = { episode: { number: 2 }, reached: [], status: 'pending' } as const;
+  expect(uncoveredSkip([first, { ...second, sentTo: ['anilist', 'simkl'] }])).toBeUndefined();
+  expect(uncoveredSkip([first, { ...second, sentTo: ['anilist'] }])).toMatchObject(first);
   expect(uncoveredSkip([done(1, saved)])).toBeUndefined();
+});
+
+const simklSaved = { provider: 'simkl', status: 'ok' } as const;
+const simklFailed = { provider: 'simkl', status: 'error', message: 'down' } as const;
+const anilistFailed = { provider: 'anilist', status: 'error', message: 'down' } as const;
+
+/** Episode 2 after each log ends, in order. `null` is a log to AniList that throws. */
+function logged(...logs: (ProviderWriteOutcome[] | null)[]): LedgerRow | undefined {
+  let row: LedgerRow | undefined;
+  for (const outcomes of logs) {
+    const { sentTo, reached: _, episode, ...end } = done(2, ...(outcomes ?? [saved]));
+    const outcome: LedgerOutcome = outcomes == null ? { status: 'error', message: 'down' } : end;
+    row = nextRow(nextRow(row, episode, { status: 'pending' }, sentTo), episode, outcome);
+  }
+  return row;
+}
+const withSkip = (...logs: Parameters<typeof logged>) =>
+  clean([done(1, saved, note), logged(...logs)!]);
+
+test('a tracker that an earlier log of episode 2 reached keeps the skip covered', () => {
+  const first = [anilistFailed, simklSaved];
+  expect(withSkip(first, [saved])).toEqual([true, true]);
+  expect(withSkip(first, null, [saved])).toEqual([true, true]);
+  expect(withSkip(first, [anilistFailed, simklFailed], [saved])).toEqual([true, true]);
+});
+
+test('a tracker that no log of episode 2 reached does not cover the skip', () => {
+  const unmatched = { provider: 'simkl', status: 'skipped', reason: 'no match' } as const;
+  expect(withSkip([simklFailed], [saved])).toEqual([false, true]);
+  expect(withSkip([anilistFailed, unmatched], [saved])).toEqual([false, true]);
 });
