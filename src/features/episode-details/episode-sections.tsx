@@ -13,6 +13,7 @@ import { MetaLine } from '@/components/meta-line';
 import { MorphText } from '@/components/morph-text';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
 import { ProviderIcon } from '@/components/provider-icon';
+import { ScrolledTitle } from '@/components/scrolled-title';
 import { Skeleton } from '@/components/skeleton';
 import { SuspenseSection } from '@/components/suspense-section';
 import { Tooltip } from '@/components/tooltip';
@@ -84,7 +85,7 @@ export function EpisodeHeading({
         {episodeCode(season, number)} ·{' '}
         <Text onPress={goToSeries}>{showTitle}</Text>
       </Eyebrow>
-      <View aria-level={1} className="mt-1" role="heading">
+      <ScrolledTitle.Anchor className="mt-1">
         <Link
           asChild
           href={series as Href}
@@ -108,7 +109,7 @@ export function EpisodeHeading({
             {episode.title}
           </Text>
         </Link>
-      </View>
+      </ScrolledTitle.Anchor>
       <MetaLine
         align={align}
         className="mt-1.5"
