@@ -1,0 +1,11 @@
+// Builds the universal and arm64-v8a APKs in one Gradle run, plus one APK per other ABI: ./gradlew -I <this file> :app:assembleRelease
+allprojects {
+  pluginManager.withPlugin('com.android.application') {
+    android.splits.abi {
+      enable true
+      reset()
+      include(*findProperty('reactNativeArchitectures').split(','))
+      universalApk true
+    }
+  }
+}

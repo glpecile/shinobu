@@ -51,8 +51,8 @@ gh run list --workflow release.yml --branch vX.Y.Z --json databaseId,status
 gh run watch <id> --exit-status
 ```
 
-The run can take a few seconds to appear. A warm run takes about 13 minutes and
-a cold one about 38, so watch in the background with a long timeout. On
+The run can take a few seconds to appear. Allow about 10 minutes for a warm
+run and 40 for a cold one. Watch in the background with a long timeout. On
 failure, report the step from `gh run view <id> --log-failed` and stop. Don't
 retag or delete the release.
 
