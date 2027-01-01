@@ -3,8 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Sheet } from '@/components/sheet';
-import { LogSheetContent } from '@/features/log-media/session/catch-up-log-sheet';
+import { LogRequestSheet } from '@/features/log-media/session';
 import { useCatchUpControls, useQuickLogBusy } from '@/features/log-media/session/state';
 import { anilistEpisodeNumberForAniDb } from '@/lib/providers/mapping/anizip';
 import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
@@ -260,9 +259,7 @@ function LogWatchButton({
   return (
     <View className="mb-3">
       {initialOpen && (
-        <Sheet onClose={closeHandoff} open={handoffOpen && canLog}>
-          <LogSheetContent onClose={closeHandoff} open={handoffOpen && canLog} request={request} />
-        </Sheet>
+        <LogRequestSheet onClose={closeHandoff} open={handoffOpen && canLog} request={request} />
       )}
       <Button
         variant="log"

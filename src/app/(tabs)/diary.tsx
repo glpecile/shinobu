@@ -10,7 +10,7 @@ import Head from '@/components/head';
 import { OfflineBanner } from '@/components/offline-banner';
 import { homeHeaderClassName, homeHeaderTitleSize } from '@/components/screen-header-spacing';
 import { SectionEnter, useArrivalHistory } from '@/components/section-enter';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { DiaryList, DiaryListSkeleton } from '@/features/diary/diary-list';
 import { DiaryWelcome } from '@/features/diary/diary-welcome';

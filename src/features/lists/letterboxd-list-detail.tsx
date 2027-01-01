@@ -7,7 +7,7 @@ import Head from '@/components/head';
 import { LoadMoreFooter } from '@/components/load-more-footer';
 import { Skeleton } from '@/components/skeleton';
 import { WallSkeleton } from '@/features/anime-seasons/wall-skeleton';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { MediaLayout } from '@/features/media-layout/media-layout';
 import { MediaSortControl, SortingLoadedNotice } from '@/features/media-layout/media-sort-control';

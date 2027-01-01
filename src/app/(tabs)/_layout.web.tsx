@@ -1,5 +1,8 @@
 import { Navigator } from 'expo-router';
 import { View } from 'react-native';
+import { preloadOnFirstInput } from '@/components/lazy-sheet';
+
+preloadOnFirstInput(() => import('@/app/details/[provider]/[id]'));
 
 // Key on navigator route state rather than usePathname() so pushing a root detail route doesn't remount the tab.
 function TabPage() {

@@ -8,7 +8,7 @@ import { useFloatingBackButtonClearance } from '@/components/floating-back-butto
 import { FloatingShareButton } from '@/components/floating-share-button';
 import { ScrolledTitle } from '@/components/scrolled-title';
 import { ZoomableImage } from '@/components/zoomable-image';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { CopyTitle } from '@/features/copy-title/copy-title';
 import { CreditTimeline } from '@/features/credit-timeline/credit-timeline';

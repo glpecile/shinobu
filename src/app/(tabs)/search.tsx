@@ -35,7 +35,7 @@ import { SearchField } from '@/components/search-field';
 import { Poster } from '@/components/poster';
 import { SuspenseSection } from '@/components/suspense-section';
 import { WatchedMark } from '@/components/watched-mark';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import {
   AnimeMoviesRow,

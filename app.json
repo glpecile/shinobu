@@ -3,7 +3,8 @@
     "scheme": "shinobu",
     "userInterfaceStyle": "automatic",
     "experiments": {
-      "reactCompiler": true
+      "reactCompiler": true,
+      "chunking": { "mode": "granular" }
     },
     "orientation": "default",
     "icon": "./assets/images/icon.png",

@@ -2,87 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
-import { Sheet } from '@/components/sheet';
 import { Tooltip } from '@/components/tooltip';
-import { AddToListPicker, useCanAddToList } from '@/features/lists/add-to-list-picker';
-import { TrackingStatusPicker } from '@/features/tracking-status/tracking-status-picker';
-import { useTrackingState } from '@/features/tracking-status/use-tracking-state';
-import { useWriteTargetsSplit } from '@/features/watchlist-media/targets';
-import { WriteSheet } from '@/features/write-sheet/write-sheet';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
-import type { TrackingStatus } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
-
-function useMoreActions(item: NormalizedMediaItem) {
-  const list = useCanAddToList(item);
-  const targets = useWriteTargetsSplit(item, 'tracking');
-  const { movable } = useTrackingState(targets.item, targets.writable);
-  return { list, movable, tracking: movable.paused.length > 0 || movable.dropped.length > 0 };
-}
-
-export function MoreActions({
-  item,
-  onBack,
-  onClose,
-}: {
-  item: NormalizedMediaItem;
-  onBack: () => void;
-  onClose: () => void;
-}) {
-  const { list, movable } = useMoreActions(item);
-  const [step, setStep] = useState<'menu' | 'list' | TrackingStatus>('menu');
-  const toMenu = () => setStep('menu');
-  switch (step) {
-    case 'list':
-      return <AddToListPicker item={item} onBack={toMenu} onClose={onClose} />;
-    case 'paused':
-    case 'dropped':
-      return (
-        <TrackingStatusPicker
-          item={item}
-          key={step}
-          onCancel={toMenu}
-          onCleanClose={onClose}
-          status={step}
-        />
-      );
-    case 'menu':
-      return (
-        <WriteSheet.Step key="menu">
-          <WriteSheet.Header onClose={onBack}>
-            <WriteSheet.Title>{item.title}</WriteSheet.Title>
-          </WriteSheet.Header>
-          <View className="mt-4 gap-2">
-            {list && (
-              <Button
-                icon={<Button.Icon name="add" />}
-                label="Add to list"
-                onPress={() => setStep('list')}
-                variant="quiet"
-              />
-            )}
-            {movable.paused.length > 0 && (
-              <Button
-                icon={<Button.Icon name="pause" />}
-                label="Pause tracking"
-                onPress={() => setStep('paused')}
-                variant="quiet"
-              />
-            )}
-            {movable.dropped.length > 0 && (
-              <Button
-                icon={<Button.Icon name="close-circle-outline" />}
-                label="Drop"
-                onPress={() => setStep('dropped')}
-                variant="quiet"
-              />
-            )}
-          </View>
-        </WriteSheet.Step>
-      );
-  }
-}
+import { MoreActionsSheet } from './more-actions-sheet';
+import { useMoreActions } from './use-more-actions';
 
 export function MoreActionsCapsule({
   item,
@@ -132,15 +57,14 @@ export function MoreActionsCapsule({
           </Button.Capsule>
         </View>
       )}
-      {onOpen == null && (
-        <Sheet onClose={close} open={open}>
-          {opened != null &&
-            (opened.mode === 'more' ? (
-              <MoreActions item={item} key={opened.session} onBack={close} onClose={close} />
-            ) : (
-              <AddToListPicker item={item} key={opened.session} onClose={close} />
-            ))}
-        </Sheet>
+      {opened != null && (
+        <MoreActionsSheet
+          item={item}
+          key={opened.session}
+          mode={opened.mode}
+          onClose={close}
+          open={open}
+        />
       )}
     </>
   );

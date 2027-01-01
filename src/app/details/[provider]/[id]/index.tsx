@@ -30,7 +30,7 @@ import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { StatTile } from '@/components/stat-tile';
 import { ZoomableImage } from '@/components/zoomable-image';
 import { AnimeSeasonsSection } from '@/features/anime-seasons/anime-seasons-section';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { MoreActionsCapsule } from '@/features/card-actions/more-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { alternateTitles, CopyTitle } from '@/features/copy-title/copy-title';

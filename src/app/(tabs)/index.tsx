@@ -20,7 +20,7 @@ import { ConnectTrackerButton } from '@/components/connect-tracker-button';
 import { COPY_STAGGER, HeroEnter, HeroProviders } from '@/components/hero-enter';
 import { OfflineBanner } from '@/components/offline-banner';
 import { SuspenseSection } from '@/components/suspense-section';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import {
   ContinueReadingRow,

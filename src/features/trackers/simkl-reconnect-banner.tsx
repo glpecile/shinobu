@@ -2,8 +2,8 @@ import { Text, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { FieldError } from '@/components/field-error';
-import { useSimklConnect } from '@/components/connect-simkl-button';
 import { ProviderIcon } from '@/components/provider-icon';
+import { useSimklConnect } from '@/components/use-simkl-connect';
 import { cn } from '@/lib/cn';
 import { usePushRoute } from '@/lib/navigation';
 import { Provider } from '@/lib/providers/types';

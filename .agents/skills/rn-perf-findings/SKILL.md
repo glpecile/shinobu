@@ -50,6 +50,9 @@ in #573. Read them with `git show d7abc240^:<path>`.
 - Make sure that a warmup sends its request. One warmup never reached the transport because its prefetch key was missing. (#310)
 - Prefetch Up Next when the app comes to the foreground. Because of `staleTime`, a quick app switch sends no request. (#37)
 - Serve WOFF2 font subsets and preload them in the static HTML. Web fonts went from 1.51 MB to 349 KB. (#358)
+- On web, put a sheet in its own chunk with `lazySheet` (`src/components/lazy-sheet.tsx`), and keep `experiments.chunking` on `granular`. In the default mode, code that two chunks share goes into `__common`, and every page loads it. Home JS went from 1,353 to 1,170 KB gzip, and details from 1,346 to 1,304 KB. Measure each route: with no lazy sheets, details got bigger than in the default mode. (#690)
+- On web, the splash waits for each font in `src/lib/fonts/index.web.ts`. List only the faces that the first screen shows. (#690)
+- Measure web load with a limit on the server side that sends by the browser's `priority` header. DevTools throttling splits the bandwidth equally, so it makes many small chunks look slow. (#690)
 
 ## Cache snapshot writes
 
