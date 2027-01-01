@@ -66,7 +66,7 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
     );
     expect(res.status).toBe(200);
     expect(upstream.captured.map(({ url }) => url)).toEqual([
-      `https://serializd.onrender.com/api/${path.slice('/api/serializd/'.length)}`,
+      `https://serializddesktop.onrender.com/api/${path.slice('/api/serializd/'.length)}`,
     ]);
   }
   const page = capturingUpstream(Response.json({ ok: true }));
@@ -75,7 +75,7 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
     page.fetch,
   );
   expect(page.captured[0]?.url).toBe(
-    'https://serializd.onrender.com/mobile/page/show_v2_part_1/1396',
+    'https://serializddesktop.onrender.com/mobile/page/show_v2_part_1/1396',
   );
 
   for (const { path, method } of [
@@ -90,7 +90,7 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
       upstream.fetch,
     );
     expect(response.status).toBe(200);
-    expect(upstream.captured[0]?.url).toBe(`https://serializd.onrender.com/api${path}`);
+    expect(upstream.captured[0]?.url).toBe(`https://serializddesktop.onrender.com/api${path}`);
     expect(upstream.captured[0]?.init?.method).toBe(method);
   }
 

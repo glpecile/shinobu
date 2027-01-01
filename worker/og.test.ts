@@ -767,7 +767,7 @@ test('Simkl, Letterboxd, episode, person and Serializd list cards resolve from t
             `${TMDB_IMAGE}/b6.jpg`,
           ],
         });
-        expect(String(calls[0][0])).toBe('https://serializd.onrender.com/api/list/1');
+        expect(String(calls[0][0])).toBe('https://serializddesktop.onrender.com/api/list/1');
         expect(await resolveCard({ kind: 'serializdList', id: '2' }, {})).toEqual({
           title: 'One',
           eyebrow: 'Serializd list · 1 show · by gian',
