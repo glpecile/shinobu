@@ -255,11 +255,7 @@ const LETTERBOXD_DEFAULT_PERSON_ROLE = 'actor';
  * content at all (a CJK-only name), which the caller turns into "no link"
  * rather than a URL with an empty segment.
  *
- * Strips `\p{Mn}` (combining marks left by NFD), *not* `\p{Diacritic}` as
- * `pick-movie-match.ts` does: the Diacritic property also covers standalone
- * punctuation like U+00B7 MIDDLE DOT, which deleting would fuse "WALL·E" into
- * "walle" instead of separating it. Here the separator must survive to become
- * a hyphen.
+ * Strips only combining marks: a middle dot becomes a hyphen ("WALL·E" → "wall-e").
  */
 export function letterboxdPersonSlug(name: string): string {
   return name
