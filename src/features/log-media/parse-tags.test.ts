@@ -5,6 +5,7 @@ import {
   committedTags,
   filterTagSuggestions,
   isTagSelected,
+  mergeTagSuggestions,
   parseTags,
   pinSelectedTags,
   toggleTag,
@@ -76,4 +77,21 @@ test('pinSelectedTags pins field tags first, once each, in field order', () => {
   expect(pinSelectedTags(pool, 'rewatch, ')[0]).toBe('rewatch');
   expect(pinSelectedTags(pool, 'rewatch, ')).toHaveLength(pool.length + 1);
   expect(pinSelectedTags(['Netflix'], 'netflix, ')).toEqual(['Netflix']);
+});
+
+test('suggestions add up the trackers, fold case, and put unused recent tags last', () => {
+  const letterboxd = [
+    { name: 'Cinema', count: 5 },
+    { name: 'home', count: 3 },
+  ];
+  const serializd = [
+    { name: 'HOME', count: 4 },
+    { name: 'couch', count: 6 },
+  ];
+  expect(mergeTagSuggestions([...letterboxd, ...serializd], ['Couch', 'new'])).toEqual([
+    'home',
+    'couch',
+    'Cinema',
+    'new',
+  ]);
 });

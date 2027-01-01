@@ -21,9 +21,12 @@ import {
 } from '@/lib/providers/serializd/lists';
 import { getSerializdDiary } from '@/lib/providers/serializd/diary';
 import { getSerializdScore } from '@/lib/providers/serializd/score';
+import { getSerializdUserTags } from '@/lib/providers/serializd/tags';
 import { getSerializdReviewTags } from '@/lib/providers/serializd/writes';
 import { loginToSerializd, validateAuthToken } from '@/lib/providers/serializd/auth';
 import type { SerializdSession } from '@/lib/providers/serializd/deps';
+import { Provider } from '@/lib/providers/types';
+import { useConnectedProviders } from '@/state/session';
 import { getSerializdUsername } from '@/state/session/serializd';
 import { serializdTrackingState } from '@/lib/providers/serializd/tracking';
 import {
@@ -188,5 +191,25 @@ export function useSerializdReviewTagsQuery(reviewId: number | null) {
       Effect.runPromise(getSerializdReviewTags(serializdDeps(), reviewId ?? 0), { signal }),
     enabled: reviewId != null,
     staleTime: 0,
+  });
+}
+
+const TAGS_STALE_MS = 6 * 60 * 60_000;
+const TAGS_GC_MS = 24 * 60 * 60_000;
+
+/** The member's own tags, for the log sheet's suggestions. A failed read suggests nothing. */
+export function useSerializdTagsQuery() {
+  const connected = useConnectedProviders();
+  const username = connected.includes(Provider.Serializd) ? (getSerializdUsername() ?? '') : '';
+  return useQuery({
+    queryKey: serializdQueryKeys.tags(username),
+    queryFn: ({ signal }) =>
+      Effect.runPromise(
+        getSerializdUserTags(serializdDeps(username)).pipe(Effect.orElseSucceed(() => [])),
+        { signal },
+      ),
+    enabled: username !== '',
+    staleTime: TAGS_STALE_MS,
+    gcTime: TAGS_GC_MS,
   });
 }

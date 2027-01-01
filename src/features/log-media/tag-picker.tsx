@@ -9,14 +9,15 @@ import { Skeleton } from '@/components/skeleton';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { DURATION, EASE_OUT } from '@/lib/motion';
-import type { LetterboxdTag } from '@/lib/providers/letterboxd/tags';
 import { useThemeColor } from '@/lib/theme-color';
 import { useRecentTags } from '@/state/prefs/recent-tags';
 import { useLetterboxdTagsQuery } from '@/state/queries/letterboxd';
+import { useSerializdTagsQuery } from '@/state/queries/serializd';
 import {
   activeTagFragment,
   filterTagSuggestions,
   isTagSelected,
+  mergeTagSuggestions,
   pinSelectedTags,
   toggleTag,
 } from './parse-tags';
@@ -37,23 +38,6 @@ function measureKey(suggestions: readonly string[]): string {
 function useFilterFragment(fragment: string): string {
   const deferred = useDeferredValue(fragment);
   return fragment === '' ? '' : deferred;
-}
-
-function mergeTagSuggestions(
-  letterboxdTags: readonly LetterboxdTag[],
-  recentTags: readonly string[],
-): string[] {
-  const merged: string[] = [];
-  const seen = new Set<string>();
-
-  for (const tag of [...letterboxdTags.map(({ name }) => name), ...recentTags]) {
-    const key = tag.toLowerCase();
-    if (tag === '' || seen.has(key)) continue;
-    seen.add(key);
-    merged.push(tag);
-  }
-
-  return merged;
 }
 
 const SKELETON_WIDTHS = ['w-16', 'w-10', 'w-20', 'w-14'] as const;
@@ -145,6 +129,7 @@ export function TagPicker({
   onChange: (next: string) => void;
 }) {
   const letterboxdTags = useLetterboxdTagsQuery();
+  const serializdTags = useSerializdTagsQuery();
   const recentTags = useRecentTags();
   const [openedWith] = useState(value);
   const [expanded, setExpanded] = useState(false);
@@ -153,7 +138,10 @@ export function TagPicker({
 
   const fragment = useFilterFragment(activeTagFragment(value));
   const pool = pinSelectedTags(
-    mergeTagSuggestions(letterboxdTags.data ?? [], recentTags),
+    mergeTagSuggestions(
+      [...(letterboxdTags.data ?? []), ...(serializdTags.data ?? [])],
+      recentTags,
+    ),
     openedWith,
   ).slice(0, MAX_SUGGESTIONS);
   const suggestions = filterTagSuggestions(pool, fragment);
@@ -174,7 +162,8 @@ export function TagPicker({
     setRowHeight((current) => (Math.abs(height - current) > ROW_EPSILON ? height : current));
   }
 
-  const loading = suggestions.length === 0 && letterboxdTags.isFetching;
+  const loading =
+    suggestions.length === 0 && (letterboxdTags.isFetching || serializdTags.isFetching);
 
   if (suggestions.length === 0 && !loading) return null;
 

@@ -155,6 +155,7 @@ export const serializdQueryKeys = {
     [...serializdQueryKeys.listRoot(), username, id] as const,
   upcoming: (username: string) => [...serializdQueryKeys.all, 'upcoming', username] as const,
   diaryHead: (username: string) => [...serializdQueryKeys.all, 'diary-head', username] as const,
+  tags: (username: string) => [...serializdQueryKeys.all, 'tags', username] as const,
   score: (tmdbId: number) => [...serializdQueryKeys.all, 'score', tmdbId] as const,
   seasonId: (tmdbId: number, season: number) =>
     [...serializdQueryKeys.all, 'season-id', tmdbId, season] as const,
