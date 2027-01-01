@@ -12,6 +12,7 @@ import {
 import { placeInLayout } from '@/lib/providers/mapping/season-layout';
 
 import {
+  simklCombinedRelease,
   simklNumbersFromOne,
   simklNumbersMatchSchedule,
   type SimklEpisodeRow,
@@ -31,6 +32,7 @@ interface Cour extends AniListEpisodeSchedule {
   zipIds?: import('@/lib/providers/mapping/anizip').AniZipIds | null;
   simklIds?: import('@/types/media').NormalizedMediaItem['externalIds'];
   simklEpisodes?: readonly SimklEpisodeRow[];
+  soleMinutes?: number;
   episodes: number | null;
   prequel: { id: number; episodes: number } | 'none' | null;
   later: number[];
@@ -90,9 +92,11 @@ mock.module('@/lib/core/mapping', () => ({
   cachedSeasonLayout: () => Effect.succeed(world.layout),
   cachedSimklNumbersMatchAniList: (_c: unknown, anilistId: number, numbers: readonly number[]) => {
     const c = courOf(anilistId);
+    if (c?.simklIds?.anilist !== anilistId) return Effect.succeed(false);
+    const rows = c.simklEpisodes ?? [];
+    const lastEpisode = simklCombinedRelease(rows, c, c.soleMinutes ?? null);
     return Effect.succeed(
-      c?.simklIds?.anilist === anilistId &&
-        simklNumbersMatchSchedule(c.simklEpisodes ?? [], c, numbers),
+      lastEpisode != null ? { lastEpisode } : simklNumbersMatchSchedule(rows, c, numbers),
     );
   },
   cachedAniListPrequel: (_c: unknown, anilistId: number) =>
@@ -725,5 +729,42 @@ describe('R5: airing entries without ani.zip episode rows', () => {
         expect(result.simklEntryEpisodes).toEqual([expected]);
       }
     }
+  });
+});
+
+describe('R6: a release that Simkl lists as one episode', () => {
+  test('195448 saves Simkl episode 1 with its last episode and says so before that', async () => {
+    const cour: Cour = {
+      anilist: 195448,
+      mal: 61968,
+      simkl: 2829492,
+      simklIds: { simkl: 2829492, anilist: 195448, mal: 61968 },
+      simklEpisodes: [{ type: 'episode', episode: 1, date: '2026-12-31T00:00:00+09:00' }],
+      soleMinutes: 50,
+      episodes: 2,
+      duration: 24,
+      airing: [
+        { episode: 1, airingAt: 1798718400 },
+        { episode: 2, airingAt: 1798720200 },
+      ],
+      prequel: null,
+      later: [],
+      zipEpisodes: {},
+    };
+    const franchise: Franchise = { name: 'Karen Ogre', tmdb: 46195, layout: [], cours: [cour] };
+    const log = (entryEpisodes: number[]) =>
+      plan(franchise, { item: animeItem(cour), entryEpisodes }, ['anilist', 'simkl']);
+
+    for (const batch of [[2], [1, 2]]) {
+      const out = await log(batch);
+      expect([...out.mappingSkips]).toEqual([]);
+      expect(out.variables.entryEpisodes).toEqual(batch);
+      expect(out.simklEntryEpisodes).toEqual([1]);
+    }
+    const first = await log([1]);
+    expect([...first.mappingSkips]).toEqual([
+      ['simkl', 'Simkl has this release as one episode. Log episode 2 to save it there'],
+    ]);
+    expect(first.variables.entryEpisodes).toEqual([1]);
   });
 });

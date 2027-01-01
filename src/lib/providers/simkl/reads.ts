@@ -366,3 +366,24 @@ export function simklNumbersMatchSchedule(
     schedule.airing.every(({ episode }) => sameEpisodeByDate(rows, schedule, episode) !== false)
   );
 }
+
+/**
+ * The last AniList episode of a same-day release that Simkl lists as one episode, or null.
+ * `soleMinutes` is the length of that one episode on AniDB.
+ */
+export function simklCombinedRelease(
+  rows: readonly SimklEpisodeRow[],
+  { airing, episodes, duration }: AniListEpisodeSchedule,
+  soleMinutes: number | null,
+): number | null {
+  const regular = rows.filter((row) => row.type === 'episode');
+  if (regular.length !== 1 || regular[0].episode !== 1) return null;
+  if (airing.length < 2 || airing.length !== episodes) return null;
+  if (duration == null || soleMinutes == null) return null;
+  if (soleMinutes < duration * (episodes - 0.5)) return null;
+  const times = airing.map(({ airingAt }) => airingAt * 1000);
+  const first = Math.min(...times);
+  const sameDay = Math.max(...times) - first <= 12 * HOUR_MS;
+  const onDate = Math.abs(Date.parse(regular[0].date ?? '') - first) <= 36 * HOUR_MS;
+  return sameDay && onDate ? episodes : null;
+}

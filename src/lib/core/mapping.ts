@@ -6,6 +6,7 @@ import { getEpisodeSchedule } from '@/lib/providers/anilist/episodes';
 import {
   fetchAniZipEpisodeMap,
   fetchAniZipIds,
+  fetchAniZipSoleEpisodeMinutes,
   type AniZipEpisodeMap,
   type AniZipEpisodeMapping,
   type AniZipIds,
@@ -29,6 +30,7 @@ import {
   getSimklAnimeEpisodes,
   getSimklItem,
   lookupByExternalId as lookupSimklByExternalId,
+  simklCombinedRelease,
   simklNumbersMatchSchedule,
   type SimklLookupParams,
 } from '@/lib/providers/simkl/reads';
@@ -631,13 +633,14 @@ export const cachedSimklAnimeIds = Effect.fnUntraced(function* (
 
 /**
  * Whether Simkl's own record for the AniList entry gives these episodes the
- * numbers AniList does. False on any miss.
+ * numbers AniList does. False on any miss. `lastEpisode` is set for a release
+ * that Simkl lists as one episode and AniList splits.
  */
 export const cachedSimklNumbersMatchAniList = Effect.fnUntraced(function* (
   env: ShinobuEnv,
   anilistId: number,
   entryNumbers: readonly number[],
-): Effect.fn.Return<boolean, unknown> {
+): Effect.fn.Return<boolean | { lastEpisode: number }, unknown> {
   const ids = yield* cachedSimklAnimeIds(env, { anilist: anilistId });
   const simklId = ids?.anilist === anilistId ? ids.simkl : undefined;
   if (simklId == null) return false;
@@ -654,9 +657,19 @@ export const cachedSimklNumbersMatchAniList = Effect.fnUntraced(function* (
     ],
     { concurrency: 'unbounded' },
   );
-  return (
-    rows != null && schedule != null && simklNumbersMatchSchedule(rows, schedule, entryNumbers)
-  );
+  if (rows == null || schedule == null) return false;
+  if (rows.filter((row) => row.type === 'episode').length === 1 && schedule.airing.length > 1) {
+    const minutes = yield* orNull(
+      env.cache.getOrFetch({
+        key: mappingQueryKeys.anizipSoleMinutes(anilistId),
+        run: () => fromPromise(() => fetchAniZipSoleEpisodeMinutes(env.http, { anilistId })),
+        ...EPISODE_MAP,
+      }),
+    );
+    const lastEpisode = simklCombinedRelease(rows, schedule, minutes);
+    if (lastEpisode != null) return { lastEpisode };
+  }
+  return simklNumbersMatchSchedule(rows, schedule, entryNumbers);
 });
 
 /** A Simkl record with every id it links. Needs no Simkl session. */

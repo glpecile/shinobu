@@ -96,6 +96,8 @@ export type AniZipEpisodes = Record<
       episodeNumber?: number | null;
       absoluteEpisodeNumber?: number | null;
       airDate?: string | null;
+      /** Minutes. */
+      length?: number | null;
     }
   | null
   | undefined
@@ -146,6 +148,16 @@ export async function fetchAniZipEpisodes(fetch: HttpFetch, lookup: AniZipLookup
   if (!response.ok) throw new Error(`ani.zip episodes ${response.status}`);
   const body = (await response.json()) as AniZipEpisodesResponse;
   return body.episodes ?? null;
+}
+
+/** The minutes of an entry that ani.zip lists as one regular episode, or null. */
+export async function fetchAniZipSoleEpisodeMinutes(
+  fetch: HttpFetch,
+  lookup: AniZipLookup,
+): Promise<number | null> {
+  const episodes = (await fetchAniZipEpisodes(fetch, lookup)) ?? {};
+  const regular = Object.keys(episodes).filter((key) => /^[1-9]\d*$/.test(key));
+  return regular.length === 1 ? (episodes[regular[0]]?.length ?? null) : null;
 }
 
 const DAY_MS = 86_400_000;

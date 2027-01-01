@@ -348,13 +348,14 @@ const resolveLogPlan = Effect.fnUntraced(function* (
     { concurrency: 'unbounded' },
   );
   const verifiedMap = own != null && own !== 'unverified' && own.size > 0 ? own : null;
-  const simklAligned =
+  const simklMatch =
     verifiedMap == null &&
     own !== 'unverified' &&
     anilistId != null &&
     crossEntryDomains &&
     (yield* cachedSimklNumbersMatchAniList(env, anilistId, entryInput));
-  const knownMap = verifiedMap ?? (simklAligned ? new Map() : null);
+  const knownMap = verifiedMap ?? (simklMatch === true ? new Map() : null);
+  const combined = typeof simklMatch === 'object' ? simklMatch : null;
   const entrySkip = 'ani.zip could not verify episode alignment for this entry';
   if (legacySimklReplay && (verifiedMap == null || isShiftedMap(verifiedMap))) {
     for (const provider of targets) mappingSkips.set(provider, entrySkip);
@@ -369,15 +370,26 @@ const resolveLogPlan = Effect.fnUntraced(function* (
   const anilistEntry = remappedAniList === 'missing' ? null : (remappedAniList ?? entryInput);
   const simklEntry = simklOrigin
     ? entryInput
-    : crossEntryDomains
-      ? knownMap == null
-        ? 'missing'
-        : anidbEntryNumbers(knownMap, entryInput)
-      : null;
+    : combined != null
+      ? entryInput.includes(combined.lastEpisode)
+        ? [1]
+        : 'missing'
+      : crossEntryDomains
+        ? knownMap == null
+          ? 'missing'
+          : anidbEntryNumbers(knownMap, entryInput)
+        : null;
   if (anilistEntry == null && targets.includes(Provider.AniList)) {
     mappingSkips.set(Provider.AniList, entrySkip);
   }
-  if (simklEntry === 'missing') mappingSkips.set(Provider.Simkl, entrySkip);
+  if (simklEntry === 'missing') {
+    mappingSkips.set(
+      Provider.Simkl,
+      combined == null
+        ? entrySkip
+        : `Simkl has this release as one episode. Log episode ${combined.lastEpisode} to save it there`,
+    );
+  }
 
   const episodeMapping =
     canonicalTargets.length > 0 && anilistEntry != null
