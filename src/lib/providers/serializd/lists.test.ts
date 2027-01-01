@@ -368,6 +368,34 @@ test('delete and like post the list id with the bearer, and a like is read back'
   expect(signedOut.calls).toEqual([]);
 });
 
+test('a failed delete counts as done only when the list is gone', async () => {
+  const offline = () => Promise.reject(new Error('connection lost'));
+  const status = (code: number) => () => Promise.resolve(Response.json({}, { status: code }));
+  const run = (remove: () => Promise<Response>, read: () => Promise<Response>) => {
+    const calls: string[] = [];
+    const fetch: SerializdDeps['fetch'] = (url, init) => {
+      calls.push(`${init?.method} ${String(url)}`);
+      return init?.method === 'POST' ? remove() : read();
+    };
+    return { calls, effect: deleteSerializdList({ ...deps({}), fetch }, '42') };
+  };
+
+  for (const remove of [status(500), offline]) {
+    const { calls, effect } = run(remove, status(404));
+    await Effect.runPromise(effect);
+    expect(calls).toEqual(['POST https://api.test/list/delete', 'GET https://api.test/list/42']);
+  }
+  for (const read of [status(200), status(500), status(401), offline])
+    expect(await failure(run(status(500), read).effect)).toMatchObject({
+      _tag: 'ProviderNetworkError',
+      status: 500,
+    });
+
+  const refused = run(status(401), status(404));
+  expect((await failure(refused.effect))._tag).toBe('ProviderAuthError');
+  expect(refused.calls).toHaveLength(1);
+});
+
 describe('createSerializdList', () => {
   test('posts the trimmed editor payload with the bearer, then confirms the new list is ours', async () => {
     const item = (await Effect.runPromise(getSerializdList(deps(list), '42'))).entries[0].item;
