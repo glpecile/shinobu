@@ -282,6 +282,17 @@ const serializd: Fixture = ({ url }) => {
     }));
     return { items };
   }
+  if (/^\/user\/[^/]+\/watchlistpage_v2\/\d+$/.test(path)) {
+    const items = range(4).map((i) => ({
+      showId: 3000 + i,
+      showName: title(i),
+      seasonIds: [6000 + i],
+      dateAdded: ago(i),
+      bannerImage: null,
+      numSeasons: 1,
+    }));
+    return { items, totalPages: 1 };
+  }
   if (/^\/user\/[^/]+\/[a-z_]+_page(?:_v2)?\/\d+$/.test(path)) return { items: [], totalPages: 0 };
   return undefined;
 };

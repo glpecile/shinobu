@@ -15,6 +15,7 @@ import { getSerializdList, getSerializdListsPage } from '@/lib/providers/seriali
 import { getSerializdScore } from '@/lib/providers/serializd/score';
 import { getSerializdUserTags } from '@/lib/providers/serializd/tags';
 import { getSerializdUpcoming } from '@/lib/providers/serializd/upcoming';
+import { getSerializdWatchlist } from '@/lib/providers/serializd/watched';
 import { getAllItems } from '@/lib/providers/simkl/reads';
 import type { ProviderSession } from '@/types/session';
 
@@ -93,6 +94,7 @@ test('tracker fixtures answer every Simkl, AniList, Letterboxd, Serializd and Ha
   expect((await run(getSerializdList(serializd, '701'))).entries.length).toBeGreaterThan(10);
   expect((await run(getSerializdDiary(serializd, { page: 1 }))).entries.length).toBeGreaterThan(5);
   expect((await run(getSerializdUpcoming(serializd))).length).toBeGreaterThan(1);
+  expect(await run(getSerializdWatchlist(serializd))).toHaveLength(4);
   expect(await run(getSerializdUserTags(serializd))).toEqual([{ name: 'couch', count: 4 }]);
   expect(await run(getSerializdScore(serializd, 3000))).toMatchObject({ value: 4.2, scale: 5 });
 
