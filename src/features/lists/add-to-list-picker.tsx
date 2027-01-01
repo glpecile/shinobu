@@ -22,7 +22,10 @@ import { routes } from '@/lib/routes';
 import { useThemeColor } from '@/lib/theme-color';
 import { useSuspenseHardcoverListMembershipQuery } from '@/state/queries/hardcover';
 import type { ListEditTarget } from '@/state/queries/list-membership';
-import { useSuspenseLetterboxdListsQuery } from '@/state/queries/letterboxd';
+import {
+  isLetterboxdChallenged,
+  useSuspenseLetterboxdListsQuery,
+} from '@/state/queries/letterboxd';
 import { useSuspenseSerializdListsQuery } from '@/state/queries/serializd';
 import { useConnectedProviders, useHardcoverListsGranted } from '@/state/session';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
@@ -133,11 +136,7 @@ function ListRows({
                 onSelect(list, entryId);
               }}
             >
-              <Poster
-                recyclingKey={list.id}
-                size="sm"
-                uri={list.previews[0]?.coverImage ?? ''}
-              />
+              <Poster recyclingKey={list.id} size="sm" uri={list.previews[0]?.coverImage ?? ''} />
               <View className="flex-1 min-w-0">
                 <Text className="text-foreground font-sans-semibold text-sm" numberOfLines={2}>
                   {list.title}
@@ -191,6 +190,7 @@ function LetterboxdListRows({ username, onSelect, onCreate }: PickerProps) {
   if (pages.data == null)
     return (
       <ListsLoadError
+        blocked={isLetterboxdChallenged(pages.error)}
         index
         onRetry={() => pages.refetch()}
         provider={Provider.Letterboxd}

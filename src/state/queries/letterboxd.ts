@@ -70,12 +70,13 @@ export function useLetterboxdPosterQuery(uri: string | null, failed: boolean) {
   });
 }
 
-function retryListRead(failureCount: number, error: Error) {
-  return (
-    failureCount < 1 &&
-    isRetryable(error) &&
-    !(error instanceof ProviderNetworkError && [403, 502].includes(error.status ?? 0))
-  );
+/** Cloudflare challenged the read: a 403 from Letterboxd, or a 502 from the web relay. */
+export function isLetterboxdChallenged(error: Error | null): boolean {
+  return error instanceof ProviderNetworkError && [403, 502].includes(error.status ?? 0);
+}
+
+function retryPublicRead(failureCount: number, error: Error) {
+  return failureCount < 1 && isRetryable(error) && !isLetterboxdChallenged(error);
 }
 
 /** Rails and View all share pages; only the full screen requests successors. */
@@ -91,7 +92,7 @@ function letterboxdListsOptions(username: string, kind: LetterboxdListKind) {
     getNextPageParam: (lastPage, _pages, lastPageParam) =>
       lastPage.hasNextPage && lastPageParam < 9999 ? lastPageParam + 1 : undefined,
     staleTime: 15 * 60_000,
-    retry: retryListRead,
+    retry: retryPublicRead,
     retryOnMount: false,
   });
 }
@@ -121,7 +122,7 @@ export function useSuspenseLetterboxdListFilmsQuery(owner: string, slug: string)
     getNextPageParam: (lastPage, _pages, lastPageParam) =>
       lastPage.hasNextPage && lastPageParam < 9999 ? lastPageParam + 1 : undefined,
     staleTime: 15 * 60_000,
-    retry: retryListRead,
+    retry: retryPublicRead,
     retryOnMount: false,
     throwOnError: false,
   });
@@ -235,9 +236,8 @@ const TAGS_GC_MS = 24 * 60 * 60_000;
  * on web the read runs through the Worker proxy's third allowlist rule
  * (plan 0018 contract unchanged — `worker/api/letterboxd-proxy.ts`).
  *
- * Suggestions are an enhancement, never a dependency: a failed or unparseable
- * read resolves to `[]` at this boundary (no chips) rather than surfacing an
- * error the sheet would have to render.
+ * Suggestions are an enhancement, never a dependency: a failed read stays in
+ * the query, and the picker says so only when it has no other tag to show.
  */
 export function useLetterboxdTagsQuery() {
   const connected = useConnectedProviders();
@@ -249,13 +249,13 @@ export function useLetterboxdTagsQuery() {
   return useQuery({
     queryKey: letterboxdQueryKeys.tags(username),
     queryFn: ({ signal }): Promise<LetterboxdTag[]> =>
-      Effect.runPromise(
-        getUserTags(letterboxdDeps()).pipe(Effect.catch(() => Effect.succeed([]))),
-        { signal },
-      ),
+      Effect.runPromise(getUserTags(letterboxdDeps()), { signal }),
     enabled: username !== '',
     staleTime: TAGS_STALE_MS,
     gcTime: TAGS_GC_MS,
+    retry: retryPublicRead,
+    retryOnMount: false,
+    throwOnError: false,
   });
 }
 

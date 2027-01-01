@@ -9,16 +9,20 @@ import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { ViewAllLink } from '@/components/view-all-link';
 import { usePushRoute } from '@/lib/navigation';
 import type { HardcoverListKind } from '@/lib/providers/hardcover/lists';
-import type { LetterboxdListKind } from '@/lib/providers/letterboxd/lists';
+import { letterboxdListsUrl, type LetterboxdListKind } from '@/lib/providers/letterboxd/lists';
 import type { SerializdListKind } from '@/lib/providers/serializd/lists';
 import { Provider } from '@/lib/providers/types';
 import { routes } from '@/lib/routes';
 import { useSuspenseHardcoverListsQuery } from '@/state/queries/hardcover';
-import { useSuspenseLetterboxdListsQuery } from '@/state/queries/letterboxd';
+import {
+  isLetterboxdChallenged,
+  useSuspenseLetterboxdListsQuery,
+} from '@/state/queries/letterboxd';
 import { useSuspenseSerializdListsQuery } from '@/state/queries/serializd';
 import { useHiddenLists, visibleByIds } from '@/state/prefs/hidden-items';
 import { useHardcoverListsPrompt } from './hardcover-lists-prompt';
 import { LIST_CARD_TEXT_HEIGHT, ListCard, NewListCard } from './list-card';
+import { LetterboxdBlockedNote } from './letterboxd-blocked';
 import { ListSheet, useListSheet } from './list-sheet';
 import {
   hardcoverListSummary,
@@ -88,6 +92,23 @@ export function LetterboxdListsRow({
   kind: LetterboxdListKind;
 }) {
   const pages = useSuspenseLetterboxdListsQuery(username, kind);
+  const url = letterboxdListsUrl(username, kind);
+  if (pages.data == null && isLetterboxdChallenged(pages.error) && url != null) {
+    return (
+      <CollapsibleSection
+        collapseKey={listsCollapseKey(Provider.Letterboxd, kind)}
+        leading={<ProviderIcon id={Provider.Letterboxd} size={16} />}
+        title={listsTitle(kind)}
+      >
+        <View className="px-4">
+          <LetterboxdBlockedNote
+            pages={kind === 'liked' ? 'your liked lists' : 'your lists'}
+            url={url}
+          />
+        </View>
+      </CollapsibleSection>
+    );
+  }
   return (
     <ListsRail
       indexHref={routes.letterboxdLists(kind)}

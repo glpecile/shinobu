@@ -3,7 +3,10 @@ import { type LetterboxdListKind } from '@/lib/providers/letterboxd/lists';
 import { type SerializdListKind } from '@/lib/providers/serializd/lists';
 import { Provider } from '@/lib/providers/types';
 import { useSuspenseHardcoverListsQuery } from '@/state/queries/hardcover';
-import { useSuspenseLetterboxdListsQuery } from '@/state/queries/letterboxd';
+import {
+  isLetterboxdChallenged,
+  useSuspenseLetterboxdListsQuery,
+} from '@/state/queries/letterboxd';
 import { useSuspenseSerializdListsQuery } from '@/state/queries/serializd';
 import { ListsIndex } from './lists-grid';
 import { ListsLoadError } from './lists-page';
@@ -22,6 +25,7 @@ export function LetterboxdListsIndex({
   if (pages.data == null)
     return (
       <ListsLoadError
+        blocked={isLetterboxdChallenged(pages.error)}
         index
         onRetry={() => pages.refetch()}
         provider={Provider.Letterboxd}

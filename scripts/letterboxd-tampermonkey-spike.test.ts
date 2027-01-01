@@ -50,6 +50,10 @@ test('keeps unsupported old-script writes blocked and detects installed-script c
     expect(hasLetterboxdUserscript('list-membership')).toBe(true);
     expect(hasLetterboxdUserscript('list-create')).toBe(true);
     expect(hasLetterboxdUserscript('edit')).toBe(true);
+    expect(hasLetterboxdUserscript('read')).toBe(true);
+    app.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '12');
+    expect(hasLetterboxdUserscript('edit')).toBe(true);
+    expect(hasLetterboxdUserscript('read')).toBe(false);
     app.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '11');
     expect(hasLetterboxdUserscript('list-rename')).toBe(true);
     expect(hasLetterboxdUserscript('edit')).toBe(false);
@@ -98,7 +102,7 @@ test('attaches on a localhost dev port only after the trust-localhost opt-in', a
     expect(stored['shinobu-trust-localhost']).toBe(true);
     expect(reloaded).toBe(true);
     await run({ getValue: async () => true }, page);
-    expect(dev.document.documentElement.getAttribute('data-shinobu-letterboxd-bridge')).toBe('12');
+    expect(dev.document.documentElement.getAttribute('data-shinobu-letterboxd-bridge')).toBe('13');
   } finally {
     dev.close();
   }
@@ -910,4 +914,66 @@ test('refuses an edit with a malformed viewing id before opening a tab', async (
   expect((await response).body).toContain('Invalid Shinobu write request');
   expect(opened).toBe(false);
   app.close();
+});
+
+test('a read returns an allowed public page without cookies and refuses every other address', async () => {
+  const app = new Window({ url: 'https://shinobu.glpecile.xyz/' });
+  const requests: Record<string, unknown>[] = [];
+  const posted: { id: string; response: { status: number; body: string } }[] = [];
+  let receive!: (event: unknown) => Promise<void>;
+  const page = {
+    location: app.location,
+    document: app.document,
+    addEventListener: (_type: string, listener: typeof receive) => {
+      receive = listener;
+    },
+    postMessage: (message: (typeof posted)[number]) => posted.push(message),
+  };
+  const GM = {
+    xmlHttpRequest: (details: {
+      url: string;
+      onload: (result: object) => void;
+      onerror: () => void;
+    }) => {
+      requests.push(details);
+      if (details.url.endsWith('/tags/')) details.onerror();
+      else details.onload({ status: 200, responseText: '<html>lists</html>' });
+    },
+  };
+  const read = async (path: unknown, index: number) => {
+    await receive({
+      source: page,
+      origin: app.location.origin,
+      data: {
+        type: 'shinobu-letterboxd-read',
+        id: id.slice(0, -1) + index,
+        request: { path },
+      },
+    });
+    return posted.at(-1)?.response;
+  };
+  try {
+    await run(GM, page);
+    for (const [index, path] of ['/gian/lists/', '/gian/likes/lists/page/2/'].entries())
+      expect(await read(path, index)).toEqual({ status: 200, body: '<html>lists</html>' });
+    expect(requests[0]).toMatchObject({
+      method: 'GET',
+      url: 'https://letterboxd.com/gian/lists/',
+      anonymous: true,
+    });
+    expect(await read('/gian/tags/', 2)).toMatchObject({ status: 0 });
+    expect(requests).toHaveLength(3);
+    const refused = [
+      '/settings/',
+      '//evil.test/lists/',
+      '/gian/lists/../../settings/',
+      '/a@evil.test/tags/',
+      null,
+    ];
+    for (const [index, path] of refused.entries())
+      expect(await read(path, index + 3)).toMatchObject({ status: 0 });
+    expect(requests).toHaveLength(3);
+  } finally {
+    app.close();
+  }
 });

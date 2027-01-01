@@ -1,0 +1,50 @@
+import { Text, View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { installLetterboxdScript, letterboxdScriptHint } from '@/lib/install-letterboxd-script';
+import {
+  useLetterboxdUserscript,
+  useLetterboxdUserscriptUntrusted,
+} from '@/lib/providers/letterboxd/userscript-bridge';
+import { Provider } from '@/lib/providers/types';
+import { ProviderListLink } from './list-header';
+
+/** What to say when Cloudflare challenges the read of `pages`, such as "your tags". */
+export function useLetterboxdBlocked(pages: string) {
+  const hasScript = useLetterboxdUserscript('read');
+  const untrusted = useLetterboxdUserscriptUntrusted();
+  const needsScript = process.env.EXPO_OS === 'web' && !hasScript;
+  return {
+    body: `Letterboxd blocks ${pages} here. ${
+      needsScript
+        ? letterboxdScriptHint(untrusted, 'see them')
+        : 'Open them on Letterboxd, or try again later.'
+    }`,
+    canInstall: needsScript && !untrusted,
+  };
+}
+
+export function InstallScriptButton({ size }: { size?: 'sm' }) {
+  return (
+    <Button
+      icon={<Button.Icon name="open-outline" />}
+      label="Install Letterboxd script"
+      onPress={installLetterboxdScript}
+      size={size}
+      variant="quiet"
+    />
+  );
+}
+
+export function LetterboxdBlockedNote({ pages, url }: { pages: string; url: string }) {
+  const { body, canInstall } = useLetterboxdBlocked(pages);
+  return (
+    <View className="gap-3 items-start">
+      <Text className="text-muted font-sans text-sm">{body}</Text>
+      <View className="flex-row flex-wrap gap-2">
+        {canInstall && <InstallScriptButton size="sm" />}
+        <ProviderListLink provider={Provider.Letterboxd} size="sm" url={url} />
+      </View>
+    </View>
+  );
+}

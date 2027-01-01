@@ -30,10 +30,13 @@ export function hasLetterboxdUserscript(
     | 'list-membership'
     | 'list-create'
     | 'list-rename'
-    | 'edit' = 'log',
+    | 'edit'
+    | 'read' = 'log',
 ): boolean {
   const version =
     typeof document !== 'undefined' ? document.documentElement.getAttribute(READY_ATTRIBUTE) : null;
+  if (version === '13') return true;
+  if (capability === 'read') return false;
   if (version === '12') return true;
   if (capability === 'edit') return false;
   if (version === '11') return true;
@@ -76,7 +79,8 @@ export function useLetterboxdUserscript(
     | 'list-membership'
     | 'list-create'
     | 'list-rename'
-    | 'edit' = 'log',
+    | 'edit'
+    | 'read' = 'log',
 ): boolean {
   return useSyncExternalStore(subscribe, () => hasLetterboxdUserscript(capability), serverSnapshot);
 }
@@ -127,10 +131,19 @@ export function getLetterboxdUserscriptListLikeFetch(
     : undefined;
 }
 
+const MAX_RECEIPT_LENGTH = 8192;
+const MAX_PAGE_LENGTH = 2 * 1024 * 1024;
+
 function sendRequest(
   username: string,
   capability:
-    'log' | 'watchlist' | 'list-like' | 'list-membership' | 'list-create' | 'list-rename' | 'edit',
+    | 'log'
+    | 'watchlist'
+    | 'list-like'
+    | 'list-membership'
+    | 'list-create'
+    | 'list-rename'
+    | 'edit',
   request:
     | LetterboxdEditWebRequest
     | LetterboxdListCreateRequest
@@ -139,6 +152,39 @@ function sendRequest(
     | LetterboxdWebRequest
     | LetterboxdWatchlistWebRequest
     | LetterboxdListLikeWebRequest,
+): Promise<LetterboxdWebResponse> {
+  return postToScript(
+    capability,
+    { ...request, username },
+    {
+      maxLength: MAX_RECEIPT_LENGTH,
+      timeoutMessage:
+        'Letterboxd userscript timed out. Check Letterboxd before retrying; the write may have succeeded.',
+    },
+  );
+}
+
+/** The public pages that Letterboxd answers with a challenge when the Worker asks. */
+const SCRIPT_PAGE =
+  /^\/[A-Za-z0-9_-]{1,39}\/(?:lists\/(?:page\/\d+\/)?|likes\/lists\/page\/\d+\/|tags\/)$/;
+
+/** Reads a public page with the script, or answers undefined when the script cannot read it. */
+export function readWithLetterboxdUserscript(path: string): Promise<Response> | undefined {
+  if (!SCRIPT_PAGE.test(path) || !hasLetterboxdUserscript('read')) return undefined;
+  return postToScript(
+    'read',
+    { path },
+    { maxLength: MAX_PAGE_LENGTH, timeoutMessage: 'Letterboxd userscript timed out.' },
+  ).then(({ status, body }) => {
+    if (status < 200) throw new Error(body);
+    return new Response(body, { status });
+  });
+}
+
+function postToScript(
+  kind: string,
+  request: object,
+  { maxLength, timeoutMessage }: { maxLength: number; timeoutMessage: string },
 ): Promise<LetterboxdWebResponse> {
   return new Promise((resolve, reject) => {
     const id = crypto.randomUUID();
@@ -161,7 +207,7 @@ function sendRequest(
         result.status < 0 ||
         result.status > 599 ||
         typeof result.body !== 'string' ||
-        result.body.length > 8192
+        result.body.length > maxLength
       )
         return;
       cleanup();
@@ -169,17 +215,10 @@ function sendRequest(
     };
     const timer = setTimeout(() => {
       cleanup();
-      reject(
-        new Error(
-          'Letterboxd userscript timed out. Check Letterboxd before retrying; the write may have succeeded.',
-        ),
-      );
+      reject(new Error(timeoutMessage));
     }, 60_000);
     window.addEventListener('message', receive);
-    window.postMessage(
-      { type: `shinobu-letterboxd-${capability}`, id, request: { ...request, username } },
-      location.origin,
-    );
+    window.postMessage({ type: `shinobu-letterboxd-${kind}`, id, request }, location.origin);
   });
 }
 

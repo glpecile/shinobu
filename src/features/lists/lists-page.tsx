@@ -12,6 +12,7 @@ import { PROVIDERS } from '@/lib/providers/registry';
 import { Provider } from '@/lib/providers/types';
 import { routes } from '@/lib/routes';
 import { useHardcoverListsPrompt } from './hardcover-lists-prompt';
+import { InstallScriptButton, useLetterboxdBlocked } from './letterboxd-blocked';
 import { ListsHeader, ProviderListLink } from './list-header';
 import type { ListSummary } from './list-summary';
 
@@ -30,6 +31,7 @@ export function ListsLoadError({
   provider,
   url,
   index = false,
+  blocked = false,
   title = 'List',
   shareHref,
   onRetry,
@@ -37,10 +39,13 @@ export function ListsLoadError({
   provider: ListSummary['provider'];
   url: string;
   index?: boolean;
+  /** Cloudflare challenged the read of a Letterboxd list index. */
+  blocked?: boolean;
   title?: string;
   shareHref?: string;
   onRetry: () => unknown;
 }) {
+  const { body, canInstall } = useLetterboxdBlocked('your lists');
   return (
     <>
       {!index && <ListsHeader provider={provider} shareHref={shareHref} title={title} />}
@@ -49,14 +54,15 @@ export function ListsLoadError({
         <CenteredNotice.Title>
           Couldn’t load {index ? 'your lists' : 'this list'}
         </CenteredNotice.Title>
-        <CenteredNotice.Body>{loadErrorBody(provider)}</CenteredNotice.Body>
+        <CenteredNotice.Body>{blocked ? body : loadErrorBody(provider)}</CenteredNotice.Body>
         <View className="mt-6 items-center gap-3">
           <Button
             icon={<Button.Icon name="refresh" />}
             label="Try again"
             onPress={() => void onRetry()}
           />
-          {!index && <ProviderListLink provider={provider} url={url} />}
+          {blocked && canInstall && <InstallScriptButton />}
+          {(blocked || !index) && <ProviderListLink provider={provider} url={url} />}
         </View>
       </CenteredNotice>
     </>

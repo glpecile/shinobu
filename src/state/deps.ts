@@ -15,6 +15,7 @@ import {
   getLetterboxdUserscriptListMembershipFetch,
   getLetterboxdUserscriptListCreateFetch,
   getLetterboxdUserscriptListRenameFetch,
+  readWithLetterboxdUserscript,
 } from '@/lib/providers/letterboxd/userscript-bridge';
 import {
   getLetterboxdEditWebFetch,
@@ -114,16 +115,22 @@ export function simklDeps(): SimklDeps {
  * proxy (`/api/letterboxd/*`), which relays allowlisted public GET pages
  * server-side. The provider lib keeps building upstream URLs; the rewrite to
  * the proxy prefix lives entirely behind this injected fetch, so native
- * (nitro-fetch direct) and the lib code are untouched.
+ * (nitro-fetch direct) and the lib code are untouched. The userscript reads the
+ * pages that Cloudflare keeps from the Worker. It can attach while the proxy
+ * answers, so a challenge asks for it again.
  */
-export const letterboxdWebProxyFetch: HttpFetch = (input, init) => {
+export const letterboxdWebProxyFetch: HttpFetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith(LETTERBOXD_BASE_URL)) {
     // The lib only ever builds LETTERBOXD_BASE_URL URLs; anything else is a bug
     // at the call site, not something to relay.
-    return Promise.reject(new Error(`unexpected Letterboxd URL: ${url}`));
+    throw new Error(`unexpected Letterboxd URL: ${url}`);
   }
-  return fetch(`${LETTERBOXD_WEB_PROXY_BASE_URL}${url.slice(LETTERBOXD_BASE_URL.length)}`, init);
+  const path = url.slice(LETTERBOXD_BASE_URL.length);
+  const scripted = readWithLetterboxdUserscript(path);
+  if (scripted != null) return scripted;
+  const relayed = await fetch(`${LETTERBOXD_WEB_PROXY_BASE_URL}${path}`, init);
+  return (relayed.status === 502 ? readWithLetterboxdUserscript(path) : undefined) ?? relayed;
 };
 
 /**

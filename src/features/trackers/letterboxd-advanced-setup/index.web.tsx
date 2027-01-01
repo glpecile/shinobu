@@ -16,32 +16,35 @@ export function LetterboxdAdvancedSetup() {
   const detected = useLetterboxdUserscript();
   const watchlistDetected = useLetterboxdUserscript('watchlist');
   const removalDetected = useLetterboxdUserscript('watchlist-remove');
+  const readDetected = useLetterboxdUserscript('read');
   const untrusted = useLetterboxdUserscriptUntrusted();
 
   return (
     <View className="mt-5">
       <Collapsible>
-        <Collapsible.Title>Advanced setup: web writes</Collapsible.Title>
+        <Collapsible.Title>Advanced setup: web script</Collapsible.Title>
         <Collapsible.Content>
           <View className="gap-4">
             <Text className="text-muted font-sans text-sm">
-              Experimental and optional. Log films and change your watchlist using Tampermonkey and
-              your signed-in Letterboxd browser session. Your cookies stay in Letterboxd. This is
-              not an official API integration.
+              Experimental and optional. Log films, change your watchlist, and see your lists and
+              tags using Tampermonkey. Writes use your signed-in Letterboxd browser session. Your
+              cookies stay in Letterboxd. This is not an official API integration.
             </Text>
             <Text
               accessibilityLiveRegion="polite"
               className="text-foreground font-sans-semibold text-sm"
             >
-              {removalDetected
-                ? 'Script detected: logs and watchlist changes'
-                : untrusted
-                  ? 'Script detected: update it, then choose “Trust this Shinobu dev server” from its Tampermonkey menu on this tab'
-                  : watchlistDetected
-                    ? 'Older script detected: update for watchlist removals'
-                    : detected
-                      ? 'Older script detected: update for watchlist changes'
-                      : 'Script not detected in this tab'}
+              {readDetected
+                ? 'Script detected: logs, watchlist changes, lists and tags'
+                : removalDetected
+                  ? 'Older script detected: update for lists and tags'
+                  : untrusted
+                    ? 'Script detected: update it, then choose “Trust this Shinobu dev server” from its Tampermonkey menu on this tab'
+                    : watchlistDetected
+                      ? 'Older script detected: update for watchlist removals'
+                      : detected
+                        ? 'Older script detected: update for watchlist changes'
+                        : 'Script not detected in this tab'}
             </Text>
             <Steps>
               <Steps.Item>
