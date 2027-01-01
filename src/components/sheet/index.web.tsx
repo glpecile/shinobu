@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, use, useId, useState, useSyncExternalStore } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -18,7 +18,7 @@ import {
 } from '@/lib/motion';
 
 import { SHEET_GAP, screenCornerRadius, sheetScrollMetrics } from './metrics';
-import { SheetCloseContext, SheetTitleIdContext } from './context';
+import { SheetCloseContext, SheetHostContext, SheetTitleIdContext } from './context';
 import { SheetDismissHeader } from './header';
 
 export interface SheetProps {
@@ -139,7 +139,15 @@ function SheetPanel({
   );
 }
 
-export function Sheet({ open, onClose, children, autoFocus }: SheetProps) {
+export function Sheet(props: SheetProps) {
+  return use(SheetHostContext) ? (
+    <SheetHostContext.Provider value={false}>{props.children}</SheetHostContext.Provider>
+  ) : (
+    <SheetModal {...props} />
+  );
+}
+
+function SheetModal({ open, onClose, children, autoFocus }: SheetProps) {
   const [mounted, setMounted] = useState(open);
   const reduceMotion = useReducedMotion();
   const screenCorner = useSyncExternalStore(subscribeWindowResize, homeScreenCorner, () => null);
