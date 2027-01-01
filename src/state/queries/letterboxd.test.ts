@@ -1,9 +1,11 @@
+import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import {
   InfiniteQueryObserver,
   QueryClient,
   QueryClientProvider,
   QueryObserver,
 } from '@tanstack/react-query';
+import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterAll, expect, mock, setSystemTime, test } from 'bun:test';
 import { createElement, Suspense } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -54,6 +56,7 @@ const {
   useLetterboxdListsQuery,
   useSuspenseLetterboxdListsQuery,
   useSuspenseLetterboxdListFilmsQuery,
+  useLetterboxdTagsQuery,
 } = await import('./letterboxd');
 const { upNextInputs } = await import('@/lib/core/up-next/inputs');
 const { appEnv, runCore } = await import('@/state/env');
@@ -555,5 +558,61 @@ test('cold film identities and watches share a bounded queue that drains and can
     unsubscribes.forEach((unsubscribe) => unsubscribe());
     client.clear();
     readPublic = async () => readResponse();
+  }
+});
+
+test('a failed tags read runs again on the next mount, and a blocked or fresh one does not', async () => {
+  GlobalRegistrator.register();
+  setProviderSession('letterboxd', { accessToken: '', username: 'jack' });
+  const tags =
+    '<ul class="js-tags-section"><li><a href="/jack/tag/noir/" title="noir">noir</a></li></ul>';
+  let requests = 0;
+  let answer = async () => new Response(tags);
+  readPublic = () => {
+    requests += 1;
+    return answer();
+  };
+  const offline = async () => {
+    throw new TypeError('Network request failed');
+  };
+  const status = (code: number) => async () => new Response('', { status: code });
+  try {
+    for (const [fail, recovers] of [
+      [offline, true],
+      [status(500), true],
+      [status(403), false],
+      [status(502), false],
+    ] as const) {
+      const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
+      const open = () =>
+        renderHook(() => useLetterboxdTagsQuery(), {
+          wrapper: ({ children }) => createElement(QueryClientProvider, { client }, children),
+        });
+      answer = fail;
+      const first = open();
+      await waitFor(() => expect(first.result.current.isError).toBe(true));
+      first.unmount();
+
+      requests = 0;
+      answer = async () => new Response(tags);
+      const second = open();
+      if (recovers) {
+        await waitFor(() =>
+          expect(second.result.current.data).toEqual([{ name: 'noir', count: 0 }]),
+        );
+        second.unmount();
+        open().unmount();
+      } else {
+        expect(second.result.current).toMatchObject({ isError: true, isFetching: false });
+        second.unmount();
+      }
+      expect(requests).toBe(recovers ? 1 : 0);
+      client.clear();
+    }
+  } finally {
+    clearProviderSession('letterboxd');
+    readPublic = async () => readResponse();
+    cleanup();
+    await GlobalRegistrator.unregister();
   }
 });
