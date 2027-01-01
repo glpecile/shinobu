@@ -1,3 +1,6 @@
+import type { AniListEpisodeSchedule } from '@/lib/providers/anilist/episodes';
+import type { NormalizedSeason } from '@/types/media';
+
 import type { AniZipCanonicalEpisode, AniZipEpisodeMap } from './anizip';
 import { placeInLayout, type SeasonLayout } from './season-layout';
 
@@ -101,6 +104,57 @@ export function continuePrequelTable(
       },
     ]),
   );
+}
+
+const AIR_DATE_TOLERANCE_MS = 36 * 60 * 60_000;
+const SAME_RUN_GAP_MS = 45 * 24 * 60 * 60_000;
+
+/**
+ * Places a whole AniList entry in a show's regular seasons by air date. Null unless the show
+ * has one consecutive run of episodes on the entry's dates, one for each entry episode. Null
+ * too when season 0 has no episodes, a special shares those dates, the run starts a season, or
+ * another episode of the season airs within `SAME_RUN_GAP_MS` of the run.
+ */
+export function placeByAirDate(
+  schedule: AniListEpisodeSchedule,
+  seasons: readonly NormalizedSeason[],
+): AniZipEpisodeMap | null {
+  const airing = [...schedule.airing].sort((a, b) => a.episode - b.episode);
+  if (airing.length === 0 || airing.length !== schedule.episodes) return null;
+  if (seasons.some((season) => season.number === 0 && season.episodes.length === 0)) return null;
+  const near = (firstAired: string | undefined, airingAt: number) =>
+    Math.abs(Date.parse(firstAired ?? '') - airingAt * 1000) <= AIR_DATE_TOLERANCE_MS;
+  const rows = seasons.flatMap((season) =>
+    season.episodes
+      .filter(({ firstAired }) => airing.some(({ airingAt }) => near(firstAired, airingAt)))
+      .map(({ number, firstAired }) => ({ season: season.number, number, firstAired })),
+  );
+  const isRun =
+    rows.length === airing.length &&
+    airing.every(
+      ({ episode, airingAt }, index) =>
+        episode === index + 1 &&
+        near(rows[index].firstAired, airingAt) &&
+        rows[index].season === rows[0].season &&
+        rows[index].number === rows[0].number + index,
+    );
+  if (!isRun || rows[0].season === 0) return null;
+  const { season, number } = rows[0];
+  const others = (seasons.find((candidate) => candidate.number === season)?.episodes ?? []).filter(
+    (episode) => episode.number < number || episode.number >= number + rows.length,
+  );
+  const airsClose = others.some((other) =>
+    rows.some(
+      (row) =>
+        Math.abs(Date.parse(other.firstAired ?? '') - Date.parse(row.firstAired ?? '')) <=
+        SAME_RUN_GAP_MS,
+    ),
+  );
+  const hasDatedPrevious = others.some(
+    (other) => other.number === number - 1 && !Number.isNaN(Date.parse(other.firstAired ?? '')),
+  );
+  if (airsClose || !hasDatedPrevious) return null;
+  return new Map(rows.map(({ season, number }, index) => [index + 1, { season, number }]));
 }
 
 export interface TranslationContext {

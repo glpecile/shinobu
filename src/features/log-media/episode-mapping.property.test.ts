@@ -99,6 +99,7 @@ mock.module('@/lib/core/mapping', () => ({
     Effect.succeed(courOf(anilistId)?.prequel ?? null),
   cachedAniListLaterCours: (_c: unknown, anilistId: number) =>
     Effect.succeed(courOf(anilistId)?.later ?? []),
+  cachedAiredPlacement: () => Effect.succeed(null),
   cachedTmdbTvIdByTvdb: () => Effect.succeed(world.tmdb),
   cachedAniListFilmId: nothing,
   cachedAniListIdByTitle: nothing,

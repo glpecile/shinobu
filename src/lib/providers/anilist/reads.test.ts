@@ -693,6 +693,7 @@ describe('getSeriesNeighbours', () => {
     expect(await Effect.runPromise(getSeriesNeighbours(deps, { mediaId: 8 }))).toEqual({
       prequel: { id: 1, episodes: 12 },
       later: [2, 3],
+      before: null,
     });
     expect(requests[0]?.variables).toEqual({ id: 8 });
     expect(requests[0]?.query).toContain(
@@ -704,6 +705,7 @@ describe('getSeriesNeighbours', () => {
       expected: {
         prequel: 'none' | { id: number; episodes: number } | null;
         later?: number[] | null;
+        before?: number;
       };
     }[] = [
       {
@@ -740,6 +742,28 @@ describe('getSeriesNeighbours', () => {
         media: {
           relations: { edges: [edge('PREQUEL', 1, 'ANIME', 'TV', 12)] },
         },
+        expected: { prequel: { id: 1, episodes: 12 }, before: 1 },
+      },
+      {
+        media: {
+          relations: { edges: [edge('PREQUEL', 195448, 'ANIME', 'SPECIAL', 2)] },
+        },
+        expected: { prequel: null, before: 195448 },
+      },
+      {
+        media: {
+          relations: {
+            edges: [edge('PREQUEL', 1, 'ANIME', 'TV', 12), edge('PREQUEL', 2, 'ANIME', 'MOVIE', 1)],
+          },
+        },
+        expected: { prequel: { id: 1, episodes: 12 }, before: 1 },
+      },
+      {
+        media: {
+          relations: {
+            edges: [edge('PREQUEL', 1, 'ANIME', 'TV', 12), { relationType: 'PREQUEL', node: null }],
+          },
+        },
         expected: { prequel: { id: 1, episodes: 12 } },
       },
     ];
@@ -747,6 +771,7 @@ describe('getSeriesNeighbours', () => {
       const result = await Effect.runPromise(
         getSeriesNeighbours(stub({ Media: data }).deps, { mediaId: 1 }),
       );
+      expect({ row, before: result.before }).toEqual({ row, before: expected.before ?? null });
       expect({ row, prequel: result.prequel }).toEqual({ row, prequel: expected.prequel });
       if (expected.later !== undefined) expect(result.later).toEqual(expected.later);
     }

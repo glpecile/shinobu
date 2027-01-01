@@ -6,6 +6,7 @@ import { getEpisodeSchedule } from '@/lib/providers/anilist/episodes';
 import {
   fetchAniZipEpisodeMap,
   fetchAniZipIds,
+  type AniZipEpisodeMap,
   type AniZipEpisodeMapping,
   type AniZipIds,
   type AniZipLookup,
@@ -22,6 +23,7 @@ import {
   pickMovieMatch,
 } from '@/lib/providers/pick-movie-match';
 import { lookupPublicSimklId } from '@/lib/providers/simkl/public-id';
+import { placeByAirDate } from '@/lib/providers/mapping/episode-translation';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import {
   getSimklAnimeEpisodes,
@@ -35,6 +37,7 @@ import {
   findByImdbId,
   findByTvdbId,
   getTvSeasonLayout,
+  getTvSeasons,
   searchMovie,
   searchTitles,
 } from '@/lib/providers/tmdb/reads';
@@ -132,22 +135,23 @@ export function cachedAniZipIds(
   env: ShinobuEnv,
   lookup: AniZipLookup,
 ): Effect.Effect<AniZipIds | null> {
-  return env.cache
-    .getOrFetch({
-      ...aniZipIdsRead(env, lookup),
-      staleMs: (ids) =>
-        'anilistId' in lookup && ids?.tvdb == null && ids?.tmdb == null
-          ? UNMAPPED_STALE_MS
-          : Number.POSITIVE_INFINITY,
-      retry: false,
-    })
-    .pipe(
-      Effect.catch(() =>
-        Effect.sync(
-          () => env.cache.peek<AniZipIds | null>(mappingQueryKeys.anizip(lookup)) ?? null,
-        ),
-      ),
-    );
+  return readAniZipIds(env, lookup).pipe(
+    Effect.catch(() =>
+      Effect.sync(() => env.cache.peek<AniZipIds | null>(mappingQueryKeys.anizip(lookup)) ?? null),
+    ),
+  );
+}
+
+/** `cachedAniZipIds`, but a failed read fails. */
+function readAniZipIds(env: ShinobuEnv, lookup: AniZipLookup) {
+  return env.cache.getOrFetch({
+    ...aniZipIdsRead(env, lookup),
+    staleMs: (ids) =>
+      'anilistId' in lookup && ids?.tvdb == null && ids?.tmdb == null
+        ? UNMAPPED_STALE_MS
+        : Number.POSITIVE_INFINITY,
+    retry: false,
+  });
 }
 
 /** Whether a TMDB-keyed title is animated, the gate on every AniList lookup for one. */
@@ -552,6 +556,58 @@ function cachedAniListNeighbours(env: ShinobuEnv, anilistId: number) {
   );
 }
 
+function cachedAniListSchedule(env: ShinobuEnv, anilistId: number) {
+  return orNull(
+    env.cache.getOrFetch({
+      key: mappingQueryKeys.anilistSchedule(anilistId),
+      run: () => getEpisodeSchedule(env.anilist, anilistId),
+      ...EPISODE_MAP,
+    }),
+  );
+}
+
+const MAX_PREQUEL_HOPS = 3;
+
+/**
+ * The show and episodes of an AniList entry with no bridge and no ani.zip table, such as a
+ * special that TMDB files in a season of its prequel's show. The nearest mapped prequel names
+ * the show and `placeByAirDate` places the entry in it. Null when a read fails.
+ */
+export function cachedAiredPlacement(env: ShinobuEnv, anilistId: number) {
+  return orNull(airedPlacement(env, anilistId));
+}
+
+const airedPlacement = Effect.fnUntraced(function* (
+  env: ShinobuEnv,
+  anilistId: number,
+): Effect.fn.Return<{ tvdb: number; tmdb: number; episodes: AniZipEpisodeMap } | null, unknown> {
+  if (env.tmdb.token === '') return null;
+  const schedule = yield* cachedAniListSchedule(env, anilistId);
+  if (schedule == null || schedule.airing.length !== schedule.episodes) return null;
+  const ids = yield* readAniZipIds(env, { anilistId });
+  if (ids?.tvdb != null || ids?.tmdb != null) return null;
+  const own = yield* env.cache.getOrFetch(episodeMapRead(env, anilistId));
+  if (own === 'unverified' || (own != null && own.size > 0)) return null;
+  let entry = anilistId;
+  let tvdb: number | undefined;
+  for (let hop = 0; hop < MAX_PREQUEL_HOPS && tvdb == null; hop++) {
+    const before = (yield* cachedAniListNeighbours(env, entry))?.before;
+    if (before == null) return null;
+    tvdb = (yield* readAniZipIds(env, { anilistId: before }))?.tvdb;
+    entry = before;
+  }
+  if (tvdb == null) return null;
+  const tmdb = yield* cachedTmdbTvIdByTvdb(env, tvdb);
+  if (tmdb == null) return null;
+  const seasons = yield* env.cache.getOrFetch({
+    key: mappingQueryKeys.tmdbSeasons(tmdb, tmdbVia(env)),
+    run: () => getTvSeasons(env.tmdb, { tmdbId: tmdb }),
+    ...EPISODE_MAP,
+  });
+  const episodes = placeByAirDate(schedule, seasons);
+  return episodes == null ? null : { tvdb, tmdb, episodes };
+});
+
 /**
  * The ids Simkl links to the anime that `params` names, or null when Simkl has
  * no anime record for it.
@@ -594,13 +650,7 @@ export const cachedSimklNumbersMatchAniList = Effect.fnUntraced(function* (
           ...EPISODE_MAP,
         }),
       ),
-      orNull(
-        env.cache.getOrFetch({
-          key: mappingQueryKeys.anilistSchedule(anilistId),
-          run: () => getEpisodeSchedule(env.anilist, anilistId),
-          ...EPISODE_MAP,
-        }),
-      ),
+      cachedAniListSchedule(env, anilistId),
     ],
     { concurrency: 'unbounded' },
   );

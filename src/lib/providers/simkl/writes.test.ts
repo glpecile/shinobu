@@ -334,6 +334,8 @@ describe('logToSimkl', () => {
       ]),
     );
     expect(cours.map((result) => result.status)).toEqual(['skipped', 'ok']);
+    const sent = requestBody(sharedId.calls[0]!).anime as Array<{ ids: unknown }>;
+    expect(sent.map(({ ids }) => ids)).toEqual([{ anilist: 1 }, { anilist: 2 }]);
   });
 
   test('a partial miss keeps the landed entries ok and reports the miss', async () => {

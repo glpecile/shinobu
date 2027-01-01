@@ -42,6 +42,7 @@ let prequel: { id: number; episodes: number } | 'none' | null = null;
 let prequelIds: AniZipIds | null = null;
 let prequelMap: AniZipEpisodeMap | null = null;
 let prequelTmdb: number | null = null;
+let airedPlacement: { tvdb: number; tmdb: number; episodes: AniZipEpisodeMap } | null = null;
 let courIds = new Map<number, AniZipIds>();
 let courMaps = new Map<number, AniZipEpisodeMap>();
 let laterCours = new Map<number, number[]>();
@@ -72,6 +73,7 @@ mock.module('@/lib/core/mapping', () => ({
   cachedTmdbAnimeMatch: () => Effect.succeed(null),
   cachedAniListLaterCours: (_client: unknown, anilistId: number) =>
     Effect.succeed(laterCours.get(anilistId) ?? []),
+  cachedAiredPlacement: () => Effect.succeed(airedPlacement),
   cachedTmdbTvIdByTvdb: () => Effect.succeed(prequelTmdb),
 }));
 
@@ -282,6 +284,7 @@ beforeEach(() => {
   prequelIds = null;
   prequelMap = null;
   prequelTmdb = null;
+  airedPlacement = null;
   courIds = new Map();
   courMaps = new Map();
   laterCours = new Map();
@@ -343,6 +346,33 @@ describe('planLog — entry → canonical translation (plan 0027 U3)', () => {
       );
       expect(plan.mappingSkips.has('serializd')).toBe(!maps);
     }
+  });
+
+  test('an entry that no bridge maps logs to the show and episodes its air dates name', async () => {
+    episodeMap = new Map();
+    seasonLayout = [{ season: 5, episodeCount: 16 }];
+    prequelTmdb = 46195;
+    airedPlacement = {
+      tvdb: 102261,
+      tmdb: 46195,
+      episodes: new Map([
+        [1, { season: 5, number: 15 }],
+        [2, { season: 5, number: 16 }],
+      ]),
+    };
+    const item = animeSeries({ externalIds: { anilist: 195448 }, totalEpisodes: 2 });
+    const plan = await planLogWrite(client(), { item, entryEpisodes: [2] }, ['serializd']);
+    expect(plan.targets).toEqual(['serializd']);
+    expect(plan.item.externalIds.tmdb).toBe(46195);
+    expect(plan.variables.episodes).toEqual([{ season: 5, number: 16 }]);
+    expect(plan.mappingSkips.size).toBe(0);
+    seasonLayout = [{ season: 5, episodeCount: 17 }];
+    const past = await planLogWrite(
+      client(),
+      { item: { ...item, totalEpisodes: 3 }, entryEpisodes: [3] },
+      ['serializd'],
+    );
+    expect(past.mappingSkips.has('serializd')).toBe(true);
   });
 
   test('a sequel entry writes each tracker’s own numbering while AniList and Simkl keep entry progress', async () => {
