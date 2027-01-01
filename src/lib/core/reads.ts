@@ -39,6 +39,7 @@ import {
   getWatchedMovies,
   getWatchlist as getTraktWatchlist,
 } from '@/lib/providers/trakt/reads';
+import { getWikidataLetterboxdSlug } from '@/lib/providers/wikidata/letterboxd-slug';
 import type { NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
 import {
@@ -241,11 +242,26 @@ export function cachedLetterboxdFilm(env: ShinobuEnv, slug: string) {
   return orNull(env.cache.getOrFetch(letterboxdFilmRead(env, slug, env.tmdb.token !== '')));
 }
 
-/** A film's slug, from its TMDB id, for an item that arrived without one. Null when Letterboxd lacks the film. */
+/**
+ * A film's slug, from its TMDB id, for an item that arrived without one. Null when Letterboxd
+ * lacks the film. A Cloudflare challenge (403, or 502 from the web proxy) asks Wikidata.
+ */
 export function letterboxdSlugRead(env: ProviderDeps, tmdbId: number) {
   return {
     key: letterboxdQueryKeys.slug(tmdbId),
-    run: () => resolveFilmSlug(env.letterboxd, tmdbId),
+    run: () =>
+      resolveFilmSlug(env.letterboxd, tmdbId).pipe(
+        Effect.catchTag('ProviderNetworkError', (blocked) =>
+          blocked.status === 403 || blocked.status === 502
+            ? getWikidataLetterboxdSlug({ fetch: env.http }, tmdbId).pipe(
+                Effect.orElseSucceed(() => null),
+                Effect.flatMap((slug) =>
+                  slug == null ? Effect.fail(blocked) : Effect.succeed(slug),
+                ),
+              )
+            : Effect.fail(blocked),
+        ),
+      ),
     ...FOREVER,
     retry: false as const,
   };
