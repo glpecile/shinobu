@@ -76,6 +76,6 @@ export function mergeTagSuggestions(
     const known = tags.get(key);
     tags.set(key, { name: known?.name ?? name, count: (known?.count ?? 0) + count });
   }
-  const merged = [...tags.values()].toSorted((a, b) => b.count - a.count).map(({ name }) => name);
+  const merged = [...tags.values()].sort((a, b) => b.count - a.count).map(({ name }) => name);
   return [...merged, ...recentTags.filter((tag) => tag !== '' && !tags.has(tag.toLowerCase()))];
 }

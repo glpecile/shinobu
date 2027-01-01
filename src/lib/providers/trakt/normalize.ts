@@ -385,8 +385,6 @@ export interface TraktShowSeason {
  * TV apps present them, instead of Trakt's specials-first payload order.
  */
 export function orderSeasons<T extends { readonly number: number }>(seasons: readonly T[]): T[] {
-  // .sort() on the .filter() copies, not .toSorted() — Hermes (iOS/Android JS
-  // engine) doesn't implement the ES2023 change-by-copy array methods.
   return [
     ...seasons.filter((season) => season.number !== 0).sort((a, b) => a.number - b.number),
     ...seasons.filter((season) => season.number === 0).sort((a, b) => a.number - b.number),

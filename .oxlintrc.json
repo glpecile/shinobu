@@ -374,6 +374,13 @@
     {
       "files": ["src/**/*.ts", "src/**/*.tsx"],
       "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "toSorted",
+            "message": "Hermes has no Array.prototype.toSorted, so this crashes on iOS and Android. Use `[...items].sort()`."
+          }
+        ],
         "shinobu/no-template-classnames": "error",
         "shinobu/no-unguarded-push": "error",
         "shinobu/no-hardcoded-routes": "error",
@@ -425,6 +432,7 @@
       "files": ["**/*.test.ts", "**/*.test.tsx"],
       "rules": {
         "outtrue/one-way-imports": "off",
+        "no-restricted-properties": "off",
         "shinobu/no-test-sleep": "error",
         "react/globals": "off",
         "react/immutability": "off"
