@@ -232,12 +232,11 @@ const TAGS_GC_MS = 24 * 60 * 60_000;
 
 /**
  * The tags this member already uses, most-used first — the suggestion source
- * behind the log sheet's tag picker. Disabled until Letterboxd is connected;
- * on web the read runs through the Worker proxy's third allowlist rule
- * (plan 0018 contract unchanged — `worker/api/letterboxd-proxy.ts`).
+ * behind the log sheet's tag picker. Disabled until Letterboxd is connected.
+ * On web the userscript or the Worker proxy does the read.
  *
- * Suggestions are an enhancement, never a dependency: a failed read stays in
- * the query, and the picker says so only when it has no other tag to show.
+ * A failed read stays in the query. The picker shows a note when Letterboxd
+ * blocked the read and no tracker returned a saved tag.
  */
 export function useLetterboxdTagsQuery() {
   const connected = useConnectedProviders();
