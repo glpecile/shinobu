@@ -235,8 +235,8 @@ const TAGS_GC_MS = 24 * 60 * 60_000;
  * behind the log sheet's tag picker. Disabled until Letterboxd is connected.
  * On web the userscript or the Worker proxy does the read.
  *
- * A failed read stays in the query. The picker shows a note when Letterboxd
- * blocked the read and no tracker returned a saved tag.
+ * A failed read runs again when the picker mounts. A blocked read stays in the
+ * query: the picker shows a note for it when no tracker returned a saved tag.
  */
 export function useLetterboxdTagsQuery() {
   const connected = useConnectedProviders();
@@ -253,7 +253,7 @@ export function useLetterboxdTagsQuery() {
     staleTime: TAGS_STALE_MS,
     gcTime: TAGS_GC_MS,
     retry: retryPublicRead,
-    retryOnMount: false,
+    retryOnMount: (query) => !isLetterboxdChallenged(query.state.error),
     throwOnError: false,
   });
 }
