@@ -11,9 +11,39 @@ export type LedgerOutcome =
 
 export type LedgerRow = LedgerOutcome & {
   episode: CatchUpEpisode;
-  /** Every tracker that the logs of this episode were sent to, retries included. */
-  providers: readonly ProviderId[];
+  /** The trackers that the last log of this episode was sent to. */
+  sentTo: readonly ProviderId[];
+  /** The trackers that an earlier log of this episode reached. */
+  reached: readonly ProviderId[];
 };
+
+function reachedBy(row: LedgerRow): ProviderId[] {
+  const outcomes = row.status === 'done' ? row.result.outcomes : [];
+  const landed = outcomes.filter(
+    (outcome) =>
+      outcome.status === 'ok' ||
+      outcome.status === 'queued' ||
+      (outcome.status === 'skipped' && outcome.reason == null),
+  );
+  return [...new Set([...row.reached, ...landed.map(({ provider }) => provider)])];
+}
+
+/** The row that replaces `previous`. Pass `sentTo` when a new log starts, not when it ends. */
+export function nextRow(
+  previous: LedgerRow | undefined,
+  episode: CatchUpEpisode,
+  outcome: LedgerOutcome,
+  sentTo?: readonly ProviderId[],
+): LedgerRow {
+  if (sentTo != null)
+    return { episode, sentTo, reached: previous == null ? [] : reachedBy(previous), ...outcome };
+  return {
+    episode,
+    sentTo: previous?.sentTo ?? [],
+    reached: previous?.reached ?? [],
+    ...outcome,
+  };
+}
 
 /**
  * The ledger without the skips that a later log of the chain saves. `ahead` lists the
@@ -28,7 +58,8 @@ export function withoutSavedLater(
     const isSaver = ({ season, number }: CatchUpEpisode) =>
       season == null && number === outcome.savedWith;
     const saver = ledger.find(({ episode }) => isSaver(episode));
-    return saver?.providers.includes(outcome.provider) ?? ahead.some(isSaver);
+    if (saver == null) return ahead.some(isSaver);
+    return [...saver.sentTo, ...saver.reached].includes(outcome.provider);
   };
   return ledger.map((row) =>
     row.status === 'done'

@@ -41,6 +41,7 @@ import { chainFailure, chainLabel } from './chain-copy';
 import {
   uncoveredSkip,
   isCleanRow,
+  nextRow,
   withoutSavedLater,
   type LedgerOutcome,
   type LedgerRow,
@@ -379,16 +380,11 @@ function CatchUpForm({
     };
   }
 
-  function record(
-    episode: CatchUpEpisode,
-    outcome: LedgerOutcome,
-    sentTo: readonly ProviderId[] = [],
-  ) {
+  function record(episode: CatchUpEpisode, outcome: LedgerOutcome, sentTo?: readonly ProviderId[]) {
     const previous = ledgerRef.current.find((row) => sameEpisode(row.episode, episode));
-    const providers = [...new Set([...(previous?.providers ?? []), ...sentTo])];
     const rows = [
       ...ledgerRef.current.filter((row) => row !== previous),
-      { episode, providers, ...outcome },
+      nextRow(previous, episode, outcome, sentTo),
     ];
     ledgerRef.current = rows;
     setLedger(rows);
