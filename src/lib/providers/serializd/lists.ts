@@ -265,7 +265,10 @@ export const renameSerializdList = Effect.fn('serializd.renameList')(function* (
   return confirmed;
 });
 
-/** `/list/delete`. Deletes one of the session's own lists for good. */
+/**
+ * `/list/delete`. Deletes one of the session's own lists for good. Succeeds
+ * for a list that is already gone.
+ */
 export const deleteSerializdList = Effect.fn('serializd.deleteList')(function* (
   deps: SerializdDeps,
   id: string,
@@ -274,7 +277,19 @@ export const deleteSerializdList = Effect.fn('serializd.deleteList')(function* (
   yield* serializdHttp(deps, serializdRoutes.deleteList.request(), {
     auth: true,
     body: { list_id: Number(id) },
-  });
+  }).pipe(
+    Effect.catchTag('ProviderNetworkError', (error) =>
+      serializdHttp(deps, serializdRoutes.list.request(id), { auth: true }).pipe(
+        Effect.matchEffect({
+          onSuccess: () => Effect.fail(error),
+          onFailure: (read) =>
+            read._tag === 'ProviderNetworkError' && read.status === 404
+              ? Effect.void
+              : Effect.fail(error),
+        }),
+      ),
+    ),
+  );
 });
 
 export const getSerializdListLiked = Effect.fn('serializd.getListLiked')(function* (
