@@ -29,6 +29,8 @@ import { useMediaProgress } from '@/state/queries/media-progress';
 import type { MediaProgress } from '@/lib/media-progress';
 import type { NormalizedMediaItem } from '@/types/media';
 import { AddToList } from './list-membership-form';
+import { DeleteList } from './delete-list';
+import { SerializdListLikeButton } from './list-like-button';
 import { RenameList } from './rename-list';
 import { ListsHeader, ProviderListLink, ToolbarIcon } from './list-header';
 import { ListProgress } from './list-progress';
@@ -105,9 +107,15 @@ export function SerializdListItems({
       >
         <MediaSortControl scope="lists" sort={sort} />
         {target != null && <RenameList key={id} target={target} />}
+        {target != null && <DeleteList target={target} />}
         <ToolbarIcon>
           <ProviderListLink iconOnly provider={Provider.Serializd} url={url} />
         </ToolbarIcon>
+        {username != null && target == null && (
+          <ToolbarIcon>
+            <SerializdListLikeButton id={id} username={username} />
+          </ToolbarIcon>
+        )}
       </MediaToolbar>
       <List
         className="flex-1"
@@ -231,7 +239,7 @@ function SerializdListRow({
   );
 }
 
-/** `signedIn` reserves Rename's slot: ownership is unknown until the list loads, and most lists opened are one's own. */
+/** `signedIn` reserves the slots of Rename and Delete. */
 export function SerializdListSkeleton({
   shareHref,
   signedIn,
@@ -239,7 +247,6 @@ export function SerializdListSkeleton({
   shareHref?: string;
   signedIn: boolean;
 }) {
-  // Rename drops its label on a phone (`RenameList`).
   const compact = useWindowDimensions().width < 640;
   return (
     <>
@@ -250,7 +257,8 @@ export function SerializdListSkeleton({
         subtitle=""
       />
       <MediaToolbarSkeleton
-        actions={signedIn && compact ? 2 : 1}
+        actions={signedIn && compact ? 3 : 1}
+        deletable={signedIn && !compact}
         labelled={signedIn && !compact}
         scope="lists"
       />

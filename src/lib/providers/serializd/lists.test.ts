@@ -5,11 +5,14 @@ import type { ProviderError } from '@/lib/providers/errors';
 import type { SerializdDeps } from './deps';
 import {
   createSerializdList,
+  deleteSerializdList,
   getSerializdList,
+  getSerializdListLiked,
   renameSerializdList,
   getSerializdListsPage,
   serializdListUrl,
   serializdListsUrl,
+  setSerializdListLiked,
   setSerializdListMembership,
 } from './lists';
 
@@ -214,6 +217,10 @@ test('malformed responses fail the decode and unsafe addresses never reach the t
     ].map((listItems) => getSerializdList(deps({ ...list, listItems }), '42')),
     getSerializdList(deps({ ...list, owner: { username: 'a..b' } }), '42'),
     getSerializdList(offline, '42/likes/add'),
+    deleteSerializdList(offline, '42/x'),
+    getSerializdListLiked(offline, '42/x'),
+    setSerializdListLiked(offline, { id: '42/x', liked: true }),
+    getSerializdListLiked(malformed, '42'),
     getSerializdListsPage(offline, { username: '../login', kind: 'created', page: 1 }),
     getSerializdListsPage(offline, { username: 'john..doe', kind: 'created', page: 1 }),
     getSerializdListsPage(offline, { username: 'gian', kind: 'created', page: 0 }),
@@ -321,6 +328,44 @@ test('writes refuse a foreign session or bad input before any request', async ()
     });
   }
   expect(calls).toEqual([]);
+});
+
+test('delete and like post the list id with the bearer, and a like is read back', async () => {
+  let upstreamLiked = false;
+  const { d, calls } = recording(({ url }) => {
+    if (url.endsWith('/likes/add')) upstreamLiked = true;
+    return { doesUserHaveLike: upstreamLiked };
+  });
+  const auth = 'Bearer tok';
+  const read = { method: 'GET', url: 'https://api.test/mobile/page/list_part_2/42', auth };
+  const post = (path: string, body: unknown) => ({
+    method: 'POST',
+    url: `https://api.test/list/${path}`,
+    auth,
+    body,
+  });
+
+  expect(await Effect.runPromise(setSerializdListLiked(d, { id: '42', liked: true }))).toBe(true);
+  expect(await failure(setSerializdListLiked(d, { id: '42', liked: false }))).toMatchObject({
+    _tag: 'ProviderDecodeError',
+    detail: 'Could not confirm the like. Open Serializd before retrying.',
+  });
+  await Effect.runPromise(deleteSerializdList(d, '42'));
+  expect(calls).toEqual([
+    post('likes/add', { show_list_id: 42 }),
+    read,
+    post('likes/remove', { show_list_id: 42 }),
+    read,
+    post('delete', { list_id: 42 }),
+  ]);
+
+  const signedOut = recording(() => ({}), null);
+  for (const write of [
+    deleteSerializdList(signedOut.d, '42'),
+    setSerializdListLiked(signedOut.d, { id: '42', liked: true }),
+  ] as Effect.Effect<unknown, ProviderError>[])
+    expect((await failure(write))._tag).toBe('ProviderAuthError');
+  expect(signedOut.calls).toEqual([]);
 });
 
 describe('createSerializdList', () => {

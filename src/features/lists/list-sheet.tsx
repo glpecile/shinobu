@@ -14,8 +14,9 @@ import { Provider } from '@/lib/providers/types';
 import { hideList } from '@/state/prefs/hidden-items';
 import { useConnectedProviders } from '@/state/session';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
+import { getSerializdUsername } from '@/state/session/serializd';
 import { ProviderListLink } from './list-header';
-import { ListLikeButton } from './list-like-button';
+import { canLikeList, ListLikeButton, SerializdListLikeButton } from './list-like-button';
 import { listMeta, type ListSummary } from './list-summary';
 import { PosterStack } from './poster-stack';
 
@@ -44,9 +45,11 @@ export function ListSheet({
   onClose: () => void;
 }) {
   const pushRoute = usePushRoute();
-  const letterboxdUsername = useConnectedProviders().includes(Provider.Letterboxd)
+  const connected = useConnectedProviders();
+  const letterboxdUsername = connected.includes(Provider.Letterboxd)
     ? getLetterboxdUsername()
     : null;
+  const serializdUsername = connected.includes(Provider.Serializd) ? getSerializdUsername() : null;
   return (
     <Sheet onClose={onClose} open={open && list != null}>
       {list != null && (
@@ -87,6 +90,16 @@ export function ListSheet({
                     variant="ghost"
                   />
                 )}
+                {list.provider === Provider.Serializd &&
+                  serializdUsername != null &&
+                  canLikeList(serializdUsername, list.owner) && (
+                    <SerializdListLikeButton
+                      id={list.id}
+                      size="md"
+                      username={serializdUsername}
+                      variant="ghost"
+                    />
+                  )}
                 <Tooltip label="Share">
                   <Button
                     icon={<Button.Icon name="share-outline" />}

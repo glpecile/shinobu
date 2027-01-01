@@ -51,6 +51,9 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
     ['/api/serializd/list/add_item', 'POST'],
     ['/api/serializd/list/edit', 'POST'],
     ['/api/serializd/list/create', 'POST'],
+    ['/api/serializd/list/delete', 'POST'],
+    ['/api/serializd/list/likes/add', 'POST'],
+    ['/api/serializd/list/likes/remove', 'POST'],
     ['/api/serializd/login', 'POST'],
     ['/api/serializd/episode_log/add', 'POST'],
     ['/api/serializd/show/reviews/add', 'POST'],
@@ -71,14 +74,11 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
       `https://serializddesktop.onrender.com/api/${path.slice('/api/serializd/'.length)}`,
     ]);
   }
-  const page = capturingUpstream(Response.json({ ok: true }));
-  await handleSerializdProxy(
-    proxyRequest('/api/serializd/mobile/page/show_v2_part_1/1396'),
-    page.fetch,
-  );
-  expect(page.captured[0]?.url).toBe(
-    'https://serializddesktop.onrender.com/mobile/page/show_v2_part_1/1396',
-  );
+  for (const path of ['/mobile/page/show_v2_part_1/1396', '/mobile/page/list_part_2/42']) {
+    const page = capturingUpstream(Response.json({ ok: true }));
+    await handleSerializdProxy(proxyRequest(`/api/serializd${path}`), page.fetch);
+    expect(page.captured[0]?.url).toBe(`https://serializddesktop.onrender.com${path}`);
+  }
 
   for (const { path, method } of [
     serializdRoutes.season.request(1396, 0),
@@ -112,6 +112,8 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
     '/api/serializd/list/add_item',
     '/api/serializd/list/edit',
     '/api/serializd/list/create',
+    '/api/serializd/list/delete',
+    '/api/serializd/list/likes/add',
     // The watchlist grant is POST-only; upstream answers 405 to GET on it too
     // (plan 0031 KTD-9 evidence (C)), so the rule mirrors upstream.
     '/api/serializd/watchlist_v2',
@@ -146,7 +148,8 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
     '/api/serializd/watchlist_v2%2F..%2Flogin',
     '/api/serializd/list/edit/42',
     '/api/serializd/list/add_item/extra',
-    '/api/serializd/list/likes/add',
+    '/api/serializd/list/likes',
+    '/api/serializd/list/delete/42',
     '/api/serializd/list/42/items',
     '/api/serializd/list/42%2F..%2Flogin',
     '/api/serializd/list/0',

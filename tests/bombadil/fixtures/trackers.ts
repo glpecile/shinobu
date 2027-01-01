@@ -247,6 +247,7 @@ const serializd: Fixture = ({ url }) => {
   }
   const list = /^\/list\/(\d+)$/.exec(path);
   if (list != null) return sList(Number(list[1]), 20);
+  if (/^\/mobile\/page\/list_part_2\/\d+$/.test(path)) return { doesUserHaveLike: false };
   if (/^\/user\/[^/]+\/diary$/.test(path)) {
     const reviews = range(12).map((i) => ({
       reviewId: i + 1,

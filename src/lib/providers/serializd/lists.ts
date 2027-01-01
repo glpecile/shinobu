@@ -84,6 +84,13 @@ export function serializdListUrl(id: string): string | null {
   return `https://www.serializd.com/list/${id}`;
 }
 
+function invalidListAddress() {
+  return new ProviderDecodeError({
+    provider: Provider.Serializd,
+    detail: 'invalid list address',
+  });
+}
+
 function normalizeEntry(raw: typeof RawItem.Type, fetchedAt: string): SerializdListEntry {
   const season = raw.season?.seasonNumber;
   const episode = raw.episode?.episode_number;
@@ -148,11 +155,7 @@ export const getSerializdList = Effect.fn('serializd.getList')(function* (
   deps: SerializdDeps,
   id: string,
 ) {
-  if (serializdListUrl(id) == null)
-    return yield* new ProviderDecodeError({
-      provider: Provider.Serializd,
-      detail: 'invalid list address',
-    });
+  if (serializdListUrl(id) == null) return yield* invalidListAddress();
   const raw = yield* serializdHttp(deps, serializdRoutes.list.request(id), {
     auth: deps.session != null,
   });
@@ -260,6 +263,51 @@ export const renameSerializdList = Effect.fn('serializd.renameList')(function* (
       detail: 'Could not confirm the new name. Open Serializd before retrying.',
     });
   return confirmed;
+});
+
+/** `/list/delete`. Deletes one of the session's own lists for good. */
+export const deleteSerializdList = Effect.fn('serializd.deleteList')(function* (
+  deps: SerializdDeps,
+  id: string,
+) {
+  if (serializdListUrl(id) == null) return yield* invalidListAddress();
+  yield* serializdHttp(deps, serializdRoutes.deleteList.request(), {
+    auth: true,
+    body: { list_id: Number(id) },
+  });
+});
+
+export const getSerializdListLiked = Effect.fn('serializd.getListLiked')(function* (
+  deps: SerializdDeps,
+  id: string,
+) {
+  if (serializdListUrl(id) == null) return yield* invalidListAddress();
+  const raw = yield* serializdHttp(deps, serializdRoutes.listSocial.request(id), { auth: true });
+  const social = yield* decodeSerializdJson(
+    Schema.Struct({ doesUserHaveLike: Schema.Boolean }),
+    'unrecognized list likes',
+  )(raw);
+  return social.doesUserHaveLike;
+});
+
+/** Likes or unlikes a list, then reads the like back. */
+export const setSerializdListLiked = Effect.fn('serializd.setListLiked')(function* (
+  deps: SerializdDeps,
+  params: { id: string; liked: boolean },
+) {
+  if (serializdListUrl(params.id) == null) return yield* invalidListAddress();
+  const route = params.liked ? serializdRoutes.likeList : serializdRoutes.unlikeList;
+  yield* serializdHttp(deps, route.request(), {
+    auth: true,
+    body: { show_list_id: Number(params.id) },
+  });
+  const liked = yield* getSerializdListLiked(deps, params.id);
+  if (liked !== params.liked)
+    return yield* new ProviderDecodeError({
+      provider: Provider.Serializd,
+      detail: 'Could not confirm the like. Open Serializd before retrying.',
+    });
+  return liked;
 });
 
 /** Serializd's editor refuses more entries than this. */

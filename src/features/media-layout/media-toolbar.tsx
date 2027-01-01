@@ -46,12 +46,14 @@ export function MediaToolbar({
 export function MediaToolbarSkeleton({
   filter = false,
   labelled = false,
+  deletable = false,
   actions = 0,
   layout = false,
   scope = 'watchlist',
 }: {
   filter?: boolean;
   labelled?: boolean;
+  deletable?: boolean;
   actions?: number;
   layout?: boolean;
   scope?: MediaSortScope;
@@ -67,6 +69,16 @@ export function MediaToolbarSkeleton({
           disabled
           icon={<Button.Icon name="create-outline" />}
           label="Rename"
+          onPress={() => {}}
+          size="sm"
+          variant="quiet"
+        />
+      )}
+      {deletable && (
+        <Button
+          disabled
+          icon={<Button.Icon name="trash-outline" />}
+          label="Delete"
           onPress={() => {}}
           size="sm"
           variant="quiet"
