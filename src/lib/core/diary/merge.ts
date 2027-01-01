@@ -293,6 +293,14 @@ interface CollapseBucket {
   entries: NormalizedDiaryEntry[];
 }
 
+function bucketsDisagree(a: CollapseBucket, b: CollapseBucket): boolean {
+  return a.entries.some(({ item }) => b.entries.some((other) => idsDisagree(item, other.item)));
+}
+
+function oldestFirst(indices: ReadonlySet<number>): number[] {
+  return [...indices].sort((a, b) => a - b);
+}
+
 function toMerged(bucket: CollapseBucket): MergedDiaryEntry {
   const contributors = [...bucket.entries].sort(
     (a, b) => PROVIDER_PRIORITY[a.provider] - PROVIDER_PRIORITY[b.provider],
@@ -358,23 +366,22 @@ function collapseDay(entries: NormalizedDiaryEntry[]): MergedDiaryEntry[] {
   for (const entry of entries) {
     const identities = [...identityKeys(entry.item), ...filmNameKeys(entry.item)];
     const key = episodesKey(entry.episodes);
-    const matches = new Set<number>();
+    const byId = new Set<number>();
+    const byName = new Set<number>();
     for (const identity of identities) {
+      const named = identity.startsWith('name:');
       for (const index of byIdentity.get(`${key}\u0000${identity}`) ?? []) {
         const bucket = buckets[index];
         if (
           bucket != null &&
           !bucket.providers.has(entry.provider) &&
-          !(
-            identity.startsWith('name:') &&
-            bucket.entries.some((other) => idsDisagree(entry.item, other.item))
-          )
+          !(named && bucket.entries.some((other) => idsDisagree(entry.item, other.item)))
         ) {
-          matches.add(index);
+          (named ? byName : byId).add(index);
         }
       }
     }
-    const [match, ...bridged] = [...matches].sort((a, b) => a - b);
+    const [match, ...bridged] = new Set([...oldestFirst(byId), ...oldestFirst(byName)]);
     const target = match == null ? undefined : buckets[match];
     if (match != null && target != null) {
       target.entries.push(entry);
@@ -384,7 +391,8 @@ function collapseDay(entries: NormalizedDiaryEntry[]): MergedDiaryEntry[] {
         const other = buckets[index];
         if (
           other == null ||
-          [...other.providers].some((provider) => target.providers.has(provider))
+          [...other.providers].some((provider) => target.providers.has(provider)) ||
+          (!byId.has(index) && bucketsDisagree(target, other))
         )
           continue;
         target.entries.push(...other.entries);

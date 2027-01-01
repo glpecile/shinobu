@@ -9,7 +9,7 @@ import type { NormalizedMediaItem } from '@/types/media';
 const titleKeys = new Map<string, string>();
 
 /**
- * Case- and diacritic-insensitive title key. Punctuation and separators
+ * Case- and accent-insensitive title key. Punctuation and separators
  * collapse to single spaces so "WALL·E" and "Wall-E" compare equal, while
  * genuinely different titles ("The Odyssey" vs "2001: A Space Odyssey") stay
  * apart.
@@ -19,7 +19,7 @@ export function titleKey(title: string): string {
   if (key == null) {
     key = title
       .normalize('NFD')
-      .replace(/\p{Diacritic}/gu, '')
+      .replace(/(?=[\p{Mn}\u02B9-\u02C1])\p{Diacritic}/gu, '')
       .toLowerCase()
       .replace(/[^\p{L}\p{N}]+/gu, ' ')
       .trim();
