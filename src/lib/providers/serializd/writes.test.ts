@@ -3,7 +3,12 @@ import * as Effect from 'effect/Effect';
 
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SerializdDeps, SerializdSession } from './deps';
-import { addToSerializdWatchlist, editSerializdLog, logToSerializd } from './writes';
+import {
+  addToSerializdWatchlist,
+  editSerializdLog,
+  logToSerializd,
+  removeFromSerializdWatchlist,
+} from './writes';
 
 interface Recorded {
   url: string;
@@ -249,6 +254,45 @@ const THREE_SEASONS: ShowSeason[] = [
 function requestLines(requests: Recorded[]): string[] {
   return requests.map((r) => `${r.method} ${new URL(r.url).pathname}`);
 }
+
+test('a watchlist removal names the seasons a fresh read returns, and an unlisted show sends nothing', async () => {
+  const posts: unknown[] = [];
+  const deps: SerializdDeps = {
+    baseUrl: 'https://api.test',
+    session: SESSION,
+    fetch: async (input, init) => {
+      if (init?.method === 'POST') {
+        posts.push([String(input), JSON.parse(String(init.body))]);
+        return Response.json({});
+      }
+      const page = Number(/watchlistpage_v2\/(\d+)/.exec(String(input))?.[1]);
+      return Response.json({
+        totalPages: 2,
+        items: [
+          {
+            showId: page === 1 ? 1396 : 39651,
+            showName: 'Show',
+            seasonIds: page === 1 ? [3572] : [99528, 99529],
+            dateAdded: '2026-10-27T13:11:59Z',
+          },
+        ],
+      });
+    },
+  };
+  expect(
+    await Effect.runPromise(removeFromSerializdWatchlist(deps, tvShow({ tmdb: 39651 }))),
+  ).toEqual({ status: 'ok' });
+  expect(await Effect.runPromise(removeFromSerializdWatchlist(deps, tvShow({ tmdb: 1 })))).toEqual({
+    status: 'skipped',
+    reason: 'was not on your watchlist',
+  });
+  expect(posts).toEqual([
+    [
+      'https://api.test/watchlist/remove_v2',
+      { show_id: 39651, season_ids: [99528, 99529], async: false },
+    ],
+  ]);
+});
 
 describe('addToSerializdWatchlist', () => {
   test('sends only numbered, non-special, non-year seasons', async () => {

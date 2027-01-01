@@ -145,6 +145,7 @@ export const serializdQueryKeys = {
   all: [Provider.Serializd] as const,
   watchedShows: (username: string) =>
     [...serializdQueryKeys.all, 'watched-shows', username] as const,
+  watchlist: (username: string) => [...serializdQueryKeys.all, 'watchlist', username] as const,
   trackingLists: (username: string) =>
     [...serializdQueryKeys.all, 'tracking-lists', username] as const,
   listsRoot: () => [...serializdQueryKeys.all, 'lists'] as const,

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Shinobu Letterboxd bridge
 // @namespace    https://shinobu.glpecile.xyz/
-// @version      0.11.2
-// @description  Send Shinobu film logs, log edits, watchlist changes, new lists and custom list changes through your signed-in Letterboxd tab.
+// @version      0.12.0
+// @description  Send Shinobu film logs, log edits, watchlist changes, new lists and custom list changes through your signed-in Letterboxd tab, and read your public lists and tags.
 // @match        https://shinobu.glpecile.xyz/*
 // @match        http://localhost/*
 // @match        http://127.0.0.1/*
@@ -15,8 +15,10 @@
 // @grant        GM.addValueChangeListener
 // @grant        GM.removeValueChangeListener
 // @grant        GM.openInTab
+// @grant        GM.xmlHttpRequest
 // @grant        GM_registerMenuCommand
 // @grant        unsafeWindow
+// @connect      letterboxd.com
 // ==/UserScript==
 
 (async () => {
@@ -33,6 +35,26 @@
 
   if (appOrigin) {
     const seen = new Set();
+    const publicPage =
+      /^\/[A-Za-z0-9_-]{1,39}\/(lists\/(page\/[1-9][0-9]{0,3}\/)?|likes\/lists\/page\/[1-9][0-9]{0,3}\/|tags\/)$/;
+    const read = (path) =>
+      new Promise((resolve) => {
+        const fail = (message) => resolve({ status: 0, body: message });
+        if (typeof path !== 'string' || !publicPage.test(path)) {
+          fail('Invalid Letterboxd page.');
+          return;
+        }
+        const unreachable = () => fail('Letterboxd could not be reached.');
+        GM.xmlHttpRequest({
+          method: 'GET',
+          url: `https://letterboxd.com${path}`,
+          anonymous: true,
+          timeout: 30_000,
+          onload: (result) => resolve({ status: result.status, body: result.responseText }),
+          onerror: unreachable,
+          ontimeout: unreachable,
+        });
+      });
     page.addEventListener('message', async (event) => {
       if (
         event.source !== page ||
@@ -45,12 +67,19 @@
           'shinobu-letterboxd-list-create',
           'shinobu-letterboxd-list-rename',
           'shinobu-letterboxd-edit',
+          'shinobu-letterboxd-read',
         ].includes(event.data?.type) ||
         !uuid.test(event.data.id) ||
         seen.has(event.data.id)
       )
         return;
       const { id, request } = event.data;
+      if (event.data.type === 'shinobu-letterboxd-read') {
+        seen.add(id);
+        const response = await read(request?.path);
+        page.postMessage({ type: 'shinobu-letterboxd-result', id, response }, origin);
+        return;
+      }
       const watchlist = event.data.type === 'shinobu-letterboxd-watchlist';
       const listLike = event.data.type === 'shinobu-letterboxd-list-like';
       const listMembership = event.data.type === 'shinobu-letterboxd-list-membership';
@@ -200,7 +229,7 @@
         await finish({ status: 0, body: JSON.stringify({ message: error.message }) });
       }
     });
-    page.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '12');
+    page.document.documentElement.setAttribute('data-shinobu-letterboxd-bridge', '13');
     return;
   }
 

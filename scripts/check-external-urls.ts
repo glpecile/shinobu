@@ -9,12 +9,17 @@ import {
   TAMPERMONKEY_URL,
 } from '@/lib/providers/external-urls';
 import { ANILIST_GRAPHQL_URL } from '@/lib/providers/anilist/http';
+import {
+  SERIALIZD_APP_HEADERS,
+  SERIALIZD_UPSTREAM_BASE_URL,
+} from '@/lib/providers/serializd/config';
 
 export interface UrlCheck {
   name: string;
   url: string;
   expect: number[];
   alive?: RegExp;
+  headers?: Record<string, string>;
 }
 
 export const URL_CHECKS: UrlCheck[] = [
@@ -61,6 +66,13 @@ export const URL_CHECKS: UrlCheck[] = [
     url: letterboxdStudioUrl('A24') ?? 'https://letterboxd.com/studio/a24/',
     expect: [200],
   },
+  {
+    name: 'Serializd API',
+    url: `${SERIALIZD_UPSTREAM_BASE_URL}/show/1396`,
+    expect: [200],
+    alive: /"seasons"/,
+    headers: SERIALIZD_APP_HEADERS,
+  },
 ];
 
 const ATTEMPTS = 3;
@@ -81,7 +93,7 @@ async function probe(check: UrlCheck) {
   const response = await fetch(check.url, {
     redirect: 'follow',
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { 'user-agent': 'shinobu-link-health' },
+    headers: { 'user-agent': 'shinobu-link-health', ...check.headers },
   });
   if (isLetterboxdChallenge(check, response)) return CHALLENGED;
   const body = check.alive == null ? '' : (await response.text()).slice(0, 2_000);

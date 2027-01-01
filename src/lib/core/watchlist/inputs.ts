@@ -1,12 +1,13 @@
 import * as Effect from 'effect/Effect';
 
-import type { ShinobuEnv } from '@/lib/core/env';
+import { ReadCancelled, type ShinobuEnv } from '@/lib/core/env';
 import {
   anilistCurrentAnimeRead,
   anilistCurrentMangaRead,
   hardcoverShelvesRead,
   letterboxdWatchlistPages,
   LIBRARY_STALE_MS,
+  serializdWatchlistRead,
   simklLibrary,
   traktWatchlistRead,
 } from '@/lib/core/reads';
@@ -17,11 +18,11 @@ import { Provider, type ProviderId } from '@/lib/providers/types';
 
 import type { WatchlistInput, WatchlistInputs } from './types';
 
-/** Serializd has no read leg until its watchlist membership shape is verified. */
 const WATCHLIST_READ_PROVIDERS = [
   Provider.Trakt,
   Provider.AniList,
   Provider.Letterboxd,
+  Provider.Serializd,
   Provider.Simkl,
   Provider.Hardcover,
 ] as const satisfies readonly ProviderId[];
@@ -87,6 +88,17 @@ function letterboxdLeg(
   ).pipe(Effect.map((leg) => ({ ...leg, unread })));
 }
 
+function serializdInputs(env: ShinobuEnv): Effect.Effect<WatchlistInput[], unknown> {
+  const username = env.serializd.session?.username ?? null;
+  const read = env.cache.getOrFetch(serializdWatchlistRead(env, username));
+  return read.pipe(
+    Effect.catch((error) => (error instanceof ReadCancelled ? read : Effect.fail(error))),
+    Effect.map((shows) =>
+      shows.map(({ item }) => ({ item, source: Provider.Serializd, addedAt: item.lastUpdated })),
+    ),
+  );
+}
+
 /** Simkl applies the bare status filter to every media bucket. */
 function simklInputs(env: ShinobuEnv): Effect.Effect<WatchlistInput[], unknown> {
   return Effect.map(simklLibrary(env, { status: 'plantowatch' }), (library) =>
@@ -122,6 +134,8 @@ function watchlistLeg(
       return settle(provider, anilistInputs(env));
     case Provider.Letterboxd:
       return letterboxdLeg(env);
+    case Provider.Serializd:
+      return settle(provider, serializdInputs(env));
     case Provider.Simkl:
       return settle(provider, simklInputs(env));
     case Provider.Hardcover:

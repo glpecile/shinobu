@@ -66,7 +66,7 @@ function text(html: string): string {
     .trim();
 }
 
-function hasNextPage(html: string): boolean {
+export function hasNextPage(html: string): boolean {
   return /<a\b[^>]*class="[^"]*\bnext\b[^"]*"[^>]*href="[^"]*\/page\/[1-9][0-9]{0,3}\/"/.test(html);
 }
 
@@ -113,7 +113,7 @@ function parseListFilmsPage(html: string, fetchedAt: string): LetterboxdListFilm
   };
 }
 
-const readPage = Effect.fn('letterboxd.readListPage')(function* (
+export const readPage = Effect.fn('letterboxd.readPage')(function* (
   deps: Pick<LetterboxdDeps, 'fetch'>,
   url: string,
 ) {
@@ -128,13 +128,13 @@ const readPage = Effect.fn('letterboxd.readListPage')(function* (
       provider: Provider.Letterboxd,
       status: response.status,
       cause: new Error(
-        `Letterboxd responded ${response.status} loading this list page. Open it on Letterboxd or try again later.`,
+        `Letterboxd responded ${response.status} loading this page. Open it on Letterboxd or try again later.`,
       ),
     });
   return yield* Effect.tryPromise({
     try: () => response.text(),
     catch: () =>
-      new ProviderDecodeError({ provider: Provider.Letterboxd, detail: 'unreadable list page' }),
+      new ProviderDecodeError({ provider: Provider.Letterboxd, detail: 'unreadable page' }),
   });
 });
 

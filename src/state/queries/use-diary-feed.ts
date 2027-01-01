@@ -11,10 +11,13 @@ import {
   diaryPage,
   diaryStates,
   filmPlays,
+  filmTmdbIds,
   nextDiaryCursor,
   showTmdbIds,
   unbridgedAniListIds,
+  unbridgedFilmSlugs,
   withBridgedBooks,
+  withFilmTmdbIds,
   withShowTmdbIds,
   type DiaryCursor,
   type DiaryPage,
@@ -43,6 +46,7 @@ function selectDiaryFeed(data: InfiniteData<DiaryPage, DiaryCursor>) {
     states,
     merged,
     anilistIds: unbridgedAniListIds(merged),
+    filmSlugs: unbridgedFilmSlugs(merged),
     hasBook: merged.some((entry) => entry.item.type === 'BOOK'),
   };
 }
@@ -50,6 +54,7 @@ function selectDiaryFeed(data: InfiniteData<DiaryPage, DiaryCursor>) {
 const NO_STATES: ReturnType<typeof diaryStates> = [];
 const NO_ENTRIES: NormalizedDiaryEntry[] = [];
 const NO_ANILIST_IDS: number[] = [];
+const NO_FILM_SLUGS: string[] = [];
 
 /** Read on every render. */
 function useDeviceTimeZone(): string {
@@ -103,6 +108,14 @@ export function useDiaryFeedQuery(): DiaryFeedResult {
     // A new page adds ids; the rows already collapsed stay collapsed meanwhile.
     placeholderData: keepPreviousData,
   });
+  const filmSlugs = query.data?.filmSlugs ?? NO_FILM_SLUGS;
+  const { data: tmdbBySlug } = useQuery({
+    queryKey: diaryQueryKeys.filmTmdbIds(filmSlugs),
+    queryFn: () => runCore(filmTmdbIds(env, filmSlugs)),
+    enabled: filmSlugs.length > 0,
+    staleTime: DIARY_STALE_MS,
+    placeholderData: keepPreviousData,
+  });
 
   // Shares Continue Reading's manga list read and its cache entry, and fetches
   // it only once a loaded page holds a book to bridge.
@@ -110,7 +123,10 @@ export function useDiaryFeedQuery(): DiaryFeedResult {
     fetch: active.includes(Provider.AniList) && (query.data?.hasBook ?? false),
   });
 
-  const bridged = withBridgedBooks(withShowTmdbIds(merged, tmdbByAniList), mangaList);
+  const bridged = withBridgedBooks(
+    withFilmTmdbIds(withShowTmdbIds(merged, tmdbByAniList), tmdbBySlug),
+    mangaList,
+  );
   const allFailed = active.length > 0 && states.every((state) => state.posture.kind === 'failed');
   const errors = states.flatMap(({ provider, posture }) =>
     posture.kind === 'done' || posture.error == null ? [] : [{ provider, message: posture.error }],

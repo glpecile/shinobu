@@ -30,6 +30,7 @@ import {
 } from '@/lib/providers/serializd/tracking';
 import {
   getSerializdWatchedShows,
+  getSerializdWatchlist,
   type SerializdWatchedShow,
 } from '@/lib/providers/serializd/watched';
 import type { SimklLibrary, SimklWatchStatus } from '@/lib/providers/simkl/normalize';
@@ -190,7 +191,7 @@ export function anilistEntryStateRead(env: ShinobuEnv, mediaId: number) {
 export function letterboxdDiaryRead(env: ProviderDeps): CachedRead<NormalizedDiaryEntry[]> {
   return {
     key: letterboxdQueryKeys.diary(env.letterboxd.username ?? ''),
-    run: () => getDiary(env.letterboxd, { page: 1 }),
+    run: () => getDiary(env.letterboxd),
     staleMs: DIARY_STALE_MS,
     // The unified page settles failures itself; don't delay it with retries.
     retry: false,
@@ -336,6 +337,14 @@ export function serializdWatchedShowsRead(env: ProviderDeps, username: string | 
     run: () => getSerializdWatchedShows(serializdFor(env, username)),
     staleMs: 5 * 60_000,
     retry: false as const,
+  };
+}
+
+export function serializdWatchlistRead(env: ProviderDeps, username: string | null) {
+  return {
+    key: serializdQueryKeys.watchlist(username ?? ''),
+    run: () => getSerializdWatchlist(serializdFor(env, username)),
+    staleMs: LIBRARY_STALE_MS,
   };
 }
 

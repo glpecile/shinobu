@@ -5,7 +5,7 @@ import type { TokenStore } from '@/lib/providers/token-store';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import { diaryPage } from './diary/pages';
+import { diaryPage, unbridgedFilmSlugs } from './diary/pages';
 import type { CachedRead, MappingCache, ShinobuEnv } from './env';
 import { logMedia, planLog } from './log/plan';
 import { letterboxdSlugRead } from './reads';
@@ -212,6 +212,76 @@ test('a diary page reads each provider and settles the one that fails', async ()
   const page = await Effect.runPromise(diaryPage(env, { trakt: 1, simkl: 1 }));
   expect(page.slices.trakt).toEqual({ entries: [], next: undefined });
   expect(page.slices.simkl?.error).toBeDefined();
+});
+
+test('the Letterboxd diary goes past RSS, and a challenge ends it at what was read', async () => {
+  const diaryRow = (id: number, day: string) =>
+    `<tr class="diary-entry-row" data-viewing-id="${id}"><td><a href="/gian/diary/films/for/2026/12/${day}/">1</a></td><td><div data-component-class="LazyPoster" data-item-name="Heat (1995)" data-item-slug="heat-1995"></div></td></tr>`;
+  const rss =
+    '<rss><item><guid>letterboxd-watch-9</guid><link>https://letterboxd.com/gian/film/heat-1995/</link><letterboxd:filmTitle>Heat</letterboxd:filmTitle><letterboxd:watchedDate>2026-12-25</letterboxd:watchedDate><tmdb:movieId>949</tmdb:movieId></item></rss>';
+  const html = `${diaryRow(9, '25')}${diaryRow(8, '01')}<a class="next" href="/gian/diary/films/page/2/">Older</a>`;
+  const read = async (page: number, platform: string, answer: () => Response, feed = rss) => {
+    const requested: string[] = [];
+    const { env } = fakeEnv({});
+    const fetch = async (url: RequestInfo | URL) => {
+      requested.push(String(url));
+      return String(url).endsWith('/rss/') ? new Response(feed) : answer();
+    };
+    const { slices } = await Effect.runPromise(
+      diaryPage(
+        { ...env, platform, letterboxd: { fetch, username: 'gian' } },
+        { letterboxd: page },
+      ),
+    );
+    const { entries = [], ...rest } = slices.letterboxd ?? {};
+    return { ids: entries.map(({ id }) => id.replace(/\D+/, '')), requested, ...rest };
+  };
+  const challenged = () => new Response('Just a moment...', { status: 403 });
+
+  expect(await read(1, 'ios', () => new Response(html))).toMatchObject({
+    ids: ['9', '9', '8'],
+    next: 2,
+    readTo: '2026-12-01',
+  });
+  expect(await read(1, 'android', challenged)).toMatchObject({ ids: ['9'], next: undefined });
+  expect(await read(1, 'ios', () => new Response(html), 'bad feed')).toMatchObject({
+    ids: ['9', '8'],
+    next: 2,
+  });
+  expect(await read(1, 'android', challenged, 'bad feed')).toHaveProperty('error');
+  const web = await read(1, 'web', () => new Response(html));
+  expect(web).toMatchObject({ ids: ['9'], next: undefined });
+  expect(web.requested).toEqual(['https://letterboxd.com/gian/rss/']);
+  const later = await read(2, 'ios', challenged);
+  expect(later).toMatchObject({ ids: [], next: undefined });
+  expect(later).not.toHaveProperty('error');
+  expect(await read(2, 'ios', () => new Response('', { status: 500 }))).toMatchObject({
+    next: 2,
+    error: expect.any(String),
+  });
+});
+
+test('only a Letterboxd film that shares its day with differently named films needs its page read', () => {
+  const letterboxd = (slug: string, title: string, day: string) => ({
+    id: slug,
+    provider: 'letterboxd' as const,
+    watchedAt: day,
+    dateOnly: true,
+    item: { ...film, id: slug, title, externalIds: { letterboxd: slug } },
+  });
+  const trakt = {
+    id: 'trakt-1',
+    provider: 'trakt' as const,
+    watchedAt: new Date(2026, 11, 25, 23, 30).toISOString(),
+    item: film,
+  };
+  const heat = letterboxd('heat-1995', 'Heat', '2026-12-25');
+  const renamed = letterboxd('fuego', 'Fuego', '2026-12-25');
+  const otherDay = letterboxd('ronin', 'Ronin', '2026-12-24');
+  expect(unbridgedFilmSlugs([trakt, heat, renamed, otherDay])).toEqual(['fuego']);
+  expect(unbridgedFilmSlugs([heat, renamed, otherDay])).toEqual([]);
+  const late = { ...trakt, watchedAt: new Date(2026, 10, 1, 23, 30).toISOString() };
+  expect(unbridgedFilmSlugs([late, { ...renamed, watchedAt: '2026-11-01' }])).toEqual(['fuego']);
 });
 
 test('a challenged slug read asks Wikidata, and never reports the film as missing', async () => {

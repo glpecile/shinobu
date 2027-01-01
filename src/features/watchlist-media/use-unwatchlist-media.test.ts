@@ -133,7 +133,7 @@ describe('runWatchlistRemove — the write follows `sources` (R35, KTD-5)', () =
       client,
       entryFor(series(), ['trakt']),
       CONNECTED,
-      [],
+      [{ provider: 'serializd', message: '502' }],
       {},
       fakeDeps(),
     );
@@ -177,4 +177,19 @@ describe('the adapter map (R32/R37)', () => {
       reason: 'has no AniList id to remove by',
     });
   });
+});
+
+test('an older Serializd watchlist read cannot restore a removed show', async () => {
+  const { setProviderSession, clearProviderSession } = await import('@/state/session/tokens');
+  const { invalidateAfterWatchlist } = await import('./invalidate');
+  const { serializdQueryKeys } = await import('@/state/queries/serializd');
+  const client = new QueryClient();
+  setProviderSession('serializd', { accessToken: 'fake', username: 'fixture' });
+  const queryKey = serializdQueryKeys.watchlist('fixture');
+  const pending = client.fetchQuery({ queryKey, queryFn: async () => [series()] });
+  invalidateAfterWatchlist(client, series(), ['serializd']);
+  await Promise.allSettled([pending]);
+  clearProviderSession('serializd');
+  expect(client.getQueryData(queryKey)).toBeUndefined();
+  client.clear();
 });

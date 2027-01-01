@@ -13,10 +13,12 @@ import type { WatchlistInputs } from '@/lib/core/watchlist/types';
 import { appEnv } from '@/state/env';
 import { currentUsableProviders, useConnectedProviders } from '@/state/session';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
+import { getSerializdUsername } from '@/state/session/serializd';
 
 import { anilistQueryKeys } from './anilist';
 import { hardcoverQueryKeys } from './hardcover';
 import { letterboxdQueryKeys } from './letterboxd';
+import { serializdQueryKeys } from './serializd';
 import { simklQueryKeys } from './simkl';
 import { traktQueryKeys } from './trakt';
 import { WATCHLIST_QUERY_ROOT } from './watchlist-cache';
@@ -64,6 +66,7 @@ export function watchlistOptions(queryClient: QueryClient) {
 /** Mark the provider entries stale before refetching the gather, including on retry. */
 export async function refreshWatchlistInputs(queryClient: QueryClient): Promise<void> {
   const username = getLetterboxdUsername();
+  const serializdUsername = getSerializdUsername();
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: traktQueryKeys.watchlistRoot() }),
     queryClient.invalidateQueries({
@@ -76,6 +79,13 @@ export async function refreshWatchlistInputs(queryClient: QueryClient): Promise<
     // plan-to-watch.
     queryClient.invalidateQueries({ queryKey: simklQueryKeys.allItemsRoot() }),
     queryClient.invalidateQueries({ queryKey: hardcoverQueryKeys.libraryRoot() }),
+    ...(serializdUsername == null
+      ? []
+      : [
+          queryClient.invalidateQueries({
+            queryKey: serializdQueryKeys.watchlist(serializdUsername),
+          }),
+        ]),
     ...(username == null
       ? []
       : [

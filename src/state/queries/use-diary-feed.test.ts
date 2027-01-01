@@ -29,7 +29,10 @@ mock.module('@/state/session', () => ({
 }));
 let transport: (url: string, init?: RequestInit) => Promise<Response>;
 mock.module('@/lib/http/client', () => ({
-  httpFetch: (url: string, init?: RequestInit) => transport(String(url), init),
+  httpFetch: async (url: string, init?: RequestInit) =>
+    String(url).includes('/diary/films/')
+      ? new Response('', { status: 403 })
+      : transport(String(url), init),
 }));
 
 const { useDiaryFeedQuery, useFilmPlaysQuery } = await import('./use-diary-feed');

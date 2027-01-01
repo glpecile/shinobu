@@ -13,7 +13,10 @@ import {
   removeFromLetterboxdWatchlist,
 } from '@/lib/providers/letterboxd/watchlist-writes';
 import { resolveWriteTargets, splitWriteTargets } from '@/lib/providers/routing';
-import { addToSerializdWatchlist } from '@/lib/providers/serializd/writes';
+import {
+  addToSerializdWatchlist,
+  removeFromSerializdWatchlist,
+} from '@/lib/providers/serializd/writes';
 import { addToSimklWatchlist, removeFromSimklWatchlist } from '@/lib/providers/simkl/writes';
 import { addToTraktWatchlist, removeFromTraktWatchlist } from '@/lib/providers/trakt/writes';
 import { Provider, type ProviderId, type WriteAdapter } from '@/lib/providers/types';
@@ -65,6 +68,7 @@ export function watchlistRemoveAdapters(env: ProviderDeps): Adapters<WatchlistRe
     trakt: ({ item }) => Effect.runPromise(removeFromTraktWatchlist(env.trakt, item)),
     letterboxd: ({ item }) =>
       Effect.runPromise(removeFromLetterboxdWatchlist(env.letterboxd, item)),
+    serializd: ({ item }) => Effect.runPromise(removeFromSerializdWatchlist(env.serializd, item)),
     simkl: ({ item, destructive }) =>
       Effect.runPromise(
         removeFromSimklWatchlist(

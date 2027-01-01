@@ -22,13 +22,17 @@ import { routes } from '@/lib/routes';
 import { useThemeColor } from '@/lib/theme-color';
 import { useSuspenseHardcoverListMembershipQuery } from '@/state/queries/hardcover';
 import type { ListEditTarget } from '@/state/queries/list-membership';
-import { useSuspenseLetterboxdListsQuery } from '@/state/queries/letterboxd';
+import {
+  isLetterboxdChallenged,
+  useSuspenseLetterboxdListsQuery,
+} from '@/state/queries/letterboxd';
 import { useSuspenseSerializdListsQuery } from '@/state/queries/serializd';
 import { useConnectedProviders, useHardcoverListsGranted } from '@/state/session';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { getSerializdUsername } from '@/state/session/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
 import { useHardcoverListsPrompt } from './hardcover-lists-prompt';
+import { LetterboxdBlockedNote } from './letterboxd-blocked';
 import { ListMembershipForm } from './list-membership-form';
 import { ListsLoadError } from './lists-page';
 import {
@@ -133,11 +137,7 @@ function ListRows({
                 onSelect(list, entryId);
               }}
             >
-              <Poster
-                recyclingKey={list.id}
-                size="sm"
-                uri={list.previews[0]?.coverImage ?? ''}
-              />
+              <Poster recyclingKey={list.id} size="sm" uri={list.previews[0]?.coverImage ?? ''} />
               <View className="flex-1 min-w-0">
                 <Text className="text-foreground font-sans-semibold text-sm" numberOfLines={2}>
                   {list.title}
@@ -188,13 +188,26 @@ type PickerProps = {
 
 function LetterboxdListRows({ username, onSelect, onCreate }: PickerProps) {
   const pages = useSuspenseLetterboxdListsQuery(username, 'created');
+  const url = letterboxdListsUrl(username, 'created');
+  if (pages.data == null && isLetterboxdChallenged(pages.error) && url != null)
+    return (
+      <View className="gap-3">
+        <LetterboxdBlockedNote pages="your lists" url={url} />
+        <Button
+          icon={<Button.Icon name="refresh" />}
+          label="Try again"
+          loading={pages.isFetching}
+          onPress={() => void pages.refetch()}
+        />
+      </View>
+    );
   if (pages.data == null)
     return (
       <ListsLoadError
         index
         onRetry={() => pages.refetch()}
         provider={Provider.Letterboxd}
-        url={letterboxdListsUrl(username, 'created') ?? ''}
+        url={url ?? ''}
       />
     );
   return (

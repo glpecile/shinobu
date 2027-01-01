@@ -6,13 +6,16 @@ import { AnimatedView } from '@/components/animated-view';
 import { DisclosureChevron } from '@/components/disclosure-chevron';
 import { PresstableOpacity } from '@/components/presstable';
 import { Skeleton } from '@/components/skeleton';
+import { LetterboxdBlockedNote } from '@/features/lists/letterboxd-blocked';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { DURATION, EASE_OUT } from '@/lib/motion';
+import { letterboxdTagsUrl } from '@/lib/providers/letterboxd/tags';
 import { useThemeColor } from '@/lib/theme-color';
 import { useRecentTags } from '@/state/prefs/recent-tags';
-import { useLetterboxdTagsQuery } from '@/state/queries/letterboxd';
+import { isLetterboxdChallenged, useLetterboxdTagsQuery } from '@/state/queries/letterboxd';
 import { useSerializdTagsQuery } from '@/state/queries/serializd';
+import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import {
   activeTagFragment,
   filterTagSuggestions,
@@ -137,13 +140,11 @@ export function TagPicker({
   const [heights, setHeights] = useState<ReadonlyMap<string, number>>(() => new Map());
 
   const fragment = useFilterFragment(activeTagFragment(value));
-  const pool = pinSelectedTags(
-    mergeTagSuggestions(
-      [...(letterboxdTags.data ?? []), ...(serializdTags.data ?? [])],
-      recentTags,
-    ),
-    openedWith,
-  ).slice(0, MAX_SUGGESTIONS);
+  const savedTags = [...(letterboxdTags.data ?? []), ...(serializdTags.data ?? [])];
+  const pool = pinSelectedTags(mergeTagSuggestions(savedTags, recentTags), openedWith).slice(
+    0,
+    MAX_SUGGESTIONS,
+  );
   const suggestions = filterTagSuggestions(pool, fragment);
   const key = measureKey(suggestions);
   const contentHeight = heights.get(key) ?? 0;
@@ -165,7 +166,16 @@ export function TagPicker({
   const loading =
     suggestions.length === 0 && (letterboxdTags.isFetching || serializdTags.isFetching);
 
-  if (suggestions.length === 0 && !loading) return null;
+  const blockedNote =
+    savedTags.length === 0 && isLetterboxdChallenged(letterboxdTags.error) ? (
+      <View className="mt-3">
+        <LetterboxdBlockedNote
+          pages="your tags"
+          url={letterboxdTagsUrl(getLetterboxdUsername() ?? '')}
+        />
+      </View>
+    ) : null;
+  if (suggestions.length === 0 && !loading) return blockedNote;
 
   const measured = rowHeight > 0 && contentHeight > 0;
   const overflows = measured ? contentHeight > rowHeight + ROW_EPSILON : suggestions.length > 1;
@@ -233,6 +243,7 @@ export function TagPicker({
           <DisclosureChevron open={expanded} size={12} />
         </PresstableOpacity>
       </AnimatedView>
+      {blockedNote}
     </View>
   );
 }

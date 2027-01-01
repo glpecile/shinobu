@@ -35,7 +35,7 @@ test('reads the average out of 5 with its votes, from `/mobile` upstream and the
   });
   await score('/api/serializd', page, (url) => urls.push(url));
   expect(urls).toEqual([
-    'https://serializd.onrender.com/mobile/page/show_v2_part_1/1396',
+    'https://serializddesktop.onrender.com/mobile/page/show_v2_part_1/1396',
     '/api/serializd/mobile/page/show_v2_part_1/1396',
   ]);
 });

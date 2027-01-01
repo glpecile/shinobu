@@ -175,7 +175,7 @@ describe('splitWriteTargets', () => {
         'ios',
         'watchlist-remove',
         false,
-        { writable: ['trakt', 'simkl'], manual: ['serializd'] },
+        { writable: ['trakt', 'serializd', 'simkl'], manual: [] },
       ],
     ];
     for (const capability of ['log', 'watchlist', 'watchlist-remove'] as const) {
@@ -292,13 +292,13 @@ describe('resolveWriteTargets', () => {
       }),
     ).toEqual(['letterboxd']);
     const tv = { type: 'TV' as const, ...ids({ trakt: 1 }) };
-    expect(
-      resolveWriteTargets(tv, ALL4, { capability: 'watchlist-remove', platform: 'ios' }),
-    ).toEqual(['trakt']);
+    expect(resolveWriteTargets(tv, ALL4, { capability: 'tracking', platform: 'ios' })).toEqual([
+      'serializd',
+    ]);
     expect(
       resolveWriteTargets(tv, ALL4, {
-        capability: 'watchlist-remove',
-        onlyProviders: ['serializd'],
+        capability: 'tracking',
+        onlyProviders: ['trakt'],
         platform: 'ios',
       }),
     ).toEqual([]);

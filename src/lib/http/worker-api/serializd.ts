@@ -42,6 +42,7 @@ const USER = String.raw`(?:[A-Za-z0-9_.~-]|%(?!2[Ff]|5[Cc]|2[Ee])[0-9A-Fa-f]{2})
 const ID = '[1-9][0-9]{0,14}';
 const showLists = [
   'watchedpage_v2',
+  'watchlistpage_v2',
   'currently_watching_page',
   'paused_shows_page',
   'dropped_shows_page',
@@ -58,6 +59,7 @@ export const serializdRoutes = {
   reviewTags: read((id: number) => `/review/${id}/tags`, `/review/${ID}/tags`),
   addEpisodeLog: write('/episode_log/add'),
   updateWatchlist: write('/watchlist_v2'),
+  removeWatchlist: write('/watchlist/remove_v2'),
   addWatching: write('/currently_watching'),
   removeWatching: write('/currently_watching/remove'),
   addPaused: write('/paused_shows'),

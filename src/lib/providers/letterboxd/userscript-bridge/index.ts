@@ -18,7 +18,8 @@ export function hasLetterboxdUserscript(
     | 'list-membership'
     | 'list-create'
     | 'list-rename'
-    | 'edit' = 'log',
+    | 'edit'
+    | 'read' = 'log',
 ): boolean {
   return false;
 }
@@ -33,7 +34,8 @@ export function useLetterboxdUserscript(
     | 'list-membership'
     | 'list-create'
     | 'list-rename'
-    | 'edit' = 'log',
+    | 'edit'
+    | 'read' = 'log',
 ): boolean {
   return false;
 }
@@ -81,5 +83,9 @@ export function getLetterboxdUserscriptListRenameFetch(
 export function getLetterboxdUserscriptEditFetch(
   _username: string | null,
 ): LetterboxdEditWebFetch | undefined {
+  return undefined;
+}
+
+export function readWithLetterboxdUserscript(_path: string): Promise<Response> | undefined {
   return undefined;
 }

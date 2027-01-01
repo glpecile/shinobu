@@ -79,6 +79,10 @@ export function parseTagsPage(html: string): LetterboxdTag[] {
   return tags;
 }
 
+export function letterboxdTagsUrl(username: string): string {
+  return `${LETTERBOXD_BASE_URL}/${username}/tags/`;
+}
+
 /** The member's public tag vocabulary, most-used first. */
 export function getUserTags(deps: LetterboxdDeps): Effect.Effect<LetterboxdTag[], ProviderError> {
   const username = deps.username;
@@ -90,7 +94,7 @@ export function getUserTags(deps: LetterboxdDeps): Effect.Effect<LetterboxdTag[]
 
   return Effect.gen(function* () {
     const response = yield* Effect.tryPromise({
-      try: (signal) => deps.fetch(`${LETTERBOXD_BASE_URL}/${username}/tags/`, { signal }),
+      try: (signal) => deps.fetch(letterboxdTagsUrl(username), { signal }),
       catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
     });
 
