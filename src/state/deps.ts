@@ -115,9 +115,7 @@ export function simklDeps(): SimklDeps {
  * proxy (`/api/letterboxd/*`), which relays allowlisted public GET pages
  * server-side. The provider lib keeps building upstream URLs; the rewrite to
  * the proxy prefix lives entirely behind this injected fetch, so native
- * (nitro-fetch direct) and the lib code are untouched. The userscript reads the
- * pages that Cloudflare keeps from the Worker. It can attach while the proxy
- * answers, so a challenge asks for it again.
+ * (nitro-fetch direct) and the lib code are untouched.
  */
 export const letterboxdWebProxyFetch: HttpFetch = async (input, init) => {
   const url = String(input);

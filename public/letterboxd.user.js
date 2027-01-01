@@ -37,7 +37,6 @@
     const seen = new Set();
     const publicPage =
       /^\/[A-Za-z0-9_-]{1,39}\/(lists\/(page\/[1-9][0-9]{0,3}\/)?|likes\/lists\/page\/[1-9][0-9]{0,3}\/|tags\/)$/;
-    // Reads a public page without the Letterboxd cookies. No tab opens.
     const read = (path) =>
       new Promise((resolve) => {
         const fail = (message) => resolve({ status: 0, body: message });

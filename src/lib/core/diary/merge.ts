@@ -35,7 +35,7 @@ const PROVIDER_PRIORITY: Record<ProviderId, number> = {
   hardcover: -1,
 };
 
-export function entryMs(entry: Pick<NormalizedDiaryEntry, 'watchedAt'>): number {
+function entryMs(entry: Pick<NormalizedDiaryEntry, 'watchedAt'>): number {
   return parseLocalInstant(entry.watchedAt)?.getTime() ?? 0;
 }
 

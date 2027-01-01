@@ -178,3 +178,18 @@ describe('the adapter map (R32/R37)', () => {
     });
   });
 });
+
+test('an older Serializd watchlist read cannot restore a removed show', async () => {
+  const { setProviderSession, clearProviderSession } = await import('@/state/session/tokens');
+  const { invalidateAfterWatchlist } = await import('./invalidate');
+  const { serializdQueryKeys } = await import('@/state/queries/serializd');
+  const client = new QueryClient();
+  setProviderSession('serializd', { accessToken: 'fake', username: 'fixture' });
+  const queryKey = serializdQueryKeys.watchlist('fixture');
+  const pending = client.fetchQuery({ queryKey, queryFn: async () => [series()] });
+  invalidateAfterWatchlist(client, series(), ['serializd']);
+  await Promise.allSettled([pending]);
+  clearProviderSession('serializd');
+  expect(client.getQueryData(queryKey)).toBeUndefined();
+  client.clear();
+});

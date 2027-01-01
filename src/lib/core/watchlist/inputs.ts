@@ -1,6 +1,6 @@
 import * as Effect from 'effect/Effect';
 
-import type { ShinobuEnv } from '@/lib/core/env';
+import { ReadCancelled, type ShinobuEnv } from '@/lib/core/env';
 import {
   anilistCurrentAnimeRead,
   anilistCurrentMangaRead,
@@ -90,8 +90,12 @@ function letterboxdLeg(
 
 function serializdInputs(env: ShinobuEnv): Effect.Effect<WatchlistInput[], unknown> {
   const username = env.serializd.session?.username ?? null;
-  return Effect.map(env.cache.getOrFetch(serializdWatchlistRead(env, username)), (shows) =>
-    shows.map(({ item }) => ({ item, source: Provider.Serializd, addedAt: item.lastUpdated })),
+  const read = env.cache.getOrFetch(serializdWatchlistRead(env, username));
+  return read.pipe(
+    Effect.catch((error) => (error instanceof ReadCancelled ? read : Effect.fail(error))),
+    Effect.map((shows) =>
+      shows.map(({ item }) => ({ item, source: Provider.Serializd, addedAt: item.lastUpdated })),
+    ),
   );
 }
 

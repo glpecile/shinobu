@@ -53,7 +53,9 @@ export function invalidateAfterWatchlist(
   if (succeeded.includes(Provider.Serializd)) {
     const username = getSerializdUsername();
     if (username != null) {
-      queryClient.invalidateQueries({ queryKey: serializdQueryKeys.watchlist(username) });
+      const queryKey = serializdQueryKeys.watchlist(username);
+      void queryClient.cancelQueries({ queryKey }, { silent: true });
+      queryClient.invalidateQueries({ queryKey });
     }
   }
   if (succeeded.includes(Provider.Simkl)) {

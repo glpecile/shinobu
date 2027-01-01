@@ -20,10 +20,11 @@ import { getSerializdDiary, serializdNextPage } from '@/lib/providers/serializd/
 import { simklDiaryEntries } from '@/lib/providers/simkl/diary';
 import { getHistory, getMovieHistory } from '@/lib/providers/trakt/reads';
 import { Provider, type ProviderId } from '@/lib/providers/types';
+import { parseLocalInstant } from '@/lib/time/has-aired';
+import { localDay } from '@/lib/time/relative-day';
 import type { NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
 import {
-  entryMs,
   filmNameKeys,
   watermarkProviders,
   type DiaryPosture,
@@ -117,12 +118,6 @@ function anilistActivity(env: ShinobuEnv, page: number, mediaId?: number) {
     );
 }
 
-/**
- * Page 1 is the RSS window with the first page of the HTML diary, and later
- * pages are the HTML diary alone. RSS is first, so its copy of a log wins. The
- * web relay cannot read the HTML diary, and a Cloudflare challenge ends the
- * history at what was read.
- */
 const letterboxdSlice = Effect.fnUntraced(function* (
   env: ShinobuEnv,
   page: number,
@@ -144,12 +139,16 @@ const letterboxdSlice = Effect.fnUntraced(function* (
   }
   const [recent, first] = yield* Effect.all(
     [
-      env.cache.getOrFetch(letterboxdDiaryRead(env)),
+      Effect.result(env.cache.getOrFetch(letterboxdDiaryRead(env))),
       env.platform === 'web' ? Effect.succeed(none) : Effect.orElseSucceed(history, () => none),
     ],
     { concurrency: 'unbounded' },
   );
-  return { ...first, entries: [...recent, ...first.entries] };
+  if (recent._tag === 'Failure') {
+    if (first.entries.length === 0) return yield* Effect.fail(recent.failure);
+    return first;
+  }
+  return { ...first, entries: [...recent.success, ...first.entries] };
 });
 
 /** One provider's entries on `page`, and its next page. */
@@ -261,30 +260,29 @@ export const showTmdbIds = Effect.fnUntraced(function* (
   return found;
 });
 
-const DAY_MS = 24 * 60 * 60_000;
-
 /**
  * The slugs of Letterboxd films that state no TMDB id, on a day when another
  * tracker logged only films with other names. One of those can be the same film
  * under another title or year.
  */
 export function unbridgedFilmSlugs(entries: readonly NormalizedDiaryEntry[]): string[] {
-  const others = entries
-    .filter(
-      ({ provider, item }) =>
-        provider !== Provider.Letterboxd && (item.type === 'MOVIE' || item.isFilm === true),
-    )
-    .map((entry) => ({ ms: entryMs(entry), names: filmNameKeys(entry.item) }));
-  if (others.length === 0) return [];
+  const namesByDay = new Map<string, Set<string>>();
+  for (const { provider, item, watchedAt } of entries) {
+    if (provider === Provider.Letterboxd || (item.type !== 'MOVIE' && !item.isFilm)) continue;
+    const instant = parseLocalInstant(watchedAt);
+    if (instant == null) continue;
+    const day = localDay(instant);
+    const names = namesByDay.get(day) ?? new Set<string>();
+    for (const name of filmNameKeys(item)) names.add(name);
+    namesByDay.set(day, names);
+  }
+  if (namesByDay.size === 0) return [];
   const slugs = new Set<string>();
-  for (const entry of entries) {
-    const { letterboxd, tmdb } = entry.item.externalIds;
-    if (entry.provider !== Provider.Letterboxd || letterboxd == null || tmdb != null) continue;
-    const midnight = entryMs(entry);
-    const sameDay = others.filter(({ ms }) => ms >= midnight && ms < midnight + DAY_MS);
-    const names = filmNameKeys(entry.item);
-    if (sameDay.length > 0 && !sameDay.some((other) => names.some((n) => other.names.includes(n))))
-      slugs.add(letterboxd);
+  for (const { provider, item, watchedAt } of entries) {
+    const { letterboxd, tmdb } = item.externalIds;
+    if (provider !== Provider.Letterboxd || letterboxd == null || tmdb != null) continue;
+    const names = namesByDay.get(watchedAt);
+    if (names != null && !filmNameKeys(item).some((name) => names.has(name))) slugs.add(letterboxd);
   }
   return [...slugs].sort();
 }

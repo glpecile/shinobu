@@ -60,7 +60,7 @@ function showItem(show: (typeof ShowsPage.Type)['items'][number]): NormalizedMed
     title: show.showName,
     coverImage: show.bannerImage ? `https://image.tmdb.org/t/p/w342${show.bannerImage}` : '',
     type: 'TV',
-    // The snapshot records seasons, not an episode count.
+    // Episode count unavailable.
     currentProgress: 0,
     progressUnit: 'episode',
     lastUpdated: show.dateAdded,

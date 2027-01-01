@@ -164,7 +164,6 @@ function sendRequest(
   );
 }
 
-/** The public pages that Letterboxd answers with a challenge when the Worker asks. */
 const SCRIPT_PAGE =
   /^\/[A-Za-z0-9_-]{1,39}\/(?:lists\/(?:page\/\d+\/)?|likes\/lists\/page\/\d+\/|tags\/)$/;
 

@@ -52,8 +52,6 @@ export const PROVIDERS: Record<ProviderId, ProviderDescriptor> = {
     mediaTypes: ['TV'],
     canRead: true,
     canWrite: true,
-    // Both are season-scoped and leave watched progress and the diary alone. A removal names
-    // the seasons that the watchlist read returns.
     watchlistWrite: 'write',
     watchlistRemove: 'write',
     // Serializd pauses and drops whole shows by show_id.

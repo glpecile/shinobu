@@ -32,6 +32,7 @@ import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { getSerializdUsername } from '@/state/session/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
 import { useHardcoverListsPrompt } from './hardcover-lists-prompt';
+import { LetterboxdBlockedNote } from './letterboxd-blocked';
 import { ListMembershipForm } from './list-membership-form';
 import { ListsLoadError } from './lists-page';
 import {
@@ -187,14 +188,26 @@ type PickerProps = {
 
 function LetterboxdListRows({ username, onSelect, onCreate }: PickerProps) {
   const pages = useSuspenseLetterboxdListsQuery(username, 'created');
+  const url = letterboxdListsUrl(username, 'created');
+  if (pages.data == null && isLetterboxdChallenged(pages.error) && url != null)
+    return (
+      <View className="gap-3">
+        <LetterboxdBlockedNote pages="your lists" url={url} />
+        <Button
+          icon={<Button.Icon name="refresh" />}
+          label="Try again"
+          loading={pages.isFetching}
+          onPress={() => void pages.refetch()}
+        />
+      </View>
+    );
   if (pages.data == null)
     return (
       <ListsLoadError
-        blocked={isLetterboxdChallenged(pages.error)}
         index
         onRetry={() => pages.refetch()}
         provider={Provider.Letterboxd}
-        url={letterboxdListsUrl(username, 'created') ?? ''}
+        url={url ?? ''}
       />
     );
   return (

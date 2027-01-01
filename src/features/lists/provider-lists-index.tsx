@@ -26,6 +26,7 @@ export function LetterboxdListsIndex({
     return (
       <ListsLoadError
         blocked={isLetterboxdChallenged(pages.error)}
+        retrying={pages.isFetching}
         index
         onRetry={() => pages.refetch()}
         provider={Provider.Letterboxd}

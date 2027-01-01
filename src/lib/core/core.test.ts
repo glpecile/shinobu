@@ -220,12 +220,12 @@ test('the Letterboxd diary goes past RSS, and a challenge ends it at what was re
   const rss =
     '<rss><item><guid>letterboxd-watch-9</guid><link>https://letterboxd.com/gian/film/heat-1995/</link><letterboxd:filmTitle>Heat</letterboxd:filmTitle><letterboxd:watchedDate>2026-12-25</letterboxd:watchedDate><tmdb:movieId>949</tmdb:movieId></item></rss>';
   const html = `${diaryRow(9, '25')}${diaryRow(8, '01')}<a class="next" href="/gian/diary/films/page/2/">Older</a>`;
-  const read = async (page: number, platform: string, answer: () => Response) => {
+  const read = async (page: number, platform: string, answer: () => Response, feed = rss) => {
     const requested: string[] = [];
     const { env } = fakeEnv({});
     const fetch = async (url: RequestInfo | URL) => {
       requested.push(String(url));
-      return String(url).endsWith('/rss/') ? new Response(rss) : answer();
+      return String(url).endsWith('/rss/') ? new Response(feed) : answer();
     };
     const { slices } = await Effect.runPromise(
       diaryPage(
@@ -244,6 +244,11 @@ test('the Letterboxd diary goes past RSS, and a challenge ends it at what was re
     readTo: '2026-12-01',
   });
   expect(await read(1, 'android', challenged)).toMatchObject({ ids: ['9'], next: undefined });
+  expect(await read(1, 'ios', () => new Response(html), 'bad feed')).toMatchObject({
+    ids: ['9', '8'],
+    next: 2,
+  });
+  expect(await read(1, 'android', challenged, 'bad feed')).toHaveProperty('error');
   const web = await read(1, 'web', () => new Response(html));
   expect(web).toMatchObject({ ids: ['9'], next: undefined });
   expect(web.requested).toEqual(['https://letterboxd.com/gian/rss/']);
@@ -275,6 +280,8 @@ test('only a Letterboxd film that shares its day with differently named films ne
   const otherDay = letterboxd('ronin', 'Ronin', '2026-12-24');
   expect(unbridgedFilmSlugs([trakt, heat, renamed, otherDay])).toEqual(['fuego']);
   expect(unbridgedFilmSlugs([heat, renamed, otherDay])).toEqual([]);
+  const late = { ...trakt, watchedAt: new Date(2026, 10, 1, 23, 30).toISOString() };
+  expect(unbridgedFilmSlugs([late, { ...renamed, watchedAt: '2026-11-01' }])).toEqual(['fuego']);
 });
 
 test('a challenged slug read asks Wikidata, and never reports the film as missing', async () => {

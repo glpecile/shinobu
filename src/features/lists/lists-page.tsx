@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { View } from 'react-native';
 
+import { GestureScrollView } from '@/components/animated-view';
 import { Button } from '@/components/button';
 import { CenteredNotice } from '@/components/centered-notice';
 import { ConnectHardcoverButton } from '@/components/connect-hardcover-button';
@@ -32,6 +33,7 @@ export function ListsLoadError({
   url,
   index = false,
   blocked = false,
+  retrying = false,
   title = 'List',
   shareHref,
   onRetry,
@@ -41,30 +43,39 @@ export function ListsLoadError({
   index?: boolean;
   /** Cloudflare challenged the read of a Letterboxd list index. */
   blocked?: boolean;
+  retrying?: boolean;
   title?: string;
   shareHref?: string;
   onRetry: () => unknown;
 }) {
   const { body, canInstall } = useLetterboxdBlocked('your lists');
+  const notice = (
+    <CenteredNotice className={blocked ? 'flex-none my-auto' : undefined}>
+      <CenteredNotice.Icon name="list-outline" />
+      <CenteredNotice.Title>
+        Couldn’t load {index ? 'your lists' : 'this list'}
+      </CenteredNotice.Title>
+      <CenteredNotice.Body>{blocked ? body : loadErrorBody(provider)}</CenteredNotice.Body>
+      <View className="mt-6 max-w-full items-center gap-3">
+        <Button
+          icon={<Button.Icon name="refresh" />}
+          label="Try again"
+          loading={retrying}
+          onPress={() => void onRetry()}
+        />
+        {blocked && canInstall && <InstallScriptButton />}
+        {!index && <ProviderListLink provider={provider} url={url} />}
+      </View>
+    </CenteredNotice>
+  );
   return (
     <>
       {!index && <ListsHeader provider={provider} shareHref={shareHref} title={title} />}
-      <CenteredNotice>
-        <CenteredNotice.Icon name="list-outline" />
-        <CenteredNotice.Title>
-          Couldn’t load {index ? 'your lists' : 'this list'}
-        </CenteredNotice.Title>
-        <CenteredNotice.Body>{blocked ? body : loadErrorBody(provider)}</CenteredNotice.Body>
-        <View className="mt-6 items-center gap-3">
-          <Button
-            icon={<Button.Icon name="refresh" />}
-            label="Try again"
-            onPress={() => void onRetry()}
-          />
-          {blocked && canInstall && <InstallScriptButton />}
-          {(blocked || !index) && <ProviderListLink provider={provider} url={url} />}
-        </View>
-      </CenteredNotice>
+      {blocked ? (
+        <GestureScrollView contentContainerClassName="grow py-4">{notice}</GestureScrollView>
+      ) : (
+        notice
+      )}
     </>
   );
 }

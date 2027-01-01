@@ -41,9 +41,15 @@ export function LetterboxdBlockedNote({ pages, url }: { pages: string; url: stri
   return (
     <View className="gap-3 items-start">
       <Text className="text-muted font-sans text-sm">{body}</Text>
-      <View className="flex-row flex-wrap gap-2">
-        {canInstall && <InstallScriptButton size="sm" />}
-        <ProviderListLink provider={Provider.Letterboxd} size="sm" url={url} />
+      <View className="max-w-full flex-row flex-wrap gap-2">
+        {canInstall && (
+          <View className="max-w-full">
+            <InstallScriptButton size="sm" />
+          </View>
+        )}
+        <View className="max-w-full">
+          <ProviderListLink provider={Provider.Letterboxd} size="sm" url={url} />
+        </View>
       </View>
     </View>
   );
