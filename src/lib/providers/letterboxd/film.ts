@@ -16,6 +16,12 @@ import { titleKey } from '@/lib/providers/pick-movie-match';
 import { LETTERBOXD_BASE_URL } from './config';
 import { letterboxdPublicReads } from './public-reads';
 
+/** `PT2H13M` and `PT49M` → minutes; undefined for anything else. */
+function runtimeMinutes(duration: string | undefined): number | undefined {
+  const [, hours = 0, minutes = 0] = /^PT(?:([0-9]+)H)?(?:([0-9]+)M)?$/.exec(duration ?? '') ?? [];
+  return Number(hours) * 60 + Number(minutes) || undefined;
+}
+
 const getFilmHtml = Effect.fnUntraced(function* (
   deps: { fetch: HttpFetch },
   slug: string,
@@ -100,7 +106,7 @@ export const getFilmItem = Effect.fnUntraced(function* (
     year,
     coverImage: metadata.image ?? '',
     overview: metadata.description,
-    runtime: Number(/^PT([0-9]+)M$/.exec(metadata.duration ?? '')?.[1]) || undefined,
+    runtime: runtimeMinutes(metadata.duration),
     genres: metadata.genre == null ? undefined : [...metadata.genre],
     ...(metadata.aggregateRating != null
       ? {

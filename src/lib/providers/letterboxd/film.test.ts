@@ -9,7 +9,7 @@ const metadata =
 describe('incoming Letterboxd film lookup', () => {
   test('reads the film identity from the body, not a recommendation elsewhere, and its rating', async () => {
     const rated =
-      '<script type="application/ld+json">{"@type":"Movie","name":"Alien","aggregateRating":{"bestRating":5,"reviewCount":449170,"@type":"AggregateRating","ratingValue":4.24,"ratingCount":4553659,"worstRating":0.5}}</script>';
+      '<script type="application/ld+json">{"@type":"Movie","name":"Alien","duration":"PT1H57M","aggregateRating":{"bestRating":5,"reviewCount":449170,"@type":"AggregateRating","ratingValue":4.24,"ratingCount":4553659,"worstRating":0.5}}</script>';
     const item = await Effect.runPromise(
       getFilmItem(
         {
@@ -26,9 +26,31 @@ describe('incoming Letterboxd film lookup', () => {
     );
     expect(item?.id).toBe('letterboxd-alien');
     expect(item?.externalIds).toEqual({ letterboxd: 'alien', tmdb: 348 });
+    expect(item?.runtime).toBe(117);
     expect(item?.ratings).toEqual([
       { source: 'letterboxd', value: 4.24, scale: 5, votes: 4553659 },
     ]);
+  });
+
+  test.each([
+    ['PT29M', 29],
+    ['PT2H', 120],
+    ['PT', undefined],
+    ['2h', undefined],
+  ])('reads the runtime %s as %p minutes', async (duration, minutes) => {
+    const item = await Effect.runPromise(
+      getFilmItem(
+        {
+          tmdb: null,
+          fetch: async () =>
+            new Response(
+              `<script type="application/ld+json">{"@type":"Movie","name":"La Jetée","duration":"${duration}"}</script>`,
+            ),
+        },
+        'la-jetee',
+      ),
+    );
+    expect(item?.runtime).toBe(minutes);
   });
 
   test('a missing film is a lookup miss, failed pages and unsafe slugs fail tagged', async () => {
