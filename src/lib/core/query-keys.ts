@@ -154,6 +154,8 @@ export const serializdQueryKeys = {
   listRoot: () => [...serializdQueryKeys.all, 'list'] as const,
   list: (username: string | null, id: string) =>
     [...serializdQueryKeys.listRoot(), username, id] as const,
+  listLike: (username: string, id: string) =>
+    [...serializdQueryKeys.all, 'list-like', username, id] as const,
   upcoming: (username: string) => [...serializdQueryKeys.all, 'upcoming', username] as const,
   diaryHead: (username: string) => [...serializdQueryKeys.all, 'diary-head', username] as const,
   tags: (username: string) => [...serializdQueryKeys.all, 'tags', username] as const,

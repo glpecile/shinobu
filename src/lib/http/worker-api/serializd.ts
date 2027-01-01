@@ -69,7 +69,15 @@ export const serializdRoutes = {
   addListItem: write('/list/add_item'),
   editList: write('/list/edit'),
   createList: write('/list/create'),
+  deleteList: write('/list/delete'),
+  likeList: write('/list/likes/add'),
+  unlikeList: write('/list/likes/remove'),
   list: read((id: string) => `/list/${id}`, `/list/${ID}`),
+  // The likes and comments half of serializd.com's list page.
+  listSocial: read(
+    (id: string) => `/mobile/page/list_part_2/${id}`,
+    `/mobile/page/list_part_2/${ID}`,
+  ),
   upcomingEpisodes: read(() => '/search/upcoming_episodes_v3', '/search/upcoming_episodes_v3'),
   show: read((id: number) => `/show/${id}`, `/show/${ID}`),
   // The details half of serializd.com's show page, and the only read with the show's average.

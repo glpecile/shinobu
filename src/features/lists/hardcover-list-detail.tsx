@@ -4,7 +4,6 @@ import { Text, View } from 'react-native';
 import { useWindowDimensions } from '@/lib/window-dimensions';
 
 import { ActionableRow } from '@/components/actionable-row';
-import { Button } from '@/components/button';
 import { CenteredNotice } from '@/components/centered-notice';
 import Head from '@/components/head';
 import { List } from '@/components/List';
@@ -165,7 +164,7 @@ export function HardcoverListItems({ id }: { id: number }) {
         {target != null && (
           <RenameList description={list.description} key={list.id} target={target} />
         )}
-        {target != null && <DeleteList id={list.id} title={list.title} url={url} />}
+        {target != null && <DeleteList target={target} />}
         <ToolbarIcon>
           <ProviderListLink iconOnly provider={Provider.Hardcover} url={url} />
         </ToolbarIcon>
@@ -221,7 +220,6 @@ export function HardcoverListItems({ id }: { id: number }) {
 
 export function HardcoverListSkeleton({ shareHref }: { shareHref?: string }) {
   const compact = useWindowDimensions().width < 640;
-  const sort = useMediaSort('lists');
   return (
     <>
       <ListsHeader
@@ -230,32 +228,12 @@ export function HardcoverListSkeleton({ shareHref }: { shareHref?: string }) {
         shareHref={shareHref}
         subtitle=""
       />
-      {compact ? (
-        <MediaToolbarSkeleton actions={3} scope="lists" />
-      ) : (
-        <MediaToolbar>
-          <MediaSortControl scope="lists" sort={sort} />
-          <Button
-            disabled
-            icon={<Button.Icon name="create-outline" />}
-            label="Rename"
-            onPress={() => {}}
-            size="sm"
-            variant="quiet"
-          />
-          <Button
-            disabled
-            icon={<Button.Icon name="trash-outline" />}
-            label="Delete"
-            onPress={() => {}}
-            size="sm"
-            variant="quiet"
-          />
-          <View className="size-11 -mx-0.75 items-center justify-center">
-            <Skeleton className="size-9.5 rounded-full" />
-          </View>
-        </MediaToolbar>
-      )}
+      <MediaToolbarSkeleton
+        actions={compact ? 3 : 1}
+        deletable={!compact}
+        labelled={!compact}
+        scope="lists"
+      />
       {[0, 1, 2, 3].map((index) => (
         <View className="flex-row items-center px-6 py-2.5 gap-4" key={index}>
           <Skeleton className="w-12 h-18 rounded" delay={staggerDelay(index)} />

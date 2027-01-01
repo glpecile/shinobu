@@ -1,9 +1,12 @@
+import { CancelledError } from '@tanstack/react-query';
+
 import { LikeButton } from '@/components/like-button';
 import { Tooltip } from '@/components/tooltip';
 import { openExternalUrl } from '@/lib/open-external-url';
 import { useLetterboxdUserscript } from '@/lib/providers/letterboxd/userscript-bridge';
 import { toast } from '@/lib/toast';
 import { useLetterboxdListLike } from '@/state/queries/letterboxd';
+import { useSerializdListLike } from '@/state/queries/serializd';
 import { useHasLetterboxdWriteSession } from '@/state/session/letterboxd';
 
 export function canLikeList(username: string | null, owner: string) {
@@ -51,14 +54,61 @@ export function ListLikeButton({
             void openExternalUrl(url);
             return;
           }
-          mutation.mutate(liked, {
-            onError: () =>
+          mutation
+            .mutateAsync(liked)
+            .catch(() =>
               toast.error(
                 'Couldn’t confirm the change',
                 'Open this list with the Letterboxd button beside the heart before retrying.',
               ),
-          });
+            );
         }}
+      />
+    </Tooltip>
+  );
+}
+
+/** For a list of another member. */
+export function SerializdListLikeButton({
+  username,
+  id,
+  size = 'sm',
+  variant = 'quiet',
+}: {
+  username: string;
+  id: string;
+  size?: 'sm' | 'md';
+  variant?: 'quiet' | 'ghost';
+}) {
+  const { liked, isPending, setLiked, recheck } = useSerializdListLike(username, id);
+  const label = liked == null ? 'Check like status' : liked ? 'Unlike list' : 'Like list';
+  async function press(next: boolean) {
+    if (liked == null) {
+      await recheck().catch((error: unknown) => {
+        if (!(error instanceof CancelledError))
+          toast.error(
+            'Couldn’t check the like',
+            'Try again, or open this list with the Serializd button beside the heart.',
+          );
+      });
+      return;
+    }
+    await setLiked(next).catch(() =>
+      toast.error(
+        'Couldn’t confirm the change',
+        'Open this list with the Serializd button beside the heart before retrying.',
+      ),
+    );
+  }
+  return (
+    <Tooltip label={label}>
+      <LikeButton
+        liked={liked}
+        label={label}
+        loading={isPending}
+        size={size}
+        variant={variant}
+        onChange={(next) => void press(next)}
       />
     </Tooltip>
   );

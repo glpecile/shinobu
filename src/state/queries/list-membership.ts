@@ -28,6 +28,7 @@ import {
 } from '@/lib/providers/letterboxd/lists';
 import {
   createSerializdList,
+  deleteSerializdList,
   renameSerializdList,
   setSerializdListMembership,
   type SerializdListDraft,
@@ -243,17 +244,38 @@ export function useRenameList(target: ListEditTarget) {
   });
 }
 
-/** Deleting is Hardcover's only: the other providers' lists are deleted on their sites. */
-export function useDeleteHardcoverList(id: string) {
+export type ListDeleteTarget = Extract<
+  ListEditTarget,
+  { provider: typeof Provider.Hardcover | typeof Provider.Serializd }
+>;
+
+export function useDeleteList(target: ListDeleteTarget) {
   const client = useQueryClient();
+  const identity = target.provider === Provider.Hardcover ? target.id : target.url;
+  const [detail, index] =
+    target.provider === Provider.Hardcover
+      ? [hardcoverQueryKeys.list(Number(target.id)), hardcoverQueryKeys.listsRoot()]
+      : [serializdQueryKeys.list(target.username, target.id), serializdQueryKeys.listsRoot()];
   return useMutation({
-    mutationKey: ['list-delete', Provider.Hardcover, id],
+    mutationKey: ['list-delete', target.provider, target.id],
+    scope: { id: `list-membership/${target.provider}/${target.username}/${identity}` },
     retry: false,
-    mutationFn: () => Effect.runPromise(deleteHardcoverList(hardcoverDeps(), Number(id))),
-    onSuccess: () => {
+    mutationFn: () => {
+      switch (target.provider) {
+        case Provider.Hardcover:
+          return Effect.runPromise(deleteHardcoverList(hardcoverDeps(), Number(target.id)));
+        case Provider.Serializd:
+          return Effect.runPromise(deleteSerializdList(serializdDeps(target.username), target.id));
+      }
+    },
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: index });
       // Removed, not invalidated: a refetch of a deleted list is a 404.
-      client.removeQueries({ queryKey: hardcoverQueryKeys.list(Number(id)) });
-      return client.invalidateQueries({ queryKey: hardcoverQueryKeys.listsRoot() });
+      client.removeQueries({ queryKey: detail });
+    },
+    onError: () => {
+      void client.invalidateQueries({ queryKey: detail });
+      void client.invalidateQueries({ queryKey: index });
     },
   });
 }

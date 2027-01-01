@@ -1,6 +1,9 @@
 import {
   queryOptions,
+  useIsMutating,
+  useMutation,
   useQuery,
+  useQueryClient,
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
   type QueryClient,
@@ -15,7 +18,9 @@ import {
 } from '@/lib/core/reads';
 import {
   getSerializdList,
+  getSerializdListLiked,
   getSerializdListsPage,
+  setSerializdListLiked,
   type SerializdListEntry,
   type SerializdListKind,
 } from '@/lib/providers/serializd/lists';
@@ -157,6 +162,50 @@ export function useSuspenseSerializdListQuery(username: string | null, id: strin
     staleTime: LISTS_STALE_MS,
     gcTime: LISTS_STALE_MS,
   });
+}
+
+/** `liked` is undefined until the read answers, and after it fails. */
+export function useSerializdListLike(username: string, id: string) {
+  const client = useQueryClient();
+  const queryKey = serializdQueryKeys.listLike(username, id);
+  const query = useQuery({
+    queryKey,
+    queryFn: ({ signal }) =>
+      Effect.runPromise(getSerializdListLiked(serializdDeps(username), id), { signal }),
+    staleTime: LISTS_STALE_MS,
+    throwOnError: false,
+  });
+  const mutation = useMutation({
+    mutationKey: queryKey,
+    scope: { id: queryKey.join('/') },
+    retry: false,
+    mutationFn: (liked: boolean) =>
+      Effect.runPromise(setSerializdListLiked(serializdDeps(username), { id, liked })),
+    onMutate: async (next) => {
+      await client.cancelQueries({ queryKey, exact: true });
+      const previous = client.getQueryData<boolean>(queryKey);
+      client.setQueryData(queryKey, next);
+      return previous;
+    },
+    onError: (_error, _next, previous) => {
+      client.setQueryData(queryKey, previous);
+      void client.invalidateQueries({ queryKey, exact: true });
+    },
+    onSuccess: (confirmed) => {
+      client.setQueryData(queryKey, confirmed);
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: serializdQueryKeys.lists(username, 'liked') });
+    },
+  });
+  const writing = useIsMutating({ mutationKey: queryKey }) > 0;
+  const liked = query.isError ? undefined : query.data;
+  return {
+    liked,
+    setLiked: mutation.mutateAsync,
+    recheck: () => query.refetch({ throwOnError: true }),
+    isPending: writing || (query.isFetching && (liked == null || mutation.isError)),
+  };
 }
 
 /** Cache-only resolution keeps list entries usable even without a TMDB token. */

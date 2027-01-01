@@ -4,7 +4,7 @@ import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 import type { ReactNode } from 'react';
 
 import { Provider } from '@/lib/providers/types';
-import type { ListEditTarget } from '@/state/queries/list-membership';
+import type { ListDeleteTarget } from '@/state/queries/list-membership';
 
 GlobalRegistrator.register();
 afterAll(() => GlobalRegistrator.unregister());
@@ -12,9 +12,14 @@ const { act, cleanup, fireEvent, render, waitFor } = await import('@testing-libr
 
 const none = () => null;
 const slot = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
-let write = Promise.withResolvers<never>();
+let write = Promise.withResolvers<void>();
 mock.module('react-native', () => ({ View: slot }));
-mock.module('expo-router', () => ({ useRouter: () => ({}) }));
+let focused = true;
+const back = mock(() => {});
+mock.module('expo-router', () => ({
+  useRouter: () => ({ canGoBack: () => true, back }),
+  useNavigation: () => ({ isFocused: () => focused }),
+}));
 mock.module('@/lib/window-dimensions', () => ({ useWindowDimensions: () => ({ width: 800 }) }));
 mock.module('@/components/button', () => ({
   Button: Object.assign(
@@ -83,18 +88,19 @@ mock.module('@/lib/providers/registry', () => ({
   PROVIDERS: { hardcover: { label: 'Hardcover' } },
 }));
 mock.module('@/lib/routes', () => ({ routes: {} }));
-mock.module('@/lib/toast', () => ({ toast: { success: none } }));
+const toastError = mock(() => {});
+mock.module('@/lib/toast', () => ({ toast: { success: none, error: toastError } }));
 const useFakeWrite = () => useMutation({ mutationFn: (_input: unknown) => write.promise });
 mock.module('@/state/queries/list-membership', () => ({
   useRenameList: useFakeWrite,
-  useDeleteHardcoverList: useFakeWrite,
+  useDeleteList: useFakeWrite,
 }));
 mock.module('@/state/session/letterboxd', () => ({ useHasLetterboxdWriteSession: () => false }));
 mock.module('./list-header', () => ({ ToolbarIcon: slot }));
 const { RenameList } = await import('./rename-list');
 const { DeleteList } = await import('./delete-list');
 
-const target: ListEditTarget = {
+const target: ListDeleteTarget = {
   provider: Provider.Hardcover,
   id: '1',
   username: 'reader',
@@ -108,7 +114,8 @@ function show(ui: ReactNode) {
 
 beforeEach(() => {
   cleanup();
-  write = Promise.withResolvers<never>();
+  focused = true;
+  write = Promise.withResolvers<void>();
 });
 
 test('a failed rename or delete reopens the closed sheet with the error, keeping the typed text', async () => {
@@ -135,8 +142,8 @@ test('a failed rename or delete reopens the closed sheet with the error, keeping
   expect(field('Description').value).toBe('Saved description');
 
   cleanup();
-  write = Promise.withResolvers<never>();
-  const deleting = show(<DeleteList id="1" title={target.title} url={target.url} />);
+  write = Promise.withResolvers<void>();
+  const deleting = show(<DeleteList target={target} />);
   const pressDelete = (name: string) => fireEvent.click(deleting.getByRole('button', { name }));
 
   pressDelete('Delete');
@@ -146,4 +153,31 @@ test('a failed rename or delete reopens the closed sheet with the error, keeping
 
   await act(async () => write.reject(new Error('Hardcover is down')));
   await waitFor(() => expect(deleting.getByRole('alert').textContent).toBe('Hardcover is down'));
+});
+
+test('a delete goes back only from the list, and a failure after leaving shows a toast', async () => {
+  const start = () => {
+    const view = show(<DeleteList target={target} />);
+    fireEvent.click(view.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(view.getByRole('button', { name: 'Delete list' }));
+    return view;
+  };
+  start();
+  await act(async () => write.resolve());
+  await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+
+  cleanup();
+  write = Promise.withResolvers<void>();
+  start();
+  focused = false;
+  await act(async () => write.resolve());
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(toastError).not.toHaveBeenCalled();
+
+  cleanup();
+  write = Promise.withResolvers<void>();
+  const left = start();
+  left.unmount();
+  await act(async () => write.reject(new Error('Hardcover is down')));
+  await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1));
 });
