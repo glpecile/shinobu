@@ -99,6 +99,12 @@ test('a first page that fails beside its RSS logs gets one retry, then stops hol
   expect(diaryStates([first])[0].posture).toEqual({ kind: 'paging', next: 1, error: 'boom' });
   expect(nextDiaryCursor([first])).toEqual({ letterboxd: 1 });
 
+  const backdated = diaryEntry('backdated', 'letterboxd', '2015-01-01');
+  const behind: DiaryPage = {
+    slices: { ...first.slices, letterboxd: { ...failed, entries: [rss, backdated] } },
+  };
+  expect(nextDiaryCursor([behind])).toEqual({ letterboxd: 1, trakt: 2 });
+
   const html = diaryEntry('html', 'letterboxd', '2026-06-20');
   const recovered: DiaryPage[] = [
     first,

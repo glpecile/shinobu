@@ -93,14 +93,15 @@ export function diaryStates(pages: readonly DiaryPage[]): DiaryProviderState[] {
   return [...byProvider.values()];
 }
 
-/** The next page param: the watermark provider(s) and their next page, or
- *  undefined when nobody has more (plan 0016 KTD3). */
+/** The next page param: the watermark provider(s) and their next page, plus any
+ *  first page to retry, or undefined when nobody has more (plan 0016 KTD3). */
 export function nextDiaryCursor(pages: readonly DiaryPage[]): DiaryCursor | undefined {
   const states = diaryStates(pages);
   const advance = watermarkProviders(states);
   const cursor: DiaryCursor = {};
   for (const { provider, posture } of states) {
-    if (posture.kind === 'paging' && advance.includes(provider)) cursor[provider] = posture.next;
+    if (posture.kind !== 'paging') continue;
+    if (posture.next === 1 || advance.includes(provider)) cursor[provider] = posture.next;
   }
   return Object.keys(cursor).length > 0 ? cursor : undefined;
 }
