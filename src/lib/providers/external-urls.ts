@@ -195,6 +195,7 @@ export function ratingUrl(
     case Provider.Simkl:
     case Provider.AniList:
     case Provider.Letterboxd:
+    case Provider.Serializd:
     case Provider.Hardcover:
       return providerItemUrl(rating.source, item, episode);
     case 'imdb':

@@ -20,6 +20,7 @@ import {
   type SerializdListKind,
 } from '@/lib/providers/serializd/lists';
 import { getSerializdDiary } from '@/lib/providers/serializd/diary';
+import { getSerializdScore } from '@/lib/providers/serializd/score';
 import { getSerializdReviewTags } from '@/lib/providers/serializd/writes';
 import { loginToSerializd, validateAuthToken } from '@/lib/providers/serializd/auth';
 import type { SerializdSession } from '@/lib/providers/serializd/deps';
@@ -111,6 +112,19 @@ export function useSuspenseSerializdUpcomingQuery(username: string) {
     queryFn: ({ signal }) =>
       Effect.runPromise(getSerializdUpcoming(serializdDeps(username)), { signal }),
     staleTime: 60 * 60_000,
+  });
+}
+
+const SCORE_CACHE_MS = 24 * 60 * 60_000;
+
+export function useSuspenseSerializdScoreQuery(tmdbId: number) {
+  return useSuspenseQuery({
+    queryKey: serializdQueryKeys.score(tmdbId),
+    queryFn: ({ signal }) =>
+      Effect.runPromise(getSerializdScore(serializdDeps(), tmdbId), { signal }),
+    staleTime: SCORE_CACHE_MS,
+    gcTime: SCORE_CACHE_MS,
+    retry: false,
   });
 }
 

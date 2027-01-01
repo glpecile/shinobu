@@ -58,8 +58,8 @@ export const PROVIDERS: Record<ProviderId, ProviderDescriptor> = {
     watchlistRemove: 'manual',
     // Serializd pauses and drops whole shows by show_id.
     trackingStatus: 'write',
-    // Its API has no average; only the www page shows one (#318).
-    communityScore: false,
+    // A show's average, out of 5.
+    communityScore: true,
   },
   [Provider.Simkl]: {
     id: Provider.Simkl,

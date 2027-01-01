@@ -70,6 +70,11 @@ export const serializdRoutes = {
   list: read((id: string) => `/list/${id}`, `/list/${ID}`),
   upcomingEpisodes: read(() => '/search/upcoming_episodes_v3', '/search/upcoming_episodes_v3'),
   show: read((id: number) => `/show/${id}`, `/show/${ID}`),
+  // The details half of serializd.com's show page, and the only read with the show's average.
+  showPage: read(
+    (id: number) => `/mobile/page/show_v2_part_1/${id}`,
+    `/mobile/page/show_v2_part_1/${ID}`,
+  ),
   // Season zero is specials.
   season: read(
     (id: number, season: number) => `/show/${id}/season/${season}`,

@@ -68,6 +68,14 @@ test('only allowlisted path, method and query shapes reach Serializd; the rest i
       `https://serializd.onrender.com/api/${path.slice('/api/serializd/'.length)}`,
     ]);
   }
+  const page = capturingUpstream(Response.json({ ok: true }));
+  await handleSerializdProxy(
+    proxyRequest('/api/serializd/mobile/page/show_v2_part_1/1396'),
+    page.fetch,
+  );
+  expect(page.captured[0]?.url).toBe(
+    'https://serializd.onrender.com/mobile/page/show_v2_part_1/1396',
+  );
 
   for (const { path, method } of [
     serializdRoutes.season.request(1396, 0),

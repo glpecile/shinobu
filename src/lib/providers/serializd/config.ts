@@ -2,7 +2,15 @@
  * Serializd URLs shared by native, web, and the Worker. Keep this module free of native
  * imports.
  */
-export const SERIALIZD_UPSTREAM_BASE_URL = 'https://serializd.onrender.com/api';
+const SERIALIZD_UPSTREAM_ORIGIN = 'https://serializd.onrender.com';
+export const SERIALIZD_UPSTREAM_BASE_URL = `${SERIALIZD_UPSTREAM_ORIGIN}/api`;
+
+/** The URL of a route. Upstream, `/mobile` paths sit beside `/api`; the web proxy keeps one prefix. */
+export function serializdRequestUrl(baseUrl: string, path: string): string {
+  return baseUrl === SERIALIZD_UPSTREAM_BASE_URL && path.startsWith('/mobile/')
+    ? `${SERIALIZD_UPSTREAM_ORIGIN}${path}`
+    : `${baseUrl}${path}`;
+}
 
 /** The web front origin the API's CORS allowlist echoes and its app headers name. */
 export const SERIALIZD_WEB_ORIGIN = 'https://www.serializd.com';

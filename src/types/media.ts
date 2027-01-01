@@ -23,6 +23,7 @@ export type RatingSource =
   | 'mal'
   | typeof Provider.AniList
   | typeof Provider.Letterboxd
+  | typeof Provider.Serializd
   | typeof Provider.Hardcover
   | 'rottenTomatoes'
   | 'metacritic';

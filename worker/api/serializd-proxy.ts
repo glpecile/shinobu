@@ -3,6 +3,7 @@ import {
   SERIALIZD_APP_HEADERS,
   SERIALIZD_UPSTREAM_BASE_URL,
   SERIALIZD_WEB_PROXY_BASE_URL,
+  serializdRequestUrl,
 } from '@/lib/providers/serializd/config';
 
 /**
@@ -89,7 +90,7 @@ export async function handleSerializdProxy(
     ...(authorization != null ? { Authorization: authorization } : {}),
   };
 
-  const upstreamUrl = `${SERIALIZD_UPSTREAM_BASE_URL}${subPath}${url.search}`;
+  const upstreamUrl = `${serializdRequestUrl(SERIALIZD_UPSTREAM_BASE_URL, subPath)}${url.search}`;
 
   let upstream: Response;
   try {
