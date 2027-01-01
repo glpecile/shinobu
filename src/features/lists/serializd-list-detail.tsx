@@ -11,7 +11,7 @@ import { RefreshControl } from '@/components/refresh-control';
 import { Poster } from '@/components/poster';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { WatchedMark } from '@/components/watched-mark';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { MediaSortControl, SortingLoadedNotice } from '@/features/media-layout/media-sort-control';
 import { MediaToolbar, MediaToolbarSkeleton } from '@/features/media-layout/media-toolbar';

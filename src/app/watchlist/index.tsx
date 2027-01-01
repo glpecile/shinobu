@@ -10,7 +10,7 @@ import { LoadMoreFooter } from '@/components/load-more-footer';
 import { SectionEnter } from '@/components/section-enter';
 import Head from '@/components/head';
 import { screenHeaderTopPadding } from '@/components/screen-header-spacing';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { filterWatchlistEntries, parseWatchlistProvider } from '@/features/watchlist/filter';
 import { MediaLayout } from '@/features/media-layout/media-layout';

@@ -16,13 +16,14 @@ const RELOADED_AT_KEY = 'shinobu.stale-bundle-reload';
 // window covers a slow reload and boot; a fresh bundle can't go stale this fast.
 const LOOP_GUARD_MS = 60_000;
 
-/** The root error boundary's `onError`: reloads the page once for a stale chunk. */
-export function reloadOnStaleBundle(error: unknown): void {
+/** Reloads the page once for a stale chunk. Returns true when it reloads. */
+export function reloadOnStaleBundle(error: unknown): boolean {
   // Offline, the chunk failed on the network: a reload would show the
   // browser's offline page and drop the app.
-  if (!isStaleBundleError(error) || !navigator.onLine) return;
+  if (!isStaleBundleError(error) || !navigator.onLine) return false;
   const last = Number(window.sessionStorage.getItem(RELOADED_AT_KEY) ?? 0);
-  if (Date.now() - last < LOOP_GUARD_MS) return;
+  if (Date.now() - last < LOOP_GUARD_MS) return false;
   window.sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
   window.location.reload();
+  return true;
 }

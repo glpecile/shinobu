@@ -20,8 +20,8 @@ import { useConnectedProviders } from '@/state/session';
 import type { NormalizedMediaItem } from '@/types/media';
 
 import { isReadIntent, isWatchlistCtaSettled, watchlistCtaCopy, watchlistResultView } from './copy';
+import { WatchlistAddPickerSheet, WatchlistRemovePickerSheet } from './picker-sheets';
 import { useWriteTargetsSplit } from './targets';
-import { WatchlistAddPickerSheet, WatchlistRemovePickerSheet } from './watchlist-picker-sheet';
 import { useWatchlistAddStillOffered } from './use-watchlist-add-offered';
 import { useIsWatchlistWritePending, useLatestWatchlistResult } from './use-watchlist-media';
 

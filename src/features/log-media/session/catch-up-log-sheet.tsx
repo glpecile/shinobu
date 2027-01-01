@@ -108,15 +108,30 @@ function entryEpisode(entry: UpNextEpisodeEntry): CatchUpEpisode {
 
 export function CatchUpLogSheet() {
   const { session, open } = useCatchUpLog();
+  const { closeCatchUp } = useCatchUpControls();
   if (session == null) return null;
-  return <LogSessionSheet key={session.id} open={open} request={session.request} />;
+  return (
+    <LogRequestSheet
+      key={session.id}
+      onClose={closeCatchUp}
+      open={open}
+      request={session.request}
+    />
+  );
 }
 
-function LogSessionSheet({ request, open }: { request: LogRequest; open: boolean }) {
-  const { closeCatchUp } = useCatchUpControls();
+export function LogRequestSheet({
+  request,
+  open,
+  onClose,
+}: {
+  request: LogRequest;
+  open: boolean;
+  onClose: () => void;
+}) {
   return (
-    <Sheet onClose={closeCatchUp} open={open}>
-      <LogSheetContent onClose={closeCatchUp} open={open} request={request} />
+    <Sheet onClose={onClose} open={open}>
+      <LogSheetContent onClose={onClose} open={open} request={request} />
     </Sheet>
   );
 }

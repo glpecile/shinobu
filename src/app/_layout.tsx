@@ -25,7 +25,7 @@ import { PersistQueryClientProvider } from '@/state/queries/persist-provider';
 import { createQueryClient } from '@/state/queries/query-client';
 import { UpNextPrefetch } from '@/features/up-next/up-next-prefetch';
 import { SessionCacheSync } from '@/features/trackers/session-cache-sync';
-import { CatchUpLogSheet } from '@/features/log-media/session/catch-up-log-sheet';
+import { CatchUpLogSheet } from '@/features/log-media/session';
 import { CatchUpLogProvider } from '@/features/log-media/session/state';
 import { PendingLogReplayer } from '@/features/log-media/pending-log-replayer';
 import { watchConnectivity } from '@/lib/online';

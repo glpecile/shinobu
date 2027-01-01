@@ -23,3 +23,7 @@ Recipes used for the current assets (from this directory, output to `../images/`
 
 The Android adaptive foreground uses a smaller fraction (0.45) so the glyph
 fits inside the adaptive-icon safe zone (a centered circle ~66% of the canvas).
+
+`SPLASH_MARK` in `src/app/+html.tsx` is the splash-icon glyph as an SVG path on a
+200 × 200 canvas, centered on its ink. Draw it with fontTools' `SVGPathPen` at
+font size 180.

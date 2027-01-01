@@ -28,9 +28,8 @@ import {
 } from '@/state/queries/letterboxd';
 import { useSuspenseSerializdListsQuery } from '@/state/queries/serializd';
 import { useConnectedProviders, useHardcoverListsGranted } from '@/state/session';
-import { getLetterboxdUsername } from '@/state/session/letterboxd';
-import { getSerializdUsername } from '@/state/session/serializd';
 import type { NormalizedMediaItem } from '@/types/media';
+import { listUsername } from './can-add-to-list';
 import { useHardcoverListsPrompt } from './hardcover-lists-prompt';
 import { LetterboxdBlockedNote } from './letterboxd-blocked';
 import { ListMembershipForm } from './list-membership-form';
@@ -65,17 +64,6 @@ function editTarget(list: ListSummary, username: string): ListEditTarget {
         title: list.title,
         url: list.url,
       };
-  }
-}
-
-function listUsername(provider: ListProvider) {
-  switch (provider) {
-    case Provider.Letterboxd:
-      return getLetterboxdUsername();
-    case Provider.Serializd:
-      return getSerializdUsername();
-    case Provider.Hardcover:
-      return '';
   }
 }
 
@@ -393,9 +381,4 @@ export function AddToListPicker({
       target={selected.target}
     />
   );
-}
-
-export function useCanAddToList(item: NormalizedMediaItem): boolean {
-  const provider = listProviderFor(item, useConnectedProviders());
-  return provider != null && listUsername(provider) != null;
 }

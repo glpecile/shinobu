@@ -93,10 +93,13 @@ def main():
         everything = set(TTFont(source).getBestCmap())
         write(source, everything, features, NATIVE_OUT / f"{stem}.ttf", license_text)
         write(source, everything, features, WEB_OUT / f"{stem}.woff2", license_text, "woff2")
+        preload = family != "Inter_400Regular_Italic"
+        display = "" if preload else ";font-display:swap"
         faces.append(
-            f'@font-face{{font-family:"{family}";src:url("/fonts/{stem}.woff2") format("woff2")}}'
+            f'@font-face{{font-family:"{family}";src:url("/fonts/{stem}.woff2") format("woff2"){display}}}'
         )
-        preloads.append(f"/fonts/{stem}.woff2")
+        if preload:
+            preloads.append(f"/fonts/{stem}.woff2")
 
     glyphmap = json.loads((NODE / IONICONS / "glyphmaps/Ionicons.json").read_text())
     icons = used_icon_names(glyphmap)

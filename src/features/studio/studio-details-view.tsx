@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import Head from '@/components/head';
 import { Image } from '@/components/image';
 import { PosterPlaceholder } from '@/components/poster-placeholder';
-import { CardActionsSheet } from '@/features/card-actions/card-actions-sheet';
+import { CardActionsSheet } from '@/features/card-actions';
 import { useCardActions } from '@/features/card-actions/use-card-actions';
 import { useFloatingBackButtonClearance } from '@/components/floating-back-button';
 import { FloatingShareButton } from '@/components/floating-share-button';
