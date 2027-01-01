@@ -21,7 +21,9 @@ jobs:
       # Match android-warm.yml so the build can reuse its cached outputs.
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_COMPILERCHECK: content
-      CCACHE_MAXSIZE: 1.5G
+      CCACHE_MAXSIZE: 2.5G
+      # Lets ccache store files that use precompiled headers.
+      CCACHE_SLOPPINESS: pch_defines,time_macros
       # Read by plugins/android-native-size/size.cmake. Saved with the ccache entry.
       THINLTO_CACHE_DIR: ${{ github.workspace }}/.ccache/thinlto
       CMAKE_C_COMPILER_LAUNCHER: ccache
