@@ -328,3 +328,38 @@ test('a challenged slug read asks Wikidata, and never reports the film as missin
   expect(await slug(500, ['heat-1995'])).toBe('ProviderNetworkError');
   expect(await slug(404, ['heat-1995'])).toBeNull();
 });
+
+test('a combined Simkl release keeps its last-episode rule beside a special and with parts 8 hours apart', async () => {
+  const ids = { simkl: 70, anilist: '8001' };
+  const { env } = fakeEnv({
+    'api.simkl.com/search/id': [{ type: 'anime', title: 'Two Parts', ids }],
+    'api.simkl.com/anime/episodes/70': [
+      { type: 'episode', episode: 1, date: '2026-12-31T00:00:00+09:00' },
+      { type: 'special', episode: 1, date: '2027-02-01T00:00:00+09:00' },
+    ],
+    'api.simkl.com/tv/70': { type: 'anime', title: 'Two Parts', ids },
+    'api.ani.zip': { episodes: { 1: { length: 50 } } },
+    airingSchedule: {
+      data: {
+        Media: {
+          episodes: 2,
+          duration: 24,
+          airingSchedule: {
+            pageInfo: { hasNextPage: false },
+            edges: ['2026-12-31T04:00:00Z', '2026-12-31T12:00:00Z'].map((at, index) => ({
+              node: { episode: index + 1, airingAt: Date.parse(at) / 1000 },
+            })),
+          },
+        },
+      },
+    },
+  });
+  const item: NormalizedMediaItem = { ...film, type: 'ANIME', externalIds: { anilist: 8001 } };
+  const plan = (episode: number) =>
+    Effect.runPromise(planLog(env, { item, entryEpisodes: [episode] }, ['simkl']));
+
+  expect((await plan(1)).mappingSkips.get('simkl')).toContain('Log episode 2');
+  const last = await plan(2);
+  expect([...last.mappingSkips]).toEqual([]);
+  expect(last.simklEntryEpisodes).toEqual([1]);
+});

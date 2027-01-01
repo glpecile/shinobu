@@ -10,6 +10,7 @@ import {
   getTrending,
   getUserSettings,
   lookupByExternalId,
+  simklCombinedRelease,
   simklNumbersFromOne,
   simklNumbersMatchSchedule,
 } from './reads';
@@ -287,5 +288,32 @@ describe('simklNumbersMatchSchedule', () => {
     expect(simklNumbersMatchSchedule(otherYear, scheduleOf('2026-04-01', '2026-04-08'), [1])).toBe(
       false,
     );
+  });
+});
+
+describe('simklCombinedRelease', () => {
+  const special = [{ episode: 1, type: 'episode', date: '2026-12-31T00:00:00+09:00' }];
+  const release = (...times: string[]) => ({
+    episodes: 2,
+    duration: 24,
+    airing: times.map((time, index) => ({
+      episode: index + 1,
+      airingAt: Date.parse(time) / 1000,
+    })),
+  });
+  const karenOgre = release('2026-12-31T12:00:00Z', '2026-12-31T12:30:00Z');
+
+  test('two AniList episodes of one 50 minute special end at episode 2', () => {
+    expect(simklCombinedRelease(special, karenOgre, 50)).toBe(2);
+  });
+
+  test('a missing second episode, a weekly release and an unknown length are not combined', () => {
+    expect(simklCombinedRelease(special, karenOgre, 24)).toBeNull();
+    expect(simklCombinedRelease(special, karenOgre, null)).toBeNull();
+    const weekly = release('2026-12-31T12:00:00Z', '2027-01-07T12:00:00Z');
+    expect(simklCombinedRelease(special, weekly, 50)).toBeNull();
+    const two = [...special, { ...special[0], episode: 2 }];
+    expect(simklCombinedRelease(two, karenOgre, 50)).toBeNull();
+    expect(simklCombinedRelease(special, { ...karenOgre, episodes: 3 }, 50)).toBeNull();
   });
 });

@@ -13,6 +13,8 @@ interface AniListAiringNode {
 
 export interface AniListEpisodeSchedule {
   episodes: number | null;
+  /** Minutes of one episode. */
+  duration?: number | null;
   airing: AniListAiringNode[];
 }
 
@@ -100,6 +102,7 @@ export function getEpisodeSchedule(
       deps,
       `query ($id: Int) { Media(id: $id) {
         episodes
+        duration
         airingSchedule(page: 1, perPage: 25) {
           pageInfo { hasNextPage } edges { node { episode airingAt } }
         }
@@ -110,6 +113,7 @@ export function getEpisodeSchedule(
     yield* completeAiringSchedule(deps, mediaId, Media);
     return {
       episodes: Media.episodes,
+      duration: Media.duration,
       airing: (Media.airingSchedule?.edges ?? []).flatMap((edge) => edge?.node ?? []),
     };
   });

@@ -265,6 +265,8 @@ export type SeasonLayoutVia = 'tmdb+trakt' | 'tmdb' | typeof Provider.Trakt | 'n
 export const mappingQueryKeys = {
   anizip: (lookup: AniZipLookup) => ['mapping', 'anizip', lookup] as const,
   anizipEpisodes: (anilistId: number) => ['mapping', 'anilist-episodes', anilistId] as const,
+  anizipSoleMinutes: (anilistId: number) =>
+    ['mapping', 'anizip-sole-minutes', anilistId] as const,
   seasonLayout: (tmdbId: number | null, traktId: number | null, via: SeasonLayoutVia) =>
     ['mapping', 'season-layout', tmdbId, traktId, via] as const,
   traktLookup: (source: string, id: number | string, kind: string, via: IdentityLookupVia) =>
