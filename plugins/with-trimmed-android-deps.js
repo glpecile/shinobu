@@ -3,7 +3,7 @@ const MARKER = 'shinobu: unused runtime dependencies';
 const EXCLUDES = `
 // ${MARKER}
 configurations.configureEach {
-    if (name.endsWith('RuntimeClasspath')) {
+    if (name == 'releaseRuntimeClasspath') {
         exclude group: 'androidx.media3'
         exclude group: 'com.google.firebase'
     }
