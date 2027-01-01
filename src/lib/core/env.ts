@@ -44,7 +44,7 @@ export interface MappingCache {
 }
 
 export interface ProviderDeps {
-  /** Transport for ani.zip. */
+  /** Transport for ani.zip and Wikidata. */
   readonly http: HttpFetch;
   readonly trakt: TraktDeps;
   readonly anilist: AniListDeps;

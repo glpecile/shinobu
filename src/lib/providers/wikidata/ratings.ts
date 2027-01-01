@@ -3,19 +3,9 @@ import * as Predicate from 'effect/Predicate';
 import * as Schema from 'effect/Schema';
 
 import type { HttpFetch } from '@/lib/http/types';
-import {
-  ProviderDecodeError,
-  ProviderNetworkError,
-  ProviderRateLimitError,
-  type ProviderError,
-} from '@/lib/providers/errors';
+import type { ProviderError } from '@/lib/providers/errors';
 import type { NormalizedRating } from '@/types/media';
-
-const SPARQL_URL = 'https://query-next.wikidata.org/sparql';
-
-// Wikidata's user-agent policy; browsers can't set `User-Agent`, so the header
-// it reads in its place rides on every platform.
-const API_USER_AGENT = 'Shinobu (https://github.com/glpecile/shinobu)';
+import { querySparql, SparqlValue } from './sparql';
 
 const ROTTEN_TOMATOES = 'Q105584';
 const METACRITIC = 'Q150248';
@@ -54,24 +44,16 @@ const query = (pattern: string) => `SELECT ?score ?source ?method ?date ?rt ?mc 
   }
 }`;
 
-const Value = Schema.optional(Schema.Struct({ value: Schema.String }));
-
-const SparqlResults = Schema.Struct({
-  results: Schema.Struct({
-    bindings: Schema.Array(
-      Schema.Struct({
-        score: Value,
-        source: Value,
-        method: Value,
-        date: Value,
-        rt: Value,
-        mc: Value,
-      }),
-    ),
-  }),
+const ScoreBinding = Schema.Struct({
+  score: SparqlValue,
+  source: SparqlValue,
+  method: SparqlValue,
+  date: SparqlValue,
+  rt: SparqlValue,
+  mc: SparqlValue,
 });
 
-type Binding = (typeof SparqlResults.Type)['results']['bindings'][number];
+type Binding = typeof ScoreBinding.Type;
 
 const entity = (uri: string | undefined) => uri?.slice(uri.lastIndexOf('/') + 1);
 
@@ -128,31 +110,6 @@ export const getWikidataRatings = Effect.fnUntraced(function* (
 ): Effect.fn.Return<NormalizedRating[], ProviderError> {
   const pattern = lookupPattern(lookup);
   if (pattern == null) return [];
-  const response = yield* Effect.tryPromise({
-    try: (signal) =>
-      deps.fetch(`${SPARQL_URL}?${new URLSearchParams({ query: query(pattern) }).toString()}`, {
-        signal,
-        headers: { Accept: 'application/sparql-results+json', 'Api-User-Agent': API_USER_AGENT },
-      }),
-    catch: (cause) => new ProviderNetworkError({ provider: 'wikidata', cause }),
-  });
-  if (response.status === 429) return yield* new ProviderRateLimitError({ provider: 'wikidata' });
-  if (!response.ok) {
-    return yield* new ProviderNetworkError({
-      provider: 'wikidata',
-      status: response.status,
-      cause: new Error('SPARQL query failed'),
-    });
-  }
-  const body = yield* Effect.tryPromise({
-    try: () => response.json(),
-    catch: () =>
-      new ProviderDecodeError({ provider: 'wikidata', detail: 'unreadable SPARQL response' }),
-  });
-  const results = yield* Schema.decodeUnknownEffect(SparqlResults)(body).pipe(
-    Effect.mapError(
-      () => new ProviderDecodeError({ provider: 'wikidata', detail: 'unexpected SPARQL response' }),
-    ),
-  );
-  return normalize(results.results.bindings);
+  const bindings = yield* querySparql(deps, query(pattern), ScoreBinding);
+  return normalize(bindings);
 });

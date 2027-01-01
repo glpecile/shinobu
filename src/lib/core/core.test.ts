@@ -8,6 +8,7 @@ import type { NormalizedMediaItem } from '@/types/media';
 import { diaryPage } from './diary/pages';
 import type { CachedRead, MappingCache, ShinobuEnv } from './env';
 import { logMedia, planLog } from './log/plan';
+import { letterboxdSlugRead } from './reads';
 import { setTrackingStatus } from './tracking-status';
 import { upNextInputs } from './up-next/inputs';
 import { watchlistInputs } from './watchlist/inputs';
@@ -211,4 +212,34 @@ test('a diary page reads each provider and settles the one that fails', async ()
   const page = await Effect.runPromise(diaryPage(env, { trakt: 1, simkl: 1 }));
   expect(page.slices.trakt).toEqual({ entries: [], next: undefined });
   expect(page.slices.simkl?.error).toBeDefined();
+});
+
+test('a challenged slug read asks Wikidata, and never reports the film as missing', async () => {
+  const slug = (status: number, rows: readonly string[]) => {
+    const { env } = fakeEnv({});
+    return Effect.runPromise(
+      letterboxdSlugRead(
+        {
+          ...env,
+          letterboxd: { ...env.letterboxd, fetch: async () => new Response('', { status }) },
+          http: async (url) => {
+            expect(new URL(String(url)).searchParams.get('query')).toContain('wdt:P4947 "949"');
+            const bindings = rows.map((value) => ({ slug: { value } }));
+            return Response.json({ results: { bindings } });
+          },
+        },
+        949,
+      )
+        .run()
+        .pipe(Effect.catch((error) => Effect.succeed(error._tag))),
+    );
+  };
+
+  expect(await slug(403, ['heat-1995'])).toBe('heat-1995');
+  expect(await slug(502, ['heat-1995'])).toBe('heat-1995');
+  expect(await slug(502, [])).toBe('ProviderNetworkError');
+  expect(await slug(502, ['heat-1995', 'heat-1986'])).toBe('ProviderNetworkError');
+  expect(await slug(502, ['../sign-in'])).toBe('ProviderNetworkError');
+  expect(await slug(500, ['heat-1995'])).toBe('ProviderNetworkError');
+  expect(await slug(404, ['heat-1995'])).toBeNull();
 });
