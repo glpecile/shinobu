@@ -35,7 +35,7 @@ const PROVIDER_PRIORITY: Record<ProviderId, number> = {
   hardcover: -1,
 };
 
-function entryMs(entry: Pick<NormalizedDiaryEntry, 'watchedAt'>): number {
+export function entryMs(entry: Pick<NormalizedDiaryEntry, 'watchedAt'>): number {
   return parseLocalInstant(entry.watchedAt)?.getTime() ?? 0;
 }
 
@@ -244,7 +244,7 @@ function identityKeys(item: NormalizedDiaryEntry['item']): string[] {
 }
 
 /** AniList and Simkl often omit TMDB IDs on anime films, so cross-provider matching falls back to year-scoped names. */
-function filmNameKeys(item: NormalizedMediaItem): string[] {
+export function filmNameKeys(item: NormalizedMediaItem): string[] {
   if ((item.type !== 'MOVIE' && item.isFilm !== true) || item.year == null) return [];
   return [...nameKeys(item)].map((name) => `name:${name}:${item.year}`);
 }

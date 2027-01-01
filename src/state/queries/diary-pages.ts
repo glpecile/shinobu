@@ -27,6 +27,9 @@ export const diaryQueryKeys = {
   /** The TMDB show ids of the loaded AniList series logs (`showTmdbIds`). */
   showTmdbIds: (anilistIds: readonly number[]) =>
     [...DIARY_QUERY_ROOT, 'show-tmdb-ids', anilistIds.join(',')] as const,
+  /** The TMDB ids of the loaded Letterboxd films that lack one (`filmTmdbIds`). */
+  filmTmdbIds: (slugs: readonly string[]) =>
+    [...DIARY_QUERY_ROOT, 'film-tmdb-ids', slugs.join(',')] as const,
 };
 
 export function cachedDiaryEntries(queryClient: QueryClient): NormalizedDiaryEntry[] {

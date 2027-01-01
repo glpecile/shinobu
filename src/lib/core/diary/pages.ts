@@ -5,6 +5,7 @@ import type { ShinobuEnv } from '@/lib/core/env';
 import { cachedAniZipIds, cachedSimklAnimeIds } from '@/lib/core/mapping';
 import {
   anilistViewerRead,
+  cachedLetterboxdFilm,
   hardcoverViewerRead,
   letterboxdDiaryRead,
   simklLibrary,
@@ -12,6 +13,7 @@ import {
 import { failureMessage } from '@/lib/core/settle';
 import { getListActivity } from '@/lib/providers/anilist/reads';
 import { getReadingJournal } from '@/lib/providers/hardcover/reads';
+import { getDiaryPage } from '@/lib/providers/letterboxd/diary';
 import { aniZipTmdbKind } from '@/lib/providers/mapping/anizip';
 import { bridgeBooks } from '@/lib/providers/reading-bridge';
 import { getSerializdDiary, serializdNextPage } from '@/lib/providers/serializd/diary';
@@ -20,7 +22,13 @@ import { getHistory, getMovieHistory } from '@/lib/providers/trakt/reads';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
-import { watermarkProviders, type DiaryPosture, type DiaryProviderState } from './merge';
+import {
+  entryMs,
+  filmNameKeys,
+  watermarkProviders,
+  type DiaryPosture,
+  type DiaryProviderState,
+} from './merge';
 
 export type DiaryCursor = Partial<Record<ProviderId, number>>;
 
@@ -109,6 +117,41 @@ function anilistActivity(env: ShinobuEnv, page: number, mediaId?: number) {
     );
 }
 
+/**
+ * Page 1 is the RSS window with the first page of the HTML diary, and later
+ * pages are the HTML diary alone. RSS is first, so its copy of a log wins. The
+ * web relay cannot read the HTML diary, and a Cloudflare challenge ends the
+ * history at what was read.
+ */
+const letterboxdSlice = Effect.fnUntraced(function* (
+  env: ShinobuEnv,
+  page: number,
+): Effect.fn.Return<DiarySlice, unknown> {
+  const history = getDiaryPage(env.letterboxd, page).pipe(
+    Effect.map(({ entries, hasNextPage }) => ({
+      entries,
+      next: hasNextPage ? page + 1 : undefined,
+      readTo: entries.at(-1)?.watchedAt,
+    })),
+  );
+  const none: DiarySlice = { entries: [], next: undefined };
+  if (page > 1) {
+    return yield* history.pipe(
+      Effect.catchTag('ProviderNetworkError', (error) =>
+        error.status === 403 ? Effect.succeed(none) : Effect.fail(error),
+      ),
+    );
+  }
+  const [recent, first] = yield* Effect.all(
+    [
+      env.cache.getOrFetch(letterboxdDiaryRead(env)),
+      env.platform === 'web' ? Effect.succeed(none) : Effect.orElseSucceed(history, () => none),
+    ],
+    { concurrency: 'unbounded' },
+  );
+  return { ...first, entries: [...recent, ...first.entries] };
+});
+
 /** One provider's entries on `page`, and its next page. */
 const diarySlice = Effect.fnUntraced(function* (
   env: ShinobuEnv,
@@ -124,9 +167,8 @@ const diarySlice = Effect.fnUntraced(function* (
       const { entries, hasNextPage, readTo } = yield* anilistActivity(env, page);
       return { entries, next: hasNextPage ? page + 1 : undefined, readTo };
     }
-    // Letterboxd supplies one RSS window. Deeper HTML pages are Cloudflare-walled.
     case Provider.Letterboxd:
-      return { entries: yield* env.cache.getOrFetch(letterboxdDiaryRead(env)), next: undefined };
+      return yield* letterboxdSlice(env, page);
     case Provider.Serializd: {
       const result = yield* getSerializdDiary(env.serializd, { page });
       return {
@@ -219,6 +261,51 @@ export const showTmdbIds = Effect.fnUntraced(function* (
   return found;
 });
 
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * The slugs of Letterboxd films that state no TMDB id, on a day when another
+ * tracker logged only films with other names. One of those can be the same film
+ * under another title or year.
+ */
+export function unbridgedFilmSlugs(entries: readonly NormalizedDiaryEntry[]): string[] {
+  const others = entries
+    .filter(
+      ({ provider, item }) =>
+        provider !== Provider.Letterboxd && (item.type === 'MOVIE' || item.isFilm === true),
+    )
+    .map((entry) => ({ ms: entryMs(entry), names: filmNameKeys(entry.item) }));
+  if (others.length === 0) return [];
+  const slugs = new Set<string>();
+  for (const entry of entries) {
+    const { letterboxd, tmdb } = entry.item.externalIds;
+    if (entry.provider !== Provider.Letterboxd || letterboxd == null || tmdb != null) continue;
+    const midnight = entryMs(entry);
+    const sameDay = others.filter(({ ms }) => ms >= midnight && ms < midnight + DAY_MS);
+    const names = filmNameKeys(entry.item);
+    if (sameDay.length > 0 && !sameDay.some((other) => names.some((n) => other.names.includes(n))))
+      slugs.add(letterboxd);
+  }
+  return [...slugs].sort();
+}
+
+/** The TMDB id of each film that its Letterboxd page names, by slug. */
+export const filmTmdbIds = Effect.fnUntraced(function* (
+  env: ShinobuEnv,
+  slugs: readonly string[],
+): Effect.fn.Return<Record<string, number>, unknown> {
+  const found: Record<string, number> = {};
+  yield* Effect.forEach(
+    slugs,
+    Effect.fnUntraced(function* (slug: string) {
+      const tmdb = (yield* cachedLetterboxdFilm(env, slug))?.externalIds.tmdb;
+      if (tmdb != null) found[slug] = tmdb;
+    }),
+    { concurrency: MAPPING_CONCURRENCY, discard: true },
+  );
+  return found;
+});
+
 /** Adds the AniList work id to journal books that are volumes of that work. */
 export function withBridgedBooks(
   entries: NormalizedDiaryEntry[],
@@ -237,21 +324,37 @@ export function withBridgedBooks(
   });
 }
 
+function withTmdbIds(
+  entries: NormalizedDiaryEntry[],
+  tmdbOf: (ids: NormalizedMediaItem['externalIds']) => number | undefined,
+): NormalizedDiaryEntry[] {
+  return entries.map((entry) => {
+    const ids = entry.item.externalIds;
+    const tmdb = ids.tmdb == null ? tmdbOf(ids) : undefined;
+    return tmdb == null
+      ? entry
+      : { ...entry, item: { ...entry.item, externalIds: { ...ids, tmdb } } };
+  });
+}
+
 export function withShowTmdbIds(
   entries: NormalizedDiaryEntry[],
   tmdbByAniList: Record<number, number> | undefined,
 ): NormalizedDiaryEntry[] {
   if (tmdbByAniList == null) return entries;
-  return entries.map((entry) => {
-    const { anilist, tmdb } = entry.item.externalIds;
-    const showTmdb = anilist == null || tmdb != null ? undefined : tmdbByAniList[anilist];
-    return showTmdb == null
-      ? entry
-      : {
-          ...entry,
-          item: { ...entry.item, externalIds: { ...entry.item.externalIds, tmdb: showTmdb } },
-        };
-  });
+  return withTmdbIds(entries, ({ anilist }) =>
+    anilist == null ? undefined : tmdbByAniList[anilist],
+  );
+}
+
+export function withFilmTmdbIds(
+  entries: NormalizedDiaryEntry[],
+  tmdbBySlug: Record<string, number> | undefined,
+): NormalizedDiaryEntry[] {
+  if (tmdbBySlug == null) return entries;
+  return withTmdbIds(entries, ({ letterboxd }) =>
+    letterboxd == null ? undefined : tmdbBySlug[letterboxd],
+  );
 }
 
 /**

@@ -191,7 +191,7 @@ export function anilistEntryStateRead(env: ShinobuEnv, mediaId: number) {
 export function letterboxdDiaryRead(env: ProviderDeps): CachedRead<NormalizedDiaryEntry[]> {
   return {
     key: letterboxdQueryKeys.diary(env.letterboxd.username ?? ''),
-    run: () => getDiary(env.letterboxd, { page: 1 }),
+    run: () => getDiary(env.letterboxd),
     staleMs: DIARY_STALE_MS,
     // The unified page settles failures itself; don't delay it with retries.
     retry: false,

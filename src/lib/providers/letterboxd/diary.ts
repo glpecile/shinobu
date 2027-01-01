@@ -11,13 +11,13 @@ import { Provider } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry } from '@/types/media';
 import { LETTERBOXD_BASE_URL } from './config';
 import type { LetterboxdDeps } from './deps';
+import { hasNextPage, readPage } from './lists';
+import { normalizeWatchlistFilm } from './normalize';
+import { parseWatchlistPage } from './watchlist';
 
 /**
- * One diary `<item>` scraped off the public RSS feed. The RSS window is the
- * whole Letterboxd diary source (plan 0016 U3): deeper history via the HTML
- * diary pages is Cloudflare-walled beyond page 1,
- * and RSS carries
- * real TMDB ids the HTML rows lack anyway.
+ * One diary `<item>` scraped off the public RSS feed: the latest logs, with the
+ * TMDB ids that the HTML diary rows lack.
  */
 export interface LetterboxdDiaryItem {
   /** RSS guid (`letterboxd-watch-{n}` / `letterboxd-review-{n}`) — the log id. */
@@ -134,10 +134,9 @@ export function normalizeDiaryItem(
   };
 }
 
-/** Letterboxd diary history is one RSS page. Deeper HTML is Cloudflare-walled. */
+/** The RSS window, about 10 logs. `getDiaryPage` reads the whole history where Cloudflare allows it. */
 export function getDiary(
   deps: LetterboxdDeps,
-  params: { page: number },
 ): Effect.Effect<NormalizedDiaryEntry[], ProviderError> {
   const username = deps.username;
   if (username == null || username === '') {
@@ -145,7 +144,6 @@ export function getDiary(
       new ProviderAuthError({ provider: Provider.Letterboxd, refreshFailed: true }),
     );
   }
-  if (params.page > 1) return Effect.succeed([]);
 
   return Effect.gen(function* () {
     const response = yield* Effect.tryPromise({
@@ -192,3 +190,49 @@ export function getDiary(
     return parseDiaryFeed(xml).map((item) => normalizeDiaryItem(item, fetchedAt));
   });
 }
+
+/**
+ * The rows of an HTML diary page. An entry's id is the one that RSS gives the
+ * same log. Rows carry no TMDB id.
+ */
+export function parseDiaryPage(html: string, fetchedAt: string): NormalizedDiaryEntry[] {
+  const rows = html.match(/<tr\b[^>]*\bdiary-entry-row\b[^>]*>[\s\S]*?<\/tr>/g) ?? [];
+  const entries: NormalizedDiaryEntry[] = [];
+  for (const row of rows) {
+    const viewingId = /\bdata-viewing-id="([1-9][0-9]*)"/.exec(row)?.[1];
+    const date = /\/diary\/films\/for\/(\d{4})\/(\d{2})\/(\d{2})\//.exec(row);
+    const film = parseWatchlistPage(row)[0];
+    if (viewingId == null || date == null || film == null) continue;
+    const reviewCell = /\bclass="([^"]*\bjs-td-review\b[^"]*)"/.exec(row)?.[1];
+    const kind =
+      reviewCell == null || reviewCell.includes('icon-status-off')
+        ? 'letterboxd-watch'
+        : 'letterboxd-review';
+    entries.push({
+      id: `letterboxd-${kind}-${viewingId}`,
+      provider: Provider.Letterboxd,
+      watchedAt: `${date[1]}-${date[2]}-${date[3]}`,
+      dateOnly: true,
+      liked: /\bicon-liked\b/.test(row),
+      item: normalizeWatchlistFilm(film, fetchedAt),
+    });
+  }
+  return entries;
+}
+
+/** One HTML diary page: 50 logs, newest watch first. Cloudflare answers some clients with a 403. */
+export const getDiaryPage = Effect.fn('letterboxd.getDiaryPage')(function* (
+  deps: LetterboxdDeps,
+  page: number,
+) {
+  if (!deps.username)
+    return yield* new ProviderAuthError({ provider: Provider.Letterboxd, refreshFailed: true });
+  const html = yield* readPage(
+    deps,
+    `${LETTERBOXD_BASE_URL}/${deps.username}/diary/films/page/${page}/`,
+  );
+  return {
+    entries: parseDiaryPage(html, new Date().toISOString()),
+    hasNextPage: hasNextPage(html),
+  };
+});
