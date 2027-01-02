@@ -1,10 +1,12 @@
 import type { LogRequest } from '@/features/log-media/log-request';
+import { simklEpisodesOf } from '@/lib/providers/mapping/alignment';
 import { simklEpisodeIsWatched } from '@/lib/providers/simkl/episode-state';
 import { Provider } from '@/lib/providers/types';
 import { hasAired } from '@/lib/time/has-aired';
 import { useAniListEntryStateQuery, useAniListEpisodesQuery } from '@/state/queries/anilist';
 import {
   useAniListEpisodeWatchedQuery,
+  useSimklAlignmentQuery,
   useSimklCombinedProgressQuery,
 } from '@/state/queries/mapping';
 import { useShowSeasonsQuery, useShowSeasonsSource } from '@/state/queries/show-seasons';
@@ -51,6 +53,11 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
     anilistId: item.externalIds.anilist,
     anilistTotal: anime.data?.episodes.length,
   });
+  const alignment = useSimklAlignmentQuery(
+    item.externalIds.anilist,
+    anime.data?.episodes.length ?? 0,
+    !simklNumbering && anime.data != null && (simklAnime.data?.watchedKeys.size ?? 0) > 0,
+  );
 
   if (
     seasons.isLoading ||
@@ -60,6 +67,7 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
     simkl.isLoading ||
     simklAnime.isLoading ||
     combined.isLoading ||
+    alignment.isLoading ||
     canonicalAnilist.isLoading
   )
     return null;
@@ -119,8 +127,15 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
     }
   }
   if (!simklNumbering) {
+    const onSimkl = (number: number) => {
+      const saved = simklEpisodesOf(alignment.data ?? [], [number]);
+      return (
+        'episodes' in saved &&
+        saved.episodes.every((episode) => entry?.watchedKeys.has(`1-${episode}`))
+      );
+    };
     for (const episode of airedAnimeEpisodes(item, anime.data?.episodes ?? [], airedCount)) {
-      if (episode.number > progress && !entry?.watchedKeys.has(`1-${episode.number}`)) {
+      if (episode.number > progress && !onSimkl(episode.number)) {
         candidates.push({ number: episode.number, title: episode.title });
       }
     }
