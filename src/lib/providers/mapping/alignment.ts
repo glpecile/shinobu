@@ -275,6 +275,17 @@ export function placeEntryEpisodes(
   return episodes.length === 0 ? miss('no episodes to map') : { ok: true, episodes };
 }
 
+/** Whether Simkl has an AniList episode as watched. Without a link it compares the same number. */
+export function watchedOnSimkl(
+  alignment: Alignment | undefined,
+  anilist: number,
+  watchedKeys: ReadonlySet<string>,
+): boolean {
+  const link = rowOf(alignment ?? [], anilist)?.simkl;
+  const episodes = link != null && 'episodes' in link ? link.episodes : [anilist];
+  return episodes.every((episode) => watchedKeys.has(`1-${episode}`));
+}
+
 /** The places that an AniList progress, or a Simkl one, has watched. */
 export function watchedKeysInLayout(
   layout: SeasonLayout | null | undefined,

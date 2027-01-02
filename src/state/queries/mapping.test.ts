@@ -999,7 +999,7 @@ test('useSimklCombinedProgressQuery reads one watched Simkl episode as every Ani
       canonical: { unknown: 'no-rows' },
     },
   ];
-  client.setQueryData(mappingQueryKeys.alignment(8001, 2), release);
+  client.setQueryData(mappingQueryKeys.alignment(8001, 2, 70), release);
   const read = (entry: SimklLibraryEntry, anilistTotal: number) => {
     const seen: (number | null)[] = [];
     function Read() {
@@ -1013,5 +1013,15 @@ test('useSimklCombinedProgressQuery reads one watched Simkl episode as every Ani
   expect(read(entryOf(0, 1), 2)).toBeNull();
   expect(read(entryOf(1, 1), 1)).toBeNull();
   expect(read(entryOf(1, 12), 12)).toBeNull();
+  const afterSpecial: Alignment = [
+    { anilist: [1], simkl: { unknown: 'unverified' }, canonical: { unknown: 'not-yet' } },
+    {
+      anilist: [2],
+      simkl: { episodes: [1], evidence: 'ani.zip' },
+      canonical: { episodes: [{ season: 1, number: 1 }], evidence: 'ani.zip' },
+    },
+  ];
+  client.setQueryData(mappingQueryKeys.alignment(8001, 2, 70), afterSpecial);
+  expect(read(entryOf(1, 1), 2)).toBeNull();
   client.clear();
 });

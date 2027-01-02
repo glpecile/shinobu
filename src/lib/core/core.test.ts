@@ -6,7 +6,7 @@ import type { TokenStore } from '@/lib/providers/token-store';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
-import { cachedAlignment } from './alignment';
+import { cachedAlignment, simklAlignmentRead } from './alignment';
 import { diaryPage, unbridgedFilmSlugs } from './diary/pages';
 import type { CachedRead, MappingCache, ShinobuEnv } from './env';
 import type { LogMediaVariables } from './log/fan-out';
@@ -461,6 +461,89 @@ test('the alignment of a normal episode reads one list, and later reads come fro
     ],
     again: 0,
   });
+});
+
+test('a library entry finds its combined release through its own Simkl id and a one-row table', async () => {
+  const at = '2026-12-31T04:00:00Z';
+  const simklList = {
+    'api.simkl.com/anime/episodes/70': [{ type: 'episode', episode: 1, date: at }],
+  };
+  const answers = {
+    'api.ani.zip': { episodes: { 1: { seasonNumber: 1, episodeNumber: 1, length: 50 } } },
+    airingSchedule: {
+      data: {
+        Media: {
+          episodes: 2,
+          duration: 24,
+          airingSchedule: {
+            pageInfo: { hasNextPage: false },
+            edges: [1, 2].map((episode) => ({
+              node: { episode, airingAt: Date.parse(at) / 1000 },
+            })),
+          },
+        },
+      },
+    },
+  };
+  const read = async (served: Record<string, unknown>) => {
+    const { env, requests } = fakeEnv(served);
+    const { run, staleMs } = simklAlignmentRead(env, 8001, 2, 70);
+    const alignment = await Effect.runPromise(run());
+    const fresh = typeof staleMs === 'function' ? staleMs(alignment) : staleMs;
+    return { rows: alignment.map((row) => row.anilist), fresh, requests };
+  };
+  const { rows, fresh, requests } = await read({ ...simklList, ...answers });
+  expect(rows).toEqual([[1, 2]]);
+  expect(fresh).toBeGreaterThan(0);
+  expect(requests.some(({ path }) => path.includes('/search/id'))).toBe(false);
+  expect(await read(answers)).toMatchObject({ rows: [[1], [2]], fresh: 0 });
+});
+
+test('a premiere with one Simkl episode links by date when ani.zip does not answer', async () => {
+  const { env } = fakeEnv({
+    'api.simkl.com/anime/episodes/70': [{ type: 'episode', episode: 1, date: isoDay(0) }],
+    airingSchedule: {
+      data: {
+        Media: {
+          episodes: 3,
+          duration: 24,
+          airingSchedule: {
+            pageInfo: { hasNextPage: false },
+            edges: [0, 1, 2].map((n) => ({
+              node: { episode: n + 1, airingAt: PREMIERE + n * 7 * DAY_S },
+            })),
+          },
+        },
+      },
+    },
+  });
+  const alignment = await Effect.runPromise(simklAlignmentRead(env, 8001, 3, 70).run());
+  expect(simklEpisodesOf(alignment, [1])).toEqual({ episodes: [1] });
+});
+
+test('a release that can be combined has no Simkl link when its length cannot be read', async () => {
+  const at = Date.parse('2026-12-31T04:00:00Z');
+  const { env } = fakeEnv({
+    'api.simkl.com/anime/episodes/70': [
+      { type: 'episode', episode: 1, date: new Date(at).toISOString() },
+    ],
+    airingSchedule: {
+      data: {
+        Media: {
+          episodes: 2,
+          duration: 24,
+          airingSchedule: {
+            pageInfo: { hasNextPage: false },
+            edges: [0, 8].map((hours, index) => ({
+              node: { episode: index + 1, airingAt: at / 1000 + hours * 3600 },
+            })),
+          },
+        },
+      },
+    },
+  });
+  const alignment = await Effect.runPromise(simklAlignmentRead(env, 8001, 2, 70).run());
+  expect(simklEpisodesOf(alignment, [1])).toEqual({ unknown: 'no-simkl-match' });
 });
 
 test('a stored log of each older shape plans the same writes when it sends', async () => {

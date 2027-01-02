@@ -1,5 +1,5 @@
 import type { LogRequest } from '@/features/log-media/log-request';
-import { simklEpisodesOf } from '@/lib/providers/mapping/alignment';
+import { watchedOnSimkl } from '@/lib/providers/mapping/alignment';
 import { simklEpisodeIsWatched } from '@/lib/providers/simkl/episode-state';
 import { Provider } from '@/lib/providers/types';
 import { hasAired } from '@/lib/time/has-aired';
@@ -56,6 +56,7 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
   const alignment = useSimklAlignmentQuery(
     item.externalIds.anilist,
     anime.data?.episodes.length ?? 0,
+    simklAnime.data?.item.externalIds.simkl,
     !simklNumbering && anime.data != null && (simklAnime.data?.watchedKeys.size ?? 0) > 0,
   );
 
@@ -127,15 +128,10 @@ export function useEpisodeLogQueue(request: LogRequest): CatchUpEpisode[] | null
     }
   }
   if (!simklNumbering) {
-    const onSimkl = (number: number) => {
-      const saved = simklEpisodesOf(alignment.data ?? [], [number]);
-      return (
-        'episodes' in saved &&
-        saved.episodes.every((episode) => entry?.watchedKeys.has(`1-${episode}`))
-      );
-    };
     for (const episode of airedAnimeEpisodes(item, anime.data?.episodes ?? [], airedCount)) {
-      if (episode.number > progress && !onSimkl(episode.number)) {
+      const onSimkl =
+        entry != null && watchedOnSimkl(alignment.data, episode.number, entry.watchedKeys);
+      if (episode.number > progress && !onSimkl) {
         candidates.push({ number: episode.number, title: episode.title });
       }
     }

@@ -9,6 +9,7 @@ import {
   canonicalOf,
   reasonText,
   simklEpisodesOf,
+  watchedOnSimkl,
   type AlignmentFacts,
 } from './alignment';
 import type { AniZipCanonicalEpisode } from './anizip';
@@ -195,4 +196,27 @@ test('a log of a combined release saves it only with its last episode', () => {
   expect(simklEpisodesOf(alignment, [2])).toEqual({ episodes: [1] });
   expect(simklEpisodesOf(alignment, [1, 2])).toEqual({ episodes: [1] });
   expect(canonicalOf(alignment, 2)).toMatchObject({ episodes: [{ season: 5, number: 16 }] });
+  for (const part of [1, 2]) {
+    expect(watchedOnSimkl(alignment, part, new Set(['1-1']))).toBe(true);
+    expect(watchedOnSimkl(alignment, part, new Set())).toBe(false);
+  }
+});
+
+test('an episode watched on Simkl stays watched when the alignment cannot be read', () => {
+  const watched = new Set(['1-1', '1-2']);
+  const shifted = buildAlignment({
+    table: new Map([
+      [2, { season: 1, number: 1, anidb: 1 }],
+      [3, { season: 1, number: 2, anidb: 2 }],
+      [4, { season: 1, number: 3, anidb: 3 }],
+    ]),
+  });
+  expect([2, 3, 4].map((n) => watchedOnSimkl(shifted, n, watched))).toEqual([true, true, false]);
+  const unread = buildAlignment({ table: null, dates: null, through: 3 });
+  for (const alignment of [unread, undefined])
+    expect([1, 2, 3].map((n) => watchedOnSimkl(alignment, n, watched))).toEqual([
+      true,
+      true,
+      false,
+    ]);
 });

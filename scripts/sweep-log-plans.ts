@@ -244,9 +244,8 @@ async function checkShow(media: Media) {
       cases++;
       const name = `${media.id} ${sample.origin}`;
       record(`${name} e${sample.n}`, plan);
-      const whole = Array.from({ length: Math.min(sample.n, 30) }, (_, i) => sample.n - i).sort(
-        (a, b) => a - b,
-      );
+      const length = Math.min(sample.n, 30);
+      const whole = Array.from({ length }, (_, i) => sample.n - length + 1 + i);
       const { item } = sample;
       record(`${name} to ${sample.n}`, await planFor({ item, entryEpisodes: whole, ...source }));
       record(

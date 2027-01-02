@@ -26,7 +26,7 @@ import {
   type SimklVia,
 } from '@/lib/core/query-keys';
 import { aniZipTmdbKind } from '@/lib/providers/mapping/anizip';
-import { aniListEpisodesOf, watchedKeysInLayout } from '@/lib/providers/mapping/alignment';
+import { watchedKeysInLayout } from '@/lib/providers/mapping/alignment';
 import { parseSimklItemId, type SimklLibraryEntry } from '@/lib/providers/simkl/normalize';
 import type { SimklLookupParams } from '@/lib/providers/simkl/reads';
 import { Provider } from '@/lib/providers/types';
@@ -152,11 +152,14 @@ export function useAlignmentQuery(anilistId: number | undefined) {
 export function useSimklAlignmentQuery(
   anilistId: number | undefined,
   through: number,
+  simklId: number | undefined,
   enabled: boolean,
 ) {
   return useQuery({
-    ...toQuery(simklAlignmentRead(appEnv(useQueryClient()), anilistId ?? -1, through)),
-    enabled: enabled && anilistId != null,
+    ...toQuery(
+      simklAlignmentRead(appEnv(useQueryClient()), anilistId ?? -1, through, simklId ?? -1),
+    ),
+    enabled: enabled && anilistId != null && simklId != null,
   });
 }
 
@@ -220,15 +223,21 @@ export function useSimklCombinedProgressQuery(params: {
   anilistTotal: number | undefined;
 }) {
   const { entry, anilistId, anilistTotal = 0 } = params;
+  const simklId = entry?.item.externalIds.simkl;
   const enabled =
     anilistId != null &&
-    entry?.item.externalIds.simkl != null &&
+    simklId != null &&
     anilistTotal > 1 &&
     entry?.item.totalEpisodes === 1 &&
     entry.item.currentProgress === 1;
-  const { data, isLoading } = useSimklAlignmentQuery(anilistId, anilistTotal, enabled);
-  const last = aniListEpisodesOf(data ?? [], [1])?.at(-1) ?? 1;
-  return { data: enabled && last > 1 ? last : null, isLoading };
+  const { data, isLoading } = useSimklAlignmentQuery(
+    anilistId,
+    anilistTotal,
+    simklId,
+    enabled,
+  );
+  const release = data?.find((row) => row.anilist.length > 1);
+  return { data: (enabled ? release?.anilist.at(-1) : null) ?? null, isLoading };
 }
 
 /**

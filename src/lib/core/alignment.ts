@@ -30,6 +30,8 @@ export interface AlignmentRequest {
   total?: number;
   /** Compares the lists of Simkl and AniList when ani.zip has no table. */
   simkl?: boolean;
+  /** The Simkl id of a library entry. Also finds a combined release in a table of one row. */
+  simklId?: number;
   /** Finds the season of episodes that ani.zip does not have. The ids are those of the show. */
   show?: Pick<NormalizedMediaItem['externalIds'], 'tvdb' | 'tmdb'>;
 }
@@ -77,7 +79,7 @@ const seasonFacts = Effect.fnUntraced(function* (
  */
 export const cachedAlignment = Effect.fnUntraced(function* (
   env: ShinobuEnv,
-  { anilist, through = 0, total, simkl = false, show }: AlignmentRequest,
+  { anilist, through = 0, total, simkl = false, simklId, show }: AlignmentRequest,
 ): Effect.fn.Return<Alignment, unknown> {
   const table = yield* cachedAniZipEpisodeMap(env, anilist);
   const facts: AlignmentFacts = { table, through, total };
@@ -85,11 +87,15 @@ export const cachedAlignment = Effect.fnUntraced(function* (
   if (table != null && table.size > 0) {
     const late = show != null && through > Math.max(...table.keys());
     const isLast = late && (yield* cachedAniListLaterCours(env, anilist))?.length === 0;
-    return buildAlignment({ ...facts, lastCour: isLast ? {} : null });
+    const dates =
+      simklId != null && table.size === 1 && through > 1
+        ? yield* cachedSimklDates(env, anilist, simklId)
+        : null;
+    return buildAlignment({ ...facts, dates, lastCour: isLast ? {} : null });
   }
   const [dates, season] = yield* Effect.all(
     [
-      simkl ? cachedSimklDates(env, anilist) : Effect.succeed(null),
+      simkl ? cachedSimklDates(env, anilist, simklId) : Effect.succeed(null),
       seasonFacts(env, anilist, show),
     ],
     { concurrency: 'unbounded' },
@@ -107,12 +113,15 @@ export function simklAlignmentRead(
   env: ShinobuEnv,
   anilist: number,
   through: number,
+  simklId: number,
 ): CachedRead<Alignment> {
   return {
-    key: mappingQueryKeys.alignment(anilist, through),
-    run: () => cachedAlignment(env, { anilist, through, simkl: true }),
+    key: mappingQueryKeys.alignment(anilist, through, simklId),
+    run: () => cachedAlignment(env, { anilist, through, simkl: true, simklId }),
     staleMs: (alignment) =>
-      alignment?.every((row) => 'episodes' in row.simkl) === true ? HOUR_MS : 0,
+      alignment?.every(({ simkl }) => 'episodes' in simkl && simkl.evidence !== 'inferred') === true
+        ? HOUR_MS
+        : 0,
     gcMs: HOUR_MS,
   };
 }

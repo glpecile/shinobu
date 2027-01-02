@@ -31,6 +31,7 @@ import {
   getSimklAnimeEpisodes,
   getSimklItem,
   lookupByExternalId as lookupSimklByExternalId,
+  simklCombinedRelease,
   type SimklLookupParams,
 } from '@/lib/providers/simkl/reads';
 import { usableSimklSession } from '@/lib/providers/simkl/session';
@@ -642,14 +643,17 @@ export function simklEpisodesRead(env: ProviderDeps, simklId: number) {
 
 /**
  * The Simkl and AniList episode lists of an entry, with their dates. Null when one is missing.
- * `soleMinutes` is read only for an entry that Simkl has as one episode and AniList as more.
+ * `soleMinutes` is read only for an entry that can be a combined release. Null when that read
+ * fails.
  */
 export const cachedSimklDates = Effect.fnUntraced(function* (
   env: ShinobuEnv,
   anilistId: number,
+  knownSimklId?: number,
 ): Effect.fn.Return<AlignmentFacts['dates'], unknown> {
-  const ids = yield* cachedSimklAnimeIds(env, { anilist: anilistId });
-  const simklId = ids?.anilist === anilistId ? ids.simkl : undefined;
+  const ids =
+    knownSimklId == null ? yield* cachedSimklAnimeIds(env, { anilist: anilistId }) : null;
+  const simklId = knownSimklId ?? (ids?.anilist === anilistId ? ids.simkl : undefined);
   if (simklId == null) return null;
   const [simkl, anilist] = yield* Effect.all(
     [
@@ -659,8 +663,8 @@ export const cachedSimklDates = Effect.fnUntraced(function* (
     { concurrency: 'unbounded' },
   );
   if (simkl == null || anilist == null) return null;
-  if (anilist.airing.length < 2 || simkl.filter((row) => row.type === 'episode').length !== 1)
-    return { simkl, anilist, soleMinutes: null };
+  const canBeCombined = simklCombinedRelease(simkl, anilist, Infinity) != null;
+  if (!canBeCombined) return { simkl, anilist, soleMinutes: null };
   const sole = yield* orNull(
     Effect.map(
       env.cache.getOrFetch({
