@@ -162,6 +162,22 @@ describe('list edits', () => {
     });
     expect(deletion.mutations).toEqual([{ name: 'delete_list', variables: { id: 7 } }]);
   });
+
+  test('a refused delete counts as done only when the row is gone', async () => {
+    for (const [remove, read, answer, row] of [
+      [deleteHardcoverList, 'ListInput', { success: false }, { name: 'Still here' }],
+      [removeBookFromHardcoverList, 'ListRow', { errors: ['Not found'] }, { id: 7 }],
+    ] as const) {
+      const attempt = (rows: unknown[], key = read === 'ListInput' ? 'lists' : 'list_books') =>
+        run(remove(hardcover({ answer: () => answer, reads: { [read]: { [key]: rows } } }).deps, 7));
+      expect((await attempt([], 'unrelated'))._tag).toBe('Failure');
+      expect((await attempt([]))._tag).toBe('Success');
+      expect(await attempt([row])).toMatchObject({
+        _tag: 'Failure',
+        failure: { _tag: 'ProviderNetworkError' },
+      });
+    }
+  });
 });
 
 const row = (id: number, membership: { id: number }[]) => ({

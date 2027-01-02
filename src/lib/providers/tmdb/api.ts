@@ -6,6 +6,7 @@ import {
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
+  responseFailure,
   type ProviderError,
 } from '@/lib/providers/errors';
 import {
@@ -42,7 +43,7 @@ export function tmdbRequest<A>(deps: TmdbDeps, path: string): Effect.Effect<A, P
       });
     }
     if (!response.ok) {
-      return yield* new ProviderNetworkError({
+      return yield* responseFailure({
         provider: 'tmdb',
         status: response.status,
         cause: new Error(`TMDB responded ${response.status} for ${path}`),

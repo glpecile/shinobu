@@ -80,7 +80,7 @@ function run(deps: TraktDeps, signal?: AbortSignal) {
   });
 }
 
-test('trakt and tmdb surface a long Retry-After without retrying, and attach the HTTP status', async () => {
+test('trakt and tmdb surface a long Retry-After without retrying, and say that a 404 is gone', async () => {
   for (const provider of ['trakt', 'tmdb'] as const) {
     let calls = 0;
     const { deps } = raceDeps();
@@ -99,9 +99,8 @@ test('trakt and tmdb surface a long Retry-After without retrying, and attach the
     if (rateLimit._tag === 'ProviderRateLimitError') expect(rateLimit.retryAfterMs).toBe(60_000);
 
     deps.fetch = async () => new Response(null, { status: 404 });
-    const network = await Effect.runPromise(Effect.flip(request('/missing')));
-    expect(network._tag).toBe('ProviderNetworkError');
-    if (network._tag === 'ProviderNetworkError') expect(network.status).toBe(404);
+    const missing = await Effect.runPromise(Effect.flip(request('/missing')));
+    expect(missing._tag).toBe('ProviderGoneError');
   }
 });
 

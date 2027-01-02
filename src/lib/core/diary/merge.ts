@@ -13,11 +13,11 @@ import type {
 
 /** `failed`: the first page threw, so the provider has no entries, or only the
  *  ones it read beside that page. `paging` keeps the error of a page that threw,
- *  and `next` retries it. */
+ *  and `next` retries it. `blocked`: a wall hides the provider's older entries. */
 export type DiaryPosture =
   | { kind: 'failed'; error: string }
   | { kind: 'paging'; next: number; error?: string }
-  | { kind: 'done' };
+  | { kind: 'done'; blocked?: true };
 
 export interface DiaryProviderState {
   provider: ProviderId;

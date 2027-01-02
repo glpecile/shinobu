@@ -7,10 +7,12 @@ import { ProviderNetworkError } from '@/lib/providers/errors';
  * layer owns whether a 429's Retry-After permits a retry,
  * so retrying again from TanStack Query just burns
  * more of the same rate budget.
- * Auth failures need a reconnect, not a replay. Effect.runPromise rejects with
+ * Auth failures need a reconnect, not a replay. A gone item stays gone, and a
+ * wall refuses the next try too. Effect.runPromise rejects with
  * the provider error, whose name carries the tagged-error tag.
  */
-const NEVER_RETRY = /ProviderRateLimitError|ProviderAuthError/;
+const NEVER_RETRY =
+  /ProviderRateLimitError|ProviderAuthError|ProviderGoneError|ProviderBlockedError/;
 
 /**
  * The genuinely *transient* class: a browser "NetworkError when attempting to

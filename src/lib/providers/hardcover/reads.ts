@@ -4,7 +4,7 @@ import * as Schema from 'effect/Schema';
 
 import {
   ProviderDecodeError,
-  ProviderNetworkError,
+  ProviderGoneError,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { optionalNullable } from '@/lib/providers/schema';
@@ -18,7 +18,7 @@ import type {
   PersonCreditRow,
 } from '@/types/media';
 import type { HardcoverDeps } from './deps';
-import { hardcoverRequest } from './http';
+import { hardcoverRefusal, hardcoverRequest } from './http';
 import {
   HARDCOVER_READING_EVENTS,
   HardcoverBook,
@@ -333,7 +333,7 @@ export const searchBooks = Effect.fnUntraced(function* (
   // `SearchOutput` reports its own failure in `error`, beside a 200.
   const error = data.search?.error;
   if (error != null && error !== '') {
-    return yield* new ProviderNetworkError({ provider, retryable: false, cause: new Error(error) });
+    return yield* hardcoverRefusal(error);
   }
   const nowIso = new Date(yield* Clock.currentTimeMillis).toISOString();
   return (data.search?.results?.hits ?? []).flatMap(({ document: { id, ...document } }) =>
@@ -434,10 +434,8 @@ export const getBook = Effect.fnUntraced(function* (
   ).pipe(Effect.flatMap(decode(bookData, 'invalid book response')));
   const book = data.books_by_pk;
   if (book == null) {
-    return yield* new ProviderNetworkError({
+    return yield* new ProviderGoneError({
       provider,
-      status: 404,
-      retryable: false,
       cause: new Error(`Hardcover has no book ${bookId}`),
     });
   }
@@ -571,10 +569,8 @@ export const getAuthor = Effect.fnUntraced(function* (
   ).pipe(Effect.flatMap(decode(authorData, 'invalid author response')));
   const author = data.authors[0];
   if (author == null) {
-    return yield* new ProviderNetworkError({
+    return yield* new ProviderGoneError({
       provider,
-      status: 404,
-      retryable: false,
       cause: new Error(`Hardcover has no author ${'id' in key ? key.id : key.slug}`),
     });
   }

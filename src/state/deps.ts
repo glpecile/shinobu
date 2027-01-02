@@ -7,6 +7,7 @@ import {
   LETTERBOXD_WEB_PROXY_BASE_URL,
 } from '@/lib/providers/letterboxd/config';
 import type { LetterboxdDeps } from '@/lib/providers/letterboxd/deps';
+import { isWalled } from '@/lib/providers/letterboxd/http';
 import {
   getLetterboxdUserscriptEditFetch,
   getLetterboxdUserscriptFetch,
@@ -128,7 +129,7 @@ export const letterboxdWebProxyFetch: HttpFetch = async (input, init) => {
   const scripted = readWithLetterboxdUserscript(path);
   if (scripted != null) return scripted;
   const relayed = await fetch(`${LETTERBOXD_WEB_PROXY_BASE_URL}${path}`, init);
-  return (relayed.status === 502 ? readWithLetterboxdUserscript(path) : undefined) ?? relayed;
+  return (isWalled(relayed) ? readWithLetterboxdUserscript(path) : undefined) ?? relayed;
 };
 
 /**

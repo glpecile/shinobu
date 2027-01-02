@@ -7,6 +7,7 @@ import {
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
+  responseFailure,
   type ProviderError,
 } from '@/lib/providers/errors';
 import {
@@ -65,6 +66,16 @@ function retryAfterMs(headers: Headers): number | undefined {
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
 }
 
+/** Hardcover answered the request and refused it. */
+export function hardcoverRefusal(message: string) {
+  return new ProviderNetworkError({
+    provider,
+    status: 200,
+    retryable: false,
+    cause: new Error(message),
+  });
+}
+
 /**
  * Lowest layer: one GraphQL round trip with `accessToken`, mapped into the
  * ProviderError taxonomy. Hardcover reports failures as HTTP statuses and as
@@ -103,7 +114,7 @@ function hardcoverGraphQL<A>(
     }
     if (!response.ok) {
       if (response.status === 403) yield* dropRefusedScopes(deps, response);
-      return yield* new ProviderNetworkError({
+      return yield* responseFailure({
         provider,
         status: response.status,
         // 503 is the one status Hardcover documents as safe to retry.
@@ -126,14 +137,9 @@ function hardcoverGraphQL<A>(
       ),
     );
     if (body.errors != null && body.errors.length > 0) {
-      return yield* new ProviderNetworkError({
-        provider,
-        status: response.status,
-        retryable: false,
-        cause: new Error(
-          `Hardcover GraphQL errors: ${body.errors.map((e) => e.message ?? 'unknown').join('; ')}`,
-        ),
-      });
+      return yield* hardcoverRefusal(
+        `Hardcover GraphQL errors: ${body.errors.map((e) => e.message ?? 'unknown').join('; ')}`,
+      );
     }
     if (body.data == null) {
       return yield* new ProviderDecodeError({ provider, detail: 'GraphQL response with no data' });

@@ -322,9 +322,9 @@ test('a challenged slug read asks Wikidata, and never reports the film as missin
 
   expect(await slug(403, ['heat-1995'])).toBe('heat-1995');
   expect(await slug(502, ['heat-1995'])).toBe('heat-1995');
-  expect(await slug(502, [])).toBe('ProviderNetworkError');
-  expect(await slug(502, ['heat-1995', 'heat-1986'])).toBe('ProviderNetworkError');
-  expect(await slug(502, ['../sign-in'])).toBe('ProviderNetworkError');
+  expect(await slug(502, [])).toBe('ProviderBlockedError');
+  expect(await slug(502, ['heat-1995', 'heat-1986'])).toBe('ProviderBlockedError');
+  expect(await slug(502, ['../sign-in'])).toBe('ProviderBlockedError');
   expect(await slug(500, ['heat-1995'])).toBe('ProviderNetworkError');
   expect(await slug(404, ['heat-1995'])).toBeNull();
 });

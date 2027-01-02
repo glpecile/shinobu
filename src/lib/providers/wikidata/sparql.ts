@@ -6,6 +6,7 @@ import {
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
+  responseFailure,
   type ProviderError,
 } from '@/lib/providers/errors';
 
@@ -34,7 +35,7 @@ export const querySparql = Effect.fnUntraced(function* <A>(
   });
   if (response.status === 429) return yield* new ProviderRateLimitError({ provider: 'wikidata' });
   if (!response.ok) {
-    return yield* new ProviderNetworkError({
+    return yield* responseFailure({
       provider: 'wikidata',
       status: response.status,
       cause: new Error('SPARQL query failed'),

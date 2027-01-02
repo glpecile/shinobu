@@ -1,12 +1,7 @@
 import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 
-import {
-  ProviderDecodeError,
-  ProviderNetworkError,
-  ProviderRateLimitError,
-  type ProviderError,
-} from '@/lib/providers/errors';
+import { ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
 import type { HttpFetch } from '@/lib/http/types';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
@@ -14,6 +9,7 @@ import type { TmdbDeps } from '@/lib/providers/tmdb/deps';
 import { searchMovie, searchTitles } from '@/lib/providers/tmdb/reads';
 import { titleKey } from '@/lib/providers/pick-movie-match';
 import { LETTERBOXD_BASE_URL } from './config';
+import { readPage } from './http';
 import { letterboxdPublicReads } from './public-reads';
 
 /** `PT2H13M` and `PT49M` → minutes; undefined for anything else. */
@@ -32,24 +28,9 @@ const getFilmHtml = Effect.fnUntraced(function* (
       detail: 'Invalid film slug',
     });
   }
-  const response = yield* Effect.tryPromise({
-    try: (signal) => deps.fetch(`${LETTERBOXD_BASE_URL}/film/${slug}/`, { signal }),
-    catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
-  });
-  if (response.status === 404) return null;
-  if (response.status === 429)
-    return yield* new ProviderRateLimitError({ provider: Provider.Letterboxd });
-  if (!response.ok) {
-    return yield* new ProviderNetworkError({
-      provider: Provider.Letterboxd,
-      status: response.status,
-      cause: new Error('Film page could not be loaded'),
-    });
-  }
-  return yield* Effect.tryPromise({
-    try: () => response.text(),
-    catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
-  });
+  return yield* readPage(deps, `${LETTERBOXD_BASE_URL}/film/${slug}/`).pipe(
+    Effect.catchTag('ProviderGoneError', () => Effect.succeed(null)),
+  );
 }, letterboxdPublicReads.withPermit);
 
 const FilmMetadata = Schema.fromJsonString(

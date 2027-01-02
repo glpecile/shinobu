@@ -96,7 +96,7 @@ describe('getHardcoverLists', () => {
 });
 
 describe('getHardcoverList', () => {
-  test('a page maps its entries, the viewer status, ownership and paging, and a missing list is a 404', async () => {
+  test('a page maps its entries, the viewer status, ownership and paging, and a missing list is gone', async () => {
     const page = await Effect.runPromise(
       getHardcoverList(
         deps({
@@ -160,6 +160,6 @@ describe('getHardcoverList', () => {
       Effect.flip(getHardcoverList(deps({ lists: [] }), { id: 1, viewerId: 7, page: 1 })),
     );
 
-    expect(error).toMatchObject({ _tag: 'ProviderNetworkError', status: 404 });
+    expect(error).toMatchObject({ _tag: 'ProviderGoneError' });
   });
 });

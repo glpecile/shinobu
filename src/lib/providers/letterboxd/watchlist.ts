@@ -1,16 +1,11 @@
 import * as Effect from 'effect/Effect';
 
-import {
-  ProviderAuthError,
-  ProviderDecodeError,
-  ProviderNetworkError,
-  ProviderRateLimitError,
-  type ProviderError,
-} from '@/lib/providers/errors';
+import { ProviderAuthError, type ProviderError } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import { LETTERBOXD_BASE_URL } from './config';
 import type { LetterboxdDeps } from './deps';
+import { readMemberPage, readResponse } from './http';
 import { normalizeWatchlistFilm } from './normalize';
 
 export interface LetterboxdWatchlistFilm {
@@ -112,37 +107,7 @@ export function getWatchlistPage(
   const path = watchlistPath(username, params.page);
 
   return Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      try: (signal) => deps.fetch(`${LETTERBOXD_BASE_URL}${path}`, { signal }),
-      catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
-    });
-
-    if (response.status === 404) {
-      return yield* new ProviderAuthError({
-        provider: Provider.Letterboxd,
-        refreshFailed: true,
-      });
-    }
-    if (response.status === 429) {
-      return yield* new ProviderRateLimitError({ provider: Provider.Letterboxd });
-    }
-    if (!response.ok) {
-      return yield* new ProviderNetworkError({
-        provider: Provider.Letterboxd,
-        status: response.status,
-        cause: new Error(`Letterboxd responded ${response.status} for ${path}`),
-      });
-    }
-
-    const html = yield* Effect.tryPromise({
-      try: () => response.text(),
-      catch: () =>
-        new ProviderDecodeError({
-          provider: Provider.Letterboxd,
-          detail: 'unreadable watchlist page body',
-        }),
-    });
-
+    const html = yield* readMemberPage(deps, `${LETTERBOXD_BASE_URL}${path}`);
     const fetchedAt = new Date().toISOString();
     return parseWatchlistPage(html).map((film) => normalizeWatchlistFilm(film, fetchedAt));
   });
@@ -163,22 +128,8 @@ export function checkUsernameExists(
   deps: Pick<LetterboxdDeps, 'fetch'>,
   username: string,
 ): Effect.Effect<boolean, ProviderError> {
-  return Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      try: (signal) => deps.fetch(`${LETTERBOXD_BASE_URL}/${username}/rss/`, { signal }),
-      catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
-    });
-    if (response.status === 404) return false;
-    if (response.status === 429) {
-      return yield* new ProviderRateLimitError({ provider: Provider.Letterboxd });
-    }
-    if (!response.ok) {
-      return yield* new ProviderNetworkError({
-        provider: Provider.Letterboxd,
-        status: response.status,
-        cause: new Error(`Letterboxd responded ${response.status} validating username`),
-      });
-    }
-    return true;
-  });
+  return readResponse(deps, `${LETTERBOXD_BASE_URL}/${username}/rss/`).pipe(
+    Effect.as(true),
+    Effect.catchTag('ProviderGoneError', () => Effect.succeed(false)),
+  );
 }

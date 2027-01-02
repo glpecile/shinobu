@@ -14,6 +14,7 @@ import { Poster } from '@/components/poster';
 import { WriteSheet } from '@/features/write-sheet/write-sheet';
 import { haptics } from '@/lib/haptics';
 import { usePushRoute } from '@/lib/navigation';
+import { ProviderBlockedError } from '@/lib/providers/errors';
 import { letterboxdListsUrl } from '@/lib/providers/letterboxd/lists';
 import { PROVIDERS } from '@/lib/providers/registry';
 import { listProviderFor } from '@/lib/providers/routing';
@@ -23,7 +24,6 @@ import { useThemeColor } from '@/lib/theme-color';
 import { useSuspenseHardcoverListMembershipQuery } from '@/state/queries/hardcover';
 import type { ListEditTarget } from '@/state/queries/list-membership';
 import {
-  isLetterboxdChallenged,
   useSuspenseLetterboxdListsQuery,
 } from '@/state/queries/letterboxd';
 import { useSuspenseSerializdListsQuery } from '@/state/queries/serializd';
@@ -85,6 +85,7 @@ function ListRows({
   hasNextPage = false,
   isFetchingNextPage = false,
   fetchNextPage,
+  blockedUrl = null,
   onSelect,
   onCreate,
 }: {
@@ -94,6 +95,8 @@ function ListRows({
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
   fetchNextPage?: () => void;
+  /** Where the rest of the lists are, when Letterboxd blocks the next page. */
+  blockedUrl?: string | null;
   onSelect: (list: ListSummary, entryId?: string) => void;
   onCreate: () => void;
 }) {
@@ -146,7 +149,17 @@ function ListRows({
           </CenteredNotice>
         }
       />
-      {hasNextPage && fetchNextPage != null && (
+      {blockedUrl != null && (
+        <View className="mt-3">
+          <LetterboxdBlockedNote
+            onRetry={fetchNextPage}
+            pages="the rest of your lists"
+            retrying={isFetchingNextPage}
+            url={blockedUrl}
+          />
+        </View>
+      )}
+      {hasNextPage && fetchNextPage != null && blockedUrl == null && (
         <Button
           className="mt-2"
           icon={<Button.Icon name="chevron-down" />}
@@ -177,17 +190,15 @@ type PickerProps = {
 function LetterboxdListRows({ username, onSelect, onCreate }: PickerProps) {
   const pages = useSuspenseLetterboxdListsQuery(username, 'created');
   const url = letterboxdListsUrl(username, 'created');
-  if (pages.data == null && isLetterboxdChallenged(pages.error) && url != null)
+  const blockedUrl = pages.error instanceof ProviderBlockedError ? url : null;
+  if (pages.data == null && blockedUrl != null)
     return (
-      <View className="gap-3">
-        <LetterboxdBlockedNote pages="your lists" url={url} />
-        <Button
-          icon={<Button.Icon name="refresh" />}
-          label="Try again"
-          loading={pages.isFetching}
-          onPress={() => void pages.refetch()}
-        />
-      </View>
+      <LetterboxdBlockedNote
+        onRetry={() => pages.refetch()}
+        pages="your lists"
+        retrying={pages.isFetching}
+        url={blockedUrl}
+      />
     );
   if (pages.data == null)
     return (
@@ -200,6 +211,7 @@ function LetterboxdListRows({ username, onSelect, onCreate }: PickerProps) {
     );
   return (
     <ListRows
+      blockedUrl={pages.isFetchNextPageError ? blockedUrl : null}
       fetchNextPage={() => void pages.fetchNextPage()}
       hasNextPage={pages.hasNextPage}
       isFetchingNextPage={pages.isFetchingNextPage}

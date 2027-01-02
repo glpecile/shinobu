@@ -10,10 +10,11 @@ import { LetterboxdBlockedNote } from '@/features/lists/letterboxd-blocked';
 import { cn } from '@/lib/cn';
 import { haptics } from '@/lib/haptics';
 import { DURATION, EASE_OUT } from '@/lib/motion';
+import { ProviderBlockedError } from '@/lib/providers/errors';
 import { letterboxdTagsUrl } from '@/lib/providers/letterboxd/tags';
 import { useThemeColor } from '@/lib/theme-color';
 import { useRecentTags } from '@/state/prefs/recent-tags';
-import { isLetterboxdChallenged, useLetterboxdTagsQuery } from '@/state/queries/letterboxd';
+import { useLetterboxdTagsQuery } from '@/state/queries/letterboxd';
 import { useSerializdTagsQuery } from '@/state/queries/serializd';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import {
@@ -167,7 +168,7 @@ export function TagPicker({
     suggestions.length === 0 && (letterboxdTags.isFetching || serializdTags.isFetching);
 
   const blockedNote =
-    savedTags.length === 0 && isLetterboxdChallenged(letterboxdTags.error) ? (
+    savedTags.length === 0 && letterboxdTags.error instanceof ProviderBlockedError ? (
       <View className="mt-3">
         <LetterboxdBlockedNote
           pages="your tags"

@@ -100,7 +100,7 @@ const UNMAPPED_STALE_MS = 24 * 60 * 60_000;
 function isTransientLookupFailure(error: unknown): boolean {
   return (
     error instanceof ProviderRateLimitError ||
-    (error instanceof ProviderNetworkError && (error.status == null || error.status >= 500))
+    (error instanceof ProviderNetworkError && error.inconclusive)
   );
 }
 

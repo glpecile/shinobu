@@ -1,15 +1,10 @@
 import * as Effect from 'effect/Effect';
 
-import {
-  ProviderAuthError,
-  ProviderDecodeError,
-  ProviderNetworkError,
-  ProviderRateLimitError,
-  type ProviderError,
-} from '@/lib/providers/errors';
+import { ProviderAuthError, type ProviderError } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import { LETTERBOXD_BASE_URL } from './config';
 import type { LetterboxdDeps } from './deps';
+import { readMemberPage } from './http';
 
 /** One entry off the member's public tag index (`/{user}/tags/`). */
 export interface LetterboxdTag {
@@ -92,38 +87,5 @@ export function getUserTags(deps: LetterboxdDeps): Effect.Effect<LetterboxdTag[]
     );
   }
 
-  return Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      try: (signal) => deps.fetch(letterboxdTagsUrl(username), { signal }),
-      catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
-    });
-
-    if (response.status === 404) {
-      return yield* new ProviderAuthError({
-        provider: Provider.Letterboxd,
-        refreshFailed: true,
-      });
-    }
-    if (response.status === 429) {
-      return yield* new ProviderRateLimitError({ provider: Provider.Letterboxd });
-    }
-    if (!response.ok) {
-      return yield* new ProviderNetworkError({
-        provider: Provider.Letterboxd,
-        status: response.status,
-        cause: new Error(`Letterboxd responded ${response.status} for /${username}/tags/`),
-      });
-    }
-
-    const html = yield* Effect.tryPromise({
-      try: () => response.text(),
-      catch: () =>
-        new ProviderDecodeError({
-          provider: Provider.Letterboxd,
-          detail: 'unreadable tags page body',
-        }),
-    });
-
-    return parseTagsPage(html);
-  });
+  return readMemberPage(deps, letterboxdTagsUrl(username)).pipe(Effect.map(parseTagsPage));
 }

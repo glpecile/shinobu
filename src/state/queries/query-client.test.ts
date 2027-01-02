@@ -3,6 +3,8 @@ import * as Effect from 'effect/Effect';
 
 import {
   ProviderAuthError,
+  ProviderBlockedError,
+  ProviderGoneError,
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
@@ -78,4 +80,12 @@ test('retryDelay jitters within [floor, backoff] and grows with attempt up to a 
   expect(retryDelay(1)).toBeGreaterThanOrEqual(1_000);
   expect(retryDelay(3)).toBeGreaterThanOrEqual(4_000);
   expect(retryDelay(20)).toBeLessThanOrEqual(30_000);
+});
+
+test('gone and blocked results never retry', async () => {
+  const cause = new Error('refused');
+  for (const ErrorType of [ProviderGoneError, ProviderBlockedError]) {
+    const error = await reject(Effect.fail(new ErrorType({ provider: 'letterboxd', cause })));
+    expect(retryCountFor(error)).toBe(0);
+  }
 });

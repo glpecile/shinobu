@@ -8,6 +8,7 @@ import { Rail, VirtualizedRail } from '@/components/rail';
 import { Skeleton, staggerDelay } from '@/components/skeleton';
 import { ViewAllLink } from '@/components/view-all-link';
 import { usePushRoute } from '@/lib/navigation';
+import { ProviderBlockedError } from '@/lib/providers/errors';
 import type { HardcoverListKind } from '@/lib/providers/hardcover/lists';
 import { letterboxdListsUrl, type LetterboxdListKind } from '@/lib/providers/letterboxd/lists';
 import type { SerializdListKind } from '@/lib/providers/serializd/lists';
@@ -15,7 +16,6 @@ import { Provider } from '@/lib/providers/types';
 import { routes } from '@/lib/routes';
 import { useSuspenseHardcoverListsQuery } from '@/state/queries/hardcover';
 import {
-  isLetterboxdChallenged,
   useSuspenseLetterboxdListsQuery,
 } from '@/state/queries/letterboxd';
 import { useSuspenseSerializdListsQuery } from '@/state/queries/serializd';
@@ -93,7 +93,7 @@ export function LetterboxdListsRow({
 }) {
   const pages = useSuspenseLetterboxdListsQuery(username, kind);
   const url = letterboxdListsUrl(username, kind);
-  if (pages.data == null && isLetterboxdChallenged(pages.error) && url != null) {
+  if (pages.data == null && pages.error instanceof ProviderBlockedError && url != null) {
     return (
       <CollapsibleSection
         collapseKey={listsCollapseKey(Provider.Letterboxd, kind)}

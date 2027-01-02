@@ -1,12 +1,10 @@
+import { ProviderBlockedError } from '@/lib/providers/errors';
 import { type HardcoverListKind } from '@/lib/providers/hardcover/lists';
 import { type LetterboxdListKind } from '@/lib/providers/letterboxd/lists';
 import { type SerializdListKind } from '@/lib/providers/serializd/lists';
 import { Provider } from '@/lib/providers/types';
 import { useSuspenseHardcoverListsQuery } from '@/state/queries/hardcover';
-import {
-  isLetterboxdChallenged,
-  useSuspenseLetterboxdListsQuery,
-} from '@/state/queries/letterboxd';
+import { useSuspenseLetterboxdListsQuery } from '@/state/queries/letterboxd';
 import { useSuspenseSerializdListsQuery } from '@/state/queries/serializd';
 import { ListsIndex } from './lists-grid';
 import { ListsLoadError } from './lists-page';
@@ -22,10 +20,11 @@ export function LetterboxdListsIndex({
   url: string;
 }) {
   const pages = useSuspenseLetterboxdListsQuery(username, kind);
+  const blocked = pages.error instanceof ProviderBlockedError;
   if (pages.data == null)
     return (
       <ListsLoadError
-        blocked={isLetterboxdChallenged(pages.error)}
+        blocked={blocked}
         retrying={pages.isFetching}
         index
         onRetry={() => pages.refetch()}
@@ -35,6 +34,7 @@ export function LetterboxdListsIndex({
     );
   return (
     <ListsIndex
+      blockedUrl={blocked ? url : undefined}
       emptyBody={
         kind === 'liked'
           ? 'Like a list on Letterboxd to see it here.'

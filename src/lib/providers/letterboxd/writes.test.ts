@@ -58,6 +58,16 @@ function fakeDeps(options: {
 }
 
 describe('logToLetterboxd', () => {
+  test('auth and rate limits survive malformed messages', async () => {
+    for (const [status, tag] of [[401, 'ProviderAuthError'], [429, 'ProviderRateLimitError']] as const) {
+      const webResponse = { status, body: '{"messages":"Unauthorized"}' };
+      const error = await Effect.runPromise(
+        Effect.flip(logToLetterboxd(fakeDeps({ webResponse }), movie({ letterboxd: 'tuner' }))),
+      );
+      expect(error._tag).toBe(tag);
+    }
+  });
+
   test('routes the diary write through the userscript or the WebView with its options', async () => {
     let captured: LetterboxdWebRequest | undefined;
     const userscript: LetterboxdDeps = {
@@ -131,11 +141,7 @@ describe('logToLetterboxd', () => {
         ),
       ),
     );
-    expect(challenge).toMatchObject({
-      _tag: 'ProviderNetworkError',
-      status: 403,
-      retryable: false,
-    });
+    expect(challenge._tag).toBe('ProviderBlockedError');
 
     const cases: [LetterboxdWebResponse, ProviderError['_tag'], string | null][] = [
       [

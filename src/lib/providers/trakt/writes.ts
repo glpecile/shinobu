@@ -343,7 +343,7 @@ export function editTraktPlay(
       Effect.map((result) => (result.status === 'ok' ? 'added' : 'refused')),
       Effect.catchTags({
         ProviderNetworkError: (error) =>
-          error.status == null || error.status >= 500
+          error.inconclusive
             ? Effect.succeed('unanswered' as const)
             : Effect.fail(error),
         ProviderDecodeError: () => Effect.succeed('unanswered' as const),
