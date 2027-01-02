@@ -279,3 +279,80 @@ describe('D4: paging shows every log, with no gap on the way (#332, #677)', () =
     );
   });
 });
+
+describe('D5: arrival order does not change the rows', () => {
+  const content = ({ provider, watchedAt, dateOnly, item, episodes }: NormalizedDiaryEntry) =>
+    JSON.stringify([provider, watchedAt, dateOnly, item, episodes]);
+  const rowsOf = (logs: readonly NormalizedDiaryEntry[]) =>
+    groupDiaryEntries(logs, 'UTC')
+      .map(({ key, entries }) => [
+        key,
+        entries.map((row) => row.logs.map(content).toSorted().join()).toSorted(),
+      ])
+      .map((day) => JSON.stringify(day));
+
+  test('tied rewatches with different AniList bridges', () => {
+    const watch = (id: number): NormalizedDiaryEntry => ({
+      id: `trakt-${id}`,
+      provider: 'trakt',
+      watchedAt: '2026-03-01T12:00:00Z',
+      item: media('dune', { tmdb: 1 }, { bridgedAniList: { id, title: 'Dune' } }),
+    });
+    const a = watch(1);
+    const b = watch(2);
+    const c: NormalizedDiaryEntry = {
+      ...a,
+      id: 'simkl-1',
+      provider: 'simkl',
+      item: media('dune', { tmdb: 1 }),
+    };
+    expect(rowsOf([a, b, c])).toEqual(rowsOf([b, a, c]));
+  });
+
+  test('generated days', () => {
+    fc.assert(
+      fc.property(
+        logsArb.chain((logs) =>
+          fc.tuple(fc.constant(logs), fc.shuffledSubarray(logs, { minLength: logs.length })),
+        ),
+        ([logs, shuffled]) => {
+          expect(rowsOf(shuffled)).toEqual(rowsOf(logs));
+        },
+      ),
+      { numRuns: 1000 },
+    );
+  });
+
+  test('films with one name and year stay apart next to a log with only an AniList or MAL id', () => {
+    const film = (
+      provider: ProviderId,
+      hour: number,
+      externalIds: NormalizedMediaItem['externalIds'],
+    ): NormalizedDiaryEntry => ({
+      id: `${provider}-1`,
+      provider,
+      watchedAt: new Date(START + hour * 60 * 60_000).toISOString(),
+      item: media(`${provider}-dune`, externalIds, { title: 'Dune', year: 2020, type: 'MOVIE' }),
+    });
+    const hours = fc.tuple(...[0, 1, 2].map(() => fc.integer({ min: 0, max: 23 })));
+    fc.assert(
+      fc.property(
+        fc.constantFrom({ anilist: 9 }, { mal: 9 }),
+        hours,
+        fc.shuffledSubarray([0, 1, 2], { minLength: 3 }),
+        (shared, [a, b, c], order) => {
+          const logs = [
+            film('trakt', a, { tmdb: 1 }),
+            film('anilist', b, shared),
+            film('simkl', c, { tmdb: 2, ...shared }),
+          ];
+          const rows = groupDiaryEntries(
+            order.map((index) => logs[index]),
+            'UTC',
+          ).flatMap(({ entries }) => entries.map(({ providers }) => providers.toSorted().join()));
+          expect(rows.toSorted()).toEqual(['anilist,simkl', 'trakt']);
+        },
+      ),
+    );
+  });
+});
