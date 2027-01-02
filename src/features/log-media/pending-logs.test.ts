@@ -300,7 +300,16 @@ test('a replayed skip goes away only while the log that saves it still waits', (
   const replayFirst = () => {
     const id = pendingLogs()[0]?.id ?? '';
     settleReplay(id, beginReplay(id, ['simkl'], NOW), [
-      { provider: 'simkl', status: 'skipped', reason: 'Log episode 2', savedWith: 2 },
+      {
+        provider: 'simkl',
+        status: 'skipped',
+        reason: 'Log episode 2',
+        unfinished: {
+          anilist: [1, 2],
+          simkl: { episodes: [1], evidence: 'combined release' },
+          canonical: { unknown: 'no-rows' },
+        },
+      },
     ]);
   };
   queuePendingLog(part(1), ['simkl'], 'unsent', NOW);

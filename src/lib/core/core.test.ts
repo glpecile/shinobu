@@ -1,12 +1,15 @@
 import { expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
+import { simklEpisodesOf } from '@/lib/providers/mapping/alignment';
 import type { TokenStore } from '@/lib/providers/token-store';
 import type { ProviderId } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
+import { cachedAlignment } from './alignment';
 import { diaryPage, unbridgedFilmSlugs } from './diary/pages';
 import type { CachedRead, MappingCache, ShinobuEnv } from './env';
+import type { LogMediaVariables } from './log/fan-out';
 import { logMedia, planLog } from './log/plan';
 import { letterboxdSlugRead } from './reads';
 import { setTrackingStatus } from './tracking-status';
@@ -364,7 +367,9 @@ test('a combined Simkl release keeps its last-episode rule beside a special and 
   expect(last.simklEntryEpisodes).toEqual([1]);
 
   const first = await Effect.runPromise(logMedia(env, { item, entryEpisodes: [1] }, ['simkl']));
-  expect(first.outcomes).toMatchObject([{ provider: 'simkl', status: 'skipped', savedWith: 2 }]);
+  expect(first.outcomes).toMatchObject([
+    { provider: 'simkl', status: 'skipped', unfinished: { anilist: [1, 2] } },
+  ]);
 
   const fromSimkl = await Effect.runPromise(
     planLog(
@@ -380,4 +385,120 @@ test('a combined Simkl release keeps its last-episode rule beside a special and 
   expect([...fromSimkl.mappingSkips]).toEqual([]);
   expect(fromSimkl.variables.entryEpisodes).toEqual([1, 2]);
   expect(fromSimkl.simklEntryEpisodes).toEqual([1]);
+});
+
+const DAY_S = 86_400;
+const PREMIERE = Date.parse('2025-04-02T15:00:00Z') / 1000;
+const isoDay = (n: number) => new Date((PREMIERE + n * 7 * DAY_S) * 1000).toISOString();
+
+/** An anime of 3 episodes that every list has. `shifted` adds an episode 0 to ani.zip. */
+function animeEnv(table: 'aligned' | 'shifted' | 'missing') {
+  const ids = { simkl: 70, anilist: '8001', mal: '9001' };
+  const first = table === 'shifted' ? 0 : 1;
+  const zip = (n: number) => ({
+    seasonNumber: n === 0 ? 0 : 2,
+    episodeNumber: n === 0 ? 1 : n,
+    airDate: isoDay(n - first).slice(0, 10),
+  });
+  const mappings = { anilist_id: 8001, mal_id: 9001, thetvdb_id: 500, themoviedb_id: '600' };
+  const numbers = [1, 2, 3].map((n) => n - 1 + first);
+  return fakeEnv({
+    'api.simkl.com/search/id': [{ type: 'anime', title: 'Anime', ids }],
+    'api.simkl.com/anime/episodes/70': numbers
+      .filter((n) => n > 0)
+      .map((n) => ({ type: 'episode', episode: n, date: isoDay(n - first) })),
+    'api.simkl.com/tv/70': { type: 'anime', title: 'Anime', ids },
+    'api.ani.zip': {
+      mappings,
+      episodes: table === 'missing' ? {} : Object.fromEntries(numbers.map((n) => [n, zip(n)])),
+    },
+    airingSchedule: {
+      data: {
+        Media: {
+          episodes: 3,
+          duration: 24,
+          airingSchedule: {
+            pageInfo: { hasNextPage: false },
+            edges: [0, 1, 2].map((n) => ({
+              node: { episode: n + 1, airingAt: PREMIERE + n * 7 * DAY_S },
+            })),
+          },
+        },
+      },
+    },
+    mediaListEntry: { data: { Media: { type: 'ANIME', episodes: 3, mediaListEntry: null } } },
+  });
+}
+
+const anime = (id: string): NormalizedMediaItem => ({
+  ...film,
+  id,
+  title: 'Anime',
+  type: 'ANIME',
+  totalEpisodes: 3,
+  externalIds: { anilist: 8001, mal: 9001, simkl: 70, tvdb: 500, tmdb: 600 },
+});
+
+test('the alignment of a normal episode reads one list, and later reads come from the cache', async () => {
+  const count = async (table: 'aligned' | 'missing') => {
+    const { env, requests } = animeEnv(table);
+    const show = table === 'aligned' ? { show: { tmdb: 600 } } : {};
+    const request = { anilist: 8001, through: 2, total: 3, simkl: true, ...show };
+    const alignment = await Effect.runPromise(cachedAlignment(env, request));
+    expect(simklEpisodesOf(alignment, [2])).toEqual({ episodes: [2] });
+    const sent = requests.map(({ path }) => new URL(path).host).sort();
+    await Effect.runPromise(cachedAlignment(env, { ...request, through: 3 }));
+    return { sent, again: requests.length - sent.length };
+  };
+  expect(await count('aligned')).toEqual({ sent: ['api.ani.zip'], again: 0 });
+  expect(await count('missing')).toEqual({
+    sent: [
+      'api.ani.zip',
+      'api.simkl.com',
+      'api.simkl.com',
+      'api.simkl.com',
+      'graphql.anilist.co',
+    ],
+    again: 0,
+  });
+});
+
+test('a stored log of each older shape plans the same writes when it sends', async () => {
+  const replay = async (
+    table: 'aligned' | 'shifted' | 'missing',
+    stored: Omit<LogMediaVariables, 'replay'>,
+  ) => {
+    const { env } = animeEnv(table);
+    const variables = { ...JSON.parse(JSON.stringify(stored)), replay: 'r1' } as LogMediaVariables;
+    const plan = await Effect.runPromise(planLog(env, variables, ['anilist', 'simkl']));
+    const { entryEpisodes } = plan.variables;
+    return {
+      anilist: plan.mappingSkips.has('anilist') ? 'skip' : entryEpisodes,
+      simkl: plan.mappingSkips.has('simkl') ? 'skip' : (plan.simklEntryEpisodes ?? entryEpisodes),
+    };
+  };
+
+  const canonical = { item: anime('anilist-8001'), episode: { season: 2, number: 2 } };
+  expect(await replay('aligned', canonical)).toEqual({ anilist: [2], simkl: [2] });
+  expect(await replay('shifted', canonical)).toEqual({ anilist: [3], simkl: [2] });
+  expect(await replay('missing', canonical)).toEqual({ anilist: 'skip', simkl: 'skip' });
+
+  const batch = { item: canonical.item, episodes: [1, 2].map((n) => ({ season: 2, number: n })) };
+  expect(await replay('aligned', batch)).toEqual({ anilist: [1, 2], simkl: [1, 2] });
+  expect(await replay('shifted', batch)).toEqual({ anilist: [2, 3], simkl: [1, 2] });
+
+  const entry = { item: anime('anilist-8001'), entryEpisodes: [2] };
+  expect(await replay('aligned', entry)).toEqual({ anilist: [2], simkl: [2] });
+  expect(await replay('shifted', entry)).toEqual({ anilist: [2], simkl: [1] });
+  expect(await replay('missing', entry)).toEqual({ anilist: [2], simkl: [2] });
+
+  const beforeSource = { item: anime('simkl-70'), entryEpisodes: [2] };
+  expect(await replay('aligned', beforeSource)).toEqual({ anilist: [2], simkl: [2] });
+  expect(await replay('shifted', beforeSource)).toEqual({ anilist: 'skip', simkl: 'skip' });
+  expect(await replay('missing', beforeSource)).toEqual({ anilist: 'skip', simkl: 'skip' });
+
+  const fromSimkl = { ...beforeSource, entryEpisodeSource: 'simkl' as const };
+  expect(await replay('aligned', fromSimkl)).toEqual({ anilist: [2], simkl: [2] });
+  expect(await replay('shifted', fromSimkl)).toEqual({ anilist: [3], simkl: [2] });
+  expect(await replay('missing', fromSimkl)).toEqual({ anilist: [2], simkl: [2] });
 });

@@ -5,13 +5,13 @@ import { View } from 'react-native';
 import { Button } from '@/components/button';
 import { LogRequestSheet } from '@/features/log-media/session';
 import { useCatchUpControls, useQuickLogBusy } from '@/features/log-media/session/state';
-import { anilistEpisodeNumberForAniDb } from '@/lib/providers/mapping/anizip';
+import { aniListEpisodesOf } from '@/lib/providers/mapping/alignment';
 import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
 import { Provider } from '@/lib/providers/types';
 import { hasAired } from '@/lib/time/has-aired';
 import { useAniListEntryStateQuery, useAniListEpisodesQuery } from '@/state/queries/anilist';
 import {
-  useAniZipEpisodeMapQuery,
+  useAlignmentQuery,
   useSimklCombinedProgressQuery,
   useSimklEpisodeDateQuery,
 } from '@/state/queries/mapping';
@@ -104,7 +104,7 @@ function LogWatchButton({
     isAnimeSeries &&
     anilistProgress == null &&
     (simklAnimeEntry.data != null || parseSimklItemId(item.id) != null);
-  const episodeMap = useAniZipEpisodeMapQuery(
+  const alignment = useAlignmentQuery(
     simklNumbering && simklAnimeEntry.data == null ? item.externalIds.anilist : undefined,
   );
   const { writable: targets, manual: manualTargets } = useLogTargetsSplit(item);
@@ -147,7 +147,7 @@ function LogWatchButton({
       ? { from: nextEpisode, ...(total != null ? { total } : {}) }
       : null;
 
-  const unmapped = simklNumbering && simklAnimeEntry.data == null && episodeMap.data?.size === 0;
+  const unmapped = simklNumbering && simklAnimeEntry.data == null && alignment.data?.length === 0;
   const simklDate = useSimklEpisodeDateQuery(
     unmapped ? parseSimklItemId(item.id) : null,
     nextEpisode,
@@ -161,7 +161,7 @@ function LogWatchButton({
   }
 
   const anilistNumber = simklNumbering
-    ? anilistEpisodeNumberForAniDb(episodeMap.data, nextEpisode)
+    ? aniListEpisodesOf(alignment.data ?? [], [nextEpisode])?.[0]
     : nextEpisode;
   const episodeData = anilistEpisodes.data?.episodes.find((e) => e.number === anilistNumber);
   const nextEpisodeAired =
@@ -272,7 +272,7 @@ function LogWatchButton({
           simklAnimeEntry.isLoading ||
           combinedProgress.isLoading ||
           simklDate.isLoading ||
-          episodeMap.isLoading ||
+          alignment.isLoading ||
           (isManga && anilistEntry.isFetching) ||
           busy
         }

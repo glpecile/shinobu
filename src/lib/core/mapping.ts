@@ -24,14 +24,13 @@ import {
   pickMovieMatch,
 } from '@/lib/providers/pick-movie-match';
 import { lookupPublicSimklId } from '@/lib/providers/simkl/public-id';
+import type { AlignmentFacts } from '@/lib/providers/mapping/alignment';
 import { placeByAirDate } from '@/lib/providers/mapping/episode-translation';
 import type { SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import {
   getSimklAnimeEpisodes,
   getSimklItem,
   lookupByExternalId as lookupSimklByExternalId,
-  simklCombinedRelease,
-  simklNumbersMatchSchedule,
   type SimklLookupParams,
 } from '@/lib/providers/simkl/reads';
 import { usableSimklSession } from '@/lib/providers/simkl/session';
@@ -641,66 +640,38 @@ export function simklEpisodesRead(env: ProviderDeps, simklId: number) {
   };
 }
 
-/** The last AniList episode of a release that Simkl lists as one episode, or null. */
-export function simklCombinedRead(
-  env: ShinobuEnv,
-  anilistId: number,
-  simklId: number,
-): CachedRead<number | null> {
-  return {
-    key: mappingQueryKeys.simklCombined(anilistId, simklId),
-    run: () =>
-      Effect.gen(function* () {
-        const [rows, schedule] = yield* Effect.all(
-          [
-            env.cache.getOrFetch(simklEpisodesRead(env, simklId)),
-            env.cache.getOrFetch(anilistScheduleRead(env, anilistId)),
-          ],
-          { concurrency: 'unbounded' },
-        );
-        if (
-          schedule == null ||
-          schedule.airing.length < 2 ||
-          rows.filter((row) => row.type === 'episode').length !== 1
-        )
-          return null;
-        const minutes = yield* env.cache.getOrFetch({
-          key: mappingQueryKeys.anizipSoleMinutes(anilistId),
-          run: () => fromPromise(() => fetchAniZipSoleEpisodeMinutes(env.http, { anilistId })),
-          ...EPISODE_MAP,
-        });
-        return simklCombinedRelease(rows, schedule, minutes);
-      }),
-    ...EPISODE_MAP,
-  };
-}
-
 /**
- * Whether Simkl's own record for the AniList entry gives these episodes the
- * numbers AniList does. False on any miss. `lastEpisode` is set for a release
- * that Simkl lists as one episode and AniList splits.
+ * The Simkl and AniList episode lists of an entry, with their dates. Null when one is missing.
+ * `soleMinutes` is read only for an entry that Simkl has as one episode and AniList as more.
  */
-export const cachedSimklNumbersMatchAniList = Effect.fnUntraced(function* (
+export const cachedSimklDates = Effect.fnUntraced(function* (
   env: ShinobuEnv,
   anilistId: number,
-  entryNumbers: readonly number[],
-): Effect.fn.Return<boolean | { lastEpisode: number }, unknown> {
+): Effect.fn.Return<AlignmentFacts['dates'], unknown> {
   const ids = yield* cachedSimklAnimeIds(env, { anilist: anilistId });
   const simklId = ids?.anilist === anilistId ? ids.simkl : undefined;
-  if (simklId == null) return false;
-  const [rows, schedule] = yield* Effect.all(
+  if (simklId == null) return null;
+  const [simkl, anilist] = yield* Effect.all(
     [
       orNull(env.cache.getOrFetch(simklEpisodesRead(env, simklId))),
       cachedAniListSchedule(env, anilistId),
     ],
     { concurrency: 'unbounded' },
   );
-  if (rows == null || schedule == null) return false;
-  const lastEpisode = yield* orNull(
-    env.cache.getOrFetch(simklCombinedRead(env, anilistId, simklId)),
+  if (simkl == null || anilist == null) return null;
+  if (anilist.airing.length < 2 || simkl.filter((row) => row.type === 'episode').length !== 1)
+    return { simkl, anilist, soleMinutes: null };
+  const sole = yield* orNull(
+    Effect.map(
+      env.cache.getOrFetch({
+        key: mappingQueryKeys.anizipSoleMinutes(anilistId),
+        run: () => fromPromise(() => fetchAniZipSoleEpisodeMinutes(env.http, { anilistId })),
+        ...EPISODE_MAP,
+      }),
+      (minutes) => ({ minutes }),
+    ),
   );
-  if (lastEpisode != null) return { lastEpisode };
-  return simklNumbersMatchSchedule(rows, schedule, entryNumbers);
+  return sole == null ? null : { simkl, anilist, soleMinutes: sole.minutes };
 });
 
 /** A Simkl record with every id it links. Needs no Simkl session. */

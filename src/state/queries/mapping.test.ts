@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 
 import type { ShinobuEnv } from '@/lib/core/env';
+import type { Alignment } from '@/lib/providers/mapping/alignment';
 import type { SimklLibraryEntry } from '@/lib/providers/simkl/normalize';
 import type { NormalizedMediaItem } from '@/types/media';
 
@@ -991,7 +992,14 @@ test('useSimklCombinedProgressQuery reads one watched Simkl episode as every Ani
     watchedEpisodes: [],
   });
   const client = freshClient();
-  client.setQueryData(mappingQueryKeys.simklCombined(8001, 70), 2);
+  const release: Alignment = [
+    {
+      anilist: [1, 2],
+      simkl: { episodes: [1], evidence: 'combined release' },
+      canonical: { unknown: 'no-rows' },
+    },
+  ];
+  client.setQueryData(mappingQueryKeys.alignment(8001, 2), release);
   const read = (entry: SimklLibraryEntry, anilistTotal: number) => {
     const seen: (number | null)[] = [];
     function Read() {

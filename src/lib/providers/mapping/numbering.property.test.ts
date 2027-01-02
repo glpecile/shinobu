@@ -4,13 +4,20 @@ import * as fc from 'fast-check';
 import type { AniListEpisodeSchedule } from '@/lib/providers/anilist/episodes';
 import {
   simklCombinedRelease,
-  simklNumbersMatchSchedule,
+  simklNumberEvidence,
   type SimklEpisodeRow,
 } from '@/lib/providers/simkl/reads';
 import type { NormalizedSeason } from '@/types/media';
 
-import { entryNumberFor, placeByAirDate, translateEntryEpisodes } from './episode-translation';
+import { buildAlignment, placeEntryEpisodes } from './alignment';
+import { entryNumberFor, placeByAirDate } from './episode-translation';
 import { placeInLayout } from './season-layout';
+
+const simklNumbersMatchSchedule = (
+  rows: readonly SimklEpisodeRow[],
+  dates: AniListEpisodeSchedule,
+  numbers: readonly number[],
+) => numbers.every((number) => simklNumberEvidence(rows, dates)(number) != null);
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -157,7 +164,7 @@ describe('N4: an entry episode translates to a place that leads back to it (#35,
           ? [...earlier, length].map((episodeCount, index) => ({ season: index + 1, episodeCount }))
           : [{ season: 1, episodeCount: offset + length }];
         const number = (pick % length) + 1;
-        const result = translateEntryEpisodes(map, [number], { layout });
+        const result = placeEntryEpisodes(buildAlignment({ table: map }), [number], layout);
         const place = split ? { season, number } : { season: 1, number: offset + number };
         expect(result).toEqual({ ok: true, episodes: [place] });
         expect(entryNumberFor(map, place)).toBe(number);
@@ -198,10 +205,11 @@ describe('N4: an entry episode translates to a place that leads back to it (#35,
         fc.integer({ min: 1, max: 9 }),
         (known, past) => {
           const map = new Map(range(known).map((n) => [n, { season: 1, number: n, absolute: n }]));
-          const result = translateEntryEpisodes(map, [known + past], {
-            layout: [{ season: 1, episodeCount: 100 }],
-            allowExtrapolation: true,
-          });
+          const result = placeEntryEpisodes(
+            buildAlignment({ table: map, through: known + past, lastCour: {} }),
+            [known + past],
+            [{ season: 1, episodeCount: 100 }],
+          );
           expect(result.ok).toBe(past <= 2);
         },
       ),

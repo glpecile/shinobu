@@ -1,5 +1,6 @@
 import { ProviderNetworkError, ProviderRateLimitError } from '@/lib/providers/errors';
 import type { UpNextEpisode } from '@/lib/core/up-next/types';
+import type { AlignmentRow } from '@/lib/providers/mapping/alignment';
 import { Provider, type ProviderId, type WriteAdapter } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 
@@ -78,8 +79,8 @@ export type ProviderWriteOutcome =
       provider: ProviderId;
       status: 'skipped';
       reason?: string;
-      /** The entry episode whose log also saves this one. */
-      savedWith?: number;
+      /** The release that the tracker saves with its last episode, which this log leaves out. */
+      unfinished?: AlignmentRow;
     };
 
 export interface ProviderWriteReport {

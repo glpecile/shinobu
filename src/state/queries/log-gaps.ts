@@ -9,7 +9,8 @@ import type { CachedRead } from '@/lib/core/env';
 import type { LogMediaVariables } from '@/lib/core/log/fan-out';
 import { planLog, type LogWritePlan } from '@/lib/core/log/plan';
 import { traktHasFilm } from '@/lib/core/log/reconcile';
-import { cachedAniZipEpisodeMap, cachedSeasonLayout, cachedTraktLookup } from '@/lib/core/mapping';
+import { cachedAlignment } from '@/lib/core/alignment';
+import { cachedSeasonLayout, cachedTraktLookup } from '@/lib/core/mapping';
 import {
   anilistEntryStateRead,
   letterboxdDiaryRead,
@@ -22,6 +23,7 @@ import {
 import { sameProgressItem } from '@/lib/media-progress';
 import type { AniListEntryState } from '@/lib/providers/anilist/reads';
 import { hasLetterboxdUserscript } from '@/lib/providers/letterboxd/userscript-bridge';
+import { canonicalEpisodes } from '@/lib/providers/mapping/alignment';
 import { placeInLayout, type SeasonLayout } from '@/lib/providers/mapping/season-layout';
 import { titleKey } from '@/lib/providers/pick-movie-match';
 import { providersForWrite, resolveWriteTargets } from '@/lib/providers/routing';
@@ -419,14 +421,14 @@ async function seriesGaps(params: ReadParams, readers: readonly ProviderId[]): P
   const { queryClient, item } = params;
   const { tmdb, anilist } = item.externalIds;
   if (tmdb == null) return [];
-  const [layout, table] = await Promise.all([
+  const [layout, alignment] = await Promise.all([
     runCore(cachedSeasonLayout(appEnv(queryClient), { tmdb })),
-    anilist == null ? null : runCore(cachedAniZipEpisodeMap(appEnv(queryClient), anilist)),
+    anilist == null ? [] : runCore(cachedAlignment(appEnv(queryClient), { anilist })),
   ]);
   if (layout == null) return [];
   const entryNumbers = new Map<string, number>();
-  for (const [entryNumber, row] of table == null || table === 'unverified' ? [] : table) {
-    const placed = placeInLayout(layout, row);
+  for (const [entryNumber, episode] of canonicalEpisodes(alignment)) {
+    const placed = placeInLayout(layout, episode);
     if (placed != null) entryNumbers.set(keyOf(placed), entryNumber);
   }
   const inScope = (key: string) =>

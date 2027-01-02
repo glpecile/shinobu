@@ -316,29 +316,29 @@ export function simklNumbersFromOne(rows: readonly SimklEpisodeRow[]): boolean {
 
 const HOUR_MS = 3_600_000;
 
-function closestByDate<T>(rows: readonly T[], at: number, dateOf: (row: T) => number): T[] {
-  const distance = (row: T) => Math.abs(dateOf(row) - at);
-  const near = rows.filter((row) => distance(row) <= 36 * HOUR_MS);
-  const best = Math.min(...near.map(distance));
-  return near.filter((row) => distance(row) - best < 6 * HOUR_MS);
+interface Dated {
+  /** Null for a special. */
+  episode: number | null;
+  at: number;
+}
+
+function closestByDate(list: readonly Dated[], at: number): Dated[] {
+  const near = list.filter((candidate) => Math.abs(candidate.at - at) <= 36 * HOUR_MS);
+  const best = Math.min(...near.map((candidate) => Math.abs(candidate.at - at)));
+  return near.filter((candidate) => Math.abs(candidate.at - at) - best < 6 * HOUR_MS);
 }
 
 function sameEpisodeByDate(
-  rows: readonly SimklEpisodeRow[],
-  schedule: AniListEpisodeSchedule,
-  n: number,
+  simkl: readonly Dated[],
+  anilist: readonly Dated[],
+  number: number,
 ): boolean | undefined {
-  const simklDate = (row: SimklEpisodeRow | undefined) => Date.parse(row?.date ?? '');
-  const row = rows.find((candidate) => candidate.type === 'episode' && candidate.episode === n);
-  const airing = schedule.airing.find((candidate) => candidate.episode === n);
-  const rowAt = simklDate(row);
-  const airedAt = (airing?.airingAt ?? Number.NaN) * 1000;
-  const onSimkl = closestByDate(rows, airedAt, simklDate);
-  const onAniList = closestByDate(
-    schedule.airing,
-    rowAt,
-    (candidate) => candidate.airingAt * 1000,
-  );
+  const row = simkl.find(({ episode }) => episode === number);
+  const airing = anilist.find(({ episode }) => episode === number);
+  const rowAt = row?.at ?? Number.NaN;
+  const airedAt = airing?.at ?? Number.NaN;
+  const onSimkl = closestByDate(simkl, airedAt);
+  const onAniList = closestByDate(anilist, rowAt);
   if (row != null && airing != null && onSimkl.includes(row) && onAniList.includes(airing)) {
     return onSimkl.length === 1 && onAniList.length === 1 ? true : undefined;
   }
@@ -350,21 +350,31 @@ function sameEpisodeByDate(
 }
 
 /**
- * Whether each number names the same episode on Simkl and AniList. A number the air dates
- * cannot settle passes when Simkl counts from one and no scheduled episode disagrees.
+ * What shows that Simkl and AniList give a number to the same episode, or null. A number that
+ * the air dates cannot settle is `inferred` when Simkl counts from one and no scheduled
+ * episode disagrees.
  */
-export function simklNumbersMatchSchedule(
+export function simklNumberEvidence(
   rows: readonly SimklEpisodeRow[],
   schedule: AniListEpisodeSchedule,
-  numbers: readonly number[],
-): boolean {
-  const verdicts = numbers.map((n) => sameEpisodeByDate(rows, schedule, n));
-  if (verdicts.includes(false)) return false;
-  if (!verdicts.includes(undefined)) return true;
-  return (
-    simklNumbersFromOne(rows) &&
-    schedule.airing.every(({ episode }) => sameEpisodeByDate(rows, schedule, episode) !== false)
-  );
+): (number: number) => 'air date' | 'inferred' | null {
+  const simkl = rows.map(({ type, episode, date }) => ({
+    episode: type === 'episode' ? (episode ?? null) : null,
+    at: Date.parse(date ?? ''),
+  }));
+  const anilist = schedule.airing.map(({ episode, airingAt }) => ({
+    episode,
+    at: airingAt * 1000,
+  }));
+  let fromOne: boolean | undefined;
+  return (number) => {
+    const same = sameEpisodeByDate(simkl, anilist, number);
+    if (same != null) return same ? 'air date' : null;
+    fromOne ??=
+      simklNumbersFromOne(rows) &&
+      anilist.every(({ episode }) => sameEpisodeByDate(simkl, anilist, episode) !== false);
+    return fromOne ? 'inferred' : null;
+  };
 }
 
 /**

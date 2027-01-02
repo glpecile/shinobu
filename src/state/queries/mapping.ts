@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSyncExternalStore } from 'react';
 
+import { simklAlignmentRead, tableAlignment } from '@/lib/core/alignment';
 import {
   aniListByTitleRead,
   aniZipIdsRead,
@@ -11,7 +12,6 @@ import {
   movieSearchRead,
   movieSearchVia,
   seasonLayoutRead,
-  simklCombinedRead,
   simklEpisodesRead,
   simklItemRead,
   simklLookupRead,
@@ -26,7 +26,7 @@ import {
   type SimklVia,
 } from '@/lib/core/query-keys';
 import { aniZipTmdbKind } from '@/lib/providers/mapping/anizip';
-import { watchedKeysInLayout } from '@/lib/providers/mapping/season-layout';
+import { aniListEpisodesOf, watchedKeysInLayout } from '@/lib/providers/mapping/alignment';
 import { parseSimklItemId, type SimklLibraryEntry } from '@/lib/providers/simkl/normalize';
 import type { SimklLookupParams } from '@/lib/providers/simkl/reads';
 import { Provider } from '@/lib/providers/types';
@@ -137,14 +137,26 @@ export function simklLookupParamsFor(
 /**
  * R8's display half: the anime seasons accordion header shows the entry's true
  * canonical season ("Season 2") instead of the synthesized "Season 1". Shares
- * its cache entry with `cachedAniZipEpisodeMap`, so mounting it on the details
+ * its cache entry with `cachedAlignment`, so mounting it on the details
  * screen also warms the log path. Never mount this on a list/feed row.
  */
-export function useAniZipEpisodeMapQuery(anilistId: number | undefined) {
+export function useAlignmentQuery(anilistId: number | undefined) {
   return useQuery({
     ...toQuery(episodeMapRead(appDeps, anilistId ?? -1)),
     enabled: anilistId != null,
-    select: (mapping) => (mapping === 'unverified' ? null : mapping),
+    select: tableAlignment,
+  });
+}
+
+/** The alignment of an entry with the Simkl list, up to its last AniList episode. */
+export function useSimklAlignmentQuery(
+  anilistId: number | undefined,
+  through: number,
+  enabled: boolean,
+) {
+  return useQuery({
+    ...toQuery(simklAlignmentRead(appEnv(useQueryClient()), anilistId ?? -1, through)),
+    enabled: enabled && anilistId != null,
   });
 }
 
@@ -172,7 +184,7 @@ export function useAniListEpisodeWatchedQuery(params: {
   const { item, enabled } = params;
   const mediaId = enabled ? item.externalIds.anilist : undefined;
   const entry = useAniListEntryStateQuery({ mediaId, enabled });
-  const episodes = useAniZipEpisodeMapQuery(mediaId);
+  const episodes = useAlignmentQuery(mediaId);
   const layout = useSeasonLayoutQuery(mediaId == null ? {} : item.externalIds);
   // Only an ANIME item carries entry-relative progress. TV's count covers
   // the whole show and cannot stand in for a single AniList cour.
@@ -208,19 +220,15 @@ export function useSimklCombinedProgressQuery(params: {
   anilistTotal: number | undefined;
 }) {
   const { entry, anilistId, anilistTotal = 0 } = params;
-  const env = appEnv(useQueryClient());
-  const simklId = entry?.item.externalIds.simkl;
   const enabled =
     anilistId != null &&
-    simklId != null &&
+    entry?.item.externalIds.simkl != null &&
     anilistTotal > 1 &&
     entry?.item.totalEpisodes === 1 &&
     entry.item.currentProgress === 1;
-  const { data, isLoading } = useQuery({
-    ...toQuery(simklCombinedRead(env, anilistId ?? -1, simklId ?? -1)),
-    enabled,
-  });
-  return { data: enabled ? (data ?? null) : null, isLoading };
+  const { data, isLoading } = useSimklAlignmentQuery(anilistId, anilistTotal, enabled);
+  const last = aniListEpisodesOf(data ?? [], [1])?.at(-1) ?? 1;
+  return { data: enabled && last > 1 ? last : null, isLoading };
 }
 
 /**

@@ -1,8 +1,8 @@
-import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
+import { canonicalEpisodes, type Alignment } from '@/lib/providers/mapping/alignment';
 
-export function canonicalSeasonTitle(map: AniZipEpisodeMap | null | undefined): string | null {
-  if (map == null || map.size === 0) return null;
-  const seasons = new Set([...map.values()].map((episode) => episode.season));
+export function canonicalSeasonTitle(alignment: Alignment | undefined): string | null {
+  const episodes = [...canonicalEpisodes(alignment ?? []).values()];
+  const seasons = new Set(episodes.map((episode) => episode.season));
   if (seasons.size !== 1) return null;
   const [season] = [...seasons];
   return `Season ${season}`;

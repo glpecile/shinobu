@@ -16,7 +16,16 @@ const outcome = (provider: ProviderId, mark: Mark, last: number): ProviderWriteO
     case 'error':
       return { provider, status: 'error', message: 'down' };
     case 'needs-last':
-      return { provider, status: 'skipped', reason: `Log episode ${last}`, savedWith: last };
+      return {
+        provider,
+        status: 'skipped',
+        reason: `Log episode ${last}`,
+        unfinished: {
+          anilist: Array.from({ length: last }, (_, index) => index + 1),
+          simkl: { episodes: [1], evidence: 'combined release' },
+          canonical: { unknown: 'no-rows' },
+        },
+      };
     default:
       return { provider, status: mark };
   }
@@ -73,7 +82,7 @@ function run({ last, attempts }: Session) {
 const notes = (rows: readonly LedgerRow[]) =>
   rows.flatMap((row) =>
     row.status === 'done'
-      ? row.result.outcomes.filter((entry) => entry.status === 'skipped' && entry.savedWith != null)
+      ? row.result.outcomes.filter((entry) => entry.status === 'skipped' && entry.unfinished != null)
       : [],
   );
 

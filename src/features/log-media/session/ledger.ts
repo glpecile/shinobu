@@ -54,9 +54,9 @@ export function withoutSavedLater(
   ahead: readonly CatchUpEpisode[],
 ): LedgerRow[] {
   const savedLater = (outcome: ProviderWriteOutcome) => {
-    if (outcome.status !== 'skipped' || outcome.savedWith == null) return false;
-    const isSaver = ({ season, number }: CatchUpEpisode) =>
-      season == null && number === outcome.savedWith;
+    if (outcome.status !== 'skipped' || outcome.unfinished == null) return false;
+    const last = outcome.unfinished.anilist.at(-1);
+    const isSaver = ({ season, number }: CatchUpEpisode) => season == null && number === last;
     const saver = ledger.find(({ episode }) => isSaver(episode));
     if (saver == null) return ahead.some(isSaver);
     return [...saver.sentTo, ...saver.reached].includes(outcome.provider);
@@ -86,7 +86,7 @@ export function uncoveredSkip(rows: readonly LedgerRow[]) {
     (row) =>
       row.status === 'done' &&
       row.result.outcomes.some(
-        (outcome) => outcome.status === 'skipped' && outcome.savedWith != null,
+        (outcome) => outcome.status === 'skipped' && outcome.unfinished != null,
       ),
   );
 }

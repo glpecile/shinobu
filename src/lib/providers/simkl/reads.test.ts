@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
+import type { AniListEpisodeSchedule } from '@/lib/providers/anilist/episodes';
+
 import type { SimklDeps } from './deps';
 import {
   getAllItems,
@@ -12,7 +14,8 @@ import {
   lookupByExternalId,
   simklCombinedRelease,
   simklNumbersFromOne,
-  simklNumbersMatchSchedule,
+  simklNumberEvidence,
+  type SimklEpisodeRow,
 } from './reads';
 
 interface RecordedCall {
@@ -221,7 +224,12 @@ describe('simklNumbersFromOne', () => {
   });
 });
 
-describe('simklNumbersMatchSchedule', () => {
+describe('simklNumberEvidence', () => {
+  const simklNumbersMatchSchedule = (
+    rows: readonly SimklEpisodeRow[],
+    dates: AniListEpisodeSchedule,
+    numbers: readonly number[],
+  ) => numbers.every((number) => simklNumberEvidence(rows, dates)(number) != null);
   const episode = (n: number, date: string) => ({ episode: n, type: 'episode', date });
   const special = (date: string) => ({ episode: 1, type: 'special', date });
   const scheduleOf = (...days: string[]) => ({

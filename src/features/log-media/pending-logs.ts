@@ -327,12 +327,12 @@ export function settleReplay(
   const records = read();
   update(id, (record) => {
     const legs = { ...record.legs };
-    const savedLater = (provider: ProviderId, number: number) =>
+    const savedLater = (provider: ProviderId, last: number) =>
       records.some(
         ({ id: other, variables, legs: waiting }) =>
           other !== id &&
           variables.item.id === record.variables.item.id &&
-          variables.entryEpisodes?.includes(number) === true &&
+          variables.entryEpisodes?.includes(last) === true &&
           waiting[provider] != null,
       );
     for (const [provider, leg] of Object.entries(prior) as [ProviderId, WaitingLeg][]) {
@@ -340,8 +340,8 @@ export function settleReplay(
       const outcome = outcomes.find((candidate) => candidate.provider === provider);
       const covered =
         outcome?.status === 'skipped' &&
-        outcome.savedWith != null &&
-        savedLater(provider, outcome.savedWith);
+        outcome.unfinished != null &&
+        savedLater(provider, Math.max(...outcome.unfinished.anilist));
       const next = covered ? undefined : settleLeg(provider, leg, outcome);
       if (next == null) delete legs[provider];
       else legs[provider] = next;

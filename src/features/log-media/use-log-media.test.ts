@@ -69,7 +69,7 @@ mock.module('@/lib/core/mapping', () => ({
   },
   cachedAniListPrequel: () => Effect.succeed(prequel),
   cachedSimklAnimeIds: () => Effect.succeed(null),
-  cachedSimklNumbersMatchAniList: () => Effect.succeed(false),
+  cachedSimklDates: () => Effect.succeed(null),
   cachedTmdbAnimeMatch: () => Effect.succeed(null),
   cachedAniListLaterCours: (_client: unknown, anilistId: number) =>
     Effect.succeed(laterCours.get(anilistId) ?? []),
@@ -420,7 +420,7 @@ describe('planLog — entry → canonical translation (plan 0027 U3)', () => {
     });
     await adapter(simklPlan.variables);
     expect(mappingCalls).toEqual(['episode-map:185660']);
-    expect(entries[0]).toMatchObject({ entryEpisodes: [3], episodeMap: null });
+    expect(entries[0]).toMatchObject({ entryEpisodes: [3] });
   });
 
   test('an unmappable entry skips only the trackers it cannot number, with a reason, and the rest still write', async () => {
@@ -708,7 +708,7 @@ describe('a later cour that TMDB files under season 1', () => {
 });
 
 describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
-  test('the Simkl adapter reads the ani.zip table only for a later canonical season, and skips an entry it cannot build', async () => {
+  test('the Simkl adapter sends the entry numbers of the plan, and skips an entry it cannot build', async () => {
     const queryClient = client();
     const item = animeSeries();
 
@@ -719,18 +719,12 @@ describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
     expect(plan.variables.entryEpisodes).toBeUndefined();
     expect(plan.variables.episodes).toEqual([{ season: 2, number: 3 }]);
 
-    const entries: Array<{ episodeMap?: unknown }> = [];
-    const adapter = simklLogAdapter(appEnv(queryClient), (entry) => {
-      entries.push(entry);
-      return Promise.resolve({ status: 'ok' as const });
+    expect(plan.mappingSkips.has('simkl')).toBe(true);
+    const adapter = simklLogAdapter(appEnv(queryClient), () => {
+      throw new Error('a log without entry numbers reached Simkl');
     });
-    await adapter(plan.variables);
+    expect((await adapter(plan.variables)).status).toBe('skipped');
 
-    expect(mappingCalls).toEqual(['episode-map:185660']);
-    expect(entries[0]).toMatchObject({ episodes: [{ season: 2, number: 3 }] });
-    expect(entries[0].episodeMap).toBe(episodeMap);
-
-    mappingCalls.length = 0;
     const seasonOneClient = client();
     seedAniList(seasonOneClient, 185660, { status: 'CURRENT', progress: 2 });
     const seasonOne = await planLogWrite(
@@ -739,13 +733,13 @@ describe('the Simkl leg of the log fan-out (plan 0034 U6)', () => {
       ['anilist', 'simkl'],
     );
     expect(seasonOne.variables.entryEpisodes).toEqual([3]);
-    const seasonOneEntries: Array<{ episodeMap?: unknown }> = [];
+    const seasonOneEntries: unknown[] = [];
     await simklLogAdapter(appEnv(seasonOneClient), (entry) => {
       seasonOneEntries.push(entry);
       return Promise.resolve({ status: 'ok' as const });
     })(seasonOne.variables);
     expect(mappingCalls).toEqual([]);
-    expect(seasonOneEntries[0]).toMatchObject({ entryEpisodes: [3], episodeMap: null });
+    expect(seasonOneEntries[0]).toMatchObject({ entryEpisodes: [3] });
 
     const unbuildable: NormalizedMediaItem = {
       id: 'letterboxd-inception',

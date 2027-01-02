@@ -2,12 +2,12 @@ import { Redirect, useLocalSearchParams, useRouter, type ErrorBoundaryProps } fr
 
 import { EpisodeScreen, EpisodeScreenSkeleton } from '@/features/episode-details';
 import { PersonNotFound } from '@/features/person';
-import { episodeForAniDbNumber } from '@/lib/providers/mapping/anizip';
+import { aniListEpisodesOf, canonicalOf } from '@/lib/providers/mapping/alignment';
 import { placeInLayout } from '@/lib/providers/mapping/season-layout';
 import { applyPrimaryMetadata } from '@/lib/providers/merge-metadata';
 import { Provider } from '@/lib/providers/types';
 import { mediaItemId, routes } from '@/lib/routes';
-import { useAniZipEpisodeMapQuery, useSeasonLayoutQuery } from '@/state/queries/mapping';
+import { useAlignmentQuery, useSeasonLayoutQuery } from '@/state/queries/mapping';
 import { useMediaDetailsQuery } from '@/state/queries/media-details';
 import { useResolvedMediaItem } from '@/state/queries/resolve-item';
 
@@ -37,21 +37,21 @@ export default function EpisodeRoute() {
   const placing = season == null && item?.type === 'ANIME';
   const anilistId = placing ? (item?.externalIds.anilist ?? undefined) : undefined;
   const tmdbId = placing ? (item?.externalIds.tmdb ?? undefined) : undefined;
-  const episodeMap = useAniZipEpisodeMapQuery(anilistId);
+  const alignment = useAlignmentQuery(anilistId);
   const layout = useSeasonLayoutQuery({ tmdb: tmdbId });
-  const row =
-    provider === Provider.Simkl
-      ? episodeForAniDbNumber(episodeMap.data, episodeNumber)
-      : episodeMap.data?.get(episodeNumber);
+  const rows = alignment.data ?? [];
+  const entryNumber =
+    provider === Provider.Simkl ? aniListEpisodesOf(rows, [episodeNumber])?.[0] : episodeNumber;
+  const place = entryNumber == null ? null : canonicalOf(rows, entryNumber);
   const pointer = placing
-    ? row == null
+    ? place == null || 'unknown' in place
       ? null
-      : placeInLayout(layout.data, row)
+      : placeInLayout(layout.data, place.episodes[0])
     : { season: Number(season), number: episodeNumber };
   const placingPending =
     placing &&
     (mediaDetails.isPending ||
-      (anilistId != null && episodeMap.isPending) ||
+      (anilistId != null && alignment.isPending) ||
       (tmdbId != null && layout.isPending));
   const pointerValid =
     parts.length > 0 &&

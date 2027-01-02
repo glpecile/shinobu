@@ -1,4 +1,4 @@
-import type { AniZipCanonicalEpisode, AniZipEpisodeMap } from './anizip';
+import type { AniZipCanonicalEpisode } from './anizip';
 
 /** Destination season layouts place ani.zip episodes when TVDB and the tracker disagree. */
 export interface SeasonSlot {
@@ -52,20 +52,4 @@ export function placeInLayout(
     consumed += slot.episodeCount;
   }
   return null;
-}
-
-/** AniList progress only vouches for mapped episodes belonging to that entry. */
-export function watchedKeysInLayout(
-  layout: SeasonLayout | null | undefined,
-  episodes: AniZipEpisodeMap | null | undefined,
-  progress: number,
-  anidbProgress = false,
-): ReadonlySet<string> {
-  const keys = new Set<string>();
-  for (const [entryNumber, episode] of episodes ?? []) {
-    if ((anidbProgress ? (episode.anidb ?? entryNumber) : entryNumber) > progress) continue;
-    const placed = placeInLayout(layout, episode);
-    if (placed != null) keys.add(`${placed.season}-${placed.number}`);
-  }
-  return keys;
 }

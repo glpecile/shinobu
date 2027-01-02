@@ -6,15 +6,17 @@ import * as fc from 'fast-check';
 import type { AniListEpisodeSchedule } from '@/lib/providers/anilist/episodes';
 import {
   buildAniZipEpisodeMap,
-  episodeForAniDbNumber,
   type AniZipEpisodes,
 } from '@/lib/providers/mapping/anizip';
+import {
+  aniListEpisodesOf,
+  buildAlignment,
+  canonicalOf,
+} from '@/lib/providers/mapping/alignment';
 import { placeInLayout } from '@/lib/providers/mapping/season-layout';
 
 import {
-  simklCombinedRelease,
   simklNumbersFromOne,
-  simklNumbersMatchSchedule,
   type SimklEpisodeRow,
 } from '@/lib/providers/simkl/reads';
 import fixture from './hard-franchises.fixture.json';
@@ -90,13 +92,12 @@ mock.module('@/lib/core/mapping', () => ({
       : Effect.promise(() => buildAniZipEpisodeMap(c.zipEpisodes, async () => c));
   },
   cachedSeasonLayout: () => Effect.succeed(world.layout),
-  cachedSimklNumbersMatchAniList: (_c: unknown, anilistId: number, numbers: readonly number[]) => {
+  cachedSimklDates: (_c: unknown, anilistId: number) => {
     const c = courOf(anilistId);
-    if (c?.simklIds?.anilist !== anilistId) return Effect.succeed(false);
-    const rows = c.simklEpisodes ?? [];
-    const lastEpisode = simklCombinedRelease(rows, c, c.soleMinutes ?? null);
     return Effect.succeed(
-      lastEpisode != null ? { lastEpisode } : simklNumbersMatchSchedule(rows, c, numbers),
+      c?.simklIds?.anilist === anilistId
+        ? { simkl: c.simklEpisodes ?? [], anilist: c, soleMinutes: c.soleMinutes ?? null }
+        : null,
     );
   },
   cachedAniListPrequel: (_c: unknown, anilistId: number) =>
@@ -451,7 +452,7 @@ describe('R4: pinned real TMDB places', () => {
     expect(reverse.variables.entryEpisodes).toEqual([5]);
     expect(reverse.simklEntryEpisodes).toEqual([4]);
 
-    const sent: Array<{ entryEpisodes?: number[]; episodeMap?: unknown }> = [];
+    const sent: Array<{ entryEpisodes?: number[] }> = [];
     const client = new QueryClient();
     const adapters = withSimklEntryEpisodes(
       {
@@ -484,9 +485,12 @@ describe('R4: pinned real TMDB places', () => {
       sent.push(entry);
       return { status: 'ok' };
     });
-    await canonicalOnly({ item: animeItem(partOne), episodes: [{ season: 2, number: 4 }] });
-    const simklMap = sent[1]?.episodeMap as ReadonlyMap<number, { season: number; number: number }>;
-    expect(simklMap.get(4)).toMatchObject({ season: 2, number: 4 });
+    const skipped = await canonicalOnly({
+      item: animeItem(partOne),
+      episodes: [{ season: 2, number: 4 }],
+    });
+    expect(skipped.status).toBe('skipped');
+    expect(sent).toHaveLength(1);
 
     const tableless = { ...partOne, zipEpisodes: {} };
     const fresh = await plan(
@@ -614,9 +618,13 @@ describe('R4: pinned real TMDB places', () => {
     const map = await buildAniZipEpisodeMap(partOne.zipEpisodes, async () => partOne);
     if (map == null || map === 'unverified') throw new Error('Expected a verified episode map');
     for (const number of [1, 4]) {
-      const row = episodeForAniDbNumber(map, number);
-      expect(row).toBeDefined();
-      expect(placeInLayout(mushoku.layout, row!)).toEqual({ season: 2, number });
+      const alignment = buildAlignment({ table: map });
+      const [entryNumber] = aniListEpisodesOf(alignment, [number]) ?? [];
+      const link = canonicalOf(alignment, entryNumber);
+      expect('episodes' in link && placeInLayout(mushoku.layout, link.episodes[0])).toEqual({
+        season: 2,
+        number,
+      });
     }
   });
 
@@ -766,8 +774,8 @@ describe('R6: a release that Simkl lists as one episode', () => {
       ['simkl', 'Simkl has this release as one episode. Log episode 2 to save it there'],
     ]);
     expect(first.variables.entryEpisodes).toEqual([1]);
-    expect(first.simklSavedWith).toBe(2);
-    expect((await log([1, 2])).simklSavedWith).toBeUndefined();
+    expect(first.unfinished?.anilist).toEqual([1, 2]);
+    expect((await log([1, 2])).unfinished).toBeUndefined();
 
     const layout = [{ season: 1, episodeCount: 2 }];
     for (const connected of [
