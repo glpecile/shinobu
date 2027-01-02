@@ -398,7 +398,7 @@ test('list and film pages tolerate extra attributes and entities, and skip summa
   expect(films.items.map((item) => item.id)).toEqual(['letterboxd-21-grams']);
 });
 
-test('list page failures name Letterboxd and keep the status', async () => {
+test('list page failures name Letterboxd, and say if the page is blocked or gone', async () => {
   const read = (fetch: () => Promise<Response>) =>
     flip(getListFilmsPage({ fetch }, { owner: 'jack', slug: 'classics', page: 1 }));
 
@@ -407,11 +407,16 @@ test('list page failures name Letterboxd and keep the status', async () => {
       throw new Error('offline');
     }),
   ).toMatchObject({ _tag: 'ProviderNetworkError', provider: 'letterboxd' });
-  for (const status of [403, 404])
+  for (const [status, _tag] of [
+    [403, 'ProviderBlockedError'],
+    [502, 'ProviderBlockedError'],
+    [404, 'ProviderGoneError'],
+    [410, 'ProviderGoneError'],
+    [500, 'ProviderNetworkError'],
+  ] as const)
     expect(await read(async () => new Response('', { status }))).toMatchObject({
-      _tag: 'ProviderNetworkError',
+      _tag,
       provider: 'letterboxd',
-      status,
     });
   expect(await read(async () => new Response('', { status: 429 }))).toMatchObject({
     _tag: 'ProviderRateLimitError',
@@ -546,6 +551,16 @@ describe('setListMembership', () => {
         ...error,
       });
   });
+
+  test('reports expired sessions and rate limits', async () => {
+    for (const [status, _tag] of [
+      [403, 'ProviderAuthError'],
+      [429, 'ProviderRateLimitError'],
+    ] as const) {
+      const response = { status, body: '' };
+      expect(await flip(change(film, response))).toMatchObject({ provider: 'letterboxd', _tag });
+    }
+  });
 });
 
 describe('createList', () => {
@@ -647,6 +662,16 @@ describe('createList', () => {
         ...error,
       });
   });
+
+  test('reports expired sessions and rate limits', async () => {
+    for (const [status, _tag] of [
+      [403, 'ProviderAuthError'],
+      [429, 'ProviderRateLimitError'],
+    ] as const) {
+      const response = { status, body: '' };
+      expect(await flip(create({}, response).effect)).toMatchObject({ provider: 'letterboxd', _tag });
+    }
+  });
 });
 
 describe('renameList', () => {
@@ -742,5 +767,15 @@ describe('renameList', () => {
         provider: 'letterboxd',
         ...error,
       });
+  });
+
+  test('reports expired sessions and rate limits', async () => {
+    for (const [status, _tag] of [
+      [403, 'ProviderAuthError'],
+      [429, 'ProviderRateLimitError'],
+    ] as const) {
+      const response = { status, body: '' };
+      expect(await flip(rename({}, response).effect)).toMatchObject({ provider: 'letterboxd', _tag });
+    }
   });
 });

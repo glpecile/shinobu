@@ -9,7 +9,7 @@ import {
 import { Provider } from '@/lib/providers/types';
 import { ProviderListLink } from './list-header';
 
-/** What to say when Cloudflare challenges the read of `pages`, such as "your tags". */
+/** What to say when Cloudflare blocks the read of `pages`, such as "your tags". */
 export function useLetterboxdBlocked(pages: string) {
   const hasScript = useLetterboxdUserscript('read');
   const untrusted = useLetterboxdUserscriptUntrusted();
@@ -36,7 +36,21 @@ export function InstallScriptButton({ size }: { size?: 'sm' }) {
   );
 }
 
-export function LetterboxdBlockedNote({ pages, url }: { pages: string; url: string }) {
+/**
+ * A block as content: in place of `pages`, or under the ones that loaded.
+ * `onRetry` adds a button that reads them again.
+ */
+export function LetterboxdBlockedNote({
+  pages,
+  url,
+  retrying,
+  onRetry,
+}: {
+  pages: string;
+  url: string;
+  retrying?: boolean;
+  onRetry?: () => unknown;
+}) {
   const { body, canInstall } = useLetterboxdBlocked(pages);
   return (
     <View className="gap-3 items-start">
@@ -50,6 +64,16 @@ export function LetterboxdBlockedNote({ pages, url }: { pages: string; url: stri
         <View className="max-w-full">
           <ProviderListLink provider={Provider.Letterboxd} size="sm" url={url} />
         </View>
+        {onRetry != null && (
+          <Button
+            icon={<Button.Icon name="refresh" />}
+            label="Try again"
+            loading={retrying}
+            onPress={() => void onRetry()}
+            size="sm"
+            variant="quiet"
+          />
+        )}
       </View>
     </View>
   );

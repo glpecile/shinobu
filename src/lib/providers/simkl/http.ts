@@ -5,6 +5,7 @@ import {
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
+  responseFailure,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
@@ -26,6 +27,8 @@ export interface SimklHttpOptions {
    * live here — the decoded body can't witness them.
    */
   inspectResponse?: (headers: Headers) => ProviderError | undefined;
+  /** The failure of a 400. Default: a network error that keeps the status. */
+  badRequest?: ProviderError;
 }
 
 /**
@@ -113,14 +116,10 @@ export function simklHttp<A>(
       if (isRateLimitBody(text)) {
         return yield* new ProviderRateLimitError({ provider });
       }
-      return yield* new ProviderNetworkError({
-        provider,
-        cause: new Error(`Simkl responded 400 for ${path}`),
-        status: 400,
-      });
+      if (options.badRequest != null) return yield* options.badRequest;
     }
     if (!response.ok) {
-      return yield* new ProviderNetworkError({
+      return yield* responseFailure({
         provider,
         cause: new Error(`Simkl responded ${response.status} for ${path}`),
         status: response.status,

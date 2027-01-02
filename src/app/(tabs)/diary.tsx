@@ -16,6 +16,7 @@ import { DiaryList, DiaryListSkeleton } from '@/features/diary/diary-list';
 import { DiaryWelcome } from '@/features/diary/diary-welcome';
 import { DiaryFormatFilter } from '@/features/diary/format-filter';
 import { DIARY_FORMAT_OPTIONS, type DiaryFormat } from '@/features/diary/format';
+import { LetterboxdBlockedNote } from '@/features/lists/letterboxd-blocked';
 import { PendingLogs } from '@/features/log-media/pending-logs-sheet';
 import { cn } from '@/lib/cn';
 import { feedReadsType } from '@/lib/providers/routing';
@@ -125,6 +126,13 @@ function DiaryScreen() {
         />
       </CenteredNotice>
     );
+  } else if (diary.entryCount === 0 && diary.blockedDiaryUrl != null) {
+    content = (
+      <CenteredNotice className="mb-16">
+        <CenteredNotice.Icon name="book-outline" />
+        <LetterboxdBlockedNote pages="your older logs" url={diary.blockedDiaryUrl} />
+      </CenteredNotice>
+    );
   } else if (diary.entryCount === 0 && !diary.hasNextPage) {
     content = (
       <CenteredNotice className="mb-16">
@@ -145,6 +153,7 @@ function DiaryScreen() {
     filter = formatControl;
     content = (
       <DiaryList
+        blockedDiaryUrl={diary.blockedDiaryUrl}
         days={diary.days}
         format={format}
         reading={reading}

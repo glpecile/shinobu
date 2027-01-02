@@ -113,6 +113,14 @@ function queryFor(lookup: AniZipLookup): string {
   return `themoviedb_id=${lookup.tmdbId}`;
 }
 
+/** One lookup's body, or null when ani.zip has no mapping for it. Other failures throw. */
+async function readMapping<A>(fetch: HttpFetch, lookup: AniZipLookup): Promise<A | null> {
+  const response = await fetch(`${ANIZIP_MAPPINGS_URL}?${queryFor(lookup)}`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`ani.zip mappings ${response.status}`);
+  return (await response.json()) as A;
+}
+
 /**
  * One mapping lookup: `null` means ani.zip confirmed no mapping, through a
  * 404 or an absent `mappings` block. Other failures throw so callers don't
@@ -124,11 +132,7 @@ export async function fetchAniZipIds(
   fetch: HttpFetch,
   lookup: AniZipLookup,
 ): Promise<AniZipIds | null> {
-  const response = await fetch(`${ANIZIP_MAPPINGS_URL}?${queryFor(lookup)}`);
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`ani.zip mappings ${response.status}`);
-  const body = (await response.json()) as AniZipResponse;
-  const mappings = body.mappings;
+  const mappings = (await readMapping<AniZipResponse>(fetch, lookup))?.mappings;
   if (mappings == null) return null;
 
   const tmdb = Number(mappings.themoviedb_id);
@@ -143,11 +147,7 @@ export async function fetchAniZipIds(
 }
 
 export async function fetchAniZipEpisodes(fetch: HttpFetch, lookup: AniZipLookup) {
-  const response = await fetch(`${ANIZIP_MAPPINGS_URL}?${queryFor(lookup)}`);
-  if (response.status === 404) return null;
-  if (!response.ok) throw new Error(`ani.zip episodes ${response.status}`);
-  const body = (await response.json()) as AniZipEpisodesResponse;
-  return body.episodes ?? null;
+  return (await readMapping<AniZipEpisodesResponse>(fetch, lookup))?.episodes ?? null;
 }
 
 /** The minutes of an entry that ani.zip lists as one regular episode, or null. */

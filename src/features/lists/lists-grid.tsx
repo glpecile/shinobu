@@ -12,6 +12,7 @@ import { usePushRoute } from '@/lib/navigation';
 import { routes } from '@/lib/routes';
 import { useHiddenLists, visibleByIds } from '@/state/prefs/hidden-items';
 import { LIST_CARD_TEXT_HEIGHT, ListCard, NewListCard } from './list-card';
+import { LetterboxdBlockedNote } from './letterboxd-blocked';
 import { ListSheet, useListSheet } from './list-sheet';
 import type { ListSummary } from './list-summary';
 import { ListCardSkeleton } from './lists-row';
@@ -52,6 +53,7 @@ export function ListsIndex({
   hasNextPage,
   isFetchingNextPage,
   isFetchNextPageError,
+  blockedUrl,
   refetch,
   fetchNextPage,
   emptyBody,
@@ -62,6 +64,8 @@ export function ListsIndex({
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   isFetchNextPageError: boolean;
+  /** Where the rest of the lists are, when Letterboxd blocks the next page. */
+  blockedUrl?: string;
   refetch: () => Promise<unknown>;
   fetchNextPage: () => unknown;
   emptyBody: string;
@@ -95,7 +99,14 @@ export function ListsIndex({
           <CenteredNotice.Body>
             Every list loaded so far is hidden. Unhide them in Settings.
           </CenteredNotice.Body>
-          {hasNextPage ? (
+          {blockedUrl != null && isFetchNextPageError ? (
+            <LetterboxdBlockedNote
+              onRetry={fetchNextPage}
+              pages="the rest of your lists"
+              retrying={isFetchingNextPage}
+              url={blockedUrl}
+            />
+          ) : hasNextPage ? (
             <CenteredNotice.Action
               icon={<Button.Icon name="chevron-down" />}
               label="Load more"
@@ -155,16 +166,26 @@ export function ListsIndex({
                   <ListsGridSkeleton />
                 </View>
               )}
-              {!isFetchingNextPage && isFetchNextPageError && (
-                <View className="items-center pt-5 pb-6">
-                  <LoadMoreFooter
-                    failed
-                    loading={false}
-                    noun="lists"
-                    onRetry={() => void fetchNextPage()}
-                  />
-                </View>
-              )}
+              {!isFetchingNextPage &&
+                isFetchNextPageError &&
+                (blockedUrl != null ? (
+                  <View className="px-2 pt-5 pb-6">
+                    <LetterboxdBlockedNote
+                      onRetry={fetchNextPage}
+                      pages="the rest of your lists"
+                      url={blockedUrl}
+                    />
+                  </View>
+                ) : (
+                  <View className="items-center pt-5 pb-6">
+                    <LoadMoreFooter
+                      failed
+                      loading={false}
+                      noun="lists"
+                      onRetry={() => void fetchNextPage()}
+                    />
+                  </View>
+                ))}
             </>
           }
         />

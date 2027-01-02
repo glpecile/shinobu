@@ -396,6 +396,21 @@ test('a failed delete counts as done only when the list is gone', async () => {
   expect(refused.calls).toHaveLength(1);
 });
 
+test('a missing delete route only succeeds when the list is gone', async () => {
+  for (const status of [404, 200]) {
+    const effect = deleteSerializdList(
+      {
+        ...deps({}),
+        fetch: async (_, init) =>
+          Response.json({}, { status: init?.method === 'POST' ? 404 : status }),
+      },
+      '42',
+    );
+    if (status === 404) await Effect.runPromise(effect);
+    else expect((await failure(effect))._tag).toBe('ProviderGoneError');
+  }
+});
+
 describe('createSerializdList', () => {
   test('posts the trimmed editor payload with the bearer, then confirms the new list is ours', async () => {
     const item = (await Effect.runPromise(getSerializdList(deps(list), '42'))).entries[0].item;

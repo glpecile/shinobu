@@ -14,6 +14,7 @@ import { MediaSortControl, SortingLoadedNotice } from '@/features/media-layout/m
 import { MediaToolbar, MediaToolbarSkeleton } from '@/features/media-layout/media-toolbar';
 import { DURATION, TIMING_EASE_IN_OUT } from '@/lib/motion';
 import { sortMediaEntries } from '@/lib/media-sort';
+import { ProviderBlockedError } from '@/lib/providers/errors';
 import { Provider, type ProviderId } from '@/lib/providers/types';
 import { useMediaSort } from '@/state/prefs/media-sort';
 import { usePushRoute } from '@/lib/navigation';
@@ -23,6 +24,7 @@ import { useSuspenseLetterboxdListFilmsQuery } from '@/state/queries/letterboxd'
 import { useMediaProgress } from '@/state/queries/media-progress';
 import type { NormalizedMediaItem } from '@/types/media';
 import { ListsHeader, ProviderListLink, ToolbarIcon } from './list-header';
+import { LetterboxdBlockedNote } from './letterboxd-blocked';
 import { AddToList } from './list-membership-form';
 import { RenameList } from './rename-list';
 import { ListLikeButton } from './list-like-button';
@@ -58,9 +60,12 @@ export function LetterboxdListFilms({
   const items = progress.items;
   const progressById = new Map(items.map((item, index) => [item.id, progress.progress[index]]));
   const shareHref = routes.letterboxdList(owner, slug);
+  const blocked = pages.error instanceof ProviderBlockedError;
   if (pages.data == null)
     return (
       <ListsLoadError
+        blocked={blocked}
+        retrying={pages.isFetching}
         onRetry={() => pages.refetch()}
         provider={Provider.Letterboxd}
         shareHref={shareHref}
@@ -142,12 +147,23 @@ export function LetterboxdListFilms({
           watched={watched}
           entries={entries}
           footer={
-            <LoadMoreFooter
-              failed={pages.isFetchNextPageError}
-              loading={pages.isFetchingNextPage}
-              noun="films"
-              onRetry={() => void pages.fetchNextPage()}
-            />
+            blocked && pages.isFetchNextPageError ? (
+              <View className="px-4 py-8">
+                <LetterboxdBlockedNote
+                  onRetry={() => pages.fetchNextPage()}
+                  pages="the rest of this list’s films"
+                  retrying={pages.isFetchingNextPage}
+                  url={url}
+                />
+              </View>
+            ) : (
+              <LoadMoreFooter
+                failed={pages.isFetchNextPageError}
+                loading={pages.isFetchingNextPage}
+                noun="films"
+                onRetry={() => void pages.fetchNextPage()}
+              />
+            )
           }
           onEndReached={
             pages.hasNextPage && !pages.isFetchingNextPage && !pages.isFetchNextPageError

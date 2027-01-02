@@ -10,6 +10,7 @@ import {
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
+  responseFailure,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import type { SimklDeps } from './deps';
@@ -45,7 +46,7 @@ export function lookupPublicSimklId(deps: SimklDeps, params: SimklLookupParams) 
     if (!viaWorker && response.status === 301)
       return simklRedirectId(response.headers.get('Location'));
     if (!response.ok || !viaWorker) {
-      return yield* new ProviderNetworkError({
+      return yield* responseFailure({
         provider: Provider.Simkl,
         status: response.status,
         cause: new Error('Simkl public id lookup failed'),

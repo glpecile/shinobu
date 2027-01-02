@@ -29,6 +29,7 @@ import { Provider, type ProviderId } from '@/lib/providers/types';
 import { appEnv, runCore } from '@/state/env';
 import { useDiaryDates, withDiaryDates } from '@/state/prefs/diary-dates';
 import { useConnectedProviders } from '@/state/session';
+import { letterboxdDiaryUrl } from '@/lib/providers/letterboxd/diary';
 import { getLetterboxdUsername } from '@/state/session/letterboxd';
 import { getSerializdUsername } from '@/state/session/serializd';
 import type { DiaryDay, NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
@@ -143,6 +144,11 @@ export function useDiaryFeedQuery(): DiaryFeedResult {
     isLoading: query.isLoading,
     allFailed,
     errors,
+    blockedDiaryUrl:
+      query.hasNextPage ||
+      !states.some(({ posture }) => posture.kind === 'done' && posture.blocked === true)
+        ? null
+        : letterboxdDiaryUrl(letterboxdUsername),
     hasNextPage: query.hasNextPage,
     isFetchingNextPage: query.isFetchingNextPage,
     fetchNextPage: () => {
@@ -174,6 +180,8 @@ export interface DiaryFeedResult {
   isLoading: boolean;
   allFailed: boolean;
   errors: ProviderFailure[];
+  /** The Letterboxd diary, once every page loaded but a wall hides its older logs. */
+  blockedDiaryUrl: string | null;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   /** Advances only the watermark provider(s), never every cursor at once. */

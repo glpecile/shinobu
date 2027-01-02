@@ -8,6 +8,10 @@ import type { ErrorSourceId } from './types';
  * per-provider partial failure — never a collapsed boolean/throw.
  * Adapters map raw transport failures into one of these before anything above
  * `lib/providers/` sees them.
+ *
+ * A call ends in one of four results: a value, gone (`ProviderGoneError`),
+ * blocked (`ProviderBlockedError`), or failed (every other error here). Each
+ * provider's HTTP module reads the status once, and callers match the tag.
  */
 // Each subclass defines a `message` getter so the value survives the trip
 // through the fan-out, which reads `error.message` (fan-out.ts) — without it
@@ -37,12 +41,7 @@ export class ProviderRateLimitError extends Data.TaggedError('ProviderRateLimitE
 export class ProviderNetworkError extends Data.TaggedError('ProviderNetworkError')<{
   readonly provider: ErrorSourceId;
   readonly cause: unknown;
-  /**
-   * The HTTP status, when the failure *is* an HTTP response (absent for
-   * DNS/timeout/abort). Lets a caller distinguish a semantic negative — e.g.
-   * Serializd's progress endpoint answering 404 for "no progress recorded"
-   * (plan 0031 KTD-10) — from an outage, without parsing the message string.
-   */
+  /** The HTTP status of the answer. Absent for DNS, timeout and abort. */
   readonly status?: number;
   /** A provider can report a permanent request rejection with a 5xx status. */
   readonly retryable?: boolean;
@@ -50,6 +49,36 @@ export class ProviderNetworkError extends Data.TaggedError('ProviderNetworkError
   get message() {
     const detail = this.cause instanceof Error ? this.cause.message : String(this.cause);
     return `${this.provider}: network error — ${detail}`;
+  }
+
+  /** No answer arrived. */
+  get offline(): boolean {
+    return this.status == null;
+  }
+
+  /** No answer, or a 5xx: the provider may or may not have handled the request. */
+  get inconclusive(): boolean {
+    return this.status == null || this.status >= 500;
+  }
+}
+
+/** The provider has no such item, or has it no longer. */
+export class ProviderGoneError extends Data.TaggedError('ProviderGoneError')<{
+  readonly provider: ErrorSourceId;
+  readonly cause: Error;
+}> {
+  get message() {
+    return `${this.provider}: ${this.cause.message}`;
+  }
+}
+
+/** A wall in front of the provider refused this client. The item may exist. */
+export class ProviderBlockedError extends Data.TaggedError('ProviderBlockedError')<{
+  readonly provider: ErrorSourceId;
+  readonly cause: Error;
+}> {
+  get message() {
+    return `${this.provider}: ${this.cause.message}`;
   }
 }
 
@@ -64,4 +93,22 @@ export class ProviderDecodeError extends Data.TaggedError('ProviderDecodeError')
 }
 
 export type ProviderError =
-  ProviderAuthError | ProviderRateLimitError | ProviderNetworkError | ProviderDecodeError;
+  | ProviderAuthError
+  | ProviderRateLimitError
+  | ProviderNetworkError
+  | ProviderDecodeError
+  | ProviderGoneError
+  | ProviderBlockedError;
+
+/** The error for an answer that is not ok: gone for a 404 or a 410, else failed. */
+export function responseFailure(failure: {
+  provider: ErrorSourceId;
+  status: number;
+  cause: Error;
+  retryable?: boolean;
+}): ProviderGoneError | ProviderNetworkError {
+  const { provider, status, cause } = failure;
+  return status === 404 || status === 410
+    ? new ProviderGoneError({ provider, cause })
+    : new ProviderNetworkError(failure);
+}

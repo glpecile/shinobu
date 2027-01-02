@@ -4,7 +4,7 @@ import * as Schema from 'effect/Schema';
 
 import {
   ProviderDecodeError,
-  ProviderNetworkError,
+  ProviderGoneError,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { optionalNullable } from '@/lib/providers/schema';
@@ -12,7 +12,7 @@ import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import { MAX_NEW_HARDCOVER_LIST_BOOKS } from './config';
 import type { HardcoverDeps } from './deps';
-import { hardcoverRequest } from './http';
+import { hardcoverRefusal, hardcoverRequest } from './http';
 import {
   HARDCOVER_LIST_FIELDS,
   HardcoverListRow,
@@ -53,6 +53,9 @@ const LIST_INPUT = `query ListInput($id: Int!) {
 const LIST_ENTRY = `query ListEntry($listId: Int!, $bookId: Int!) {
   list_books(where: { list_id: { _eq: $listId }, book_id: { _eq: $bookId } }, limit: 1) { id }
 }`;
+const LIST_ROW = `query ListRow($id: Int!) {
+  list_books(where: { id: { _eq: $id } }, limit: 1) { id }
+}`;
 const BOOK_MEMBERSHIP = `query BookMembership($bookId: Int!) {
   me {
     lists(order_by: { updated_at: desc }) {
@@ -69,10 +72,6 @@ function decode<S extends Schema.Constraint>(schema: S, detail: string) {
         (error) => new ProviderDecodeError({ provider, detail: `${detail}: ${error.message}` }),
       ),
     );
-}
-
-function refused(message = 'Hardcover did not save the change') {
-  return new ProviderNetworkError({ provider, retryable: false, cause: new Error(message) });
 }
 
 const mutationResult = Schema.Record(
@@ -97,7 +96,7 @@ const mutate = Effect.fnUntraced(function* (
   );
   const result = Object.values(data)[0];
   if (result?.errors != null && result.errors.length > 0) {
-    return yield* refused(result.errors.join('; '));
+    return yield* hardcoverRefusal(result.errors.join('; '));
   }
   return result ?? {};
 });
@@ -109,7 +108,7 @@ const mutateRow = Effect.fnUntraced(function* (
   variables: Record<string, unknown>,
 ): Effect.fn.Return<number, ProviderError> {
   const { id } = yield* mutate(deps, document, variables);
-  if (id == null) return yield* refused();
+  if (id == null) return yield* hardcoverRefusal('Hardcover did not save the change');
   return id;
 });
 
@@ -198,10 +197,8 @@ export const updateHardcoverList = Effect.fnUntraced(function* (
   }).pipe(Effect.flatMap(decode(listInputData, 'invalid list response')));
   const current = data.lists[0];
   if (current == null) {
-    return yield* new ProviderNetworkError({
+    return yield* new ProviderGoneError({
       provider,
-      status: 404,
-      retryable: false,
       cause: new Error(`Hardcover has no list ${params.id}`),
     });
   }
@@ -213,14 +210,39 @@ export const updateHardcoverList = Effect.fnUntraced(function* (
   return { name };
 });
 
-/** `delete_list`. Fails unless `success` is true. */
-export const deleteHardcoverList = Effect.fnUntraced(function* (
+const rowsData = Schema.Record(Schema.String, Schema.Array(Schema.Unknown));
+
+/** Counts a failed delete as done when `query` finds no row with this id. */
+function unlessGone(deps: HardcoverDeps, query: string, id: number) {
+  return <A>(remove: Effect.Effect<A, ProviderError>): Effect.Effect<void, ProviderError> =>
+    remove.pipe(
+      Effect.asVoid,
+      Effect.catchTag('ProviderNetworkError', (error) =>
+        hardcoverRequest<unknown>(deps, query, { variables: { id } }).pipe(
+          Effect.flatMap(decode(rowsData, 'invalid rows response')),
+          Effect.matchEffect({
+            onSuccess: (data) =>
+              data[query === LIST_INPUT ? 'lists' : 'list_books']?.length === 0 ? Effect.void : Effect.fail(error),
+            onFailure: () => Effect.fail(error),
+          }),
+        ),
+      ),
+    );
+}
+
+/** `delete_list`. Succeeds for a list that is already gone. */
+export function deleteHardcoverList(
   deps: HardcoverDeps,
   id: number,
-): Effect.fn.Return<void, ProviderError> {
-  const { success } = yield* mutate(deps, DELETE_LIST, { id });
-  if (success !== true) return yield* refused('Hardcover did not delete the list');
-});
+): Effect.Effect<void, ProviderError> {
+  return mutate(deps, DELETE_LIST, { id }).pipe(
+    Effect.filterOrFail(
+      ({ success }) => success === true,
+      () => hardcoverRefusal('Hardcover did not delete the list'),
+    ),
+    unlessGone(deps, LIST_INPUT, id),
+  );
+}
 
 const listEntryData = Schema.Struct({
   list_books: Schema.Array(Schema.Struct({ id: Schema.Number })),
@@ -248,12 +270,14 @@ export const addBookToHardcoverList = Effect.fnUntraced(function* (
   return { entryId: String(entryId) };
 });
 
-/** `delete_list_book` by the `list_books` row id. */
+/** `delete_list_book` by the `list_books` row id. Succeeds for a row that is already gone. */
 export function removeBookFromHardcoverList(
   deps: HardcoverDeps,
   entryId: number,
 ): Effect.Effect<void, ProviderError> {
-  return Effect.asVoid(mutateRow(deps, REMOVE_LIST_BOOK, { id: entryId }));
+  return mutateRow(deps, REMOVE_LIST_BOOK, { id: entryId }).pipe(
+    unlessGone(deps, LIST_ROW, entryId),
+  );
 }
 
 export interface HardcoverBookMembership extends HardcoverList {

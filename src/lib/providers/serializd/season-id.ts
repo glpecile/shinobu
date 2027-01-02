@@ -2,7 +2,7 @@ import * as Effect from 'effect/Effect';
 import * as Schema from 'effect/Schema';
 
 import { serializdRoutes } from '@/lib/http/worker-api/serializd';
-import { ProviderNetworkError, type ProviderError } from '@/lib/providers/errors';
+import type { ProviderError } from '@/lib/providers/errors';
 import type { SerializdDeps } from './deps';
 import { decodeSerializdJson, serializdHttp } from './http';
 
@@ -37,14 +37,7 @@ export function resolveSeasonId(
       serializdRoutes.season.request(params.tmdbId, params.seasonNumber),
     ).pipe(
       Effect.flatMap(decodeSerializdJson(SeasonResponse, 'unrecognized season details')),
-      // A 404 for an as-yet-unlisted season is a miss, not an error — the show
-      // exists, the season just isn't ingested. Any other error propagates.
-      Effect.catch((error) =>
-        error instanceof ProviderNetworkError &&
-        / 404 /.test(String((error.cause as Error | undefined)?.message ?? ''))
-          ? Effect.succeed({ seasonId: null })
-          : Effect.fail(error),
-      ),
+      Effect.catchTag('ProviderGoneError', () => Effect.succeed({ seasonId: null })),
     );
     return raw.seasonId ?? null;
   });

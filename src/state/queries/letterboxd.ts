@@ -20,7 +20,7 @@ import {
   letterboxdWatchlistRead,
 } from '@/lib/core/reads';
 import { httpFetch } from '@/lib/http/client';
-import { ProviderNetworkError } from '@/lib/providers/errors';
+import { ProviderBlockedError } from '@/lib/providers/errors';
 import {
   getListsPage,
   getListFilmsPage,
@@ -70,13 +70,8 @@ export function useLetterboxdPosterQuery(uri: string | null, failed: boolean) {
   });
 }
 
-/** Cloudflare challenged the read: a 403 from Letterboxd, or a 502 from the web relay. */
-export function isLetterboxdChallenged(error: Error | null): boolean {
-  return error instanceof ProviderNetworkError && [403, 502].includes(error.status ?? 0);
-}
-
 function retryPublicRead(failureCount: number, error: Error) {
-  return failureCount < 1 && isRetryable(error) && !isLetterboxdChallenged(error);
+  return failureCount < 1 && isRetryable(error);
 }
 
 /** Rails and View all share pages; only the full screen requests successors. */
@@ -253,7 +248,7 @@ export function useLetterboxdTagsQuery() {
     staleTime: TAGS_STALE_MS,
     gcTime: TAGS_GC_MS,
     retry: retryPublicRead,
-    retryOnMount: (query) => !isLetterboxdChallenged(query.state.error),
+    retryOnMount: (query) => !(query.state.error instanceof ProviderBlockedError),
     throwOnError: false,
   });
 }

@@ -106,7 +106,7 @@ function errorMessage(error: unknown): string {
 
 export function transientKind(error: unknown): 'network' | 'rate-limit' | undefined {
   if (error instanceof ProviderRateLimitError) return 'rate-limit';
-  if (error instanceof ProviderNetworkError && error.status == null) return 'network';
+  if (error instanceof ProviderNetworkError && error.offline) return 'network';
   return undefined;
 }
 

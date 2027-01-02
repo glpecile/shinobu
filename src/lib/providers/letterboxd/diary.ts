@@ -3,15 +3,14 @@ import * as Effect from 'effect/Effect';
 import {
   ProviderAuthError,
   ProviderDecodeError,
-  ProviderNetworkError,
-  ProviderRateLimitError,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry } from '@/types/media';
 import { LETTERBOXD_BASE_URL } from './config';
 import type { LetterboxdDeps } from './deps';
-import { hasNextPage, readPage } from './lists';
+import { readMemberPage, readPage } from './http';
+import { hasNextPage } from './lists';
 import { normalizeWatchlistFilm } from './normalize';
 import { parseWatchlistPage } from './watchlist';
 
@@ -146,36 +145,7 @@ export function getDiary(
   }
 
   return Effect.gen(function* () {
-    const response = yield* Effect.tryPromise({
-      try: (signal) => deps.fetch(`${LETTERBOXD_BASE_URL}/${username}/rss/`, { signal }),
-      catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
-    });
-
-    if (response.status === 404) {
-      return yield* new ProviderAuthError({
-        provider: Provider.Letterboxd,
-        refreshFailed: true,
-      });
-    }
-    if (response.status === 429) {
-      return yield* new ProviderRateLimitError({ provider: Provider.Letterboxd });
-    }
-    if (!response.ok) {
-      return yield* new ProviderNetworkError({
-        provider: Provider.Letterboxd,
-        status: response.status,
-        cause: new Error(`Letterboxd responded ${response.status} for /${username}/rss/`),
-      });
-    }
-
-    const xml = yield* Effect.tryPromise({
-      try: () => response.text(),
-      catch: () =>
-        new ProviderDecodeError({
-          provider: Provider.Letterboxd,
-          detail: 'unreadable diary RSS body',
-        }),
-    });
+    const xml = yield* readMemberPage(deps, `${LETTERBOXD_BASE_URL}/${username}/rss/`);
 
     // A private/absent profile serves an HTML error page, not a feed — treat
     // the absence of a feed as a tagged error, never a silent empty diary.
@@ -220,7 +190,11 @@ export function parseDiaryPage(html: string, fetchedAt: string): NormalizedDiary
   return entries;
 }
 
-/** One HTML diary page: 50 logs, newest watch first. Cloudflare answers some clients with a 403. */
+export function letterboxdDiaryUrl(username: string): string {
+  return `${LETTERBOXD_BASE_URL}/${username}/diary/`;
+}
+
+/** One HTML diary page: 50 logs, newest watch first. Cloudflare blocks some clients. */
 export const getDiaryPage = Effect.fn('letterboxd.getDiaryPage')(function* (
   deps: LetterboxdDeps,
   page: number,

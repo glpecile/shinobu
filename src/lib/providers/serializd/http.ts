@@ -7,6 +7,7 @@ import {
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
+  responseFailure,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
@@ -64,7 +65,7 @@ export function serializdHttp(
       return yield* new ProviderRateLimitError({ provider });
     }
     if (!response.ok) {
-      return yield* new ProviderNetworkError({
+      return yield* responseFailure({
         provider,
         cause: new Error(`Serializd responded ${response.status} for ${path}`),
         status: response.status,

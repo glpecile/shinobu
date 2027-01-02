@@ -6,12 +6,12 @@ import {
   ProviderAuthError,
   ProviderDecodeError,
   ProviderNetworkError,
-  ProviderRateLimitError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import { LETTERBOXD_BASE_URL } from './config';
-import type { LetterboxdDeps, LetterboxdListSharing } from './deps';
+import type { LetterboxdDeps, LetterboxdListSharing, LetterboxdWebResponse } from './deps';
+import { readPage, receiptFailure } from './http';
 import { normalizeWatchlistFilm } from './normalize';
 import { filmPathFor } from './writes';
 import { parseWatchlistPage } from './watchlist';
@@ -113,31 +113,6 @@ function parseListFilmsPage(html: string, fetchedAt: string): LetterboxdListFilm
   };
 }
 
-export const readPage = Effect.fn('letterboxd.readPage')(function* (
-  deps: Pick<LetterboxdDeps, 'fetch'>,
-  url: string,
-) {
-  const response = yield* Effect.tryPromise({
-    try: (signal) => deps.fetch(url, { signal }),
-    catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
-  });
-  if (response.status === 429)
-    return yield* new ProviderRateLimitError({ provider: Provider.Letterboxd });
-  if (!response.ok)
-    return yield* new ProviderNetworkError({
-      provider: Provider.Letterboxd,
-      status: response.status,
-      cause: new Error(
-        `Letterboxd responded ${response.status} loading this page. Open it on Letterboxd or try again later.`,
-      ),
-    });
-  return yield* Effect.tryPromise({
-    try: () => response.text(),
-    catch: () =>
-      new ProviderDecodeError({ provider: Provider.Letterboxd, detail: 'unreadable page' }),
-  });
-});
-
 export const getListsPage = Effect.fn('letterboxd.getListsPage')(function* (
   deps: LetterboxdDeps,
   params: { kind: LetterboxdListKind; page: number },
@@ -188,6 +163,35 @@ export const getListFilmsPage = Effect.fn('letterboxd.getListFilmsPage')(functio
   return result;
 });
 
+/** A page script's own error: plain text from the WebView, a `{ message }` envelope from the userscript. */
+function scriptMessage(body: string): string {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    if (
+      typeof parsed === 'object' &&
+      parsed != null &&
+      'message' in parsed &&
+      typeof parsed.message === 'string'
+    )
+      return parsed.message;
+  } catch {
+    return body;
+  }
+  return body;
+}
+
+function unconfirmed(detail: string) {
+  return new ProviderDecodeError({ provider: Provider.Letterboxd, detail });
+}
+
+/** The failure in a list write's answer, or null. `rejected` says what to check first. */
+function listReceiptFailure(response: LetterboxdWebResponse, rejected: string) {
+  return receiptFailure(response, {
+    script: (body) => unconfirmed(scriptMessage(body)),
+    rejected: () => unconfirmed(rejected),
+  });
+}
+
 /** A confirmed state set, never a toggle; unknown receipts cannot update the UI. */
 export const setListLiked = Effect.fn('letterboxd.setListLiked')(function* (
   deps: LetterboxdDeps,
@@ -220,18 +224,11 @@ export const setListLiked = Effect.fn('letterboxd.setListLiked')(function* (
       }),
     catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
   });
-  if (response.status === 401 || response.status === 403)
-    return yield* new ProviderAuthError({ provider: Provider.Letterboxd, refreshFailed: true });
-  if (response.status === 429)
-    return yield* new ProviderRateLimitError({ provider: Provider.Letterboxd });
-  if (response.status < 200 || response.status >= 300)
-    return yield* new ProviderDecodeError({
-      provider: Provider.Letterboxd,
-      detail:
-        response.status === 0
-          ? response.body
-          : `Letterboxd responded ${response.status}. Check the list before retrying.`,
-    });
+  const failure = listReceiptFailure(
+    response,
+    `Letterboxd responded ${response.status}. Check the list before retrying.`,
+  );
+  if (failure != null) return yield* failure;
   const receipt = yield* Schema.decodeUnknownEffect(
     Schema.fromJsonString(Schema.Struct({ result: Schema.Boolean, liked: Schema.Boolean })),
   )(response.body).pipe(
@@ -250,24 +247,6 @@ export const setListLiked = Effect.fn('letterboxd.setListLiked')(function* (
     });
   return receipt.liked;
 });
-
-/** A page script's status-0 failure: plain text from the WebView, a `{ message }` envelope from the userscript. */
-function failureDetail(response: { status: number; body: string }, fallback: string): string {
-  if (response.status !== 0) return fallback;
-  try {
-    const parsed: unknown = JSON.parse(response.body);
-    if (
-      typeof parsed === 'object' &&
-      parsed != null &&
-      'message' in parsed &&
-      typeof parsed.message === 'string'
-    )
-      return parsed.message;
-  } catch {
-    // Not an envelope: the WebView sends the message itself.
-  }
-  return response.body;
-}
 
 /** Membership changes are confirmed in-session; public GETs never write. */
 export const setListMembership = Effect.fn('letterboxd.setListMembership')(function* (
@@ -302,14 +281,11 @@ export const setListMembership = Effect.fn('letterboxd.setListMembership')(funct
       }),
     catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
   });
-  if (response.status < 200 || response.status >= 300)
-    return yield* new ProviderDecodeError({
-      provider: Provider.Letterboxd,
-      detail: failureDetail(
-        response,
-        'Could not confirm the change. Open Letterboxd before retrying.',
-      ),
-    });
+  const failure = listReceiptFailure(
+    response,
+    'Could not confirm the change. Open Letterboxd before retrying.',
+  );
+  if (failure != null) return yield* failure;
   const receipt = yield* Schema.decodeUnknownEffect(
     Schema.fromJsonString(
       Schema.Struct({
@@ -387,14 +363,11 @@ export const createList = Effect.fn('letterboxd.createList')(function* (
       }),
     catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
   });
-  if (response.status < 200 || response.status >= 300)
-    return yield* new ProviderDecodeError({
-      provider: Provider.Letterboxd,
-      detail: failureDetail(
-        response,
-        'Could not confirm the new list. Check your lists on Letterboxd before retrying.',
-      ),
-    });
+  const failure = listReceiptFailure(
+    response,
+    'Could not confirm the new list. Check your lists on Letterboxd before retrying.',
+  );
+  if (failure != null) return yield* failure;
   const receipt = yield* Schema.decodeUnknownEffect(
     Schema.fromJsonString(Schema.Struct({ result: Schema.Literal(true), listPath: Schema.String })),
   )(response.body).pipe(
@@ -439,14 +412,11 @@ export const renameList = Effect.fn('letterboxd.renameList')(function* (
       deps.listRenameFetch!({ listPath: url.slice(LETTERBOXD_BASE_URL.length), username, name }),
     catch: (cause) => new ProviderNetworkError({ provider: Provider.Letterboxd, cause }),
   });
-  if (response.status < 200 || response.status >= 300)
-    return yield* new ProviderDecodeError({
-      provider: Provider.Letterboxd,
-      detail: failureDetail(
-        response,
-        'Could not confirm the new name. Check the list on Letterboxd before retrying.',
-      ),
-    });
+  const failure = listReceiptFailure(
+    response,
+    'Could not confirm the new name. Check the list on Letterboxd before retrying.',
+  );
+  if (failure != null) return yield* failure;
   const receipt = yield* Schema.decodeUnknownEffect(
     Schema.fromJsonString(Schema.Struct({ result: Schema.Literal(true), listPath: Schema.String })),
   )(response.body).pipe(

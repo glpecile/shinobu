@@ -3,13 +3,14 @@ import * as Effect from 'effect/Effect';
 import {
   ProviderAuthError,
   ProviderDecodeError,
+  ProviderBlockedError,
   ProviderNetworkError,
-  ProviderRateLimitError,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 import type { LetterboxdDeps, LetterboxdWebResponse } from './deps';
+import { receiptFailure } from './http';
 
 const provider = Provider.Letterboxd;
 
@@ -44,19 +45,14 @@ export function filmPathFor(item: NormalizedMediaItem): string | null {
 }
 
 /**
- * The injected scripts' own `status: 0` failure markers (webview-bridge.ts),
- * or null when `response` carries a real HTTP status. A page without the
+ * The injected scripts' own failure markers (webview-bridge.ts). A page without the
  * `production:identifier` meta is Letterboxd's "TMDB Import Result" page for an
  * id it has no film for (it answers 200, not 404). `no-csrf` only happens
  * signed-out. `challenge` is Cloudflare walling the in-page request. Anything
  * else is the in-page fetch failing, which is not a dead session.
  */
-export function scriptFailure(
-  response: LetterboxdWebResponse,
-  filmPath: string,
-): ProviderError | null {
-  if (response.status !== 0) return null;
-  switch (response.body) {
+export function scriptFailure(marker: string, filmPath: string): ProviderError {
+  switch (marker) {
     case 'no-production-lid':
       return new ProviderDecodeError({ provider, detail: `Letterboxd has no film at ${filmPath}` });
     case 'no-csrf':
@@ -69,10 +65,8 @@ export function scriptFailure(
     case 'challenge':
       // Not a dead session, and not safe to replay blindly: the user checks
       // Letterboxd, through the outcome's item link, before retrying.
-      return new ProviderNetworkError({
+      return new ProviderBlockedError({
         provider,
-        status: 403,
-        retryable: false,
         cause: new Error(
           'Letterboxd needs verification. Check the film on Letterboxd before retrying.',
         ),
@@ -80,7 +74,7 @@ export function scriptFailure(
     default:
       return new ProviderNetworkError({
         provider,
-        cause: new Error(`Letterboxd write script failed: ${response.body}`),
+        cause: new Error(`Letterboxd write script failed: ${marker}`),
       });
   }
 }
@@ -118,17 +112,6 @@ function interpretDiaryResponse(
   filmPath: string,
 ): Effect.Effect<void, ProviderError> {
   return Effect.gen(function* () {
-    const failure = scriptFailure(response, filmPath);
-    if (failure != null) return yield* failure;
-    // A Cloudflare wall already returned as `challenge`, so a 403 here is a
-    // CSRF/session rejection — same reconnect move as 401.
-    if (response.status === 401 || response.status === 403) {
-      return yield* new ProviderAuthError({ provider, refreshFailed: true });
-    }
-    if (response.status === 429) {
-      return yield* new ProviderRateLimitError({ provider });
-    }
-
     let parsed: { message?: string; messages?: ApiMessage[] } | null;
     try {
       parsed = JSON.parse(response.body) as {
@@ -139,33 +122,28 @@ function interpretDiaryResponse(
       parsed = null;
     }
 
-    // A 4xx with a documented error body — surface the message.
-    if (response.status < 200 || response.status >= 300) {
-      if (parsed != null) {
-        const errors = (parsed.messages ?? []).filter((m) => m.type === 'Error');
-        const detail =
-          errors.length > 0
-            ? errors.map(messageText).join('; ')
-            : (parsed.message ?? `Letterboxd responded ${response.status} saving the diary entry`);
-        return yield* new ProviderDecodeError({ provider, detail });
-      }
-      // A non-JSON body on a non-2xx = the session isn't logged in (Letterboxd
-      // served a page, not the API).
-      return yield* new ProviderAuthError({ provider, refreshFailed: true });
-    }
+    const errors = Array.isArray(parsed?.messages)
+      ? parsed.messages.filter((m) => m?.type === 'Error')
+      : [];
+    const detail = errors.length > 0 ? errors.map(messageText).join('; ') : parsed?.message;
+    const signedOut = new ProviderAuthError({ provider, refreshFailed: true });
 
-    // Non-JSON body on a 2xx = the session isn't logged in (Letterboxd served a
-    // page instead of the API response).
-    if (parsed == null) {
-      return yield* new ProviderAuthError({ provider, refreshFailed: true });
-    }
+    const failure = receiptFailure(response, {
+      script: (marker) => scriptFailure(marker, filmPath),
+      rejected: () =>
+        parsed == null
+          ? signedOut
+          : new ProviderDecodeError({
+              provider,
+              detail:
+                detail ?? `Letterboxd responded ${response.status} saving the diary entry`,
+            }),
+    });
+    if (failure != null) return yield* failure;
+    if (parsed == null) return yield* signedOut;
     // Even a 200 can carry error messages the site treats as a failure.
-    const errors = (parsed.messages ?? []).filter((m) => m.type === 'Error');
     if (errors.length > 0) {
-      return yield* new ProviderDecodeError({
-        provider,
-        detail: errors.map(messageText).join('; '),
-      });
+      return yield* new ProviderDecodeError({ provider, detail: detail! });
     }
   });
 }

@@ -37,13 +37,6 @@ export function usableSimklSession(tokens: TokenStore): ProviderSession | null {
   return session?.refreshToken != null && session.reconnectNeeded !== true ? session : null;
 }
 
-function refusedGrant(error: ProviderError): boolean {
-  return (
-    error._tag === 'ProviderAuthError' ||
-    (error._tag === 'ProviderNetworkError' && error.status === 400)
-  );
-}
-
 function refreshSession(
   deps: SimklDeps,
   session: ProviderSession,
@@ -55,17 +48,16 @@ function refreshSession(
       refresh_token: session.refreshToken,
       client_id: deps.clientId,
     },
+    badRequest: dead(),
   }).pipe(
     Effect.map((token) => toSession(token, session)),
-    Effect.tapError((error) =>
-      Effect.sync(() => {
-        const stored = deps.tokens.get();
-        if (stored != null && refusedGrant(error) && stored.refreshToken === session.refreshToken) {
-          deps.tokens.set({ ...stored, reconnectNeeded: true });
-        }
-      }),
-    ),
-    Effect.mapError((error) => (refusedGrant(error) ? dead() : error)),
+    Effect.catchTag('ProviderAuthError', () => {
+      const stored = deps.tokens.get();
+      if (stored != null && stored.refreshToken === session.refreshToken) {
+        deps.tokens.set({ ...stored, reconnectNeeded: true });
+      }
+      return Effect.fail(dead());
+    }),
     Effect.flatMap((fresh) => {
       if (usableSimklSession(deps.tokens)?.refreshToken !== session.refreshToken) {
         return Effect.fail(dead());

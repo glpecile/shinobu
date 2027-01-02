@@ -20,7 +20,7 @@ import type { ListSummary } from './list-summary';
 function loadErrorBody(provider: ListSummary['provider']) {
   switch (provider) {
     case Provider.Letterboxd:
-      return 'Letterboxd may be blocking this page. Try again later or open it on Letterboxd. Private or deleted lists aren’t available here.';
+      return 'The list may be private or deleted, or Letterboxd may be unavailable. Try again later.';
     case Provider.Serializd:
       return 'The list may be private, unavailable, or your Serializd session may need reconnecting.';
     case Provider.Hardcover:
@@ -41,14 +41,16 @@ export function ListsLoadError({
   provider: ListSummary['provider'];
   url: string;
   index?: boolean;
-  /** Cloudflare challenged the read of a Letterboxd list index. */
+  /** Cloudflare blocked the read on Letterboxd. */
   blocked?: boolean;
   retrying?: boolean;
   title?: string;
   shareHref?: string;
   onRetry: () => unknown;
 }) {
-  const { body, canInstall } = useLetterboxdBlocked('your lists');
+  const { body, canInstall } = useLetterboxdBlocked(
+    index ? 'your lists' : 'the films in this list',
+  );
   const notice = (
     <CenteredNotice className={blocked ? 'flex-none my-auto' : undefined}>
       <CenteredNotice.Icon name="list-outline" />

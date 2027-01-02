@@ -4,7 +4,6 @@ import * as Schema from 'effect/Schema';
 import type { ProviderWriteResult } from '@/lib/providers/types';
 import {
   ProviderDecodeError,
-  ProviderNetworkError,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { optionalNullable } from '@/lib/providers/schema';
@@ -12,7 +11,7 @@ import { trackingStatusSkip } from '@/lib/providers/tracking-status';
 import { Provider, type TrackingStatus } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { HardcoverDeps } from './deps';
-import { hardcoverRequest } from './http';
+import { hardcoverRefusal, hardcoverRequest } from './http';
 import { getBookEntry, HardcoverStatus } from './reads';
 
 const provider = Provider.Hardcover;
@@ -71,13 +70,7 @@ function mutate(
       const result = Object.values(data)[0];
       const error = result?.error ?? result?.errors?.find((message) => message != null);
       if (error != null || result?.id == null) {
-        return Effect.fail(
-          new ProviderNetworkError({
-            provider,
-            retryable: false,
-            cause: new Error(error ?? 'Hardcover did not save the change'),
-          }),
-        );
+        return Effect.fail(hardcoverRefusal(error ?? 'Hardcover did not save the change'));
       }
       return Effect.void;
     }),

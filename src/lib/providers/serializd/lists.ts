@@ -278,14 +278,12 @@ export const deleteSerializdList = Effect.fn('serializd.deleteList')(function* (
     auth: true,
     body: { list_id: Number(id) },
   }).pipe(
-    Effect.catchTag('ProviderNetworkError', (error) =>
+    Effect.catchTag(['ProviderGoneError', 'ProviderNetworkError'], (error) =>
       serializdHttp(deps, serializdRoutes.list.request(id), { auth: true }).pipe(
         Effect.matchEffect({
           onSuccess: () => Effect.fail(error),
           onFailure: (read) =>
-            read._tag === 'ProviderNetworkError' && read.status === 404
-              ? Effect.void
-              : Effect.fail(error),
+            read._tag === 'ProviderGoneError' ? Effect.void : Effect.fail(error),
         }),
       ),
     ),

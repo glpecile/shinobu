@@ -5,44 +5,15 @@ import {
   ProviderAuthError,
   ProviderDecodeError,
   ProviderNetworkError,
-  ProviderRateLimitError,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
 import type { NormalizedMediaItem } from '@/types/media';
-import type { LetterboxdDeps, LetterboxdWebResponse } from './deps';
+import type { LetterboxdDeps } from './deps';
+import { receiptFailure } from './http';
 import { filmPathFor, scriptFailure } from './writes';
 
 const provider = Provider.Letterboxd;
-
-/**
- * Reads the `PATCH /api/v0/me/watchlist/{lid}` outcome. Success is a 204 with
- * an empty body — the state after the call is the state that was sent, not
- * "whatever the opposite of before was" (the capture's classification).
- * `status: 0` bodies are the
- * injected script's own failure markers (`scriptFailure`).
- */
-function interpretWatchlistResponse(
-  response: LetterboxdWebResponse,
-  filmPath: string,
-): Effect.Effect<void, ProviderError> {
-  return Effect.gen(function* () {
-    const failure = scriptFailure(response, filmPath);
-    if (failure != null) return yield* failure;
-    if (response.status === 401 || response.status === 403) {
-      return yield* new ProviderAuthError({ provider, refreshFailed: true });
-    }
-    if (response.status === 429) {
-      return yield* new ProviderRateLimitError({ provider });
-    }
-    if (response.status < 200 || response.status >= 300) {
-      return yield* new ProviderDecodeError({
-        provider,
-        detail: `Letterboxd responded ${response.status} setting the watchlist state`,
-      });
-    }
-  });
-}
 
 /** Letterboxd sets watchlist membership explicitly. Unknown receipts leave the UI unchanged. */
 function setLetterboxdWatchlist(
@@ -85,7 +56,15 @@ function setLetterboxdWatchlist(
       try: () => watchlistWebFetch({ filmPath, inWatchlist }),
       catch: (cause) => new ProviderNetworkError({ provider, cause }),
     });
-    yield* interpretWatchlistResponse(response, filmPath);
+    const failure = receiptFailure(response, {
+      script: (marker) => scriptFailure(marker, filmPath),
+      rejected: () =>
+        new ProviderDecodeError({
+          provider,
+          detail: `Letterboxd responded ${response.status} setting the watchlist state`,
+        }),
+    });
+    if (failure != null) return yield* failure;
     return { status: 'ok' } as const;
   });
 }

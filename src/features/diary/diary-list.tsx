@@ -33,6 +33,7 @@ import { useTraktMediaImages } from '@/state/queries/trakt';
 import type { DiaryDay, MergedDiaryEntry, NormalizedMediaItem } from '@/types/media';
 
 import { DiaryMonth, DiaryMonthSkeleton } from './diary-activity';
+import { LetterboxdBlockedNote } from '@/features/lists/letterboxd-blocked';
 import { matchesDiaryFormat, type DiaryFormat } from '@/features/diary/format';
 import {
   clusterDayEntries,
@@ -471,7 +472,14 @@ function DiaryFailureBanner({
   );
 }
 
-function DiaryFooter({ loading }: { loading: boolean }) {
+function DiaryFooter({ loading, blockedUrl }: { loading: boolean; blockedUrl: string | null }) {
+  if (blockedUrl != null) {
+    return (
+      <View className="px-4 pt-6 pb-24">
+        <LetterboxdBlockedNote pages="your older logs" url={blockedUrl} />
+      </View>
+    );
+  }
   return (
     <View
       accessibilityLabel={loading ? 'Loading more entries' : undefined}
@@ -547,6 +555,8 @@ export interface DiaryListProps {
   reading?: { chapters: boolean; books: boolean };
   timeZone: string;
   failedProviders: ProviderId[];
+  /** Where the older Letterboxd logs are, when a wall hides them here. */
+  blockedDiaryUrl?: string | null;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   onEndReached: () => void;
@@ -565,6 +575,7 @@ export function DiaryList({
   reading,
   timeZone,
   failedProviders,
+  blockedDiaryUrl = null,
   hasNextPage,
   isFetchingNextPage,
   onEndReached,
@@ -591,7 +602,10 @@ export function DiaryList({
       break;
     case 'MOVIE':
       emptyIcon = 'film-outline';
-      emptyTitle = hasNextPage ? 'No movies in loaded history' : 'No movies logged yet';
+      emptyTitle =
+        hasNextPage || blockedDiaryUrl != null
+          ? 'No movies in loaded history'
+          : 'No movies logged yet';
       break;
     case 'TV':
       emptyIcon = 'tv-outline';
@@ -794,7 +808,12 @@ export function DiaryList({
               </CenteredNotice>
             </SectionEnter>
           }
-          ListFooterComponent={<DiaryFooter loading={hasNextPage && isFetchingNextPage} />}
+          ListFooterComponent={
+            <DiaryFooter
+              blockedUrl={format === 'ALL' || format === 'MOVIE' ? blockedDiaryUrl : null}
+              loading={hasNextPage && isFetchingNextPage}
+            />
+          }
           estimatedItemSize={36}
           getFixedItemSize={(item) => (item.kind === 'month-edge' ? 0 : undefined)}
           getItemType={(item) => item.kind}

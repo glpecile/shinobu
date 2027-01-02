@@ -116,7 +116,7 @@ describe('searchBooks', () => {
 });
 
 describe('getBook', () => {
-  test('maps authors with each role once, characters, series and similar books, and a missing book is a 404', async () => {
+  test('maps authors with each role once, characters, series and similar books, and a missing book is gone', async () => {
     const roles = await Effect.runPromise(
       getBook(
         deps({
@@ -195,14 +195,13 @@ describe('getBook', () => {
     expect(bare.similarBookIds).toEqual([]);
 
     const error = await failure(getBook(deps({ books_by_pk: null }), 404404));
-    expect(error).toBeInstanceOf(ProviderNetworkError);
-    expect(error).toMatchObject({ status: 404, retryable: false });
+    expect(error).toMatchObject({ _tag: 'ProviderGoneError' });
     expect(error.message).toContain('404404');
   });
 });
 
 describe('getAuthor', () => {
-  test('maps the person, groups books by role with the author row first, looks up by id or slug, and a missing author is a 404', async () => {
+  test('maps the person, groups books by role with the author row first, looks up by id or slug, and a missing author is gone', async () => {
     const grouped = await Effect.runPromise(
       getAuthor(
         deps({
@@ -277,11 +276,7 @@ describe('getAuthor', () => {
     const missingSlug = await failure(
       getAuthor(deps({ authors: [], books: [] }), { slug: 'nobody' }),
     );
-    expect(missingSlug).toMatchObject({
-      _tag: 'ProviderNetworkError',
-      status: 404,
-      retryable: false,
-    });
+    expect(missingSlug).toMatchObject({ _tag: 'ProviderGoneError' });
     expect(missingSlug.message).toContain('nobody');
   });
 });

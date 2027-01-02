@@ -44,6 +44,8 @@ export interface DiarySlice {
   readTo?: string;
   /** The fetch failed — data, never a thrown query (partial-failure contract). */
   error?: string;
+  /** The provider has older entries, and a wall keeps this client from them. */
+  blocked?: true;
 }
 
 export interface DiaryPage {
@@ -54,7 +56,7 @@ function postureOf(slice: DiarySlice, firstSlice: boolean): DiaryPosture {
   if (slice.error != null && slice.next === 1 && (!firstSlice || slice.entries.length === 0)) {
     return { kind: 'failed', error: slice.error };
   }
-  if (slice.next == null) return { kind: 'done' };
+  if (slice.next == null) return { kind: 'done', blocked: slice.blocked };
   return { kind: 'paging', next: slice.next, error: slice.error };
 }
 
@@ -127,15 +129,14 @@ const letterboxdSlice = Effect.fnUntraced(function* (
   env: ShinobuEnv,
   page: number,
 ): Effect.fn.Return<DiarySlice, unknown> {
-  const none: DiarySlice = { entries: [], next: undefined };
   const history: Effect.Effect<DiarySlice, unknown> = getDiaryPage(env.letterboxd, page).pipe(
     Effect.map(({ entries, hasNextPage }) => ({
       entries,
       next: hasNextPage ? page + 1 : undefined,
       readTo: entries.at(-1)?.watchedAt,
     })),
-    Effect.catchTag('ProviderNetworkError', (error) =>
-      error.status === 403 ? Effect.succeed(none) : Effect.fail(error),
+    Effect.catchTag('ProviderBlockedError', () =>
+      Effect.succeed<DiarySlice>({ entries: [], next: undefined, blocked: true }),
     ),
   );
   if (page > 1) return yield* history;
@@ -143,7 +144,7 @@ const letterboxdSlice = Effect.fnUntraced(function* (
     [
       Effect.result(env.cache.getOrFetch(letterboxdDiaryRead(env))),
       env.platform === 'web'
-        ? Effect.succeed(none)
+        ? Effect.succeed<DiarySlice>({ entries: [], next: undefined })
         : Effect.catch(history, (error) =>
             Effect.succeed<DiarySlice>({ entries: [], next: page, error: failureMessage(error) }),
           ),

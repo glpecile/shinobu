@@ -245,22 +245,18 @@ export function cachedLetterboxdFilm(env: ShinobuEnv, slug: string) {
 
 /**
  * A film's slug, from its TMDB id, for an item that arrived without one. Null when Letterboxd
- * lacks the film. A Cloudflare challenge (403, or 502 from the web proxy) asks Wikidata.
+ * lacks the film. A blocked read asks Wikidata.
  */
 export function letterboxdSlugRead(env: ProviderDeps, tmdbId: number) {
   return {
     key: letterboxdQueryKeys.slug(tmdbId),
     run: () =>
       resolveFilmSlug(env.letterboxd, tmdbId).pipe(
-        Effect.catchTag('ProviderNetworkError', (blocked) =>
-          blocked.status === 403 || blocked.status === 502
-            ? getWikidataLetterboxdSlug({ fetch: env.http }, tmdbId).pipe(
-                Effect.orElseSucceed(() => null),
-                Effect.flatMap((slug) =>
-                  slug == null ? Effect.fail(blocked) : Effect.succeed(slug),
-                ),
-              )
-            : Effect.fail(blocked),
+        Effect.catchTag('ProviderBlockedError', (blocked) =>
+          getWikidataLetterboxdSlug({ fetch: env.http }, tmdbId).pipe(
+            Effect.orElseSucceed(() => null),
+            Effect.flatMap((slug) => (slug == null ? Effect.fail(blocked) : Effect.succeed(slug))),
+          ),
         ),
       ),
     ...FOREVER,

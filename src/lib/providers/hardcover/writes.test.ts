@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
 import type { NormalizedMediaItem } from '@/types/media';
+import { transientKind } from '@/lib/core/log/fan-out';
 import type { HardcoverDeps } from './deps';
 
 const {
@@ -311,4 +312,12 @@ describe('pause and drop', () => {
     });
     expect(read.mutations).toEqual([]);
   });
+});
+
+test('a Hardcover refusal is permanent', async () => {
+  const errored = library(null, { mutationError: 'Book not found' });
+  const result = await run(
+    logToHardcover(errored.deps, BOOK, { reading: { finished: true }, ...PAST }),
+  );
+  expect(result._tag === 'Failure' && transientKind(result.failure)).toBeUndefined();
 });

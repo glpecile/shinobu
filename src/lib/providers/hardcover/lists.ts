@@ -4,7 +4,7 @@ import * as Schema from 'effect/Schema';
 
 import {
   ProviderDecodeError,
-  ProviderNetworkError,
+  ProviderGoneError,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { optionalNullable } from '@/lib/providers/schema';
@@ -212,10 +212,8 @@ export const getHardcoverList = Effect.fnUntraced(function* (
   ).pipe(Effect.flatMap(decode(listData, 'invalid list response')));
   const row = data.lists[0];
   if (row == null) {
-    return yield* new ProviderNetworkError({
+    return yield* new ProviderGoneError({
       provider,
-      status: 404,
-      retryable: false,
       cause: new Error(`Hardcover has no list ${params.id}`),
     });
   }

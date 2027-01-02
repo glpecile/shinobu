@@ -5,6 +5,7 @@ import {
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
+  responseFailure,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
@@ -72,7 +73,7 @@ export function traktHttp<A>(
       });
     }
     if (!response.ok) {
-      return yield* new ProviderNetworkError({
+      return yield* responseFailure({
         provider: Provider.Trakt,
         status: response.status,
         cause: new Error(`Trakt responded ${response.status} for ${path}`),

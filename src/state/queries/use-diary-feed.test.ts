@@ -312,6 +312,25 @@ test('diary reads spend no extra request on pagination, an added IMDb id, or a m
   }
 });
 
+test('blocked Letterboxd history is not an error: the RSS logs stay, and the feed links to the rest', async () => {
+  providers = ['letterboxd'];
+  setProviderSession('letterboxd', { accessToken: '', username: 'first' });
+  transport = async () => new Response(rss);
+  const { client, wrapper } = setup();
+  const read = renderHook(() => useDiaryFeedQuery(), { wrapper });
+  try {
+    await waitFor(() => expect(read.result.current.entryCount).toBe(1));
+    expect(read.result.current).toMatchObject({
+      errors: [],
+      hasNextPage: false,
+      blockedDiaryUrl: 'https://letterboxd.com/first/diary/',
+    });
+  } finally {
+    read.unmount();
+    client.clear();
+  }
+});
+
 test('a failed Letterboxd page 1 keeps the RSS logs on screen with an error, before and after its retry', () => {
   providers = ['letterboxd'];
   setProviderSession('letterboxd', { accessToken: '', username: 'first' });

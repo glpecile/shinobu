@@ -12,6 +12,7 @@ import {
   ProviderDecodeError,
   ProviderNetworkError,
   ProviderRateLimitError,
+  responseFailure,
   type ProviderError,
 } from '@/lib/providers/errors';
 import { Provider } from '@/lib/providers/types';
@@ -105,7 +106,7 @@ export function anilistGraphQL<A>(
       if (response.status === 429) return rateLimitError();
       return response.ok
         ? new ProviderDecodeError({ provider: Provider.AniList, detail })
-        : new ProviderNetworkError({
+        : responseFailure({
             provider: Provider.AniList,
             status: response.status,
             cause: new Error(`AniList refused the request (HTTP ${response.status}): ${detail}`),
@@ -154,7 +155,7 @@ export function anilistGraphQL<A>(
       ) {
         return yield* new ProviderAuthError({ provider: Provider.AniList, refreshFailed: true });
       }
-      return yield* new ProviderNetworkError({
+      return yield* responseFailure({
         provider: Provider.AniList,
         status: response.status,
         cause: new Error(
@@ -165,7 +166,7 @@ export function anilistGraphQL<A>(
       });
     }
     if (!response.ok || body.data == null) {
-      return yield* new ProviderNetworkError({
+      return yield* responseFailure({
         provider: Provider.AniList,
         status: response.status,
         cause: new Error(`AniList responded ${response.status} with no data`),
