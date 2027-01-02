@@ -297,10 +297,6 @@ function bucketsDisagree(a: CollapseBucket, b: CollapseBucket): boolean {
   return a.entries.some(({ item }) => b.entries.some((other) => idsDisagree(item, other.item)));
 }
 
-function oldestFirst(indices: ReadonlySet<number>): number[] {
-  return [...indices].sort((a, b) => a - b);
-}
-
 function toMerged(bucket: CollapseBucket): MergedDiaryEntry {
   const contributors = [...bucket.entries].sort(
     (a, b) => PROVIDER_PRIORITY[a.provider] - PROVIDER_PRIORITY[b.provider],
@@ -352,67 +348,79 @@ function sortMergedDesc(merged: MergedDiaryEntry[]): MergedDiaryEntry[] {
     .map((index) => merged[index]);
 }
 
-function collapseDay(entries: NormalizedDiaryEntry[]): MergedDiaryEntry[] {
-  const buckets: Array<CollapseBucket | null> = [];
-  const byIdentity = new Map<string, number[]>();
-  const indexBucket = (bucket: number, key: string, identities: Iterable<string>) => {
-    for (const identity of identities) {
-      const slot = `${key}\u0000${identity}`;
-      const indices = byIdentity.get(slot);
-      if (indices == null) byIdentity.set(slot, [bucket]);
-      else if (!indices.includes(bucket)) indices.push(bucket);
+const contentKey = ({ watchedAt, provider, item, id: _id, ...rest }: NormalizedDiaryEntry) =>
+  JSON.stringify([watchedAt, provider, item.id, item.title, item.year, item.externalIds, item, rest]);
+
+function byContent(entries: readonly NormalizedDiaryEntry[]): NormalizedDiaryEntry[] {
+  const ms = entries.map(entryMs);
+  const keys: string[] = [];
+  const key = (index: number) => (keys[index] ??= contentKey(entries[index]));
+  return entries
+    .map((_, index) => index)
+    .sort((a, b) => {
+      if (ms[a] !== ms[b]) return ms[b] - ms[a];
+      const left = key(a);
+      const right = key(b);
+      return left < right ? -1 : left > right ? 1 : 0;
+    })
+    .map((index) => entries[index]);
+}
+
+function joinBuckets(
+  buckets: readonly CollapseBucket[],
+  keysOf: (item: NormalizedMediaItem) => string[],
+  mayJoin: (a: CollapseBucket, b: CollapseBucket) => boolean,
+): CollapseBucket[] {
+  const joined: Array<(CollapseBucket & { keys: string[] }) | null> = [];
+  const byKey = new Map<string, Set<number>>();
+  for (const { providers, entries } of buckets) {
+    let target = {
+      providers,
+      entries,
+      keys: entries.flatMap(({ item, episodes }) => {
+        const suffix = episodesKey(episodes);
+        return keysOf(item).map((key) => `${suffix}\u0000${key}`);
+      }),
+    };
+    const matches = new Set(target.keys.flatMap((key) => [...(byKey.get(key) ?? [])]));
+    let slot = joined.length;
+    for (const index of [...matches].sort((a, b) => a - b)) {
+      const other = joined[index];
+      if (
+        other == null ||
+        [...other.providers].some((provider) => target.providers.has(provider)) ||
+        !mayJoin(target, other)
+      )
+        continue;
+      target = {
+        providers: new Set([...other.providers, ...target.providers]),
+        entries: [...other.entries, ...target.entries],
+        keys: [...other.keys, ...target.keys],
+      };
+      joined[index] = null;
+      slot = Math.min(slot, index);
     }
-  };
-  for (const entry of entries) {
-    const identities = [...identityKeys(entry.item), ...filmNameKeys(entry.item)];
-    const key = episodesKey(entry.episodes);
-    const byId = new Set<number>();
-    const byName = new Set<number>();
-    for (const identity of identities) {
-      const named = identity.startsWith('name:');
-      for (const index of byIdentity.get(`${key}\u0000${identity}`) ?? []) {
-        const bucket = buckets[index];
-        if (
-          bucket != null &&
-          !bucket.providers.has(entry.provider) &&
-          !(named && bucket.entries.some((other) => idsDisagree(entry.item, other.item)))
-        ) {
-          (named ? byName : byId).add(index);
-        }
-      }
-    }
-    const [match, ...bridged] = new Set([...oldestFirst(byId), ...oldestFirst(byName)]);
-    const target = match == null ? undefined : buckets[match];
-    if (match != null && target != null) {
-      target.entries.push(entry);
-      target.providers.add(entry.provider);
-      indexBucket(match, key, identities);
-      for (const index of bridged) {
-        const other = buckets[index];
-        if (
-          other == null ||
-          [...other.providers].some((provider) => target.providers.has(provider)) ||
-          (!byId.has(index) && bucketsDisagree(target, other))
-        )
-          continue;
-        target.entries.push(...other.entries);
-        for (const provider of other.providers) target.providers.add(provider);
-        indexBucket(
-          match,
-          key,
-          other.entries.flatMap((joined) => [
-            ...identityKeys(joined.item),
-            ...filmNameKeys(joined.item),
-          ]),
-        );
-        buckets[index] = null;
-      }
-    } else {
-      buckets.push({ providers: new Set([entry.provider]), entries: [entry] });
-      indexBucket(buckets.length - 1, key, identities);
+    joined[slot] = target;
+    for (const key of target.keys) {
+      const indices = byKey.get(key);
+      if (indices == null) byKey.set(key, new Set([slot]));
+      else indices.add(slot);
     }
   }
-  return sortMergedDesc(buckets.filter((bucket) => bucket != null).map(toMerged));
+  return joined.filter((bucket) => bucket != null);
+}
+
+function collapseDay(entries: readonly NormalizedDiaryEntry[]): MergedDiaryEntry[] {
+  const logs = byContent(entries).map((entry): CollapseBucket => ({
+    providers: new Set([entry.provider]),
+    entries: [entry],
+  }));
+  const byId = joinBuckets(logs, identityKeys, () => true);
+  const byName = joinBuckets(byId, filmNameKeys, (a, b) => !bucketsDisagree(a, b));
+  const arrival = new Map(entries.map((entry, index) => [entry, index]));
+  const first = ({ entries: joined }: CollapseBucket) =>
+    Math.min(...joined.map((entry) => arrival.get(entry) ?? 0));
+  return sortMergedDesc(byName.sort((a, b) => first(a) - first(b)).map(toMerged));
 }
 
 export function groupDiaryEntries(
