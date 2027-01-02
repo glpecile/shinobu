@@ -1,6 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 
-import { placeInLayout, watchedKeysInLayout, type SeasonLayout } from './season-layout';
+import { buildAlignment, watchedKeysInLayout as watchedKeys } from './alignment';
+import type { AniZipEpisodeMap } from './anizip';
+import { placeInLayout, type SeasonLayout } from './season-layout';
+
+const watchedKeysInLayout = (
+  layout: SeasonLayout | null,
+  table: AniZipEpisodeMap | null,
+  ...progress: [number, boolean?]
+) => watchedKeys(layout, buildAlignment({ table }), ...progress);
 
 /**
  * Every layout below is a real one, probed against both Trakt and TMDB on

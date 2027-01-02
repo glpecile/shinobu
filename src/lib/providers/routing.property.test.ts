@@ -6,7 +6,7 @@ import { hasAired } from '@/lib/time/has-aired';
 
 import { normalizeAnimeEpisodes } from './anilist/episodes';
 import { ProviderAuthError, ProviderNetworkError, ProviderRateLimitError } from './errors';
-import { watchedKeysInLayout } from './mapping/season-layout';
+import { buildAlignment, watchedKeysInLayout } from './mapping/alignment';
 import { resolveWriteTargets, unmatchedWriteTargets } from './routing';
 import type { ProviderId } from './types';
 
@@ -137,7 +137,7 @@ describe('R4: progress on one cour marks only the episodes of that cour (#162, #
                 { season: 2, episodeCount: length },
               ]
             : [{ season: 1, episodeCount: before + length }];
-          expect([...watchedKeysInLayout(layout, map, progress)]).toEqual(
+          expect([...watchedKeysInLayout(layout, buildAlignment({ table: map }), progress)]).toEqual(
             range(Math.min(progress, length)).map((n) => `${season}-${offset + n}`),
           );
         },

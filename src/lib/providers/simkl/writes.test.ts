@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import * as Effect from 'effect/Effect';
 
-import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
 import type { NormalizedMediaItem } from '@/types/media';
 import type { SimklDeps } from './deps';
 import {
@@ -208,11 +207,7 @@ describe('logToSimkl', () => {
     expect(film.anime).toEqual([{ ids: { mal: 32281 }, watched_at: '2026-07-30T21:00:00.000Z' }]);
   });
 
-  test('anime episodes pass AniDB numbers through, remap canonical ones via ani.zip, and skip without a full mapping', async () => {
-    const episodeMap: AniZipEpisodeMap = new Map([
-      [14, { season: 2, number: 2, absolute: 14 }],
-      [15, { season: 2, number: 3, absolute: 15 }],
-    ]);
+  test('anime episodes pass Simkl’s own numbers through, and skip with canonical numbers only', async () => {
     const { deps, calls } = makeDeps(() => okHistoryResponse());
     await Effect.runPromise(logToSimkl(deps, [{ item: anime, entryEpisodes: [3, 4] }]));
     const passthrough = requestBody(calls[0]!);
@@ -224,16 +219,6 @@ describe('logToSimkl', () => {
     ]);
     expect(passthrough.shows).toBeUndefined();
 
-    await Effect.runPromise(
-      logToSimkl(deps, [{ item: anime, episodes: [{ season: 2, number: 3 }], episodeMap }]),
-    );
-    expect(requestBody(calls[1]!).anime).toEqual([
-      {
-        ids: { mal: 38000 },
-        seasons: [{ number: 1, episodes: [{ number: 15 }] }],
-      },
-    ]);
-
     const [unmapped] = await Effect.runPromise(
       logToSimkl(deps, [{ item: anime, episodes: [{ season: 2, number: 3 }] }]),
     );
@@ -241,21 +226,7 @@ describe('logToSimkl', () => {
     if (unmapped!.status === 'skipped') {
       expect(unmapped!.reason).toContain('ani.zip');
     }
-
-    const [partial] = await Effect.runPromise(
-      logToSimkl(deps, [
-        {
-          item: anime,
-          episodes: [
-            { season: 2, number: 3 },
-            { season: 2, number: 9 },
-          ],
-          episodeMap: new Map([[15, { season: 2, number: 3 }]]),
-        },
-      ]),
-    );
-    expect(partial!.status).toBe('skipped');
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(1);
   });
 
   test('a missing session fails and an id-less entry skips, both before any request', async () => {

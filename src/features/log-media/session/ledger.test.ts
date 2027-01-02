@@ -30,8 +30,12 @@ const note = {
   provider: 'simkl',
   status: 'skipped',
   reason: 'Log episode 2',
-  savedWith: 2,
-} as const;
+  unfinished: {
+    anilist: [1, 2],
+    simkl: { episodes: [1], evidence: 'combined release' },
+    canonical: { unknown: 'no-rows' },
+  },
+} satisfies ProviderWriteOutcome;
 const clean = (ledger: LedgerRow[], ahead: { number: number }[] = []) =>
   withoutSavedLater(ledger, ahead).map(isCleanRow);
 

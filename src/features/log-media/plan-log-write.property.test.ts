@@ -97,7 +97,7 @@ mock.module('@/lib/core/mapping', () => {
     cachedSeasonLayout: () => Effect.succeed([{ season: 1, episodeCount: 12 }]),
     cachedAniListPrequel: () => Effect.succeed('none'),
     cachedSimklAnimeIds: nothing,
-    cachedSimklNumbersMatchAniList: () => Effect.succeed(false),
+    cachedSimklDates: () => Effect.succeed(null),
     cachedTmdbAnimeMatch: nothing,
     cachedAniListLaterCours: () => Effect.succeed([]),
     cachedAiredPlacement: () => Effect.succeed(null),

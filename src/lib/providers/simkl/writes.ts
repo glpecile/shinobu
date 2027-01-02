@@ -1,8 +1,6 @@
 import * as Effect from 'effect/Effect';
 
 import type { ProviderWriteResult } from '@/lib/providers/types';
-import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
-import { entryNumberFor } from '@/lib/providers/mapping/episode-translation';
 import { ProviderAuthError, ProviderDecodeError, type ProviderError } from '@/lib/providers/errors';
 import { trackingStatusSkip } from '@/lib/providers/tracking-status';
 import { Provider, type TrackingStatus } from '@/lib/providers/types';
@@ -14,29 +12,15 @@ import { getAllItems } from './reads';
 
 const provider = Provider.Simkl;
 
-/** One item in a Simkl history batch, with an optional anime numbering table. */
+/** One item in a Simkl history batch. */
 export interface SimklLogEntry {
   item: NormalizedMediaItem;
   /** A single canonical episode watch. Mutually exclusive with `episodes`. */
   episode?: { season: number; number: number };
   /** Canonical `{season, number}` episode batch (plan 0027's translated domain). */
   episodes?: Array<{ season: number; number: number }>;
-  /**
-   * AniList-entry-relative 1..n numbers (plan 0027 KTD2). For anime this is
-   * the domain Simkl itself speaks — ani.zip's table keys are AniDB-entry
-   * derived and Simkl numbers anime episodes by AniDB convention (plan 0034
-   * KTD-6) — so when present these pass through verbatim and no remap runs.
-   */
+  /** An anime's own Simkl episode numbers. An anime series has no other numbers on Simkl. */
   entryEpisodes?: number[];
-  /**
-   * The ani.zip numbering table for this entry — the remap seam for a
-   * *canonically*-numbered anime batch (a log started from a TMDB-shaped
-   * details screen carries `{season, number}` pairs, not entry numbers).
-   * Injected by the caller off the same cached lookup plan 0027 built for
-   * Trakt/Serializd (`state/queries/mapping.ts`), so this module stays
-   * fetch-free like every other writes.ts.
-   */
-  episodeMap?: AniZipEpisodeMap | null;
   /** ISO instant; omitted = Simkl records "now". */
   watchedAt?: string;
 }
@@ -137,39 +121,6 @@ function seasonsFor(
     number: season,
     episodes: numbers.map((number) => ({ number })),
   }));
-}
-
-/**
- * Resolve one anime entry's episode numbers into the AniDB domain, or a reason
- * string. Resolution is all-or-nothing per entry (the plan 0027 rule: a
- * half-mappable batch must not half-write).
- */
-function animeEpisodeNumbers(entry: SimklLogEntry): number[] | string {
-  if (entry.entryEpisodes != null && entry.entryEpisodes.length > 0) {
-    // Already the AniDB-derived entry domain (see SimklLogEntry.entryEpisodes).
-    return entry.entryEpisodes;
-  }
-  const canonical =
-    entry.episodes != null && entry.episodes.length > 0
-      ? entry.episodes
-      : entry.episode != null
-        ? [entry.episode]
-        : [];
-  if (canonical.length === 0) {
-    return `logging "${entry.item.title}" to Simkl requires an episode`;
-  }
-  if (entry.episodeMap == null) {
-    return `no ani.zip numbering table to translate "${entry.item.title}" episodes for Simkl`;
-  }
-  const numbers: number[] = [];
-  for (const episode of canonical) {
-    const entryNumber = entryNumberFor(entry.episodeMap, episode);
-    if (entryNumber == null) {
-      return `ani.zip has no AniDB numbering for S${episode.season}E${episode.number} of "${entry.item.title}" — skipped rather than guessed`;
-    }
-    numbers.push(entryNumber);
-  }
-  return numbers;
 }
 
 interface SimklNotFoundRow {
@@ -292,8 +243,9 @@ function buildEntry(entry: SimklLogEntry): BuiltEntry | string {
     return { category, payload: { ids, ...watched } };
   }
   if (item.type === 'ANIME') {
-    const numbers = animeEpisodeNumbers(entry);
-    if (typeof numbers === 'string') return numbers;
+    const numbers = entry.entryEpisodes ?? [];
+    if (numbers.length === 0)
+      return `logging "${item.title}" to Simkl requires an episode that ani.zip links to it`;
     return {
       category,
       payload: {

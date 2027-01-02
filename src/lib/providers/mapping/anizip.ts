@@ -53,25 +53,6 @@ export interface AniZipCanonicalEpisode {
 export type AniZipEpisodeMap = ReadonlyMap<number, AniZipCanonicalEpisode>;
 export type AniZipEpisodeMapping = AniZipEpisodeMap | 'unverified' | null;
 
-export function anilistEpisodeNumberForAniDb(
-  map: AniZipEpisodeMap | null | undefined,
-  number: number,
-): number | undefined {
-  for (const [entryNumber, row] of map ?? []) {
-    if ((row.anidb ?? entryNumber) === number) return entryNumber;
-  }
-  return undefined;
-}
-
-/** Simkl anime diary links carry AniDB episode numbers. */
-export function episodeForAniDbNumber(
-  map: AniZipEpisodeMap | null | undefined,
-  number: number,
-): AniZipCanonicalEpisode | undefined {
-  const entryNumber = anilistEpisodeNumberForAniDb(map, number);
-  return entryNumber == null ? undefined : map?.get(entryNumber);
-}
-
 interface AniZipResponse {
   mappings?: {
     anilist_id?: number | null;

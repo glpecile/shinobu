@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import * as Effect from 'effect/Effect';
 import type { NormalizedMediaItem } from '@/types/media';
+import type { LogMediaVariables } from '@/lib/core/log/fan-out';
 import type { AniZipEpisodes } from '@/lib/providers/mapping/anizip';
 import {
   installPlannerRuntime,
@@ -8,6 +9,8 @@ import {
   readOnlyFetch,
   requests,
   failures,
+  now,
+  saveSweep,
 } from './lib/log-plan-live';
 import {
   entryMappingProven,
@@ -21,7 +24,6 @@ import {
 } from './lib/log-plan-oracle';
 
 const started = performance.now();
-const now = Date.now();
 for (const key of ['EXPO_PUBLIC_SIMKL_CLIENT_ID', 'EXPO_PUBLIC_TMDB_TOKEN']) {
   if (!process.env[key]) throw new Error(`${key} is missing`);
 }
@@ -89,12 +91,35 @@ async function zip(id: number): Promise<Zip | null> {
 }
 const summary = new Map<string, number>();
 const problems: string[] = [];
+const plans: Record<string, unknown> = {};
 let cases = 0;
 let checked = 0;
 const checkedPins = new Set<number>();
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, staleTime: Infinity } },
 });
+type LogPlan = Awaited<ReturnType<typeof planFor>>;
+function planFor(variables: LogMediaVariables) {
+  return runCore(planLog(appEnv(client), variables, ['anilist', 'simkl', 'serializd']));
+}
+/** What a plan sends to each tracker, for a comparison of two sweeps. */
+function record(key: string, plan: LogPlan) {
+  plans[key] = Object.fromEntries(
+    plan.targets.map((provider) => [
+      provider,
+      plan.mappingSkips.get(provider) ??
+        (provider === 'serializd'
+          ? { tmdb: plan.variables.item.externalIds.tmdb, episodes: plan.variables.episodes }
+          : {
+              ids: plan.variables.item.externalIds,
+              episodes:
+                (provider === 'simkl' ? plan.simklEntryEpisodes : undefined) ??
+                plan.variables.entryEpisodes ??
+                null,
+            }),
+    ]),
+  );
+}
 async function checkShow(media: Media) {
   try {
     const schedule = await Effect.runPromise(getEpisodeSchedule(deps, media.id));
@@ -214,18 +239,32 @@ async function checkShow(media: Media) {
     }
     let proved = 0;
     for (const sample of samples) {
-      const plan = await runCore(
-        planLog(
-          appEnv(client),
-          {
-            item: sample.item,
-            entryEpisodes: [sample.n],
-            ...(sample.origin === 'simkl' ? { entryEpisodeSource: 'simkl' as const } : {}),
-          },
-          ['anilist', 'simkl', 'serializd'],
-        ),
-      );
+      const source = sample.origin === 'simkl' ? { entryEpisodeSource: 'simkl' as const } : {};
+      const plan = await planFor({ item: sample.item, entryEpisodes: [sample.n], ...source });
       cases++;
+      const name = `${media.id} ${sample.origin}`;
+      record(`${name} e${sample.n}`, plan);
+      const length = Math.min(sample.n, 30);
+      const whole = Array.from({ length }, (_, i) => sample.n - length + 1 + i);
+      const { item } = sample;
+      record(`${name} to ${sample.n}`, await planFor({ item, entryEpisodes: whole, ...source }));
+      record(
+        `${name} next after ${sample.n}`,
+        await planFor({ item, entryEpisodes: [sample.n + 1], ...source }),
+      );
+      record(
+        `${name} replay e${sample.n}`,
+        await planFor({ item, entryEpisodes: [sample.n], replay: 'sweep' }),
+      );
+      const placed = plan.mappingSkips.has('serializd') ? undefined : plan.variables.episodes;
+      if (placed != null)
+        record(
+          `${name} canonical e${sample.n}`,
+          await planFor({
+            item: { ...item, id: `tmdb-tv-${tmdb}`, type: 'TV', externalIds: plan.item.externalIds },
+            episodes: placed,
+          }),
+        );
       const planTmdb = plan.variables.item.externalIds.tmdb;
       if (
         tmdb != null &&
@@ -299,6 +338,7 @@ const work = async () => {
 };
 await Promise.all([work(), work(), work(), work()]);
 client.clear();
+await saveSweep(plans);
 for (const id of [213805, 203275, 146065, 195448])
   if (!checkedPins.has(id)) failures.push(`No proved cross-provider plan for pinned entry ${id}`);
 if (checked === 0) failures.push('No plans were checked');

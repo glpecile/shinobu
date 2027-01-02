@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 
 import type { ShinobuEnv } from '@/lib/core/env';
+import type { Alignment } from '@/lib/providers/mapping/alignment';
 import type { SimklLibraryEntry } from '@/lib/providers/simkl/normalize';
 import type { NormalizedMediaItem } from '@/types/media';
 
@@ -991,7 +992,14 @@ test('useSimklCombinedProgressQuery reads one watched Simkl episode as every Ani
     watchedEpisodes: [],
   });
   const client = freshClient();
-  client.setQueryData(mappingQueryKeys.simklCombined(8001, 70), 2);
+  const release: Alignment = [
+    {
+      anilist: [1, 2],
+      simkl: { episodes: [1], evidence: 'combined release' },
+      canonical: { unknown: 'no-rows' },
+    },
+  ];
+  client.setQueryData(mappingQueryKeys.alignment(8001, 2, 70), release);
   const read = (entry: SimklLibraryEntry, anilistTotal: number) => {
     const seen: (number | null)[] = [];
     function Read() {
@@ -1005,5 +1013,15 @@ test('useSimklCombinedProgressQuery reads one watched Simkl episode as every Ani
   expect(read(entryOf(0, 1), 2)).toBeNull();
   expect(read(entryOf(1, 1), 1)).toBeNull();
   expect(read(entryOf(1, 12), 12)).toBeNull();
+  const afterSpecial: Alignment = [
+    { anilist: [1], simkl: { unknown: 'unverified' }, canonical: { unknown: 'not-yet' } },
+    {
+      anilist: [2],
+      simkl: { episodes: [1], evidence: 'ani.zip' },
+      canonical: { episodes: [{ season: 1, number: 1 }], evidence: 'ani.zip' },
+    },
+  ];
+  client.setQueryData(mappingQueryKeys.alignment(8001, 2, 70), afterSpecial);
+  expect(read(entryOf(1, 1), 2)).toBeNull();
   client.clear();
 });

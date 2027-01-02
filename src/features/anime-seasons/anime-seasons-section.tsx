@@ -21,10 +21,11 @@ import {
 import { DetailsList, type DetailsListProps } from '@/features/show-seasons/details-list';
 import { EpisodeActionsSheet, type EpisodePointer } from '@/features/episode-details';
 import { usePushRoute } from '@/lib/navigation';
+import { canonicalOf } from '@/lib/providers/mapping/alignment';
 import { placeInLayout } from '@/lib/providers/mapping/season-layout';
 import { routes } from '@/lib/routes';
 import {
-  useAniZipEpisodeMapQuery,
+  useAlignmentQuery,
   useSeasonLayoutQuery,
   useSimklCombinedProgressQuery,
 } from '@/state/queries/mapping';
@@ -100,8 +101,8 @@ function AnimeDetailsList({
   );
   const isEpisodeAired = (episode: NormalizedEpisode) => aired.has(episode.number);
 
-  const { data: episodeMap } = useAniZipEpisodeMapQuery(mediaId);
-  const canonicalTitle = canonicalSeasonTitle(episodeMap);
+  const { data: alignment } = useAlignmentQuery(mediaId);
+  const canonicalTitle = canonicalSeasonTitle(alignment);
   const labelled =
     canonicalTitle == null || season == null ? season : { ...season, title: canonicalTitle };
 
@@ -115,8 +116,8 @@ function AnimeDetailsList({
   }
 
   function placeRow(episode: NormalizedEpisode): EpisodePointer | null {
-    const row = episodeMap?.get(episode.number);
-    const placed = row == null ? null : placeInLayout(layout, row);
+    const link = canonicalOf(alignment ?? [], episode.number);
+    const placed = 'unknown' in link ? null : placeInLayout(layout, link.episodes[0]);
     if (tmdbId == null || placed == null) {
       toast.error(
         'Episode details unavailable',

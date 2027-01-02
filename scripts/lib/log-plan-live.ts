@@ -13,6 +13,37 @@ const responses = new Map<string, Promise<Response>>();
 export const requests = new Map<string, number>();
 export const failures: string[] = [];
 
+interface Recorded {
+  status: number;
+  location: string | null;
+  body: string;
+}
+export interface Recording {
+  now: number;
+  responses: Record<string, Recorded>;
+}
+const option = (name: string) => {
+  const index = process.argv.indexOf(name);
+  return index === -1 ? undefined : process.argv[index + 1];
+};
+const recordTo = option('--record');
+const replayFrom = option('--replay');
+const recording: Recording =
+  replayFrom == null
+    ? { now: Date.now(), responses: {} }
+    : await Bun.file(`${replayFrom}/responses.json`).json();
+/** The time of the sweep. A replay uses the time of its recording. */
+export const now = recording.now;
+
+/** Saves the plans, and the responses of a live run, in the directory of `--record` or `--replay`. */
+export async function saveSweep(plans: Record<string, unknown>, name = option('--plans')) {
+  if (recordTo != null) await Bun.write(`${recordTo}/responses.json`, JSON.stringify(recording));
+  const directory = recordTo ?? replayFrom;
+  if (directory == null) return;
+  const sorted = Object.fromEntries(Object.entries(plans).sort(([a], [b]) => a.localeCompare(b)));
+  await Bun.write(`${directory}/${name ?? 'plans'}.json`, JSON.stringify(sorted, null, 2));
+}
+
 export const readOnlyFetch: HttpFetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
@@ -33,7 +64,20 @@ export const readOnlyFetch: HttpFetch = async (input, init) => {
     failures.push(message);
     throw new Error(message);
   }
-  const key = `${request.method} ${request.url} ${body}`;
+  const key = `${request.method} ${request.url.replace(/client_id=[^&]*/, 'client_id=')} ${body}`;
+  if (replayFrom != null) {
+    const saved = recording.responses[key];
+    if (saved == null) {
+      const message = `Not in the recording: ${key}`;
+      failures.push(message);
+      throw new Error(message);
+    }
+    requests.set(url.hostname, (requests.get(url.hostname) ?? 0) + 1);
+    return new Response(saved.body === '' ? null : saved.body, {
+      status: saved.status,
+      headers: saved.location == null ? {} : { location: saved.location },
+    });
+  }
   let pending = responses.get(key);
   if (pending == null) {
     pending = (async () => {
@@ -98,7 +142,14 @@ export const readOnlyFetch: HttpFetch = async (input, init) => {
     });
     responses.set(key, pending);
   }
-  return (await pending).clone();
+  const response = (await pending).clone();
+  if (recordTo != null && recording.responses[key] == null)
+    recording.responses[key] = {
+      status: response.status,
+      location: response.headers.get('location'),
+      body: await response.clone().text(),
+    };
+  return response;
 };
 
 export function installPlannerRuntime() {

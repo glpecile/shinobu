@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 
+import { buildAlignment } from '@/lib/providers/mapping/alignment';
 import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
-import { canonicalSeasonTitle } from './season-label';
+import { canonicalSeasonTitle as titleOf } from './season-label';
+
+const canonicalSeasonTitle = (table: AniZipEpisodeMap | null | undefined) =>
+  titleOf(table === undefined ? undefined : buildAlignment({ table }));
 
 function table(season: number, count: number, firstCanonical = 1): AniZipEpisodeMap {
   return new Map(

@@ -1,15 +1,12 @@
 import * as Effect from 'effect/Effect';
 
+import { cachedAlignment } from '@/lib/core/alignment';
 import { enrichExternalIds } from '@/lib/core/enrich';
 import { ReadCancelled, type CachedRead, type ShinobuEnv } from '@/lib/core/env';
 import {
-  cachedAiredPlacement,
   cachedAniListLaterCours,
-  cachedAniListPrequel,
-  cachedAniZipEpisodeMap,
   cachedAniZipIds,
   cachedSeasonLayout,
-  cachedSimklNumbersMatchAniList,
   cachedTmdbTvIdByTvdb,
 } from '@/lib/core/mapping';
 import {
@@ -21,12 +18,15 @@ import {
   traktWatchedMoviesRead,
 } from '@/lib/core/reads';
 import { HardcoverStatus } from '@/lib/providers/hardcover/reads';
-import type { AniZipEpisodeMap, AniZipEpisodeMapping } from '@/lib/providers/mapping/anizip';
 import {
-  continuePrequelTable,
-  entryNumberFor,
-  translateEntryEpisodes,
-} from '@/lib/providers/mapping/episode-translation';
+  aniListEpisodesAt,
+  aniListEpisodesOf,
+  placeEntryEpisodes,
+  reasonText,
+  simklEpisodesOf,
+  unfinishedText,
+  type AlignmentRow,
+} from '@/lib/providers/mapping/alignment';
 import { logReadProvesAbsence, resolveWriteTargets } from '@/lib/providers/routing';
 import { diaryHasEpisode, serializdLogLanded } from '@/lib/providers/serializd/diary';
 import { parseSimklItemId } from '@/lib/providers/simkl/normalize';
@@ -35,7 +35,6 @@ import type { NormalizedMediaItem } from '@/types/media';
 
 import {
   cachedSerializdSeasonIds,
-  isShiftedMap,
   logAdapters,
   withMappingSkips,
   withSimklEntryEpisodes,
@@ -59,25 +58,6 @@ import {
   type LogDecision,
   type ProviderWatchRecord,
 } from './reconcile';
-
-function anidbEntryNumbers(
-  map: AniZipEpisodeMap,
-  entry: readonly number[],
-): number[] | 'missing' | null {
-  if (!isShiftedMap(map)) return null;
-  const numbers = entry.map((n) => map.get(n)?.anidb);
-  return numbers.every((n): n is number => n != null) ? numbers : 'missing';
-}
-
-function anilistEntryNumbers(
-  map: AniZipEpisodeMap,
-  anidbEntry: readonly number[],
-): number[] | 'missing' | null {
-  if (!isShiftedMap(map)) return null;
-  const byAniDb = new Map([...map].map(([key, row]) => [row.anidb ?? key, key]));
-  const numbers = anidbEntry.map((n) => byAniDb.get(n));
-  return numbers.every((n): n is number => n != null) ? numbers : 'missing';
-}
 
 const CANONICAL_EPISODE_PROVIDERS: readonly ProviderId[] = [Provider.Trakt, Provider.Serializd];
 
@@ -106,54 +86,15 @@ interface LogPlan {
   domains: LogDomains;
   mappingSkips: Map<ProviderId, string>;
   simklEntryEpisodes?: number[];
-  /** The entry episode whose Simkl log also saves the skipped ones. */
-  simklSavedWith?: number;
+  /** The release that Simkl has as one episode, when this log leaves its end out. */
+  unfinished?: AlignmentRow;
 }
 
-/**
- * The entry's ani.zip table. When ani.zip hasn't mapped the entry yet, the air
- * dates in its prequel's show place it. Failing that, a first series counts
- * from S1E1, and a second cour continues its prequel's table over `entryNumbers`.
- */
-const entryEpisodeMap = Effect.fnUntraced(function* (
-  env: ShinobuEnv,
-  item: NormalizedMediaItem,
-  entryNumbers: readonly number[],
-  own: AniZipEpisodeMapping,
-): Effect.fn.Return<AniZipEpisodeMapping, unknown> {
-  const anilistId = item.externalIds.anilist;
-  if (anilistId == null) return null;
-  if (own === 'unverified') return own;
-  if (own != null && own.size > 0) return own;
-  const aired = yield* cachedAiredPlacement(env, anilistId);
-  if (aired != null && aired.tmdb === item.externalIds.tmdb) {
-    return entryNumbers.every((n) => aired.episodes.has(n)) ? aired.episodes : own;
-  }
-  const [prequel, later] = yield* Effect.all(
-    [cachedAniListPrequel(env, anilistId), cachedAniListLaterCours(env, anilistId)],
-    { concurrency: 'unbounded' },
-  );
-  if (later?.length !== 0) return own;
-  if (prequel === 'none' && own != null) {
-    return new Map(entryNumbers.map((n) => [n, { season: 1, number: n, absolute: n }]));
-  }
-  if (prequel == null || prequel === 'none') return own;
-  const ids = yield* cachedAniZipIds(env, { anilistId: prequel.id });
-  if (ids?.tvdb == null) return own;
-  if (item.externalIds.tvdb != null) {
-    if (ids.tvdb !== item.externalIds.tvdb) return own;
-  } else if (
-    item.externalIds.tmdb == null ||
-    (yield* cachedTmdbTvIdByTvdb(env, ids.tvdb)) !== item.externalIds.tmdb
-  ) {
-    return own;
-  }
-  const prequelMap = yield* cachedAniZipEpisodeMap(env, prequel.id);
-  if (prequelMap === 'unverified') return own;
-  return continuePrequelTable(prequelMap, prequel.episodes, entryNumbers) ?? own;
-});
-
 const MAX_COUR_LOOKUPS = 8;
+
+function sameNumbers(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((number, index) => number === b[index]);
+}
 
 /**
  * Find the AniList cour that owns a canonical batch. Trackers may file several cours under one
@@ -174,18 +115,17 @@ const canonicalCourEntry = Effect.fnUntraced(function* (
     const ids = yield* cachedAniZipIds(env, { anilistId: id });
     tvdb ??= ids?.tvdb;
     if (tvdb == null || ids?.tvdb !== tvdb) continue;
-    const map = yield* cachedAniZipEpisodeMap(env, id);
-    const entry =
-      map == null || map === 'unverified'
-        ? []
-        : episodes.map((episode) => entryNumberFor(map, episode));
-    if (entry.length > 0 && entry.every((number): number is number => number != null)) {
-      const simklEntry = map != null && map !== 'unverified' ? anidbEntryNumbers(map, entry) : null;
+    const alignment = yield* cachedAlignment(env, { anilist: id });
+    const entry = aniListEpisodesAt(alignment, episodes);
+    if (entry != null) {
+      const simkl = simklEpisodesOf(alignment, entry);
       return {
         anilist: id,
         ...(ids.mal != null ? { mal: ids.mal } : {}),
         entry,
-        ...(Array.isArray(simklEntry) ? { simklEntry } : {}),
+        ...('episodes' in simkl && !sameNumbers(simkl.episodes, entry)
+          ? { simklEntry: simkl.episodes }
+          : {}),
       };
     }
     for (const next of (yield* cachedAniListLaterCours(env, id)) ?? []) {
@@ -339,107 +279,67 @@ const resolveLogPlan = Effect.fnUntraced(function* (
     return { item, targets, domains: { canonical: null, entry: entryInput }, mappingSkips };
   }
 
-  const [own, layout] = yield* Effect.all(
+  const { tvdb, tmdb, trakt } = item.externalIds;
+  const [alignment, layout] = yield* Effect.all(
     [
-      anilistId == null ? Effect.succeed(null) : cachedAniZipEpisodeMap(env, anilistId),
+      anilistId == null
+        ? Effect.succeed([])
+        : cachedAlignment(env, {
+            anilist: anilistId,
+            through: Math.max(...entryInput),
+            total: item.totalEpisodes,
+            simkl: crossEntryDomains && !legacySimklReplay,
+            ...(canonicalTargets.length > 0 ? { show: { tvdb, tmdb } } : {}),
+          }),
       canonicalTargets.length === 0
         ? Effect.succeed(null)
         : cachedSeasonLayout(env, {
-            ...(item.externalIds.tmdb != null ? { tmdb: item.externalIds.tmdb } : {}),
-            ...(item.externalIds.trakt != null ? { trakt: item.externalIds.trakt } : {}),
+            ...(tmdb != null ? { tmdb } : {}),
+            ...(trakt != null ? { trakt } : {}),
           }),
     ],
     { concurrency: 'unbounded' },
   );
-  const verifiedMap = own != null && own !== 'unverified' && own.size > 0 ? own : null;
-  const simklMatch =
-    verifiedMap == null &&
-    own !== 'unverified' &&
-    anilistId != null &&
-    crossEntryDomains &&
-    (yield* cachedSimklNumbersMatchAniList(env, anilistId, entryInput));
-  const knownMap = verifiedMap ?? (simklMatch === true ? new Map() : null);
-  const combined = typeof simklMatch === 'object' ? simklMatch : null;
-  const entrySkip = 'ani.zip could not verify episode alignment for this entry';
-  if (legacySimklReplay && (verifiedMap == null || isShiftedMap(verifiedMap))) {
-    for (const provider of targets) mappingSkips.set(provider, entrySkip);
+  const simkl = simklEpisodesOf(alignment, entryInput);
+  if (legacySimklReplay && !('episodes' in simkl && sameNumbers(simkl.episodes, entryInput))) {
+    for (const provider of targets) mappingSkips.set(provider, reasonText('unverified'));
     return { item, targets, domains: { canonical: null, entry: null }, mappingSkips };
   }
-  const remappedAniList =
-    simklOrigin && anilistId != null
-      ? combined != null && entryInput.includes(1)
-        ? Array.from({ length: combined.lastEpisode }, (_, index) => index + 1)
-        : knownMap == null
-          ? 'missing'
-          : anilistEntryNumbers(knownMap, entryInput)
-      : null;
-  const anilistEntry = remappedAniList === 'missing' ? null : (remappedAniList ?? entryInput);
-  const simklEntry = simklOrigin
+  const entry =
+    simklOrigin && anilistId != null ? aniListEpisodesOf(alignment, entryInput) : entryInput;
+  if (entry == null && targets.includes(Provider.AniList)) {
+    mappingSkips.set(Provider.AniList, reasonText('no-simkl-match'));
+  }
+  const writesSimkl = crossEntryDomains && !simklOrigin;
+  const unfinished = writesSimkl && 'unfinished' in simkl ? simkl.unfinished : undefined;
+  if (unfinished != null) mappingSkips.set(Provider.Simkl, unfinishedText(unfinished));
+  if (writesSimkl && 'unknown' in simkl)
+    mappingSkips.set(Provider.Simkl, reasonText(simkl.unknown));
+  const simklEntryEpisodes = simklOrigin
     ? entryInput
-    : combined != null
-      ? entryInput.includes(combined.lastEpisode)
-        ? [1]
-        : 'missing'
-      : crossEntryDomains
-        ? knownMap == null
-          ? 'missing'
-          : anidbEntryNumbers(knownMap, entryInput)
-        : null;
-  if (anilistEntry == null && targets.includes(Provider.AniList)) {
-    mappingSkips.set(Provider.AniList, entrySkip);
-  }
-  if (simklEntry === 'missing') {
-    mappingSkips.set(
-      Provider.Simkl,
-      combined == null
-        ? entrySkip
-        : `Simkl has this release as one episode. Log episode ${combined.lastEpisode} to save it there`,
-    );
-  }
+    : writesSimkl && 'episodes' in simkl && !sameNumbers(simkl.episodes, entryInput)
+      ? simkl.episodes
+      : undefined;
 
-  const episodeMapping =
-    canonicalTargets.length > 0 && anilistEntry != null
-      ? yield* entryEpisodeMap(env, item, anilistEntry, own)
-      : null;
-  const episodeMap = episodeMapping === 'unverified' ? null : episodeMapping;
-  const needsExtrapolation =
-    episodeMap != null &&
-    episodeMap.size > 0 &&
-    anilistEntry != null &&
-    Math.max(...anilistEntry) > Math.max(...episodeMap.keys());
-  const allowExtrapolation =
-    needsExtrapolation && anilistId != null
-      ? (yield* cachedAniListLaterCours(env, anilistId))?.length === 0
-      : false;
-  const translated =
+  const places =
     canonicalTargets.length === 0
       ? null
       : anilistId == null
-        ? ({ ok: false, reason: 'no AniList id to resolve a canonical season from' } as const)
-        : anilistEntry == null || episodeMapping === 'unverified'
-          ? ({ ok: false, reason: entrySkip } as const)
-          : translateEntryEpisodes(episodeMap, anilistEntry, {
-              layout,
-              allowExtrapolation,
-              ...(item.totalEpisodes != null ? { declaredEpisodeCount: item.totalEpisodes } : {}),
-            });
-
-  if (translated?.ok === false) {
-    for (const provider of canonicalTargets) mappingSkips.set(provider, translated.reason);
+        ? ({ ok: false, reason: reasonText('no-anilist-id') } as const)
+        : entry == null
+          ? ({ ok: false, reason: reasonText('no-simkl-match') } as const)
+          : placeEntryEpisodes(alignment, entry, layout);
+  if (places?.ok === false) {
+    for (const provider of canonicalTargets) mappingSkips.set(provider, places.reason);
   }
 
   return {
     item,
     targets,
-    domains: {
-      canonical: translated?.ok ? translated.episodes : null,
-      entry: anilistEntry,
-    },
+    domains: { canonical: places?.ok ? places.episodes : null, entry },
     mappingSkips,
-    ...(Array.isArray(simklEntry) ? { simklEntryEpisodes: simklEntry } : {}),
-    ...(combined != null && simklEntry === 'missing'
-      ? { simklSavedWith: combined.lastEpisode }
-      : {}),
+    ...(simklEntryEpisodes != null ? { simklEntryEpisodes } : {}),
+    ...(unfinished != null ? { unfinished } : {}),
   };
 });
 
@@ -567,7 +467,8 @@ export interface LogWritePlan {
   skipped: ProviderId[];
   mappingSkips: ReadonlyMap<ProviderId, string>;
   simklEntryEpisodes?: number[];
-  simklSavedWith?: number;
+  /** The release that Simkl has as one episode, when this log leaves its end out. */
+  unfinished?: AlignmentRow;
   /** Retries with no proof an earlier write missed. */
   unconfirmed: ProviderId[];
   /** Replays waiting on an unanswered read. */
@@ -586,7 +487,7 @@ export const planLog = Effect.fnUntraced(function* (
   connected: readonly ProviderId[],
   requireFreshRead = false,
 ): Effect.fn.Return<LogWritePlan, unknown> {
-  const { item, targets, domains, mappingSkips, simklEntryEpisodes, simklSavedWith } =
+  const { item, targets, domains, mappingSkips, simklEntryEpisodes, unfinished } =
     yield* resolveLogPlan(env, variables, connected);
 
   const reconcileTargets = targets.filter((provider) => !mappingSkips.has(provider));
@@ -668,7 +569,7 @@ export const planLog = Effect.fnUntraced(function* (
     skipped,
     mappingSkips,
     ...(simklEntryEpisodes != null ? { simklEntryEpisodes } : {}),
-    ...(simklSavedWith != null ? { simklSavedWith } : {}),
+    ...(unfinished != null ? { unfinished } : {}),
     unconfirmed,
     unread,
     rewatch,
@@ -706,10 +607,8 @@ export function planOutcomes(
     if (plan.skipped.includes(provider)) return { provider, status: 'skipped' };
     const outcome = report.outcomes.find((candidate) => candidate.provider === provider);
     if (outcome == null) return { provider, status: 'error', message: 'missing outcome' };
-    return provider === Provider.Simkl &&
-      outcome.status === 'skipped' &&
-      plan.simklSavedWith != null
-      ? { ...outcome, savedWith: plan.simklSavedWith }
+    return provider === Provider.Simkl && outcome.status === 'skipped' && plan.unfinished != null
+      ? { ...outcome, unfinished: plan.unfinished }
       : outcome;
   });
 }

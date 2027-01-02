@@ -1,12 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 
+import { buildAlignment, placeEntryEpisodes } from './alignment';
 import type { AniZipEpisodeMap } from './anizip';
-import {
-  continuePrequelTable,
-  entryNumberFor,
-  placeByAirDate,
-  translateEntryEpisodes,
-} from './episode-translation';
+import { continuePrequelTable, entryNumberFor, placeByAirDate } from './episode-translation';
 import type { SeasonLayout } from './season-layout';
 
 /**
@@ -48,9 +44,24 @@ const ABSOLUTE_GAP: AniZipEpisodeMap = new Map([
   [3, { season: 1, number: 18, absolute: 19 }],
 ]);
 
-type Options = Parameters<typeof translateEntryEpisodes>[2];
+type Options = { layout: SeasonLayout | null; declaredEpisodeCount?: number };
+const translateEntryEpisodes = (
+  table: AniZipEpisodeMap | null,
+  numbers: readonly number[],
+  { layout, declaredEpisodeCount }: Options,
+) =>
+  placeEntryEpisodes(
+    buildAlignment({
+      table,
+      through: Math.max(0, ...numbers),
+      total: declaredEpisodeCount,
+      lastCour: {},
+    }),
+    numbers,
+    layout,
+  );
 
-describe('translateEntryEpisodes', () => {
+describe('placeEntryEpisodes', () => {
   test('resolves every episode into the destination numbering, extrapolating just past the table', () => {
     const longRunner: AniZipEpisodeMap = new Map([
       ...table(1, [1, 2, 3, 4]),

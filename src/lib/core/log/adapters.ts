@@ -2,12 +2,10 @@ import * as Effect from 'effect/Effect';
 
 import { dayKeyForInstant } from '@/lib/core/diary/merge';
 import type { ProviderDeps, ShinobuEnv } from '@/lib/core/env';
-import { cachedAniZipEpisodeMap } from '@/lib/core/mapping';
 import { serializdSeasonIdRead } from '@/lib/core/reads';
 import { logToAniList } from '@/lib/providers/anilist/writes';
 import { logToHardcover } from '@/lib/providers/hardcover/writes';
 import { logToLetterboxd } from '@/lib/providers/letterboxd/writes';
-import type { AniZipEpisodeMap } from '@/lib/providers/mapping/anizip';
 import { PROVIDERS } from '@/lib/providers/registry';
 import { isYearBasedSeason } from '@/lib/providers/serializd/season-id';
 import { logToSerializd } from '@/lib/providers/serializd/writes';
@@ -142,44 +140,17 @@ function okResult(): ProviderWriteResult {
   return { status: 'ok' };
 }
 
-export function isShiftedMap(map: AniZipEpisodeMap): boolean {
-  for (const row of map.values()) {
-    if (row.anidb != null) return true;
-  }
-  return false;
-}
-
-function anidbEpisodeMap(map: AniZipEpisodeMap | null): AniZipEpisodeMap | null {
-  if (map == null || !isShiftedMap(map)) return map;
-  return new Map([...map].map(([key, row]) => [row.anidb ?? key, row]));
-}
-
-/**
- * A canonical batch needs the cached reverse mapping before Simkl can write AniDB episode
- * numbers.
- */
 export function simklLogAdapter(
-  env: ShinobuEnv,
+  env: ProviderDeps,
   log: (entry: SimklLogEntry) => Promise<ProviderWriteResult> = simklQueue(env).log,
 ): WriteAdapter<LogMediaVariables> {
   return async ({ item, episode, episodes, entryEpisodes, watchedAt }) => {
-    const needsMap =
-      item.type === 'ANIME' &&
-      item.isFilm !== true &&
-      (entryEpisodes == null || entryEpisodes.length === 0) &&
-      (episodes != null || episode != null);
-    const anilistId = item.externalIds.anilist;
-    const episodeMap =
-      needsMap && anilistId != null
-        ? await Effect.runPromise(cachedAniZipEpisodeMap(env, anilistId)).catch(() => null)
-        : null;
     const entry: SimklLogEntry = {
       item,
       ...(episode != null ? { episode } : {}),
       ...(episodes != null ? { episodes } : {}),
       ...(entryEpisodes != null ? { entryEpisodes } : {}),
       ...(watchedAt != null ? { watchedAt } : {}),
-      episodeMap: episodeMap === 'unverified' ? null : anidbEpisodeMap(episodeMap),
     };
     const dropReason = simklEntryDropReason(entry);
     if (dropReason != null) return { status: 'skipped', reason: dropReason };
