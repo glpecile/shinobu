@@ -11,7 +11,7 @@ const LazyCatchUpLogSheet = lazySheet(() => load().then((module) => module.Catch
 export const LogRequestSheet = lazySheet(() => load().then((module) => module.LogRequestSheet));
 
 export function CatchUpLogSheet() {
-  const { open } = useCatchUpLog();
+  const { session, open } = useCatchUpLog();
   const { closeCatchUp } = useCatchUpControls();
-  return <LazyCatchUpLogSheet onClose={closeCatchUp} open={open} />;
+  return <LazyCatchUpLogSheet key={session?.id} onClose={closeCatchUp} open={open} />;
 }
